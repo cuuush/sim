@@ -1,0 +1,7 @@
+out/*.jsonl
+out/*.db*
+__pycache__/
+.pytest_cache/
+*.pyc
+out/raw/
+out/*.log

@@ -1,0 +1,417 @@
+{
+ "rates": {
+  "mean_env_per_s_per_gateway": 0.5,
+  "max_mean_env_per_s": 0.71,
+  "peak_10s_env_per_s": 9.0,
+  "gateways_measured": 30
+ },
+ "limits": {
+  "current": {
+   "max_conn": 20,
+   "newconn_per_min": 10,
+   "newconn_burst": 30,
+   "bytes_per_s": 51200,
+   "bytes_burst": 204800,
+   "pkts_per_s": 200,
+   "pkts_burst": 400,
+   "excess_per_min": 30,
+   "excess_burst": 100,
+   "ban_s": 3600
+  },
+  "trusted_8884": {
+   "max_conn": 64,
+   "newconn_per_min": 60,
+   "newconn_burst": 128,
+   "bytes_per_s": 512000,
+   "bytes_burst": 2048000,
+   "pkts_per_s": 2000,
+   "pkts_burst": 4000,
+   "excess_per_min": 600,
+   "excess_burst": 2000,
+   "ban_s": 3600
+  },
+  "public_8883": {
+   "max_conn": 48,
+   "newconn_per_min": 30,
+   "newconn_burst": 60,
+   "bytes_per_s": 256000,
+   "bytes_burst": 1024000,
+   "pkts_per_s": 1000,
+   "pkts_burst": 2000,
+   "excess_per_min": 120,
+   "excess_burst": 400,
+   "ban_s": 3600
+  }
+ },
+ "cases": {
+  "A 30 camp gateways, one Starlink IP, steady": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 4648,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 68.0,
+    "gateways_never_up": 10,
+    "gateways": 30,
+    "median_up_frac": 0.999,
+    "peak_pps": 175.0,
+    "peak_kBps": 36.8
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 30,
+    "delivered_pct": 99.8,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.999,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 30,
+    "delivered_pct": 99.8,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.999,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   }
+  },
+  "B 30 camp gateways, one Starlink IP, 2-min outage at 20 min": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 4511,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 58.8,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.633,
+    "peak_pps": 175.0,
+    "peak_kBps": 36.8
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 30,
+    "delivered_pct": 87.0,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.965,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 30,
+    "delivered_pct": 87.0,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.965,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   }
+  },
+  "C 30 phone proxies, one carrier CGNAT IP, flap every ~10 min": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 4793,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 57.8,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.601,
+    "peak_pps": 146.0,
+    "peak_kBps": 30.7
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 40,
+    "delivered_pct": 98.9,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.991,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 40,
+    "delivered_pct": 98.9,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.991,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   }
+  },
+  "D 30 phone proxies, flap every ~3 min (app backgrounding)": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 7364,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 37.7,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.275,
+    "peak_pps": 119.0,
+    "peak_kBps": 25.0
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 54,
+    "delivered_pct": 96.6,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.967,
+    "peak_pps": 239.0,
+    "peak_kBps": 50.2
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 174,
+    "throttle_drops": 0,
+    "max_conns": 48,
+    "delivered_pct": 95.9,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.961,
+    "peak_pps": 239.0,
+    "peak_kBps": 50.2
+   }
+  },
+  "E 10 camp gateways + 20 phones, one IP, outage at 20 min": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 4308,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 53.3,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.674,
+    "peak_pps": 154.0,
+    "peak_kBps": 32.3
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 38,
+    "delivered_pct": 86.3,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.959,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 38,
+    "delivered_pct": 86.3,
+    "gateways_never_up": 0,
+    "gateways": 30,
+    "median_up_frac": 0.959,
+    "peak_pps": 245.0,
+    "peak_kBps": 51.5
+   }
+  },
+  "F 15 camp gateways, one Starlink IP, steady": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 15,
+    "delivered_pct": 99.8,
+    "gateways_never_up": 0,
+    "gateways": 15,
+    "median_up_frac": 0.999,
+    "peak_pps": 133.0,
+    "peak_kBps": 27.9
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 15,
+    "delivered_pct": 99.8,
+    "gateways_never_up": 0,
+    "gateways": 15,
+    "median_up_frac": 0.999,
+    "peak_pps": 133.0,
+    "peak_kBps": 27.9
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 15,
+    "delivered_pct": 99.8,
+    "gateways_never_up": 0,
+    "gateways": 15,
+    "median_up_frac": 0.999,
+    "peak_pps": 133.0,
+    "peak_kBps": 27.9
+   }
+  },
+  "G 18 phone proxies, flap every ~90 s (busy cell, app switching)": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 4168,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 41.6,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.422,
+    "peak_pps": 86.0,
+    "peak_kBps": 18.1
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 46,
+    "delivered_pct": 93.9,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.939,
+    "peak_pps": 155.0,
+    "peak_kBps": 32.5
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 46,
+    "delivered_pct": 93.9,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.939,
+    "peak_pps": 155.0,
+    "peak_kBps": 32.5
+   }
+  },
+  "H 18 camp gateways, one Starlink IP, 30-s outage (stale conntrack)": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 64,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 90.6,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.986,
+    "peak_pps": 163.0,
+    "peak_kBps": 34.2
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 36,
+    "delivered_pct": 93.6,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.991,
+    "peak_pps": 163.0,
+    "peak_kBps": 34.2
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 36,
+    "delivered_pct": 93.6,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.991,
+    "peak_pps": 163.0,
+    "peak_kBps": 34.2
+   }
+  },
+  "I 18 camp gateways, 30-s outage every 10 min (Starlink obstruction)": {
+   "current": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 320,
+    "throttle_drops": 0,
+    "max_conns": 20,
+    "delivered_pct": 88.8,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.934,
+    "peak_pps": 163.0,
+    "peak_kBps": 34.2
+   },
+   "trusted_8884": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 36,
+    "delivered_pct": 92.5,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.955,
+    "peak_pps": 163.0,
+    "peak_kBps": 34.2
+   },
+   "public_8883": {
+    "banned_at_s": null,
+    "ban_reason": "",
+    "conncap_drops": 0,
+    "throttle_drops": 0,
+    "max_conns": 36,
+    "delivered_pct": 92.5,
+    "gateways_never_up": 0,
+    "gateways": 18,
+    "median_up_frac": 0.955,
+    "peak_pps": 163.0,
+    "peak_kBps": 34.2
+   }
+  }
+ }
+}
