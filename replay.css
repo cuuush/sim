@@ -222,9 +222,130 @@
 
 /* A single scenario follows the message. Its packet inspector opens above
    the scrubber so the transport stays under the same finger. */
-.replay-simple .replay-message {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.replay-hops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22%, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+}
+.replay-hops button {
+  transition:
+    background-color 220ms,
+    box-shadow 200ms,
+    opacity 160ms;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 45px;
+  gap: 0;
+  border-radius: 9px;
+  line-height: 1.2;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 0;
+  color: var(--hop);
+  background: color-mix(in srgb, var(--hop) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hop) 18%, transparent);
+}
+.replay-hops b {
+  color: #98adb7;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.replay-hops .reached b {
+  color: #f5fbff;
+}
+.replay-hops .sending {
+  background: color-mix(in srgb, var(--hop) 19%, transparent);
+  box-shadow: inset 0 -3px var(--hop);
+}
+.replay-hops button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--hop);
+}
+.replay-hops:has([aria-pressed='true']) button[aria-pressed='false'] {
+  opacity: 0.55;
+}
+.playing #legend:has(.paired-reach) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+#legend .paired-reach {
+  display: grid;
+  width: min(237px, 72vw);
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+#legend .paired-reach > span,
+#legend .paired-reach strong {
+  display: grid;
+  grid-template-columns: 1fr 36px 44px;
+  gap: 2px;
+}
+#legend .paired-reach > span {
+  position: relative;
+  padding-bottom: 7px;
+  font-size: inherit;
+  color: var(--run);
+  background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--run) 30%, transparent) var(--total),
+      #cadce51a var(--total)
+    )
+    left bottom / 100% 3px no-repeat;
+}
+#legend .paired-reach span span {
+  min-width: 0;
+  font-size: inherit;
+}
+#legend .paired-reach span span span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: inherit;
+}
+#legend .paired-reach b,
+#legend .paired-reach small {
+  display: block;
+  margin: 0;
+  font-size: inherit;
+  text-align: right;
+}
+#legend .paired-reach small {
+  color: #d2dfe3;
+}
+@media (max-width: 365px) {
+  #legend .paired-reach {
+    font-size: 10px;
+  }
+}
+@media (max-height: 710px) {
+  .map-info:has(.paired-reach) #scale,
+  #legend .paired-reach + span {
+    display: none;
+  }
+}
+.paired-reach em {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border: 1.5px solid currentColor;
+}
+.paired-reach i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: currentColor;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-hops button {
+    transition: none;
+  }
 }
 .replay-simple .replay-summary {
   display: flex;

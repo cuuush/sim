@@ -1,17 +1,6 @@
+import { hopName, hopColor, hopOverview, through, replayScale, trailLength } from './hops.mjs';
 import { followVisibility, liveClock } from './live.mjs';
 import { transmitterColors } from './pulse.mjs';
-
-// Upper bound in a sorted array of times. A reception at exactly t counts.
-function through(times, t) {
-  let lo = 0,
-    hi = times.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (times[mid] <= t) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
 
 // Auto changes viewing speed only. Merge overlapping frames first, then
 // stretch short transmissions and give even very long waits a bounded share
@@ -51,18 +40,11 @@ function viewingClock(events, limit, scenario) {
   }
   const compression = idle > 2.25 ? 2.25 / idle : 1;
   for (const span of spans) viewed.push(viewed.at(-1) + span.length * (span.idle ? compression : 1));
-  function convert(t, from, to) {
-    if (t <= from[0]) return to[0];
-    if (t >= from.at(-1)) return to.at(-1);
-    const i = through(from, t) - 1;
-    return to[i] + (to[i + 1] - to[i]) * ((t - from[i]) / (from[i + 1] - from[i]));
-  }
   return {
     start: origin,
     speed: scenario ? 0.5 : 1,
     duration: simulated.at(-1),
-    toView: (t) => convert(t, simulated, viewed),
-    fromView: (t) => convert(t, viewed, simulated),
+    ...replayScale(simulated, viewed),
   };
 }
 
@@ -204,7 +186,7 @@ export function scenarioProgress(state, { trial, audience }, dm) {
       return state.forwarders + (state.forwarders === 1 ? ' radio forwarded it' : ' radios forwarded it');
     if (!received) return !done ? 'Waiting for delivery' : trial.truncated ? 'Unresolved' : 'Not delivered';
     if (dm && confirmed) return 'Delivery confirmed';
-    if (dm && done) return 'Delivered · No confirmation';
+    if (dm && done && !state.overview) return 'Delivered · No confirmation';
     return (
       'Delivered in ' +
       (lastArrival < 1 ? Math.round(lastArrival * 1000) + ' ms' : lastArrival.toFixed(1) + ' s')
@@ -212,17 +194,26 @@ export function scenarioProgress(state, { trial, audience }, dm) {
   }
   const count = received + ' of ' + total;
   if (done && trial.truncated && received < total) return count + ' by time limit';
-  return count + (audience?.length ? ' friends reached' : ' radios reached');
+  return (
+    count +
+    (audience?.length ? ' friends reached' : state.overview ? ' handhelds reached' : ' radios reached')
+  );
 }
 
 export function createReplay(element, options) {
   const { trial, source, radioName, title, onSeek, onDetails, onClose } = options;
   const dm = !!trial.routing || !!trial.backward;
   const plan = replayPlan(options);
-  const { duration, start, events } = plan;
-  const span = duration - start;
+  const { start, events } = plan;
+  const compact = options.review ? hopOverview(trial, plan, options.hops) : null;
+  if (compact) compact.comparison = options.comparison;
+  // The compact and packet decks use the same timestamps. Opening the
+  // packet deck restores the entire observation, including late replies.
+  let overview = compact;
+  let duration = (overview ?? plan).duration;
+  let span = duration - start;
   const percent = (time) => (span ? (100 * (time - start)) / span : 0) + '%';
-  const timer = replayClock(plan);
+  let timer = replayClock(overview ?? plan);
   const notify = replayNotifications(plan, options);
   const colors = transmitterColors(events);
   const bar = document.createElement('section');
@@ -236,6 +227,11 @@ export function createReplay(element, options) {
       <button type="button" class="replay-close" aria-label="Close replay" title="Return to editing">${icon('Close')}</button>
     </div>
     <div class="replay-message" hidden></div>`;
+  const hops = compact
+    ? `<div class="replay-hops" role="group" aria-label="Radios first reached at each hop, including encrypted copies">
+    ${compact.groups.map((_, h) => `<button type="button" aria-pressed="false" style="--hop:${hopColor(h)}" title="Highlight ${hopName(h)} links"><span>${hopName(h)}</span><b>0</b></button>`).join('')}
+  </div>`
+    : '';
   const packet = `
     <div class="replay-status">
       <div class="replay-event"><b></b><span></span></div>
@@ -257,7 +253,7 @@ export function createReplay(element, options) {
         <option value="2">2×</option><option value="4">4×</option><option value="auto">Auto</option>
       </select>`;
   bar.innerHTML = simple
-    ? `${header}
+    ? `${header}${hops}
       <div class="replay-summary"><b class="replay-progress"></b>${elapsed}</div>
       <div class="replay-packets" hidden>
         ${packet}
@@ -287,18 +283,60 @@ export function createReplay(element, options) {
     'Distinct radios that forwarded the message. Delivery is the first full decode at each intended radio. Further relays and acknowledgments can follow.';
   status.title =
     'Colors match the transmitting radios. Each sweep illustrates coverage during packet airtime.';
-  line.title = options.message || '';
+  const hopRow = find('hops');
+  const beacons = simple
+    ? trial.forward
+        .slice(options.users)
+        .map((r) => r?.at)
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b)
+    : [];
+  const hopButtons = Array.from(hopRow?.children ?? []);
+  for (const [h, button] of hopButtons.entries()) {
+    button.onclick = () => {
+      stopFade();
+      compact.highlight = compact.highlight === h ? -1 : h;
+      for (const [i, entry] of hopButtons.entries())
+        entry.setAttribute('aria-pressed', i === compact.highlight);
+      onSeek(state.time, overview);
+    };
+  }
+  function updateHops(time) {
+    let active = 0,
+      total = 0;
+    for (const event of events) {
+      if (event.t > time) break;
+      if (!event.reply && !event.receipt && event.end > time) active |= 1 << event.wave;
+    }
+    for (let h = 0; h < hopButtons.length; h++) {
+      const button = hopButtons[h];
+      const count = through(compact.groups[h], time);
+      total += count;
+      if (button.count !== count) {
+        button.count = count;
+        write(button.lastElementChild, String(count));
+        button.setAttribute(
+          'aria-label',
+          hopName(h) + ' · ' + count + ' radios first reached. Highlight links',
+        );
+        button.classList.toggle('reached', count > 0);
+      }
+      button.classList.toggle('sending', !state.done && !!(active & (1 << h)));
+    }
+    options.onReach?.(total, through(beacons, time), time, overview?.comparison);
+  }
   const report = find('details'),
     progress = find('progress'),
     packets = find('packets'),
     more = find('more'),
     ticks = find('ticks');
   range.min = start;
-  range.max = span ? duration : start + 1;
-  range.disabled = speed.disabled = playButton.disabled = !span;
   function showPackets(visible) {
+    range.max = span ? duration : start + 1;
+    range.disabled = speed.disabled = playButton.disabled = !span;
     if (simple) {
       packets.hidden = !visible;
+      hopRow.hidden = visible;
       more.setAttribute('aria-expanded', String(visible));
     }
     ticks.hidden = !visible;
@@ -310,7 +348,8 @@ export function createReplay(element, options) {
   }
   showPackets(!simple);
 
-  const unwatch = followVisibility(timer);
+  let unwatch = followVisibility(timer),
+    settling = false;
   let state = plan.at(start),
     frame,
     destroyed = false;
@@ -318,10 +357,9 @@ export function createReplay(element, options) {
     if (node.textContent !== text) node.textContent = text;
   };
   function showTime(time) {
-    const compact = !!packets?.hidden;
-    if (compact) {
+    if (overview) {
       write(clock, compactSeconds(time) + ' s');
-      write(endTime, ' · ' + speed.selectedOptions[0].textContent);
+      write(endTime, ' · ' + (timer.speed === 'auto' ? 'Auto' : speed.selectedOptions[0].textContent));
     } else {
       write(clock, seconds(time));
       write(endTime, ' / ' + seconds(duration) + ' s');
@@ -336,15 +374,11 @@ export function createReplay(element, options) {
     const finalMiss = done && !cutoff && missed > 0 && duration > 0;
     write(report, simple ? 'See result' : finalMiss ? missed + ' missed ›' : 'Delivery');
     report.dataset.tone = finalMiss ? 'miss' : '';
-    const message = options.message
-      ? '“' + options.message + '”'
-      : done && !dm && trial.broadcastAck
-        ? broadcastStatus(trial)
-        : '';
+    const message = !simple && done && !dm && trial.broadcastAck ? broadcastStatus(trial) : '';
     if (line.hidden !== !message) line.hidden = !message;
     write(line, message);
     prev.disabled = state.previous < 0;
-    next.disabled = state.next < 0;
+    next.disabled = state.next < 0 || (overview && state.done);
     const label = running ? 'Pause' : done && span ? 'Replay' : 'Play';
     if (playButton.textContent !== label) playButton.innerHTML = icon(label) + label;
     if (simple) {
@@ -383,7 +417,7 @@ export function createReplay(element, options) {
     } else if (event) {
       sender = radioName(event.from);
       color = tone(event);
-      action = transmissionLabel(event, dm);
+      action = (event.wave ? hopName(event.wave) + ' · ' : '') + transmissionLabel(event, dm);
       const seq = `TX ${index + 1}/${events.length}`;
       if (done) {
         const target = options.friend;
@@ -479,12 +513,13 @@ export function createReplay(element, options) {
   }
   function render(value, playback = false) {
     const before = state;
-    state = value;
+    state = overview ? { ...value, done: value.time >= duration, overview: true } : value;
     const { time, index, received, active, confirmed, done } = state;
     range.value = time;
     range.style.setProperty('--value', percent(time));
     range.setAttribute('aria-valuetext', seconds(time) + ' seconds since request');
     showTime(time);
+    if (simple) updateHops(time);
     if (
       !timer.playing ||
       before.index !== index ||
@@ -496,15 +531,41 @@ export function createReplay(element, options) {
       done
     )
       describe();
-    onSeek(time);
-    if (playback && !destroyed) notify(before, state);
+    if (overview) overview.settle = done && !playback ? trailLength : 0;
+    onSeek(time, overview);
+    if (playback && !destroyed) {
+      // Let the final receivers light up before the result sheet opens.
+      if (overview && !before.done && done) {
+        const end = performance.now();
+        settling = true;
+        const fade = (now) => {
+          if (destroyed || !settling) return;
+          overview.settle = Math.min(1, Math.max(0, now - end) / 1350) * trailLength;
+          onSeek(time, overview);
+          if (overview.settle < trailLength) frame = requestAnimationFrame(fade);
+          else {
+            settling = false;
+            options.onFinish?.();
+          }
+        };
+        frame = requestAnimationFrame(fade);
+      } else if (!overview) notify(before, state);
+    }
   }
   function tick(now) {
     if (destroyed) return;
     render(plan.at(timer.tick(now)), true);
     if (!destroyed && timer.playing) frame = requestAnimationFrame(tick);
   }
+  function stopFade() {
+    if (!settling) return;
+    settling = false;
+    cancelAnimationFrame(frame);
+    overview.settle = trailLength;
+    onSeek(state.time, overview);
+  }
   function play() {
+    stopFade();
     if (destroyed || timer.playing || !span) return;
     if (state.done) render(plan.at(start));
     timer.play(performance.now());
@@ -512,17 +573,35 @@ export function createReplay(element, options) {
     frame = requestAnimationFrame(tick);
   }
   function pause() {
+    stopFade();
     if (destroyed || !timer.playing) return;
     cancelAnimationFrame(frame);
     timer.pause(performance.now());
     render(plan.at(timer.time));
   }
+  function switchDeck(visible, at = timer.time) {
+    const running = timer.playing;
+    pause();
+    unwatch();
+    overview = visible ? null : compact;
+    duration = (overview ?? plan).duration;
+    span = duration - start;
+    timer = replayClock(overview ?? plan);
+    unwatch = followVisibility(timer);
+    showPackets(visible);
+    seek(at);
+    if (running && !state.done) play();
+  }
   function seek(seconds, index) {
     if (destroyed) return;
+    stopFade();
     cancelAnimationFrame(frame);
+    // An explicit packet inspection can be beyond the delivery window.
+    if (overview && events[index]) {
+      pause();
+      switchDeck(true, seconds);
+    }
     timer.seek(seconds);
-    // A jump from Radio details is an explicit request to inspect a packet.
-    if (packets?.hidden && events[index]) showPackets(true);
     render(plan.at(timer.time, index));
   }
   function step(i) {
@@ -531,6 +610,7 @@ export function createReplay(element, options) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    settling = false;
     unwatch();
     cancelAnimationFrame(frame);
     timer.pause(performance.now());
@@ -538,12 +618,7 @@ export function createReplay(element, options) {
   }
 
   playButton.onclick = () => (timer.playing ? pause() : play());
-  if (simple)
-    more.onclick = () => {
-      showPackets(packets.hidden);
-      showTime(state.time);
-      describe();
-    };
+  if (simple) more.onclick = () => switchDeck(packets.hidden);
   prev.onclick = () => (state.previous < 0 ? seek(start) : step(state.previous));
   next.onclick = () => step(state.next);
   range.onpointerdown = pause;
@@ -553,10 +628,13 @@ export function createReplay(element, options) {
     const t = range.valueAsNumber;
     seek(duration - t <= 1e-7 ? duration : t - start <= 1e-7 ? start : t);
   };
-  speed.value = timer.speed;
+  speed.value = plan.speed;
   speed.onchange = () => {
     const playing = timer.playing;
-    timer.rate(speed.value === 'auto' ? 'auto' : Number(speed.value), performance.now());
+    const value = speed.value === 'auto' ? 'auto' : Number(speed.value);
+    plan.speed = value;
+    if (compact) compact.speed = value;
+    timer.rate(value, performance.now());
     if (playing) render(plan.at(timer.time), true);
   };
   find('details').onclick = () => {
@@ -574,7 +652,22 @@ export function createReplay(element, options) {
     seek,
     destroy,
     start,
-    duration,
+    restart() {
+      pause();
+      if (compact) {
+        compact.highlight = -1;
+        for (const button of hopButtons) button.setAttribute('aria-pressed', 'false');
+      }
+      if (compact && !overview) switchDeck(false, start);
+      else seek(start);
+      play();
+    },
+    get duration() {
+      return duration;
+    },
+    get overview() {
+      return overview;
+    },
     get time() {
       return state.time;
     },

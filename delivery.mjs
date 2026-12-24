@@ -353,7 +353,7 @@ export function deliveryReport({
       headline,
       `<div class="probe-report">
         <div class="probe-line"><b>${summary}</b><span>${series ? 'Test ' + (index + 1) : 'Request'} · ${t.at} s</span></div>
-        ${config.probeText ? '<p class="story-message">“' + config.probeText + '” · ' + probeSize(config, dm) + ' B</p>' : ''}
+        ${config.probeText ? '<p class="story-message">' + probeSize(config, dm) + ' bytes per message packet</p>' : ''}
         ${chart(desc, breakdown, pending)}
         ${pending ? '<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>' : ''}
         ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}

@@ -2,6 +2,7 @@
 // are needed to replay a packet, even for a flood with hundreds of senders.
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { modem, txPower } from './rf.mjs';
+import { hopColors } from './hops.mjs';
 import { receptionPath } from './forwarding.mjs';
 
 // Reserve negative codes for every sub-threshold sample. Rounding a
@@ -119,6 +120,18 @@ const pastels = [
     .map((byte) => parseInt(byte, 16)),
 }));
 
+// In the hop overview keep individual senders in their hop's color family.
+// The packet inspector and live network retain the full transmitter palette.
+const tones = hopColors.map((hex) => {
+  const base = hex
+    .slice(1)
+    .match(/../g)
+    .map((byte) => parseInt(byte, 16));
+  return pastels.map((p) => {
+    const rgb = base.map((v, i) => Math.round(v * 0.78 + p.rgb[i] * 0.22));
+    return { rgb, hex: '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('') };
+  });
+});
 export function transmitterColors(events) {
   const colors = new Map();
   for (const { from } of events)
@@ -269,6 +282,25 @@ function crest(ctx, tile, phase, color, x, y, zoom) {
   ctx.stroke();
 }
 
+// Leave the last supported arc in each direction. Never bridge a gap
+// where an obstacle or a lack of samples kept the crest from reaching.
+function traceEdge(ctx, tile, color, x, y, zoom) {
+  const cx = x + (tile.x - LOW) * zoom;
+  const cy = y + (tile.y - LOW) * zoom;
+  const angle = turn / sectors;
+  ctx.beginPath();
+  for (let j = 0; j < sectors; j++) {
+    const r = tile.reach[j] * zoom;
+    if (r < 5) continue;
+    const a = j * angle;
+    ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    ctx.arc(cx, cy, r, a, a + angle);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
 export class PulseLayer {
   constructor(trial, fields) {
     this.trial = trial;
@@ -325,6 +357,11 @@ export class PulseLayer {
     tile.grid = grid;
     return this.storeTile(key, waveTile(tile, xy[2 * e.from], xy[2 * e.from + 1]));
   }
+  ink(e) {
+    const color = this.colors.get(e.from);
+    if (!this.overview || e.reply || e.receipt) return color;
+    return tones[e.wave || 0][pastels.indexOf(color)];
+  }
   tile(i) {
     const e = this.trial.events[i];
     const xy = this.fields.positions[e.snapshot];
@@ -336,8 +373,8 @@ export class PulseLayer {
     return this.sampledTile(e, key, xy, key);
   }
 
-  paint(ctx, active, time, x, y, extent, width = Infinity, height = Infinity) {
-    if (!active.length || !this.fields) return;
+  paint(ctx, active, time, x, y, extent, width = Infinity, height = Infinity, trails = []) {
+    if ((!active.length && !trails.length) || !this.fields) return;
     // At walking zoom only a handful of raster samples can be visible.
     // Keep two source pixels of padding for bilinear filtering. The sweep
     // still uses the full set of observations, including offscreen radios.
@@ -354,14 +391,23 @@ export class PulseLayer {
     rgba.fill(0);
     // Strongest opacity wins where transmissions overlap. This keeps a
     // simultaneous burst legible without implying powers add linearly in dB.
-    for (const i of active) {
-      const e = this.trial.events[i],
-        phase = clamp((time - e.t) / (e.end - e.t), 0, 1);
-      const { rgb: color, hex } = this.colors.get(e.from);
+    // Keep a dim, shrinking-in-opacity footprint after a sweep. A trail
+    // never gets a transmitter gauge or contributes to radio occupancy.
+    for (let n = 0; n < active.length + trails.length; n++) {
+      const trail = n < active.length ? null : trails[n - active.length];
+      const i = trail ? trail.index : active[n];
+      const e = this.trial.events[i];
+      if (this.overview?.highlight >= 0 && this.overview.highlight !== e.wave) continue;
+      const phase = trail ? 1 : clamp((time - e.t) / (e.end - e.t), 0, 1);
+      const { rgb: color, hex } = this.ink(e);
       const tile = this.tile(i);
       tile.painted = this.pass;
       const { power, alpha, indices } = tile;
-      fronts.push({ tile, phase, hex });
+      fronts.push({ tile, phase, hex, trail });
+      // Let the moving front soften before the footprint starts to
+      // fade. Keeping the same base opacity across packet end prevents
+      // a sharp brightness step when several relays finish together.
+      const edge = this.overview ? Math.min(1, (1 - phase) * 5) : 1;
       for (let k = 0; k < power.length; k++) {
         const cell = indices ? indices[k] : k;
         if (
@@ -374,8 +420,10 @@ export class PulseLayer {
         if (behind < -0.01 || power[k] < 0) continue;
         const front = Math.max(0, 1 - Math.abs(behind) / 0.075);
         const level = clamp(power[k] / 30, 0, 1);
-        let intensity = Math.min(255, 49 + level * 107 + front * 148);
+        let intensity = Math.min(255, 49 + level * 107 + front * 148 * edge);
         if (alpha) intensity *= alpha[k] / 255;
+        if (this.overview) intensity *= 0.82;
+        if (trail) intensity *= (this.overview ? 1 : 0.75) * trail.level;
         if (intensity <= rgba[p + 3]) continue;
         const light = clamp((intensity - 115) / 420, 0, 0.35);
         rgba[p] = color[0] + (255 - color[0]) * light;
@@ -388,7 +436,14 @@ export class PulseLayer {
     ctx.drawImage(this.ctx.canvas, x, y, extent, extent);
     ctx.save();
     ctx.setLineDash([]);
-    for (const { tile, phase, hex } of fronts) crest(ctx, tile, phase, hex, x, y, extent / (HIGH - LOW));
+    const zoom = extent / (HIGH - LOW);
+    for (const { tile, hex, trail } of fronts)
+      if (trail) {
+        ctx.globalAlpha = 0.48 * trail.level;
+        traceEdge(ctx, tile, hex, x, y, zoom);
+      }
+    ctx.globalAlpha = 1;
+    for (const { tile, phase, hex, trail } of fronts) if (!trail) crest(ctx, tile, phase, hex, x, y, zoom);
     ctx.restore();
   }
 }
