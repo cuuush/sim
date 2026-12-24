@@ -1,27 +1,53 @@
 /* Map, packet inspection and coverage planning. */
-#layerbox {
-  left: 0;
-  right: auto;
+.map-top {
+  align-self: flex-end;
+  flex-direction: column;
+}
+.map-top #basemap {
+  padding: 0;
+}
+.map-top > button[aria-expanded='true'] {
+  background: #263b37;
+  border-color: var(--lime);
+  color: var(--lime);
+}
+body:not(.monitoring) .map-top + .zoom {
+  top: 101px;
+}
+body:not(.monitoring) .map-info {
+  top: 0;
+  bottom: auto;
+}
+#layerbox,
+#mapbox {
+  top: 0;
+  right: 50px;
   min-width: 0;
-  width: min(292px, calc(100vw - 60px));
+  width: min(260px, calc(100vw - 70px));
   background: #101c23fb;
   max-height: calc(100dvh - 180px);
   overflow: auto;
 }
-#layerbox #views {
+#mapbox .segments {
   display: flex;
-  gap: 4px;
-  padding: 2px 0 10px;
-  margin-bottom: 5px;
-  border-bottom: 1px solid var(--edge);
+  gap: 2px;
+  padding: 3px;
 }
-#layerbox #views button {
+#mapbox h3 {
+  margin-bottom: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#mapbox #views {
+  margin-bottom: 14px;
+}
+#mapbox .segments button {
   flex: 1;
-  padding: 0 5px;
-  min-height: 34px;
+  padding: 0 4px;
+  min-height: 40px;
   font-size: 12px;
 }
-#layerbox #views button i {
+#mapbox #views button i {
   display: none;
 }
 #layerbox label {
@@ -68,12 +94,127 @@
 #panel #campReport {
   width: auto;
 }
+#panel #optimizeCamp {
+  color: var(--gold);
+  border-color: #ffbe5559;
+  background: #ffbe5512;
+}
+#placementProgress {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.placement-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+#placementScores td {
+  padding: 6px 4px;
+}
+#placementScores td:not(:first-child) {
+  white-space: nowrap;
+}
+#body #placementResult h3 {
+  margin-bottom: 6px;
+}
+#body #placementResult h3 + p {
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+#placementScores td:last-child {
+  font-weight: 800;
+  color: #ffe2a3;
+}
+#placementPreview {
+  display: block;
+  margin: 14px auto 8px;
+  width: min(100%, 42dvh, 368px);
+  height: auto;
+  border-radius: 10px;
+}
+.placement-key,
+.placement-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.placement-actions {
+  position: sticky;
+  bottom: 0;
+  background: #121c21;
+  padding: 12px 0 8px;
+}
+#body .placement-actions button {
+  margin-top: 0;
+}
+.placement-key {
+  font-size: 11px;
+}
+.placement-key span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  margin-right: 5px;
+}
+.placement-key .current::before {
+  border: 1px solid white;
+  background: transparent;
+}
+.placement-key span:last-child::before {
+  background: var(--blue);
+  width: 5px;
+  height: 5px;
+}
+#body .placement-actions .outline {
+  width: auto;
+  min-width: 30%;
+}
+#body .placement-actions .accent {
+  flex: 1;
+}
 #panel #power {
   margin-bottom: 4px;
 }
-#notes i {
-  width: 20px;
-  height: 20px;
+#notes,
+#dialogHelp {
+  color: #e8f7ff;
+}
+:is(#notes, #dialogHelp) :is(i, svg) {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2.1;
+}
+#dialogTitle {
+  margin-right: auto;
+}
+.dialogTitle button {
+  flex-shrink: 0;
+}
+#dialogHelp[aria-expanded='true'] {
+  background: #25414d;
+  color: var(--blue);
+}
+#dialogGuide {
+  padding: 16px;
+  font-size: 13px;
+}
+#guideBack {
+  min-height: 40px;
+  margin-bottom: 16px;
+}
+#guideText h3 {
+  color: var(--lime);
+}
+#guideText a {
+  color: var(--blue);
+}
+#guideText p {
+  margin-bottom: 14px;
+}
+#guideText p:last-child {
+  margin-bottom: 0;
 }
 #reachCard {
   display: flex;
@@ -160,6 +301,28 @@
   max-height: 39dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+#body .camp-relays summary {
+  min-height: 44px;
+  font-size: 13px;
+}
+#body .camp-relays button {
+  display: grid;
+  width: 100%;
+  justify-content: start;
+  gap: 3px;
+  margin: 0;
+  padding: 9px 2px;
+  min-height: 46px;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+  font-size: 12px;
+  color: var(--blue);
+}
+#body .camp-relays button span {
+  color: #d4e0e1;
 }
 #body .district-list button {
   display: grid;
@@ -252,8 +415,8 @@
   #panel .camp-tools button {
     font-size: 13px;
   }
-  #layerbox {
-    top: 45px;
+  body:not(.monitoring) .map-top + .zoom {
+    top: 93px;
   }
   #mapPick {
     padding: 11px;
@@ -286,6 +449,29 @@
     font-size: 11px;
   }
 }
+/* Leave the replay heading and close button tappable on short phones. */
+@media (max-height: 740px) {
+  .playing .zoom {
+    grid-template-columns: auto auto;
+    gap: 5px;
+  }
+  .playing .zoom .compass {
+    grid-column: 1 / -1;
+  }
+  .playing .zoom div.glass {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: center;
+  }
+}
+@media (max-height: 635px) {
+  .playing .zoom .compass {
+    display: none;
+  }
+  .playing .zoom div.glass {
+    grid-row: 1 / span 2;
+  }
+}
 @media (max-height: 540px) {
   #legend.hop-key {
     display: none;
@@ -293,7 +479,16 @@
   #mapPick #mapPickPrompt {
     max-height: 45px;
   }
-  #layerbox {
+  .map-top {
+    flex-direction: row;
+  }
+  body:not(.monitoring) .map-top + .zoom {
+    top: 46px;
+  }
+  #layerbox,
+  #mapbox {
+    top: 45px;
+    right: 0;
     max-height: calc(100dvh - 118px);
   }
 }

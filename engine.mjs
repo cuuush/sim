@@ -3,6 +3,8 @@ import { measureLoad } from './load-controls.mjs';
 import { campStudy } from './beacons.mjs';
 import { sensitivity } from './sensitivity.mjs';
 import { planStudy } from './planning.mjs';
+import { optimizePlacement } from './optimization.mjs';
+import { inboundStudy } from './inbound.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
 import { pulseFields, pulsePositions, marginCode } from './pulse.mjs';
@@ -111,11 +113,15 @@ self.onmessage = ({ data }) => {
       activeCheck = {
         id,
         check: data.check,
-        rows: data.plan
-          ? planStudy(data, scans, data.isolated ? quiet : result)
-          : data.beacon != null
-            ? campStudy(data, scans)
-            : sensitivity(data, scans, data.isolated ? quiet : result),
+        rows: data.inbound
+          ? inboundStudy(data, scans)
+          : data.optimize
+            ? optimizePlacement(data, scans, data.isolated ? quiet : result)
+            : data.plan
+              ? planStudy(data, scans, data.isolated ? quiet : result)
+              : data.beacon != null
+                ? campStudy(data, scans)
+                : sensitivity(data, scans, data.isolated ? quiet : result),
       };
       advance(activeCheck);
       return;

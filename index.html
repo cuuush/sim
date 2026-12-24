@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="./plan.css" />
     <link rel="stylesheet" href="./delivery.css" />
     <link rel="stylesheet" href="./scenarios.css" />
+    <link rel="stylesheet" href="./inbound.css" />
   </head>
   <body>
     <header>
@@ -82,18 +83,24 @@
           </div>
         </section>
         <div class="map-top">
-          <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers">
+          <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers" aria-controls="layerbox" aria-expanded="false">
             <i data-icon="layers"></i>
           </button>
-          <button id="basemap" class="glass" title="Switch map style" aria-label="Switch map style">
-            <i data-icon="map"></i><span>Aerial</span>
+          <button id="basemap" class="glass iconbtn" title="Map view and style" aria-label="Map view and style" aria-controls="mapbox" aria-expanded="false">
+            <i data-icon="map"></i>
           </button>
-          <button id="reachCard" class="glass" aria-label="Reach by area" hidden></button>
-          <div id="layerbox" class="glass pop" hidden>
-            <div id="views" class="segments">
+          <div id="layerbox" class="glass pop" hidden></div>
+          <div id="mapbox" class="glass pop" hidden>
+            <h3>Map view</h3>
+            <div id="views" class="segments" role="group" aria-label="Map view">
               <button data-v="signal" aria-pressed="true"><i data-icon="radio"></i>Signal</button>
-              <button data-v="crowd"><i data-icon="people"></i>Crowd</button>
-              <button data-v="terrain"><i data-icon="mountain"></i>Terrain</button>
+              <button data-v="crowd" aria-pressed="false"><i data-icon="people"></i>Crowd</button>
+              <button data-v="terrain" aria-pressed="false"><i data-icon="mountain"></i>Terrain</button>
+            </div>
+            <h3>Base map</h3>
+            <div id="mapStyles" class="segments" role="group" aria-label="Base map">
+              <button data-style="festival" aria-pressed="true">Festival</button>
+              <button data-style="aerial" aria-pressed="false">Aerial</button>
             </div>
           </div>
         </div>
@@ -122,6 +129,7 @@
         </div>
         <div class="map-info">
           <div class="legend glass" id="legend"></div>
+          <button id="reachCard" class="glass" aria-label="Reach by area" hidden></button>
           <div id="surgeNote" class="glass" hidden></div>
           <div id="scale"></div>
         </div>
@@ -151,6 +159,11 @@
                 ><i data-icon="down"></i>
               </button>
               <button id="pulse" class="accent"><i data-icon="play"></i>Transmit</button>
+              <button id="incomingOpen" class="accent">By area</button>
+            </div>
+            <div class="incoming-foot">
+              <span id="incomingHint" role="status"></span>
+              <button id="incomingTry" hidden>Open DM</button>
             </div>
             <div class="editor-foot">
               <span id="senderHint">Choose a sender on the map</span>
@@ -158,8 +171,8 @@
               <button id="checkBeacon" hidden>Coverage</button>
               <button id="playAgain" hidden><i data-icon="reset"></i><span>Replay scenario</span></button>
               <button id="outcome" hidden><i data-icon="nodes"></i>Delivery</button>
-              <button id="path" aria-label="Inspect link" title="Inspect link">
-                <i data-icon="route"></i><span>Inspect link</span>
+              <button id="path" aria-label="Link details" title="Link details">
+                <i data-icon="route"></i><span>Link details</span>
               </button>
             </div>
           </div>
@@ -182,6 +195,9 @@
               <label for="preset">Modem preset</label
               ><select id="preset"></select>
             </div>
+            <button id="savedPresets" aria-haspopup="dialog">
+              Saved presets<span id="presetHint">Save &amp; load</span><i data-icon="right"></i>
+            </button>
             <label for="hops">Hop limit <output id="hopVal"></output></label>
             <input id="hops" type="range" min="0" max="7" step="1" />
             <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
@@ -229,7 +245,14 @@
             ></label>
             <input id="beacons" type="range" min="0" max="20" />
             <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
-            <div class="camp-tools"><button id="campReport" class="outline"><i data-icon="beacon"></i>Camp coverage</button><button id="placeCamp" class="outline"><i data-icon="plus"></i>Test a location</button></div>
+            <div class="camp-tools">
+              <button id="campReport" class="outline"><i data-icon="beacon"></i>Camp coverage</button>
+              <button id="placeCamp" class="outline"><i data-icon="plus"></i>Test a location</button>
+            </div>
+            <div class="camp-tools">
+              <button id="optimizeCamp" class="outline" disabled><i data-icon="crosshair"></i>Optimize placement</button>
+              <button id="undoPlacement" class="outline" hidden><i data-icon="reset"></i>Undo placement</button>
+            </div>
           </div>
         </div>
         <div class="panel-foot">
@@ -245,9 +268,14 @@
     <dialog id="dialog">
       <div class="dialogTitle">
         <h2 id="dialogTitle"></h2>
+        <button id="dialogHelp" aria-label="Help for this dialog" title="Help for this dialog" aria-controls="dialogGuide" aria-expanded="false" hidden><i data-icon="help"></i></button>
         <button id="close" aria-label="Close"><i data-icon="x"></i></button>
       </div>
       <div id="body"></div>
+      <div id="dialogGuide" hidden>
+        <button id="guideBack" class="outline">← Back</button>
+        <div id="guideText"></div>
+      </div>
     </dialog>
     <script type="module" src="./app.mjs"></script>
   </body>

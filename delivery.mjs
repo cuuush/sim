@@ -5,6 +5,7 @@ import { transmitterColors } from './pulse.mjs';
 import { explainReason } from './network.mjs';
 import { modem } from './rf.mjs';
 import { firstPath } from './preview.mjs';
+import { campForwarding, relayAction } from './decisions.mjs';
 
 const seconds = (t) => (t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s');
 const power = (db) => db.toFixed(1) + ' dBm';
@@ -61,10 +62,7 @@ export function failure(state, origin, threshold, name, loss) {
         ['Terrain', loss.terrain],
         ['Body shielding', loss.body],
       ];
-      const significant = terms
-        .filter(([, v]) => v >= 1)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 2);
+      const significant = terms.filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]);
       if (significant.length)
         text += ' ' + significant.map(([k, v]) => k + ' cost ' + v.toFixed(1) + ' dB').join('. ') + '.';
     }
@@ -122,7 +120,6 @@ const causes = {
 
 const receipt = {
   directed: explainReason('directed'),
-  suppressed: 'It heard another copy and cancelled its own resend.',
   answered: 'A matching ACK arrived before this queued copy went on air.',
   hopLimit: 'The packet reached its hop limit here.',
   relayOff: 'Forwarding is off on this radio.',
@@ -270,7 +267,9 @@ export function deliveryReport({
             ' at ' +
             seconds(tx.t) +
             '.'
-          : receipt[s.reason];
+          : s.reason === 'suppressed'
+            ? relayAction(t, id, radioName) + '.'
+            : receipt[s.reason];
         text =
           route(id) +
           (s.opaque
@@ -308,7 +307,7 @@ export function deliveryReport({
        ${series && isReceiver ? '<p class="sub">' + (s.opaque ? 'Heard the encrypted packet in ' : 'Received in ') + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
        <div class="probe-actions">
          ${locate ? '<button id="locateReceiver">Show on map</button>' : ''}
-         ${isReceiver ? '<button id="examine">Inspect link</button>' : ''}
+         ${isReceiver ? '<button id="examine">Link details</button>' : ''}
          ${canReply ? '<button id="newSender">Reply to group</button>' : ''}
        </div>
        <div class="delivery-edits">
@@ -322,7 +321,7 @@ export function deliveryReport({
       ['misses', missing, misses],
       ['relays', 'Forwarded', relayIds],
       ['all', 'All radios', [source, ...f.map((_, id) => id).filter((id) => id !== source)]],
-      ...(misses.length > 1 && first ? gaps.slice(0, 3).map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
+      ...(misses.length > 1 && first ? gaps.map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
     ];
     const unselected = groups.filter(([, , ids]) => ids.length);
     const initial = !targets.includes(chosen)
@@ -332,8 +331,7 @@ export function deliveryReport({
         : 'targets';
     const areaLinks =
       misses.length > 1 && first
-        ? `<div class="delivery-areas" aria-label="Areas with most ${missing.toLowerCase()} recipients">${gaps
-            .slice(0, 3)
+        ? `<div class="delivery-areas" aria-label="Areas with ${missing.toLowerCase()} recipients">${gaps
             .map(
               (g, i) =>
                 `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} ${missing.toLowerCase()} ›</b></button>`,
@@ -359,6 +357,7 @@ export function deliveryReport({
         ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
         ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
         ${areaLinks}
+        ${campForwarding(t, source, nodes, radioName)}
         <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
         <select id="receiverId" aria-label="Inspect radio"></select></div>
         <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
@@ -429,6 +428,13 @@ export function deliveryReport({
     };
     search.oninput = () => picker(current);
     list.onchange = () => choose(+list.value);
+    for (const b of $('body').querySelectorAll('[data-camp-relay]'))
+      b.onclick = () => {
+        search.value = '';
+        filter.value = 'all';
+        picker(+b.dataset.campRelay);
+        $('probeNode').scrollIntoView({ block: 'nearest' });
+      };
     for (const b of $('body').querySelectorAll('[data-gap]'))
       b.onclick = () => {
         const gap = gaps[+b.dataset.gap];

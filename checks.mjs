@@ -84,15 +84,16 @@ export function showChecks({
       (dm
         ? 'An ACK needs a successful return trip.'
         : 'All reached counts messages that got to every intended recipient.') +
-      ' Only deliveries observed before cutoff count. These results cannot establish a delivery probability.</p>' +
-      '<details><summary>Which numbers are guesses?</summary>' +
+      ' Only deliveries observed before cutoff count. These results cannot establish a delivery probability.</p>',
+    false,
+    '<h3>Which assumptions need field measurements?</h3>' +
       '<p class="sub">We assume ' +
       c.wear +
       ' dB per wearer. A <a href="https://doi.org/10.1109/ACCESS.2023.3239896" target="_blank">915 MHz tracker study</a> saw about 3 dB on average with a chest mount. Pack orientation is unmeasured.</p>' +
       '<p class="sub">The ' +
       c.crowdCap +
       ' dB crowd cap and density curve need calibration. A <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/" target="_blank">Tomorrowland study</a> measured about 19 dB peak average change over many fixed links at 868 MHz. That average cannot set a limit on an individual link.</p>' +
-      '<p class="sub">Tree loss and noise changes are stress tests. Roof heights, mast heights, antenna gains, traffic, and the 6 dB collision rule remain uncertain. Try multiple seeds.</p></details>',
+      '<p class="sub">Tree loss and noise changes are stress tests. Roof heights, mast heights, antenna gains, traffic, and the 6 dB collision rule remain uncertain. Try multiple seeds.</p>',
   );
   $('backToTest').onclick = back;
   const body = $('checks');
@@ -164,17 +165,22 @@ export function showCamp({
       ' handhelds</h3>' +
       table('coverage', ['One change', 'Camp →', '→ Camp', 'Both']) +
       '<p class="sub" id="directNote"></p>' +
-      '<details><summary>How terrain affects these numbers</summary><p class="sub">Every link starts at local ground elevation plus antenna height. The model traces ridges, trees and parked roofs. It uses a smooth-ground reference even where the direct ray is obstructed. The weaker ground loss row halves positive ground loss on blocked links as a sensitivity test. Neither ground assumption has been measured on site.</p></details>' +
       '<button class="accent" id="campSend">Broadcast without background traffic</button>' +
       '<h3>Four minutes with traffic</h3>' +
       table('outages', ['Beacons', 'Text reach', 'Busy', 'At camp']) +
       '<p role="status" id="checkStatus">Testing beacon outages…</p>' +
       '<p class="sub" id="campNote"></p>' +
       '<div id="powerEstimate"></div>' +
-      '<button class="outline" id="campTune">Adjust height, power & battery</button>' +
-      '<details><summary>Hardware & settings</summary>' +
+      '<button class="outline" id="campTune">Adjust height, power & battery</button>',
+    false,
+    '<h3>Direct links</h3>' +
+      '<p>Camp → counts handhelds that can hear this beacon. → Camp counts handhelds it can hear. Both requires a usable signal in each direction.</p>' +
+      '<p>Every link starts at local ground elevation plus antenna height. The model traces ridges, trees and parked roofs. It uses a smooth-ground reference even where the direct ray is obstructed. The weaker ground loss row halves positive ground loss on blocked links as a sensitivity test. Neither ground assumption has been measured on site.</p>' +
+      '<h3>Traffic and outages</h3>' +
+      '<p>Text reach averages the share of handhelds reached per broadcast. Busy is the median channel utilization at the handhelds. At camp counts distinct public position senders heard by any beacon out of those who queued a fix. These runs use background traffic only.</p>' +
+      '<h3>Hardware and settings</h3>' +
       '<p class="sub"><a href="https://efmesh.com/docs/camp-nodes.html" target="_blank">EF Mesh</a> recommends an elevated PeakMesh RAK High Power camp client. The <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401" target="_blank">US kit</a> lists about 24.5 dBm conducted. The 30 dBm row is a hardware limit test. Actual output, antenna and permitted settings depend on your specific radio and configuration.</p>' +
-      '<p class="sub">The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank">community guide</a> specifies US, MediumFast, 3 hops, slot 0, Client and rebroadcast ALL. Coordinate any special role. Check the installed antenna, feed loss and approved configuration before use.</p></details>',
+      '<p class="sub">The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank">community guide</a> specifies US, MediumFast, 3 hops, slot 0, Client and rebroadcast ALL. Coordinate any special role. Check the installed antenna, feed loss and approved configuration before use.</p>',
   );
   const height = $('localMast');
   height.value = nodes[beacon].radioHeight ?? c.mast;
@@ -196,7 +202,6 @@ export function showCamp({
         .map(({ label, down, up, both }, i) => row([label, down, up, both], !i))
         .join('');
       $('directNote').textContent =
-        'Camp → counts cards that can hear this beacon. → Camp counts cards it can hear. ' +
         unique +
         ' can reach only this beacon directly. ' +
         any +
@@ -220,7 +225,7 @@ export function showCamp({
           stats.received +
           ' and forwarded ' +
           stats.forwarded +
-          '. Other copies can cancel its turn. Text reach averages the share of handhelds reached per broadcast. Busy is the handheld median. At camp counts distinct public position senders heard by any beacon out of those who queued a fix. No test packets.';
+          '. Other copies can cancel its turn.';
         $('powerEstimate').innerHTML =
           '<h3>Battery without solar · all active</h3>' +
           '<div class="power-readout"><div><b>' +

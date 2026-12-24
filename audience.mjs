@@ -7,11 +7,21 @@ export const routingModes = {
 };
 
 const routeHelp = {
-  auto: 'Try a learned next hop when available. Otherwise, eligible radios can relay the DM.',
-  fresh: 'Start each DM without a learned route to see what route memory changes.',
-  trace:
-    'Try one readable traceroute round trip before the eight encrypted DMs. A reply may reveal a next hop.',
+  auto: 'Reuse a learned route when available.',
+  fresh: 'Forget the route before each send.',
+  trace: 'Run a traceroute before the first DM.',
 };
+
+const audienceHelp = `
+  <h3>Everyone</h3>
+  <p id="broadcastHelp">Send one public broadcast. There are no individual acknowledgments. Hearing a relay can stop retries. Track one radio to score only that receiver while the message stays public.</p>
+  <h3>Group</h3>
+  <p>Group size includes the sender. Members can read one encrypted broadcast. Other radios can relay it. Tap a member to replace them on the map.</p>
+  <h3>Direct</h3>
+  <p>Tap the receiving radio on the map. Its acknowledgment (ACK) confirms the radio decoded the DM. An ACK can get lost on the return trip. It cannot tell you if your friend read the message.</p>
+  <p>Auto uses learned routes when available. Fresh forgets them between sends. Trace tries a traceroute first to learn a route from the reply.</p>
+  <h3>Propagation only</h3>
+  <p>Switch this off to include background messages and position updates. Relays, retries and acknowledgments still compete for airtime when it’s on.</p>`;
 
 // Sample chat members from the people actually carrying radios. Do not generate
 // another crowd or change packet timing to fake a larger audience.
@@ -68,130 +78,132 @@ export function compose({
     retry = broadcastAck,
     selectedRoute = routing;
   let members = group.length ? [...group] : groupMembers(users, source, 5, seed);
-  const options = nodes
-    .map((node, id) =>
-      id === source ? '' : `<option value="${id}">${radioName(id)} · ${node.name}</option>`,
-    )
-    .join('');
-  const segment = (id, name, icon) =>
-    `<button data-send="${id}" aria-pressed="${mode === id}"><i data-icon="${icon}"></i>${name}</button>`;
+  function commit() {
+    const direct = mode === 'one' && ack;
+    apply({
+      friend: mode === 'one' ? to : -1,
+      dm: direct,
+      routing: direct ? selectedRoute : routing,
+      broadcastAck: direct ? broadcastAck : retry,
+      group: mode === 'group' ? members : [],
+      seed,
+      isolated,
+    });
+  }
   function display() {
     open(
-      'Recipients for ' + radioName(source),
-      `
-      <div class="composer">
+      'Send to',
+      `<div class="composer">
         <div id="sendModes" class="segments" role="group" aria-label="Message audience">
-          ${segment('all', 'Everyone', 'radio')}${segment('group', 'Group', 'people')}${segment('one', 'One radio', 'pin')}
+          <button data-send="all"><i data-icon="radio"></i>Everyone</button>
+          <button data-send="group"><i data-icon="people"></i>Group</button>
+          <button data-send="one"><i data-icon="pin"></i>Direct</button>
         </div>
         <section id="sendOptions"></section>
-        <div id="broadcastReliability">
-          <label class="quiet" for="broadcastAck">Retry if no relay is heard<input type="checkbox" id="broadcastAck" aria-describedby="broadcastHelp" ${retry ? 'checked' : ''}></label>
-          <p class="sub" id="broadcastHelp">A relay echo can stop retries. Only the simulator shows who received the broadcast. Recipients send no individual confirmations.</p>
-        </div>
-        <label class="quiet" for="isolate">Propagation only<input type="checkbox" id="isolate" role="switch" ${isolated ? 'checked' : ''}></label>
-        <p class="sub" id="quietHelp"></p>
+        <label id="broadcastReliability" for="broadcastAck">Retry if no relay is heard<input type="checkbox" id="broadcastAck" role="switch" ${retry ? 'checked' : ''}></label>
+        <label for="isolate">Propagation only<input type="checkbox" id="isolate" role="switch" ${isolated ? 'checked' : ''}></label>
         <button class="accent" id="sendNow"></button>
       </div>`,
+      false,
+      audienceHelp,
     );
-    icons();
     for (const b of $('sendModes').children)
       b.onclick = () => {
+        if (b.dataset.send === 'one') return pickReceiver(true);
         mode = b.dataset.send;
-        for (const item of $('sendModes').children) item.setAttribute('aria-pressed', item === b);
-        render();
+        if (mode === 'all') commit();
+        else render();
       };
-    $('isolate').onchange = () => {
-      isolated = $('isolate').checked;
-      $('quietHelp').textContent = isolated
-        ? 'Silence unrelated traffic. Relays, retries and acknowledgments can still use airtime.'
-        : 'Test this message alongside the texts and automatic updates configured in Traffic.';
+    $('isolate').onchange = (e) => {
+      isolated = e.target.checked;
     };
-    $('isolate').onchange();
     $('broadcastAck').onchange = (e) => {
       retry = e.target.checked;
     };
-    $('sendNow').onclick = () => {
-      if (mode === 'one' && to < 0) return pick();
-      apply({
-        friend: mode === 'one' ? to : -1,
-        dm: mode === 'one' && ack,
-        routing: mode === 'one' && ack ? selectedRoute : routing,
-        broadcastAck: mode === 'one' && ack ? broadcastAck : retry,
-        group: mode === 'group' ? members : [],
-        seed,
-        isolated,
-      });
-    };
+    $('sendNow').onclick = commit;
     render();
   }
-  function pick(index = -1) {
+
+  // Leave the draft unchanged until a valid tap. A completed one-to-one
+  // pick returns straight to the map with a preview, never another modal.
+  function pickReceiver(direct) {
     chooseOnMap({
-      text: index < 0 ? 'Tap the receiving radio' : 'Tap a new group member',
-      members: index < 0 ? [] : members,
+      text: direct ? 'Tap a radio to receive your DM' : 'Tap a radio to track the broadcast',
+      members: [],
       cancel: display,
       select(id) {
-        if (id < 0 || id === source) return 'Tap another radio on the map';
-        if (index >= 0) {
-          if (id >= users) return 'Choose a handheld for the group';
-          if (members.includes(id) && id !== members[index])
-            return 'Already in this group. Pick another radio';
-          members[index] = id;
-        } else to = id;
-        display();
-        return '';
+        if (id < 0 || id === source) return 'Tap a different radio';
+        to = id;
+        ack = direct;
+        mode = 'one';
+        commit();
       },
     });
+  }
+  function pickMember(index) {
+    chooseOnMap({
+      text: 'Tap a new group member',
+      members,
+      cancel: display,
+      select(id) {
+        if (id < 0 || id === source || id >= users) return 'Choose another handheld';
+        if (members.includes(id) && id !== members[index]) return 'Already in this group. Pick another radio';
+        members[index] = id;
+        display();
+      },
+    });
+  }
+  function updateMode() {
+    const selected = mode === 'one' && !ack ? 'all' : mode;
+    for (const b of $('sendModes').children) b.setAttribute('aria-pressed', b.dataset.send === selected);
+    $('broadcastReliability').hidden = selected === 'one';
   }
   function render() {
     const el = $('sendOptions'),
       submit = $('sendNow');
-    $('broadcastReliability').hidden = mode === 'one' && ack;
+    updateMode();
+    submit.textContent = 'Done';
     if (mode === 'all') {
-      const count = users - Number(source < users);
-      el.innerHTML = `<h3>Channel broadcast</h3>
-        <p>Check delivery to ${count} handhelds. Each eligible radio can relay a copy. There are no individual acknowledgments.</p>
-        <p class="sub">One message starts one broadcast. To simulate many people replying together, open Traffic and raise the surge at 2:00.</p>`;
-      submit.textContent = 'Use everyone';
+      el.innerHTML = `<button class="outline" id="trackRadio"><i data-icon="crosshair"></i>Track one radio</button>`;
+      $('trackRadio').onclick = () => pickReceiver(false);
+      icons();
       return;
     }
     if (mode === 'one') {
-      el.innerHTML = `<h3>Receiving radio</h3>
-        <select id="toRadio" aria-label="Receiving radio"><option value="-1">Choose a radio…</option>${options}</select>
-        <button class="outline" id="tapFriend"><i data-icon="crosshair"></i>Pick on map</button>
-        <label class="ack-toggle">Direct message with ACK<input id="wantAck" type="checkbox" role="switch" ${ack ? 'checked' : ''}></label>
+      el.innerHTML = `
+        <button class="outline" id="tapFriend"><span><b>${radioName(to)}</b><small>${nodes[to].name}</small></span>Change<i data-icon="crosshair"></i></button>
+        <label for="wantAck">Direct message with ACK<input id="wantAck" type="checkbox" role="switch" ${ack ? 'checked' : ''}></label>
         <div id="routeChoice">
-          <label for="routing">Simulated routing</label>
-          <select id="routing" aria-describedby="ackHelp">${Object.entries(routingModes)
-            .map(([id, name]) => `<option value="${id}">${name}</option>`)
-            .join('')}</select>
+          <b>Routing</b>
+          <div id="routing" role="group" aria-label="Direct message routing" class="segments">
+            ${Object.entries(routingModes)
+              .map(
+                ([id, name]) =>
+                  `<button data-route="${id}" title="${name}">${{ auto: 'Auto', fresh: 'Fresh', trace: 'Trace' }[id]}</button>`,
+              )
+              .join('')}
+          </div>
         </div>
         <p class="sub" id="ackHelp"></p>`;
-      $('toRadio').value = to;
-      $('routing').value = selectedRoute;
       const describe = () => {
+        updateMode();
         $('routeChoice').hidden = !ack;
-        $('broadcastReliability').hidden = ack;
+        for (const b of $('routing').children)
+          b.setAttribute('aria-pressed', b.dataset.route === selectedRoute);
         $('ackHelp').textContent = ack
-          ? routeHelp[selectedRoute] +
-            ' The same retry rules apply in all three tests. An ACK can be lost on the way back.'
-          : 'Everyone on the channel can hear the broadcast. The test tracks this radio without asking for a reply.';
-        submit.textContent =
-          to < 0 ? 'Select receiver on map' : ack ? 'Use direct message' : 'Track this receiver';
-        $('tapFriend').hidden = to < 0;
-      };
-      $('toRadio').onchange = (e) => {
-        to = Number(e.target.value);
-        describe();
+          ? routeHelp[selectedRoute]
+          : 'Public broadcast. Only this receiver is scored.';
       };
       $('wantAck').onchange = (e) => {
         ack = e.target.checked;
         describe();
       };
-      $('routing').onchange = (e) => {
-        selectedRoute = e.target.value;
-        describe();
-      };
-      $('tapFriend').onclick = () => pick();
+      for (const b of $('routing').children)
+        b.onclick = () => {
+          selectedRoute = b.dataset.route;
+          describe();
+        };
+      $('tapFriend').onclick = () => pickReceiver(ack);
       icons();
       describe();
       return;
@@ -203,10 +215,8 @@ export function compose({
         <input type="number" id="groupSize" inputmode="numeric" min="2" max="${max}" step="1" value="${members.length + 1}">
         <button id="more" aria-label="Add member">+</button>
       </div>
-      <p class="sub">One encrypted channel broadcast. Members can read it. Other eligible radios can forward a sealed copy. No individual ACKs.</p>
       <div class="roster-title"><b id="rosterCount"></b><button id="newGroup"><i data-icon="shuffle"></i>Shuffle group</button></div>
-      <div id="roster"></div>
-      <p class="sub">Members come from the current crowd. Tap a member to replace them on the map.</p>`;
+      <div id="roster"></div>`;
     const size = $('groupSize');
     const roster = () => {
       $('fewer').disabled = members.length === 1;
@@ -239,9 +249,8 @@ export function compose({
     };
     $('roster').onclick = (e) => {
       const member = e.target.closest('[data-index]');
-      if (member) pick(+member.dataset.index);
+      if (member) pickMember(+member.dataset.index);
     };
-    icons();
     roster();
   }
   display();

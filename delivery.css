@@ -38,6 +38,9 @@
 }
 .delivery-areas {
   display: grid;
+  max-height: 28dvh;
+  overflow-y: auto;
+  grid-auto-rows: min-content;
   border-radius: 10px;
   padding-inline: 11px;
   background: #ff9b8f0b;

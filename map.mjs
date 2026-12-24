@@ -1,9 +1,10 @@
+import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
 import { Festival } from './festival.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
-import { hopColor as waveColor, fadeClock, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
+import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
 import { modem } from './rf.mjs';
 import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
@@ -126,50 +127,33 @@ function glow(ctx, x, y, r, color) {
   ctx.fillStyle = gradient;
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-// Draw missed radios last, so that a crowd of successful receivers cannot
-// obscure the few failures. At festival zoom merge overlapping badges only.
-function markMisses(ctx, ids, screen, zoom) {
+// Keep the red marks above successful receivers. Anchor grouping to the
+// map, so panning can't change which overlapping radio owns the tap.
+function markMisses(ctx, ids, screen, { zoom, w, h, cx, cy }) {
   const cells = new Map();
   const size = zoom < 1.2 ? 20 : 11;
+  const originX = w / 2 - cx * zoom,
+    originY = h / 2 - cy * zoom;
   for (const id of ids) {
     const [x, y] = screen(id);
-    if (x < -24 || y < -24 || x > ctx.canvas.width + 24 || y > ctx.canvas.height + 24) continue;
-    const key = Math.floor(x / size) + ',' + Math.floor(y / size);
-    const mark = cells.get(key);
-    if (mark) mark.count++;
-    else cells.set(key, { x, y, count: 1, id });
+    if (x < -24 || y < -24 || x > w + 24 || y > h + 24) continue;
+    const key = Math.floor((x - originX) / size) + ',' + Math.floor((y - originY) / size);
+    if (!cells.has(key)) cells.set(key, { x, y, id });
   }
   ctx.save();
-  for (const { x, y, count } of cells.values()) {
-    const r = count > 1 ? 9 : 6.4;
-    dot(ctx, x, y, r + 1.1, '#341926', '#260f19', 1);
-    dot(ctx, x, y, r, '#782942', '#ff958a', 1.6);
-    if (count > 1) {
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 ' + (count > 99 ? 8 : 10) + 'px Manrope';
-      ctx.fillStyle = 'white';
-      ctx.fillText(count, x, y + 0.5);
-    } else {
+  for (const { x, y } of cells.values()) {
+    dot(ctx, x, y, 7.5, '#341926', '#260f19', 1);
+    dot(ctx, x, y, 6.4, '#782942', '#ff958a', 1.6);
+    for (const dy of [-2.4, 2.4])
       path(
         ctx,
         [
-          [x - 2.4, y - 2.4],
-          [x + 2.4, y + 2.4],
+          [x - 2.4, y - dy],
+          [x + 2.4, y + dy],
         ],
         '#fff',
         1.6,
       );
-      path(
-        ctx,
-        [
-          [x - 2.4, y + 2.4],
-          [x + 2.4, y - 2.4],
-        ],
-        '#fff',
-        1.6,
-      );
-    }
   }
   ctx.restore();
   return [...cells.values()];
@@ -349,8 +333,8 @@ export class MapView {
     this.minZoom = Math.min(this.zoom, 0.16);
     this.redraw();
   }
-  fitPair(trial, fields, end) {
-    const ids = [this.selected, ...(this.audience.length ? this.audience : [this.friend])];
+  fitPair(trial, fields, end, route) {
+    const ids = route ?? [this.selected, ...(this.audience.length ? this.audience : [this.friend])];
     const points = ids.map((i) => this.scene.nodes[i]).filter(Boolean);
     if (points.length < 2) return this.fit();
     const xs = points.map((p) => p.x),
@@ -367,7 +351,6 @@ export class MapView {
       };
       for (const e of trial.events) {
         if (e.t >= end) break;
-        if (e.reply || e.receipt) continue;
         include(e.from, e.snapshot);
         if (e.end <= end) for (const id of e.received) include(id, e.snapshot);
       }
@@ -494,7 +477,8 @@ export class MapView {
       !dynamic && view === 'signal' && !this.drag?.preview && this.preview?.depth[this.selected] === 0
         ? this.preview
         : null;
-    const staticLinks = !dynamic && !preview && this.signalVisible && this.layers.links;
+    const inbound = !dynamic && this.inbound;
+    const staticLinks = !dynamic && !inbound && !preview && this.signalVisible && this.layers.links;
     const ctx = this.ctx,
       z = this.zoom,
       w = this.w,
@@ -551,7 +535,7 @@ export class MapView {
     if (canopy && (view === 'terrain' || !festival)) tile(canopy, view === 'terrain' ? 0.78 : 0.36);
 
     if (this.layers.lines) tile(this.lines, view === 'terrain' ? 0.9 : festival ? 0.16 : 0.46);
-    if (view === 'signal' && !dynamic && this.signalVisible && this.heat && !this.drag?.preview) {
+    if (view === 'signal' && !dynamic && !inbound && this.signalVisible && this.heat && !this.drag?.preview) {
       tile(this.heat);
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
@@ -720,10 +704,21 @@ export class MapView {
     if (!dynamic) {
       for (let i = 0; i < nodes.length; i++) {
         const p = nodes[i],
-          tone = preview ? hopColor(preview.depth[i], preview.trial.truncated) : blue,
+          tone = inbound
+            ? inbound.color(i)
+            : preview
+              ? hopColor(preview.depth[i], preview.trial.truncated)
+              : blue,
           [x, y] = this.screen(p);
         if (!visible(x, y)) continue;
-        if (!this.layers.users && !p.beacon && i !== this.selected) continue;
+        if (
+          !this.layers.users &&
+          !this.actions.selectingReceiver?.() &&
+          !inbound &&
+          !p.beacon &&
+          i !== this.selected
+        )
+          continue;
         if (p.beacon) {
           ctx.save();
           ctx.translate(x, y);
@@ -737,7 +732,12 @@ export class MapView {
           ctx.restore();
           dot(ctx, x, y, preview ? 3.4 : 2, preview ? tone : '#ffdb95');
         } else {
-          const r = preview ? clamp(2 + z, 2.45, 6) : clamp(1.4 + z * 1.15, 1.8, 6);
+          const r =
+            inbound && !inbound.members.has(i)
+              ? 1.25
+              : inbound || preview
+                ? clamp(2 + z, 2.45, 6)
+                : clamp(1.4 + z * 1.15, 1.8, 6);
           if (z > 1.7 || p.group >= 7) glow(ctx, x, y, 10, tone);
           dot(ctx, x, y, r, tone, preview ? '#061622ed' : '#072a3dc0', 0.9);
           if (z > 9) {
@@ -751,7 +751,8 @@ export class MapView {
           }
         }
       }
-      const audience = !this.signalVisible ? [] : this.audience.length ? this.audience : [this.friend];
+      const audience =
+        !this.signalVisible || inbound ? [] : this.audience.length ? this.audience : [this.friend];
       for (const id of audience) {
         if (!nodes[id]) continue;
         const [x, y] = this.screen(nodes[id]);
@@ -762,10 +763,11 @@ export class MapView {
       }
       if (this.signalVisible) {
         const [tx, ty] = this.screen(nodes[this.selected]);
-        glow(ctx, tx, ty, 36, lime);
-        dot(ctx, tx, ty, 19, '#72ed6920', '#adff91ad', 1.3);
-        dot(ctx, tx, ty, 10, '#203a2e', lime, 2);
-        dot(ctx, tx, ty, 5, lime);
+        const accent = inbound ? targetPink : lime;
+        glow(ctx, tx, ty, 36, accent);
+        dot(ctx, tx, ty, 19, accent + '20', accent + 'ad', 1.3);
+        dot(ctx, tx, ty, 10, '#16222b', accent, 2);
+        dot(ctx, tx, ty, 5, accent);
       }
       if (!preview && this.target >= 0 && nodes[this.target])
         dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
@@ -829,7 +831,7 @@ export class MapView {
         );
       }
       const camper = this.c.scene === 'solo' && nodes.find((node) => node.camper);
-      if (camper?.name === 'Camp AC') {
+      if (camper?.name === 'Camp AC' && !this.animation?.scenario) {
         const [x, y] = this.screen(camper);
         if (visible(x, y)) label('Lone camper', x, y, 52, -28, blue);
       }
@@ -842,8 +844,23 @@ export class MapView {
         ctx,
         ids.filter((id) => preview.depth[id] < 0),
         (id) => this.screen(nodes[id]),
-        z,
+        this,
       );
+    }
+    if (inbound) {
+      const missedIds = [...inbound.members].filter((id) => inbound.rows[id]?.delivered === false);
+      if (missedIds.length <= 12 || z > 1.2)
+        this.missedMarkers = markMisses(ctx, missedIds, (id) => this.screen(nodes[id]), this);
+      if (inbound.members.size <= 10) {
+        for (const id of inbound.members)
+          dot(ctx, ...this.screen(nodes[id]), 8, null, inbound.color(id), 1.8);
+      }
+      if (inbound.focus >= 0) {
+        const from = inbound.focus;
+        const route = inbound.rows[from]?.path;
+        if (route?.length && this.layers.links) this.drawHopRoute(ctx, nodes, null, route);
+        else dot(ctx, ...this.screen(nodes[from]), 12, null, '#fff', 1.8);
+      }
     }
     if (preview && nodes[preview.focus] && preview.focus !== this.selected)
       this.drawHopRoute(ctx, nodes, preview);
@@ -890,10 +907,10 @@ export class MapView {
     if (this.live) this.live.draw(this, true);
     else if (this.animation) this.drawReplay();
   }
-  drawHopRoute(ctx, nodes, preview) {
-    const { focus, depth } = preview,
-      source = this.selected;
-    const route = this.layers.links ? chain(preview, focus) : [];
+  drawHopRoute(ctx, nodes, preview, incoming) {
+    const focus = incoming?.at(-1) ?? preview.focus;
+    const source = incoming?.[0] ?? this.selected;
+    const route = incoming ?? (this.layers.links ? chain(preview, focus) : []);
     const xy = (i) => this.screen(nodes[i]);
     if (route.length) {
       path(ctx, route.map(xy), '#06131ef0', 6);
@@ -927,8 +944,8 @@ export class MapView {
     ctx.font = '800 11px Manrope';
     for (const [index, id] of (route.length ? route.slice(1) : [focus]).entries()) {
       const [x, y] = xy(id),
-        d = route.length ? index + 1 : depth[id],
-        tone = hopColor(d, preview.trial.truncated),
+        d = route.length ? index + 1 : preview.depth[id],
+        tone = incoming && id === focus ? targetPink : hopColor(d, preview?.trial.truncated),
         end = id === focus;
       if (nodes[id].beacon) {
         const r = end ? 13 : 9;
@@ -946,7 +963,7 @@ export class MapView {
         glow(ctx, x, y, 26, tone);
         dot(ctx, x, y, 12, '#0c1724', '#fff', 1.8);
       }
-      if (d < 0 && preview.trial.truncated) {
+      if (d < 0 && preview?.trial.truncated) {
         ctx.fillStyle = tone;
         ctx.fillText('?', x, y + 0.4);
       } else if (d < 0) {
@@ -1008,7 +1025,15 @@ export class MapView {
   }
   // The deck owns the clock. Only redraw the transparent event layer on
   // time changes. Zoom, pan and resize repaint both layers at the same time.
-  seek(trial, fields, seconds, audience = this.audience, scenario = false, overview = null) {
+  seek(
+    trial,
+    fields,
+    seconds,
+    audience = this.audience,
+    scenario = false,
+    overview = null,
+    settle = overview?.settle ?? 0,
+  ) {
     if (this.live) this.stopTraffic();
     if (
       !this.animation ||
@@ -1023,13 +1048,12 @@ export class MapView {
       this.redraw();
     }
     const pulse = this.animation;
+    const priorGuide = pulse.overview?.guide;
     const changed =
-      pulse.overview !== overview ||
-      pulse.highlight !== overview?.highlight ||
-      pulse.settle !== overview?.settle;
+      pulse.overview !== overview || pulse.highlight !== overview?.highlight || pulse.settle !== settle;
     pulse.overview = overview;
     pulse.highlight = overview?.highlight;
-    pulse.settle = overview?.settle;
+    pulse.settle = settle;
     pulse.time = seconds;
     if (fields) this.waveWindow?.seek(seconds, trial.events, !!fields.raster);
     const sameAudience = pulse.audience === audience;
@@ -1037,6 +1061,17 @@ export class MapView {
       pulse.audience = audience;
       pulse.targets = new Set(audience);
     }
+    // A long gap between repeats only changes the clock. Keep processing
+    // seek and field updates, but reuse the settled links until a send starts.
+    const guide = overview?.guide;
+    if (
+      sameAudience &&
+      guide?.wait &&
+      priorGuide?.wait &&
+      guide.step === priorGuide.step &&
+      guide.started === priorGuide.started
+    )
+      return;
     // Keep the deck clock running during channel waits. No pixels change
     // between events once the short receiver flashes have expired. Map
     // edits and viewport changes still force a draw through redraw().
@@ -1065,20 +1100,192 @@ export class MapView {
     this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
     this.redraw();
   }
+  // Render one depth of the packet log. Other depths remain visible as
+  // context without competing with this step’s active transmissions.
+  drawStep(pulse, screen, screenAt, sx, sy) {
+    const ctx = this.effect,
+      z = this.zoom;
+    const { overview, trial, targets } = pulse;
+    const { model, index: h, done, active, trails, time, step } = overview.guide;
+    const { nodes } = this.scene;
+    const { depth, steps } = model;
+    const source = this.selected;
+    const heard = (id) => heardInStep(overview.guide, id);
+
+    this.missedMarkers = [];
+    pulse.idleFrom = Infinity;
+    const recentSignal = (pulse.recent ??= new Float32Array(nodes.length));
+    recentSignal.fill(0);
+    if (!done) {
+      pulse.paint(ctx, active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h, trails);
+      for (const trail of trails)
+        for (const id of trial.events[trail.index].received)
+          recentSignal[id] = Math.max(recentSignal[id], trail.level);
+    }
+    const upcoming = done && h >= 0 && h < model.lastHop ? steps[h + 1] : undefined;
+    const branches = new Set();
+    const drawBranch = (i) => {
+      const e = trial.events[i];
+      if (!e || e.parentTx < 0 || branches.has(i)) return;
+      const parent = trial.events[e.parentTx];
+      if (!parent) return;
+      branches.add(i);
+      drawBranch(e.parentTx);
+      const segment = [screenAt(parent.from, parent.snapshot), screenAt(e.from, parent.snapshot)];
+      path(ctx, segment, (e.reply ? gold : waveColor(parent.wave)) + (e.wave < h ? '3f' : '9b'), 1.55);
+    };
+    if (this.layers.links) {
+      for (let j = 1; j <= h; j++)
+        for (const i of steps[j].packets) if (j < h || trial.events[i].t <= time) drawBranch(i);
+      // Include every first decode. Keep these links subtle under the
+      // active transmitters and the highlighted recipient path.
+      for (let j = 0; j <= h; j++) {
+        for (const i of steps[j].packets) {
+          const e = trial.events[i];
+          if (e.end > model.limit || (j === h && e.end > time)) continue;
+          const a = screenAt(e.from, e.snapshot);
+          for (const id of e.received) {
+            const color = e.reply ? gold : waveColor(e.wave);
+            path(ctx, [a, screenAt(id, e.snapshot)], color + (j < h ? '20' : '48'), 1);
+          }
+        }
+      }
+      for (const id of targets)
+        if (heard(id)) {
+          for (const leg of decodedPath(trial, id, Infinity)) {
+            const at = trial.events[leg.tx].snapshot;
+            const a = screenAt(leg.from, at),
+              b = screenAt(leg.to, at);
+            path(ctx, [a, b], '#06121f', 4);
+            path(ctx, [a, b], targetPink, 2);
+          }
+        }
+    }
+    const compare = done && h >= 0 && overview.comparison?.byHop;
+    const finished = done && h >= 0 && h >= model.lastHop && !trial.truncated;
+    const misses = [];
+    for (let i = 0; i < nodes.length; i++) {
+      if (i === source || targets.has(i)) continue;
+      const [x, y] = screen(i);
+      if (x < -16 || y < -16 || x > this.w + 16 || y > this.h + 16) continue;
+      const beacon = nodes[i].beacon;
+      if (!beacon && !this.layers.users) continue;
+      const got = heard(i),
+        recent = got && depth[i] === h;
+      const missedBroadcast = finished && !targets.size && !beacon && !got;
+      if (missedBroadcast) misses.push(i);
+      const chosen = upcoming?.senders.has(i);
+      const before = compare && compare.matched[i];
+      if (compare && before != null && before <= Math.min(h, model.lastHop) !== got)
+        dot(ctx, x, y, 4, null, got ? currentColor : beforeColor, 1.2);
+      if (beacon) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-4.5, -4.5, 9, 9);
+        ctx.restore();
+      }
+      const bright = recentSignal[i];
+      const color =
+        step?.ack && bright ? gold : got ? waveColor(depth[i]) : missedBroadcast ? missed : '#c3daee';
+      const radius = clamp(1 + z, 1.2, 4.5);
+      if (bright) dot(ctx, x, y, radius + 3 * bright, color + '40');
+      ctx.globalAlpha = chosen ? 1 : recent ? 0.5 + 0.46 * bright : got ? 0.32 : missedBroadcast ? 0.8 : 0.15;
+      dot(ctx, x, y, radius + (recent || missedBroadcast ? 0.55 : 0) + bright, color);
+      ctx.globalAlpha = 1;
+    }
+    ctx.globalAlpha = 1;
+    if (misses.length && (misses.length <= 12 || z > 1.2))
+      this.missedMarkers = markMisses(ctx, misses, screen, this);
+    // Mark every upcoming sender, then draw each concurrent TX in full.
+    for (const id of upcoming?.senders ?? []) {
+      if (id === source || targets.has(id)) continue;
+      const [x, y] = screen(id);
+      dot(ctx, x, y, 3.5, '#102029', waveColor(h + 1), 1.2);
+    }
+    for (const i of active) {
+      const event = trial.events[i];
+      if (event.from === source || targets.has(event.from)) continue;
+      const [x, y] = screenAt(event.from, event.snapshot);
+      const color = step.ack ? gold : waveColor(h);
+      ctx.globalAlpha = 1;
+      glow(ctx, x, y, 22, color);
+      dot(ctx, x, y, 8, '#0a1822', color, 1.8);
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 11px Manrope';
+      ctx.fillText(step.ack ? '✓' : String(h), x, y);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+    for (const id of [source, ...targets]) {
+      if (!nodes[id]) continue;
+      const [x, y] = screen(id),
+        you = id === source;
+      const ring = you ? lime : targetPink;
+      const lost = !you && !heard(id) && finished;
+      glow(ctx, x, y, 24, ring);
+      dot(ctx, x, y, 10, '#0d1721', ring, 2.1);
+      if (lost) {
+        for (const dy of [-3.5, 3.5])
+          path(
+            ctx,
+            [
+              [x - 3.5, y - dy],
+              [x + 3.5, y + dy],
+            ],
+            missed,
+            2,
+          );
+      } else dot(ctx, x, y, 5.6, you || heard(id) ? lime : waiting);
+      if (you || targets.size === 1) {
+        const title = you ? 'You' : nodes[id].camper ? 'Lone camper' : 'Friend';
+        const w = title === 'Lone camper' ? 92 : you ? 40 : 54;
+        const left = clamp(x - w / 2, 4, this.w - w - 4);
+        const top = y + (you ? -37 : 15);
+        ctx.save();
+        ctx.fillStyle = '#0a1620ed';
+        ctx.beginPath();
+        ctx.roundRect(left, top, w, 20, 6);
+        ctx.fill();
+        ctx.font = '800 11px Manrope';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = ring;
+        ctx.fillText(title, left + w / 2, top + 10);
+        ctx.restore();
+      }
+    }
+    // Keep on-air indicators visible outside the larger endpoint badges,
+    // including the recipient sending an ACK and a friend forwarding a copy.
+    for (const i of active) {
+      const event = trial.events[i];
+      if (event.from === source || targets.has(event.from))
+        dot(ctx, ...screenAt(event.from, event.snapshot), 14, null, step.ack ? gold : waveColor(h), 2.5);
+    }
+    if (this.spotlight >= 0 && nodes[this.spotlight])
+      dot(ctx, ...screen(this.spotlight), 15, null, '#fff', 2);
+  }
   drawReplay() {
     const pulse = this.animation;
     const { trial, fields, time, targets } = pulse;
     const { events, forward, backward } = trial;
-    const state = atTime(trial, time);
+    const state = pulse.overview?.guide
+      ? { snapshot: pulse.overview.guide.snapshot ?? trial.snapshot }
+      : atTime(trial, time);
     const { overview } = pulse;
-    if (overview && time >= overview.duration) {
+    if (overview && !overview.guide && time >= overview.duration) {
       state.done = true;
       state.active = [];
     }
     const highlight = overview?.highlight ?? -1;
     const comparison = highlight < 0 ? overview?.comparison : null;
-    const visible = (e) => highlight < 0 || (!e.reply && e.wave === highlight);
-    const now = fadeClock(overview, time) + (overview?.settle ?? 0);
+    const visible = (e) => highlight < 0 || (!e.reply && !e.receipt && e.wave === highlight);
+    const now = time + (pulse.settle ?? 0);
     const { nodes } = this.scene;
     const ctx = this.effect,
       z = this.zoom,
@@ -1087,8 +1294,15 @@ export class MapView {
     const sy = (y) => (y - this.cy) * z + this.h / 2;
     const focused = pulse.scenario && targets.size > 0;
     const waypoint =
-      pulse.scenario && this.c.move ? clamp(Math.round((trial.at + time) / 60), 0, 4) : state.snapshot;
-    const positions = fields?.positions[waypoint] ?? fields?.positions[state.snapshot];
+      pulse.scenario && this.c.move && !overview?.guide
+        ? clamp(Math.round((trial.at + time) / 60), 0, 4)
+        : state.snapshot;
+    pulse.waypoint = fields?.positions[waypoint]
+      ? waypoint
+      : fields?.positions[state.snapshot]
+        ? state.snapshot
+        : undefined;
+    const positions = fields?.positions[pulse.waypoint];
     pulse.positions = positions;
     // Reuse one projection per radio across links, markers and progress
     // rings. Reproject after seeking to another waypoint or panning.
@@ -1122,13 +1336,14 @@ export class MapView {
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
+    if (overview?.guide) return this.drawStep(pulse, screen, screenAt, sx, sy);
     // A receipt is recorded at the end of a successful frame. Failed
     // attempts never create a line. Trails live on the display clock and
     // cannot cause a receipt, an extra hop or a busy channel.
     const trails = [];
     const recent = (pulse.recent ??= new Float32Array(nodes.length));
     recent.fill(0);
-    let idleFrom = state.active.length || comparison || overview?.speed === 'auto' ? Infinity : -Infinity;
+    let idleFrom = state.active.length || comparison ? Infinity : -Infinity;
     let idleUntil = Infinity;
     for (let index = 0; index < events.length; index++) {
       const e = events[index];
@@ -1137,17 +1352,11 @@ export class MapView {
         break;
       }
       if (e.end > time) continue;
-      const level = decay(now - fadeClock(overview, e.end));
+      const level = decay(now - e.end);
       idleFrom = level ? Infinity : Math.max(idleFrom, e.end + trailLength);
       if (!level || !visible(e)) continue;
       for (const id of e.received) recent[id] = Math.max(recent[id], level);
       trails.push({ index, level });
-    }
-    // Bound the number of cached fields painted during a dense flood.
-    // Every decode and every forwarding radio still has a marker.
-    if (trails.length > 6) {
-      trails.sort((a, b) => b.level - a.level);
-      trails.length = 6;
     }
     pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h, trails);
 
@@ -1164,7 +1373,7 @@ export class MapView {
           ctx.moveTo(a[0], a[1]);
           ctx.lineTo(b[0], b[1]);
         }
-        const strength = decay(now - fadeClock(overview, e.end));
+        const strength = decay(now - e.end);
         ctx.strokeStyle = waveColor(e.wave);
         ctx.globalAlpha = (highlight < 0 ? 0.22 : 0.54) + strength * 0.45;
         ctx.lineWidth = (highlight < 0 ? 0.95 : 1.35) + strength * 0.7;
@@ -1333,7 +1542,7 @@ export class MapView {
       // At festival scale, hundreds of red badges can cover the tree.
       // Keep individual red dots and restore badges on zoom or inspection.
       if (!overview || targets.size || lost.length <= 12 || z > 1.2)
-        this.missedMarkers = markMisses(ctx, lost, screen, z);
+        this.missedMarkers = markMisses(ctx, lost, screen, this);
     }
     if (this.spotlight >= 0 && nodes[this.spotlight]) {
       const id = this.spotlight;
@@ -1414,7 +1623,7 @@ export class MapView {
       distance = Infinity;
     for (const mark of this.missedMarkers ?? []) {
       const d = Math.hypot(x - mark.x, y - mark.y);
-      if (d <= (mark.count > 1 ? 10 : 8) && d < distance) {
+      if (d <= (touch ? 10 : 8) && d < distance) {
         badge = mark.id;
         distance = d;
       }
@@ -1531,6 +1740,8 @@ export class MapView {
           // the drag even with a mouse. Explicit placement also selects it.
           allowed:
             !locked &&
+            !this.inbound &&
+            !this.actions.selectingReceiver?.() &&
             (placing !== -1
               ? id === placing
               : beacon

@@ -155,23 +155,44 @@
   width: 20px;
   height: 20px;
 }
+#mapPick.choosing-recipient #mapPickPrompt {
+  flex: 1;
+}
 #sendOptions {
-  margin-top: 16px;
+  margin: 14px 0 10px;
 }
-#sendOptions .ack-toggle {
-  margin-top: 10px;
+#body .composer > label,
+#body #sendOptions > label {
+  min-height: 45px;
+  border-top: 1px solid var(--edge);
 }
-#sendOptions #toRadio,
-#sendOptions #routing {
-  width: 100%;
+#body #tapFriend {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  color: var(--blue);
+}
+#tapFriend span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: #fff;
+}
+#tapFriend small {
+  display: block;
+  font-weight: 600;
+  color: var(--muted);
+  overflow: hidden;
   text-overflow: ellipsis;
 }
-#body #sendOptions #routing {
-  min-height: 42px;
+#routing {
+  margin: 6px 0;
 }
-#body #sendOptions #ackHelp,
-#body #broadcastHelp {
-  margin: 8px 0;
+#routing button {
+  min-height: 38px;
+}
+#body #ackHelp {
+  font-size: 12px;
+  margin: 0;
 }
 #body #sendNow {
   min-height: 48px;
@@ -202,6 +223,7 @@
 }
 #body .group-actions input {
   width: 70px;
+  min-height: 38px;
   text-align: center;
   padding: 0;
   font-weight: 700;
@@ -526,20 +548,6 @@
 }
 
 /* Traffic and packet playback use the same map, with separate controls. */
-#body .quiet {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-  border-top: 1px solid var(--edge);
-  margin-top: 12px;
-  padding-top: 14px;
-}
-#body #quietHelp {
-  margin: 4px 0 10px;
-}
-#body .composer .sub {
-  font-size: 12px;
-}
 #loadTest[aria-pressed='true'] {
   background: #1c3842;
   color: #a3efff;
@@ -1090,6 +1098,11 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 520px) {
-  #trafficChannel { width: 84px; font-size: 11px; }
-  .growth-note { gap: 4px; }
+  #trafficChannel {
+    width: 84px;
+    font-size: 11px;
+  }
+  .growth-note {
+    gap: 4px;
+  }
 }
