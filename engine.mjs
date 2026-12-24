@@ -1,3 +1,6 @@
+import { campStudy } from './beacons.mjs';
+import { sensitivity, collectTerms } from './sensitivity.mjs';
+import { probeSize } from './frames.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
 import { groupReach, pulseFields } from './pulse.mjs';
@@ -42,12 +45,42 @@ function paint(job) {
   }
 }
 
+// Yield between matched runs and while reconstructing cached path terms.
+// Changing the model or closing the comparison cancels the remaining work.
+let activeCheck;
+function advance(job) {
+  if (job !== activeCheck) return;
+  try {
+    const { value, done } = job.rows.next();
+    self.postMessage({ id: job.id, check: job.check, row: value, done });
+    if (!done) setTimeout(() => advance(job), 0);
+    else activeCheck = null;
+  } catch (e) {
+    self.postMessage({ id: job.id, check: job.check, error: e.message });
+    activeCheck = null;
+  }
+}
+
 self.onmessage = ({ data }) => {
   try {
     const { c, source, friend, dm, base, frame, id, key, compare } = data;
     if (data.pulse) {
       if (painting?.id === id) painting.pulse = data;
       sendPulse(data);
+      return;
+    }
+    activeCheck = null;
+    if (data.cancelCheck) return;
+    if (data.check) {
+      activeCheck = {
+        id,
+        check: data.check,
+        rows:
+          data.beacon != null
+            ? campStudy(data, scans)
+            : sensitivity(data, scans, data.isolated ? quiet : result),
+      };
+      advance(activeCheck);
       return;
     }
     if (data.walkCache) walk = data.walkCache.map(unpackPaths);
@@ -61,12 +94,13 @@ self.onmessage = ({ data }) => {
       site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
       site.tag = siteTag(site);
     }
+    const starting = c.users === 800 && walk[4] ? walk[4] : bundle;
     if (key !== geometryKey) {
       const frames = [];
       for (let i = 0; i <= (c.move ? 4 : 0); i++) {
         const { nodes, people } = movement(base, c, i * 60);
         const terrain = { ...site, density: densityOf(people) };
-        frames.push(snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : bundle));
+        frames.push(snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting, collectTerms));
         if (c.move) self.postMessage({ id, step: i + 1 });
       }
       scans = frames;
@@ -76,13 +110,14 @@ self.onmessage = ({ data }) => {
       n = current.nodes.length;
     const k = JSON.stringify([key, c, source, friend, dm]);
     if (resultKey !== k) {
-      result = simulate(c, scans, source, friend, dm, true);
+      result = null;
       resultKey = k;
       quiet = traffic = null;
     }
     // Background probes are useful for link reports, but should not inject
     // synthetic test traffic into the passive monitoring run.
-    if (data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
+    if (!data.live) result ??= simulate(c, scans, source, friend, dm, true);
+    if (!data.live && data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
     const liveOptions = data.live ? { ...c, omitProbes: true } : null;
     if (data.live && !traffic) {
       traffic = simulate(liveOptions, scans, source, -1, false, true);
@@ -104,7 +139,7 @@ self.onmessage = ({ data }) => {
     }
     const power = txPower(c, current.nodes[source]);
     const fk = rasterKey(current, c, source);
-    const cached = frame ? walk[frame - 1] : bundle;
+    const cached = frame ? walk[frame - 1] : starting;
     if (source === 0 && cached?.tag === current.tag && cached.power === power) {
       fieldKey = fk;
       heat = cached.heat;
@@ -128,11 +163,11 @@ self.onmessage = ({ data }) => {
       preview,
       heat: fieldKey === fk ? heat : null,
       direct,
-      result,
-      quiet: data.isolated ? quiet : null,
+      result: data.live ? null : result,
+      quiet: !data.live && data.isolated ? quiet : null,
       traffic: data.live ? traffic : null,
     });
-    if (fieldKey === fk) painting = null;
+    if (data.live || fieldKey === fk) painting = null;
     else if (painting?.key !== fk) {
       const job = {
         id,
@@ -178,7 +213,7 @@ self.onmessage = ({ data }) => {
             life: r.life10,
             gate: r.gated,
             sent: r.sentPos,
-            air: m.air(c.packetSize + (dm && !liveOptions ? 12 : 0)),
+            air: m.air(liveOptions ? c.packetSize : probeSize(c, dm)),
             delivered: r.delivered,
             confirmed: r.confirmed,
             trials: r.probes,

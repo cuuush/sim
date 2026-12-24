@@ -281,7 +281,8 @@ export class MapView {
       r = Math.max(...xs),
       t = Math.min(...ys),
       b = Math.max(...ys);
-    const { left, top, bottom } = this.padding();
+    const { left, top, bottom: reserved } = this.padding();
+    const bottom = reserved + (this.c.probeText ? 32 : 0);
     this.zoom = Math.min(9, (this.w - left - 95) / (r - l + 1), (this.h - top - bottom - 32) / (b - t + 1));
     this.cx = (l + r) / 2 - left / (2 * this.zoom);
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
@@ -497,6 +498,19 @@ export class MapView {
       }
       ctx.letterSpacing = '0px';
     }
+    const movingBeacon = nodes[this.actions.placement()]?.beacon || this.drag?.preview?.beacon;
+    if (movingBeacon) {
+      ctx.save();
+      ctx.fillStyle = '#ffc44b25';
+      ctx.strokeStyle = '#ffda7f';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 3]);
+      for (const [, l, t, r, b] of camps) {
+        ctx.fillRect(sx(l), sy(t), (r - l) * z, (b - t) * z);
+        ctx.strokeRect(sx(l), sy(t), (r - l) * z, (b - t) * z);
+      }
+      ctx.restore();
+    }
     if (!dynamic) {
       for (let i = 0; i < nodes.length; i++) {
         const p = nodes[i],
@@ -620,6 +634,38 @@ export class MapView {
       gradient.addColorStop(1, '#091318ab');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, h * 0.75, w, h * 0.25);
+    }
+    if (this.drag?.preview?.beacon) {
+      const p = this.drag.preview,
+        [x, y] = this.screen(p);
+      const text = this.actions.campLabel(p);
+      const valid = !!text;
+      ctx.save();
+      ctx.font = 'bold 12px Manrope';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      const message = text || 'Outside camp';
+      const width = ctx.measureText(message).width + 22;
+      const cx = clamp(x, width / 2 + 6, w - width / 2 - 6),
+        cy = clamp(y - 58, 22, h - 28);
+      const color = valid ? gold : missed;
+      path(
+        ctx,
+        [
+          [x, y],
+          [cx, cy],
+        ],
+        color,
+        1.6,
+      );
+      dot(ctx, x, y, 9, '#111c25', color, 2);
+      ctx.beginPath();
+      ctx.roundRect(cx - width / 2, cy - 15, width, 30, 9);
+      ctx.fillStyle = '#111c25';
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillText(message, cx, cy);
+      ctx.restore();
     }
     this.scale();
     if (this.live) this.live.draw(this);
@@ -900,18 +946,26 @@ export class MapView {
       dot(ctx, ...point, 4, '#fff');
     }
   }
-  nearest(x, y, range) {
+  nearest(x, y, range, touch = false) {
     const positions = this.animation?.positions;
     let best = -1,
+      beacon = -1,
+      beaconDistance = 22,
       min = range;
     this.scene?.nodes.forEach((p, i) => {
       const [px, py] = this.screen(positions ? { x: positions[i * 2], y: positions[i * 2 + 1] } : p),
         d = Math.hypot(x - px, y - py);
+      if (touch && p.beacon && d < beaconDistance) {
+        beaconDistance = d;
+        beacon = i;
+      }
       if (d < min) {
         best = i;
         min = d;
       }
     });
+    // A 44 px target for poles. Preserve precise taps on nearby handhelds.
+    if (beacon >= 0 && (best < 0 || min > 7 || beaconDistance < min + 3)) return beacon;
     return best;
   }
   bind() {
@@ -953,14 +1007,25 @@ export class MapView {
       if (this.pointers.size === 1) {
         // Traffic can already be open while the worker is preparing the first frame.
         const locked = this.live || document.body.classList.contains('monitoring');
+        const touch = e.pointerType === 'touch';
+        const id = locked ? -1 : this.nearest(x, y, touch ? 13 : 8, touch);
+        const radio = this.scene.nodes[id];
+        const beacon = radio?.beacon;
+        const placing = this.actions.placement();
+        const [px, py] = radio ? this.screen(radio) : [x, y];
         this.drag = {
           x,
           y,
           cx: this.cx,
           cy: this.cy,
-          id: locked ? -1 : this.nearest(x, y, e.pointerType === 'touch' ? 13 : 8),
+          id,
+          px,
+          py,
+          touch,
           moved: false,
-          allowed: !locked && (e.pointerType !== 'touch' || this.zoom >= 1.4 || this.actions.placing()),
+          // Let a pole move at overview scale. In placement mode dragging
+          // anywhere else pans, even when the gesture starts on a radio.
+          allowed: !locked && (placing >= 0 ? id === placing : !touch || beacon || this.zoom >= 1.4),
         };
       } else if (this.pointers.size === 2) {
         const [[x1, y1], [x2, y2]] = [...this.pointers.values()];
@@ -993,9 +1058,10 @@ export class MapView {
         const g = this.drag,
           dx = x - g.x,
           dy = y - g.y;
-        if (!g.moved && Math.hypot(dx, dy) < 5) return;
+        if (!g.moved && Math.hypot(dx, dy) < (g.touch ? 8 : 5)) return;
         g.moved = true;
-        if (g.id >= 0 && g.allowed) g.preview = { ...this.scene.nodes[g.id], ...this.point(x, y) };
+        if (g.id >= 0 && g.allowed)
+          g.preview = { ...this.scene.nodes[g.id], ...this.point(g.px + dx, g.py + dy) };
         else {
           this.cx = g.cx - dx / this.zoom;
           this.cy = g.cy - dy / this.zoom;
@@ -1007,8 +1073,11 @@ export class MapView {
     el.onpointerup = (e) => {
       const g = this.drag;
       if (!this.live && g && this.pointers.size === 1) {
-        if (g.moved && g.id >= 0 && g.allowed) this.actions.move(g.id, this.point(...pos(e)));
-        else if (!g.moved) this.actions.choose(g.id, this.point(...pos(e)));
+        if (g.moved && g.id >= 0 && g.allowed) {
+          const [x, y] = pos(e);
+          this.drag = null;
+          this.actions.move(g.id, this.point(g.px + x - g.x, g.py + y - g.y));
+        } else if (!g.moved) this.actions.choose(g.id, this.point(...pos(e)));
       }
       this.drag = null;
       this.pointers.delete(e.pointerId);

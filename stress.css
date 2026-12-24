@@ -245,3 +245,8 @@
     grid-row: 1;
   }
 }
+
+#stress-positionProfile {
+  font-size: 12px;
+  padding-inline: 5px;
+}

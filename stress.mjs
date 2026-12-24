@@ -1,5 +1,7 @@
+import { ackFrame, positionFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { timeline } from './timeline.mjs';
+import { measureLoad } from './load-controls.mjs';
 
 const count = (n) => n.toLocaleString('en-US');
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
@@ -42,7 +44,7 @@ const sliders = [
     min: 15,
     max: 1800,
     unit: ' s',
-    hint: () => 'Minimum for motion',
+    hint: (n, c) => (c.eventMode && n < 300 ? 'EF27 event minimum · 300 s' : 'Minimum for motion'),
   },
   {
     key: 'smartDistance',
@@ -60,15 +62,15 @@ function radioInfo(c) {
   const packets = [
     ['Text', c.packetSize],
     ['DM', c.packetSize + 12],
-    ['Position', 48],
-    ['ACK', 41],
+    ['Position', positionFrame(c.positionProfile)],
+    ['Proof ACK', ackFrame()],
   ];
   return `<div class="stress-line"><strong>Airtime per packet</strong>
     <span>SF${m.sf} · ${m.khz} kHz · CR 4/${m.cr + 4} · ${c.power} dBm · ${c.hops} hop${c.hops === 1 ? '' : 's'}</span></div>
     <div class="stress-air">${packets
       .map(([name, bytes]) => readout(name + ' · ' + bytes + ' B', (m.air(bytes) * 1000).toFixed(3) + ' ms'))
       .join('')}</div>
-      <p class="stress-help">Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan plus an assumed 1 ms startup on T1000-E and camp radios, 0 ms on X1. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
+      <p class="stress-help">Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
 export function stress({ c, open, track, apply, result }) {
@@ -101,13 +103,17 @@ export function stress({ c, open, track, apply, result }) {
       </div>
       <div class="stress-options">
         <select name="preset" id="stress-preset" aria-label="Modem preset">${options}</select>
+        <select name="positionProfile" id="stress-positionProfile" aria-label="GPS position frame">
+        <option value="full" ${c.positionProfile === 'full' ? 'selected' : ''}>GPS 59 B · Full</option>
+        <option value="flagsOff" ${c.positionProfile === 'flagsOff' ? 'selected' : ''}>GPS 42 B · No flags</option>
+        <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
         <label for="stress-move">Stage change<input type="checkbox" id="stress-move" name="move" ${c.move ? 'checked' : ''}></label>
         ${ranges}
       </div>
     </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
-    <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
-    <p class="stress-help">Stage change moves stage crowds along paths. Distance and minimum time limit movement updates. Each radio checks its own channel before sending. The chart excludes artificial test messages.</p>
+    <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
+    <p class="stress-help">Stage change moves stage crowds along paths. Smart updates require enough distance and time. EF27 event mode enforces a 300 s minimum. Each radio checks its own channel before sending. The chart excludes artificial test messages.</p>
     <details id="fleetTrend"><summary>Fleet traffic over four minutes</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
     <div id="stress-detail" class="stress-result"></div>
@@ -121,7 +127,8 @@ export function stress({ c, open, track, apply, result }) {
   const preview = () => {
     const { value: preset } = root.querySelector('#stress-preset');
     const packetSize = root.querySelector('#stress-packetSize').valueAsNumber;
-    root.querySelector('#stress-radio').innerHTML = radioInfo({ ...c, preset, packetSize });
+    const positionProfile = root.querySelector('#stress-positionProfile').value;
+    root.querySelector('#stress-radio').innerHTML = radioInfo({ ...c, preset, packetSize, positionProfile });
   };
   for (const { key, unit, hint } of sliders) {
     const el = root.querySelector('#stress-' + key);
@@ -139,7 +146,7 @@ export function stress({ c, open, track, apply, result }) {
   }
   optionsPanel.onchange = ({ target: el }) => {
     const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? el.valueAsNumber : el.value;
-    if (el.name === 'preset') preview();
+    if (el.name === 'preset' || el.name === 'positionProfile') preview();
     if (c[el.name] !== value) apply({ [el.name]: value });
   };
   updateStress(c, result);
@@ -157,12 +164,13 @@ export function updateStress(c, r) {
   const state = root.querySelector('#stress-state');
   state.textContent = load ? count(r.attempts) + ' TX' : 'Simulating…';
   const summary = root.querySelector('#stress-summary');
+  const scored = load ? measureLoad(c, r) : null;
   if (load || !summary.childElementCount)
     summary.innerHTML =
       readout('Busy median', pct(r?.busy), level(r?.busy)) +
       readout('Busy P95', pct(r?.busy95), level(r?.busy95)) +
-      readout('Text reach', pct(r?.text), 'good') +
-      readout('Wait P95', wait(load?.wait95));
+      readout(scored?.burst ? 'Surge reach' : 'Text reach', pct(scored?.reach), 'good') +
+      readout('Wait P95', wait(scored?.p95));
   if (!load) return;
   const monitors = load.monitors
     .map(({ name, busy }) => {
@@ -193,6 +201,8 @@ export function updateStress(c, r) {
     ['Originals dropped', count(r.sourceDrops)],
     ['Still queued at 5:00', count(r.unsent)],
     ['Median wait to send', wait(load.wait50)],
+    ['All broadcast reach', pct(r.text)],
+    ['All requests P95 wait', wait(load.wait95)],
     ['Broadcast requests', count(r.counts.text ?? 0)],
     ['DM ACKs / requests', count(r.ack) + ' / ' + count(r.dm)],
     ['Median busy time', ((r.busy * load.series.length) / 100).toFixed(1) + ' s'],

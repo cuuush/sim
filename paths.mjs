@@ -15,7 +15,7 @@ export function siteTag(site) {
 
 export function geometryTag(terrain, c, nodes) {
   const settings = [
-    1,
+    2,
     ...terrain.tag,
     checksum(terrain.density),
     c.users,
@@ -25,15 +25,19 @@ export function geometryTag(terrain, c, nodes) {
     c.cardGain,
     c.wear,
     c.crowdSlope,
+    c.crowdCap,
     c.bodies,
     c.forest,
   ];
-  const placements = new Float64Array(c.users * 4);
+  const placements = new Float64Array(c.users * 6);
   for (let i = 0; i < c.users; i++) {
     const p = nodes[i];
     // Browser and Node trigonometry can differ by a few double-precision
     // ulps. Round only the key, far below the site grid's resolution.
-    placements.set([p.x, p.y, p.fx, p.fy].map((value) => Math.round(value * 1e8)), 4 * i);
+    placements.set(
+      [p.x, p.y, p.fx, p.fy, p.person, p.radioHeight].map((value) => Math.round((value ?? -100) * 1e8)),
+      6 * i,
+    );
   }
   return [...settings, checksum(placements)].join(',');
 }
@@ -73,13 +77,26 @@ export function unpackPaths(buffer) {
   }
 }
 
-export function snapshot(terrain, c, nodes, previous, bundle) {
+export function snapshot(terrain, c, nodes, previous, bundle, collect) {
   const tag = geometryTag(terrain, c, nodes);
-  const cached = previous?.tag === tag ? previous : bundle?.tag === tag ? bundle : null;
+  let cached = previous?.tag === tag ? previous : bundle?.tag === tag ? bundle : null;
+  // A fleet increase appends owners. The old square of links still has the
+  // same IDs and shadow draws when its own signature is unchanged. Never
+  // copy the old camp rows, which now belong to new handhelds.
+  if (
+    !cached &&
+    previous?.users < c.users &&
+    previous.tag === geometryTag(terrain, { ...c, users: previous.users }, nodes)
+  ) {
+    cached = previous;
+  }
   // Beacons always follow the handhelds, so their new shadow draws retain
   // their normal position in the seeded stream, even when some are removed.
-  const loss = matrix(terrain, c, nodes, cached?.loss);
-  return { tag, nodes, terrain, loss };
+  // Optional attribution for interactive sensitivity checks. Preserve the fast
+  // path on a cache hit. Missing terms can be computed on demand.
+  const terms = !cached && collect ? collect(nodes.length) : undefined;
+  const loss = matrix(terrain, c, nodes, cached?.loss, terms?.record, cached?.users);
+  return { tag, nodes, terrain, loss, terms, users: c.users };
 }
 
 export function rasterKey(scan, c, source) {

@@ -1,3 +1,4 @@
+import { probeSize } from './frames.mjs';
 import { recipients } from './audience.mjs';
 import { explainReason } from './network.mjs';
 import { modem } from './rf.mjs';
@@ -75,6 +76,7 @@ export function deliveryReport({
   isolated,
   open,
   inspect,
+  check,
   link,
   play,
   move,
@@ -211,10 +213,12 @@ export function deliveryReport({
       headline,
       `<div class="probe-report">
      <div class="probe-line"><b>${summary}</b><span>Test ${index + 1} · ${t.at} s</span></div>
+     ${config.probeText ? '<p class="story-message">“' + config.probeText + '” · ' + probeSize(config, dm) + ' B</p>' : ''}
      <div class="probe-result ${received ? '' : 'bad'}">${desc}</div>
      <div class="probe-line"><span>${relays.length} relays${replies.length ? ' · ' + replies.length + ' ACK transmissions' : ''}</span>
      <span>${first ? 'Wait ' + seconds(first.t) + ' · Air ' + ((first.end - first.t) * 1000).toFixed(3) + ' ms' : 'Never went on air'}</span></div>
      ${group.length ? '<p class="sub">The broadcast reached ' + t.heard + ' handhelds in total. Only your group counts toward delivery.</p>' : ''}
+     <button id="testPhysics" class="outline">Test height &amp; assumptions</button>
      <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
      <select id="receiverId" aria-label="Inspect radio"></select></div>
      <div id="probeNode"></div>
@@ -257,6 +261,7 @@ export function deliveryReport({
     $('receiverFilter').onchange = () => picker();
     $('receiverId').onchange = () => choose(+$('receiverId').value);
     picker(chosen);
+    $('testPhysics').onclick = () => check(index, +$('receiverId').value);
     $('repeat').onclick = () => play(index);
     if ($('eventList'))
       $('eventList').onclick = (e) => {
