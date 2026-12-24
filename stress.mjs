@@ -131,8 +131,8 @@ export function stress({ c, open, track, apply, result }) {
         <option value="flagsOff" ${c.positionProfile === 'flagsOff' ? 'selected' : ''}>GPS 42 B · No flags</option>
         <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
         <label for="stress-move">Stage change<input type="checkbox" id="stress-move" name="move" ${c.move ? 'checked' : ''}></label>
-        <label for="stress-retry">Retry without a relay echo<input type="checkbox" id="stress-retry" name="broadcastAck" ${c.broadcastAck ? 'checked' : ''}></label>
-        <small>Up to three broadcast attempts. An echo stops retries even if some members missed the message.</small>
+        <label for="stress-retry">Phone app retries<input type="checkbox" id="stress-retry" name="broadcastAck" aria-describedby="retryHelp" ${c.broadcastAck ? 'checked' : ''}></label>
+        <small id="retryHelp">Android and Apple clients can request up to three attempts per channel text. Hearing a relay stops retries, even if group members missed it. Leave off for the single-attempt study.</small>
         ${ranges}
       </div>
     </div>

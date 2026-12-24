@@ -10,7 +10,7 @@ export { profileFor };
 
 // One simulation clock drives the map, the local receivers and the time series.
 // A display listener never becomes a network participant.
-export function trafficMode({ map, c, base, track, open, exit, apply }) {
+export function trafficMode({ map, c, base, track, open, exit, apply, checkTiming }) {
   let player,
     initial = 0,
     preset = c.preset,
@@ -24,6 +24,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     c,
     base,
     apply,
+    checkTiming,
     open,
     track,
     showPeak(index, end) {
@@ -33,6 +34,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
       $('dialog').close();
     },
   });
+  // Match the two rules hiding the desktop station panel in transmit.css.
+  // Keep the selected graph live on phones without preparing nine hidden
+  // SVG paths each second. Restore the same timestamp on resize, even paused.
+  const compact = matchMedia('(max-width: 760px), (max-height: 520px)');
   const controls = () => {
     lab.controls();
     const profile = profileFor(c);
@@ -47,6 +52,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
   $('trafficProfiles').hidden = false;
   $('leaveTraffic').onclick = exit;
   function suspend() {
+    compact.onchange = null;
     if (!player) return;
     initial = player.time;
     selected = player.selected;
@@ -143,14 +149,29 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
           ' Each radio still waits for channel access.</p>'
         : '') +
       '<button id="areaSettings">Traffic settings</button></div>';
-    const rows = [...$('stations').querySelectorAll('[data-listener]')];
+    const rows = [...$('stations').querySelectorAll('[data-listener]')].map((button, i) => {
+      button.onclick = () => player.select(i);
+      return { button, reading: button.querySelector('b'), line: button.querySelector('.station-trace') };
+    });
     const surge = load.messages.filter((p) => p.burst);
     const note = $('surgeNote');
     note.hidden = !surge.length;
-    rows.forEach((b, i) => (b.onclick = () => player.select(i)));
     $('areaSettings').onclick = settings;
     let previous = -1,
       last = -1;
+    function updateStations() {
+      if (compact.matches) return;
+      rows.forEach(({ button, reading, line }, i) => {
+        const initial = load.initial.monitors[i];
+        const values = load.monitors[i].busy;
+        const value = previous < 0 ? initial : values[previous];
+        button.setAttribute('aria-pressed', last === i);
+        reading.textContent = value.toFixed(1) + '%';
+        button.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
+        line.setAttribute('d', liveTrace(values, initial, previous + 1));
+      });
+    }
+    compact.onchange = updateStations;
     player = createLive($('live'), {
       load,
       c,
@@ -174,16 +195,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
                 ' / ' +
                 surge.length +
                 ' surge texts started';
-        rows.forEach((b, i) => {
-          const value = j < 0 ? load.initial.monitors[i] : load.monitors[i].busy[j];
-          b.setAttribute('aria-pressed', id === i);
-          b.querySelector('b').textContent = value.toFixed(1) + '%';
-          b.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
-          b.querySelector('.station-trace').setAttribute(
-            'd',
-            liveTrace(load.monitors[i].busy, load.initial.monitors[i], j + 1),
-          );
-        });
+        updateStations();
       },
     });
   }

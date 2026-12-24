@@ -1,4 +1,5 @@
 import { trafficHistory } from './traffic-results.mjs';
+import { scenarioBlob } from './export.mjs';
 import { explainReason } from './network.mjs';
 import { grow } from './growth.mjs';
 import { showCamp, showChecks, heightTable } from './checks.mjs';
@@ -396,28 +397,55 @@ function controls() {
   map.audience = audience();
   legend();
 }
-const pathSets = {},
-  pendingSets = {};
-const growthBase = () => (pendingSets.base800 ??= load('growth-0.bin').catch(() => null));
-let running = false,
-  paths;
+// Keep only in-flight loads here. Once transferred, path bundles belong to
+// the worker. The browser can reuse the compressed HTTP response on a revisit.
+const downloads = new Map();
+function optionalPath(name) {
+  if (!downloads.has(name))
+    downloads.set(
+      name,
+      load(name + '.bin')
+        .catch(() => null)
+        .finally(() => downloads.delete(name)),
+    );
+  return downloads.get(name);
+}
+let paths, onTiming;
 function startWorker() {
-  worker = new Worker('./engine.mjs', { type: 'module' });
-  worker.onerror = () => {
-    running = false;
+  const instance = new Worker('./engine.mjs', { type: 'module' });
+  worker = instance;
+  instance.onerror = () => {
+    if (instance !== worker) return;
+    worker.terminate();
+    worker = null;
+    if (onTiming) {
+      onTiming(null);
+      onTiming = null;
+      return;
+    }
     status('Calculation failed. Try resetting the model.');
   };
-  worker.onmessage = receive;
+  instance.onmessage = (event) => {
+    if (instance !== worker) return;
+    const d = event.data;
+    if (instance.busy === d.id && (d.direct || d.timing || d.error)) {
+      instance.busy = null;
+      const next = instance.next;
+      instance.next = null;
+      if (next?.id === version) return dispatch(next.timing);
+    }
+    receive(event);
+  };
 }
 const previousTraffic = trafficHistory();
-function dispatch() {
+async function dispatch(timing = false) {
   const id = version;
-  if (live) {
+  if (live && !timing) {
     const prior = previousTraffic.get(c, base, source, frame);
     if (prior) {
       // Stop an outstanding job on a different geometry. A later edit
       // must never inherit the wrong worker path cache.
-      if (running && worker?.geo !== geo) {
+      if (worker?.busy != null && worker.geo !== geo) {
         worker?.terminate();
         worker = null;
       }
@@ -425,70 +453,58 @@ function dispatch() {
       return;
     }
   }
-  // These layouts have different senders and path matrices. The worker
-  // checks both the geometry signature and field source before using them.
+  // One in-flight simulation and at most one pending edit. Keep expensive
+  // geometry when presets change rapidly and skip superseded simulations.
+  // The new run still starts at t=0 with a new event queue.
+  if (worker?.busy != null && worker.geo === geo && worker.busy !== id) {
+    worker.next = { id, timing };
+    return;
+  }
+  if (!site) return;
+  if (!worker || (worker.busy != null && worker.geo !== geo)) {
+    worker?.terminate();
+    startWorker();
+    worker.postMessage({ id, prepare: true, buffer, fine, paths, c });
+  }
+
+  // Matching geometry and source are verified by the worker before reuse.
+  const instance = worker;
   const dayKey =
     !c.move && c.scene === 'day' && c.users === defaults.users && c.seed === defaults.seed
       ? base.pathSet
       : undefined;
-  if (dayKey && !(dayKey in pathSets)) {
-    pendingSets[dayKey] ??= load(dayKey + '.bin').catch(() => null);
-    pendingSets[dayKey].then((bytes) => {
-      pathSets[dayKey] = bytes;
-      if (id === version) dispatch();
-    });
-    return;
+  let dayCache, walkCache, cacheKey, extensions;
+  if (dayKey && worker.dayKey !== dayKey) dayCache = await optionalPath(dayKey);
+  if (c.seed === defaults.seed && c.scene === defaults.scene) {
+    const kind = base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
+    if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== kind) {
+      cacheKey = kind;
+      const indices = kind === 'growth' ? [1, 2, 3, 4, 0] : [1, 2, 3, 4];
+      walkCache = await Promise.all(indices.map((i) => optionalPath(kind + '-' + i)));
+    } else if (!c.move && kind === 'growth' && worker.walk !== 'growth' && worker.walk !== 'static800') {
+      cacheKey = 'static800';
+      walkCache = [null, null, null, null, await optionalPath('growth-0')];
+    } else if (
+      c.users === 1000 &&
+      [500, 800].includes(worker.users) &&
+      kind === 'walk' &&
+      c.crowdSeed === defaults.crowdSeed &&
+      !base.nodes.some((p) => !p.beacon && p.moved)
+    ) {
+      // Fetch only the new rows when using a standard 1,000-radio shortcut.
+      // The worker still checks the full signature and can trace any misses.
+      const from = worker.users;
+      extensions = await Promise.all(
+        Array.from({ length: c.move && worker.moving ? 5 : 1 }, (_, i) =>
+          optionalPath('extend-' + from + '-' + i),
+        ),
+      );
+    }
   }
-  const kind = base?.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
-  if (
-    kind === 'growth' &&
-    !c.move &&
-    c.scene === 'night' &&
-    c.seed === defaults.seed &&
-    !pathSets.growth &&
-    !pathSets.static800
-  ) {
-    growthBase().then((part) => {
-      pathSets.static800 = [null, null, null, null, part];
-      if (id === version) dispatch();
-    });
-    return;
-  }
-  const walkCache = c.move
-    ? pathSets[kind]
-    : kind === 'growth'
-      ? (pathSets.growth ?? pathSets.static800)
-      : undefined;
-  const cacheKey = kind === 'growth' && walkCache === pathSets.static800 ? 'static800' : kind;
-  if (
-    c.move &&
-    !walkCache &&
-    (c.users === defaults.users || (c.users === 800 && kind === 'growth')) &&
-    c.seed === defaults.seed &&
-    c.scene === defaults.scene
-  ) {
-    // Download only on the first stage-change request. The worker verifies
-    // every path cache against geometry and radio settings before reusing it.
-    pendingSets[kind] ??= Promise.all(
-      (kind === 'growth' ? [1, 2, 3, 4, 0] : [1, 2, 3, 4]).map((i) =>
-        !i ? growthBase() : load(kind + '-' + i + '.bin').catch(() => null),
-      ),
-    );
-    pendingSets[kind].then((parts) => {
-      pathSets[kind] = parts;
-      if (id === version) dispatch();
-    });
-    return;
-  }
-  const mode = { isolated, live: !!live, station: live?.selected ?? 0, dayKey };
-  if (!site) return;
-  if (!worker || (running && worker.geo !== geo)) {
-    worker?.terminate();
-    startWorker();
-    worker.postMessage({
-      ...mode,
-      dayCache: pathSets[dayKey],
-      walkCache,
+  if (id !== version || worker !== instance) return;
+  const transfer = [dayCache, ...(walkCache ?? []), ...(extensions ?? [])].filter(Boolean);
+  worker.postMessage(
+    {
       id,
       c: packetConfig(),
       source,
@@ -496,31 +512,23 @@ function dispatch() {
       dm,
       frame,
       key: geo,
-      base,
-      audience: audience(),
-      buffer,
-      fine,
-      paths,
-    });
-  } else
-    worker.postMessage({
-      ...mode,
-      dayCache: worker.dayKey === dayKey ? undefined : pathSets[dayKey],
-      walkCache: worker.walk === cacheKey ? undefined : walkCache,
-      id,
-      c: packetConfig(),
-      source,
-      friend,
-      dm,
-      frame,
-      key: geo,
-      audience: audience(),
       base: worker.geo === geo ? null : base,
-    });
+      isolated,
+      live: !!live,
+      dayKey,
+      dayCache,
+      walkCache,
+      extensions,
+      timing,
+    },
+    transfer,
+  );
   if (walkCache) worker.walk = cacheKey;
   if (dayKey) worker.dayKey = dayKey;
   worker.geo = geo;
-  running = true;
+  worker.users = c.users;
+  worker.moving = c.move;
+  worker.busy = id;
 }
 function updateMap(reset) {
   if (shownKey !== geo + ':' + frame) {
@@ -571,6 +579,7 @@ function editorState() {
 }
 function run(reset = false, play = false) {
   version++;
+  onTiming = null;
   intent = '';
   mapPicker = null;
   latest = null;
@@ -680,6 +689,11 @@ function campReport(beacon) {
 }
 function receive({ data: d, versionId, cached }) {
   if ((versionId ?? d.id) !== version) return;
+  if (d.timing || (d.error && onTiming)) {
+    onTiming?.(d.timing ?? null);
+    onTiming = null;
+    return;
+  }
   if (d.networkReport) {
     latest.result = d.networkReport;
     if (dialog.open && $('reportWait')) metrics();
@@ -695,7 +709,6 @@ function receive({ data: d, versionId, cached }) {
   }
   if (d.error) {
     if (dialog.open && $('reportWait')) $('reportWait').textContent = d.error;
-    running = false;
     stopPulse();
     if (live) live.progress(d.error);
     else status(d.error);
@@ -729,7 +742,6 @@ function receive({ data: d, versionId, cached }) {
   if (!live && !autoplay) trial = nextInFrame(trial);
   $('pulse').disabled = $('path').disabled = false;
   $('placeCamp').disabled = c.beacons >= 20;
-  running = false;
   map.setResult(d);
   if (live && d.traffic) {
     if (!cached) previousTraffic.save(c, base, source, frame, d);
@@ -1588,8 +1600,9 @@ function notes() {
   <details><summary>How direct messages find a route</summary>
   <p>Choose One radio and enable Direct message with ACK. Automatic models EF27 choosing a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
   <p>The eight sends form one sequence. Only evidence available before a send can guide it. Changing the setup resets route memory. Forget between sends clears that memory for each DM. Traceroute first tries one readable request and reply before the sequence. These comparisons happen in the simulator. They do not change your firmware.</p>
-  <p>Every mode uses the same retry rules. Overhearing a relay confirms only that another radio forwarded a copy. The recipient’s acknowledgment (ACK) confirms delivery to the sender. A short, zero-hop ACK of that ACK may follow. Open Delivery to see the first routing choice and what the radios learned.</p></details>
+  <p>One radio defaults to a direct message with an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open Delivery to see the first routing choice and what the radios learned.</p></details>
   <h3>Plan the network</h3><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
+  <p>Traffic starts with one attempt per channel message. In Traffic settings, enable Phone app retries to model Android and Apple clients requesting a relay echo. Under Results, open “How much does radio timing matter?” to compare two receive timer models with identical crowd movement and text demand.</p>
   <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
@@ -1626,11 +1639,7 @@ function notes() {
       propagationOnly: latest?.quiet,
       traffic: latest?.traffic,
     };
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify(object, (_, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v), 2)], {
-        type: 'application/json',
-      }),
-    );
+    a.href = URL.createObjectURL(scenarioBlob(object));
     a.download = 'forest-mesh-' + c.seed + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1676,6 +1685,10 @@ function wire() {
       track,
       open,
       exit: exitTraffic,
+      checkTiming(complete) {
+        onTiming = complete;
+        dispatch(true);
+      },
       apply: (patch) => {
         if (patch.users != null || patch.beacons != null) {
           const old = base.nodes;

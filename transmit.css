@@ -794,6 +794,9 @@
   color: var(--lime);
   font-weight: 700;
 }
+.checks.recent td:not(:first-child) {
+  white-space: nowrap;
+}
 #body .check-lead,
 #body .story-message {
   margin: 9px 0;

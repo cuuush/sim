@@ -157,15 +157,26 @@ export function createLive(
     medians = series.map((row) => row.busy);
   let frame,
     destroyed = false,
+    currentLabel,
+    progress = -1,
     last = -1;
 
   function render() {
     if (destroyed) return;
     const t = timer.time;
     const label = timer.playing ? 'Pause' : t === duration ? 'Replay' : 'Play';
-    if (playButton.textContent !== label) playButton.innerHTML = buttons[label] + label;
-    graph.style.setProperty('--progress', (100 * t) / duration + '%');
-    seekBar.value = t;
+    if (currentLabel !== label) {
+      currentLabel = label;
+      playButton.innerHTML = buttons[label] + label;
+    }
+    // The range input resolves tenths of a second. Advance the chart at
+    // that cadence while preserving every on-air frame on the map.
+    const tenth = Math.floor(t * 10);
+    if (progress !== tenth || !timer.playing) {
+      progress = tenth;
+      graph.style.setProperty('--progress', (100 * t) / duration + '%');
+      seekBar.value = t;
+    }
     if (last !== Math.floor(t)) {
       last = Math.floor(t);
       const value = liveReading(load, t, selected);

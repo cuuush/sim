@@ -469,6 +469,14 @@ const festivalRoutes = [
     [983, 985],
   ],
 ];
+// The density and velocity formula uses an integer count in each 12 m
+// square. At 5.4 people/m² the slow-down reaches 1 for any larger count.
+const maxCount = Math.ceil(144 * 5.4);
+const slowdown = Array.from({ length: maxCount + 1 }, (_, occupants) => {
+  const rho = occupants / 144;
+  return rho ? Math.exp(-1.913 * Math.max(0, 1 / rho - 1 / 5.4)) : 0;
+});
+
 export function movement(base, c, seconds) {
   if (!seconds) return base;
   const people = base.people.slice(),
@@ -481,9 +489,11 @@ export function movement(base, c, seconds) {
   if (c.flow)
     for (let i = 0; i < people.length; i += 2) count[(people[i] >> 3) + (people[i + 1] >> 3) * 256]++;
 
-  // Keep the bearing of the current leg, including after a turn. At the
-  // destination face the stage. Only the departing audience changes heading.
-  const heading = new Float32Array(people.length);
+  // All walkers at a stage follow the same route. Store one leg number
+  // per person, then calculate headings for actual radio owners only.
+  const leg = new Uint8Array(people.length / 2);
+  const paths = [];
+  const relaxation = 1 - Math.exp(-seconds / 120);
   const leaving = (s) => base.departingStage == null || s === base.departingStage;
   let k = 0;
   for (let s = 0; s < 7; s++) {
@@ -497,37 +507,26 @@ export function movement(base, c, seconds) {
         [1194, 786],
       ];
     const destination = stages.find((p) => p.x === waypoints.at(-1)[0] && p.y === waypoints.at(-1)[1]);
+    const legs = waypoints.map(([ex, ey], i) => {
+      const [x, y] = i ? waypoints[i - 1] : [stage.x, stage.y];
+      const dx = ex - x,
+        dy = ey - y;
+      return { x, y, dx, dy, d: Math.hypot(dx, dy) };
+    });
+    paths[s] = { legs, destination };
     for (let j = 0; j < counts[s]; j++, k += 2) {
       const ox = people[k] - stage.x,
         oy = people[k + 1] - stage.y;
-      const rho = count[(people[k] >> 3) + (people[k + 1] >> 3) * 256] / 144;
-      const slow = rho ? Math.exp(-1.913 * Math.max(0, 1 / rho - 1 / 5.4)) : 0;
-      const elapsed = seconds - slow * 120 * (1 - Math.exp(-seconds / 120));
-      let x = stage.x,
-        y = stage.y,
-        left = (elapsed * (1 + speed() * 0.5)) / M;
-      for (const [ex, ey] of waypoints) {
-        const d = Math.hypot(ex - x, ey - y);
-        if (left < d) {
-          heading[k] = (ex - x) / d;
-          heading[k + 1] = (ey - y) / d;
-          x += ((ex - x) * left) / d;
-          y += ((ey - y) * left) / d;
-          break;
-        }
-        x = ex;
-        y = ey;
-        left -= d;
-      }
-      people[k] = x + ox;
-      people[k + 1] = y + oy;
-      if (destination && !heading[k] && !heading[k + 1]) {
-        const vx = destination.front[0] - people[k],
-          vy = destination.front[1] - people[k + 1];
-        const len = Math.hypot(vx, vy) || 1;
-        heading[k] = vx / len;
-        heading[k + 1] = vy / len;
-      }
+      const n = count[(people[k] >> 3) + (people[k + 1] >> 3) * 256];
+      const elapsed = seconds - slowdown[Math.min(n, maxCount)] * 120 * relaxation;
+      let left = (elapsed * (1 + speed() * 0.5)) / M;
+      let i = 0;
+      while (i < legs.length && left >= legs[i].d) left -= legs[i++].d;
+      const part = legs[i];
+      const last = waypoints[waypoints.length - 1];
+      leg[k >> 1] = i;
+      people[k] = (part ? part.x + (part.dx * left) / part.d : last[0]) + ox;
+      people[k + 1] = (part ? part.y + (part.dy * left) / part.d : last[1]) + oy;
     }
   }
   const nodes = base.nodes.map((p) => {
@@ -539,7 +538,12 @@ export function movement(base, c, seconds) {
     }
     const x = people[2 * p.person],
       y = people[2 * p.person + 1];
-    return { ...p, x, y, fx: heading[2 * p.person], fy: heading[2 * p.person + 1], name: 'Stage change' };
+    const { legs, destination } = paths[p.group];
+    const part = legs[leg[p.person]];
+    const vx = part ? part.dx : destination ? destination.front[0] - x : 0;
+    const vy = part ? part.dy : destination ? destination.front[1] - y : 0;
+    const len = part ? part.d : Math.hypot(vx, vy) || 1;
+    return { ...p, x, y, fx: Math.fround(vx / len), fy: Math.fround(vy / len), name: 'Stage change' };
   });
   return { nodes, people };
 }
