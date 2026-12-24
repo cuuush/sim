@@ -10,7 +10,7 @@ const source = join(root, 'web');
 const outdir = join(root, 'out/raw/pages');
 const read = (path) => readFile(join(source, path), 'utf8');
 const html = await read('index.html');
-const sheets = /<link rel="stylesheet" href="\.\/([^"]+\.css)" \/>/g;
+const sheets = /^[ \t]*<link rel="stylesheet" href="\.\/([^"]+\.css)" \/>\r?\n/gm;
 const styles = await Promise.all(Array.from(html.matchAll(sheets), ([, path]) => read(path)));
 if (!styles.length) throw Error('No stylesheets found in the page');
 const options = { minify: true, charset: 'utf8', target: ['es2020', 'safari15.4'], legalComments: 'inline' };
@@ -39,7 +39,7 @@ const page = html
   .replace(sheets, () => {
     if (embedded) return '';
     embedded = true;
-    return '<style>' + css.code.trim() + '</style>';
+    return '    <style>' + css.code.trim() + '</style>\n';
   });
 await writeFile(join(outdir, 'index.html'), page);
 console.log('Built Forest Mesh in out/raw/pages');

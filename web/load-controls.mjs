@@ -14,6 +14,9 @@ export function profileFor(c) {
   return (
     Object.keys(profiles).find((id) => {
       const p = profiles[id];
+      // Only Chat selects an audience. Keep other group sizes, but clear
+      // its highlight when the user switches to Public or Mixed.
+      if (id === 'chat' && (!c.chatSize || c.mixedTraffic)) return false;
       return p.move === c.move && p.burst === c.burst && (!p.burst || p.burstWindow === c.burstWindow);
     }) ?? 'custom'
   );
@@ -21,7 +24,7 @@ export function profileFor(c) {
 
 export function describe(c) {
   const count = Math.round((c.users * c.burst) / 100);
-  if (c.move && c.departureShare) return 'Ranch exit · 20% text in 1 min';
+  if (c.move && c.departureShare) return 'Ranch exit · ' + c.departureShare + '% text in 1 min';
   if (!count) return c.move ? 'Crowds walk between sets' : 'Stationary · routine traffic';
   return (
     (c.move ? 'Walk + ' : '') + count + ' texts ' + (c.burstWindow ? 'in ' + c.burstWindow + ' s' : 'at once')
@@ -66,12 +69,12 @@ export function measureLoad(c, r) {
     channel:
       (c.mixedTraffic
         ? burst
-          ? 'Mixed · surge in groups of 5'
+          ? 'Mixed · surge in groups of ' + (c.chatSize || 5)
           : 'Mixed'
         : c.chatSize
           ? 'Private groups of ' + c.chatSize
           : 'Public channel') + (c.broadcastAck ? ' · phone retries' : ' · single broadcast attempt'),
-    chatSize: c.mixedTraffic ? (burst ? 5 : 0) : c.chatSize || 0,
+    chatSize: c.mixedTraffic ? (burst ? c.chatSize || 5 : 0) : c.chatSize || 0,
     mixedTraffic: !!c.mixedTraffic,
     mix: messageMix(r.load.messages),
     areas: r.load.areas ?? [],
@@ -356,12 +359,12 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         r.held +
         ' of ' +
         r.due +
-        ' position requests were held by local traffic limits. ' +
+        ' position requests were still held by local traffic limits at 4:00. ' +
         r.sent +
         ' started within four minutes.' +
         (r.startedInDrain ? ' Another ' + r.startedInDrain + ' started during the extra minute.' : '') +
         (r.beacons
-          ? ' Camp heard ' + r.heard + ' of ' + r.origins + ' distinct senders with queued public fixes.'
+          ? ' By 5:00 camp heard ' + r.heard + ' of ' + r.origins + ' radios that requested a public fix.'
           : ' No camp receivers were present.') +
         '</p>' +
         '<h3>Recent runs</h3><table class="checks recent"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
@@ -406,7 +409,9 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         '<div id="timingResult" role="status"></div></details>' +
         '<details><summary>What these scenarios assume</summary>' +
         (r.mixedTraffic ? `<p class="sub">${mixedAssumptions}</p>` : '') +
-        '<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum. Start times assume an already running fleet.</p><p class="sub">Chat starts with private groups of five and spreads requests from 25% of handhelds over one minute at 2:00. Rush requests them at once. Use the audience menu to compare with public broadcasts under the same demand. All send is an extreme test. These fractions are adjustable assumptions.</p></details>',
+        '<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
+        '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum when enabled. Start times assume an already running fleet.</p>' +
+        '<p class="sub">Chat keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. Rush requests them at once. Use the audience menu to compare with public broadcasts under the same demand. All send is an extreme test. These fractions are adjustable assumptions.</p></details>',
     );
     $('seekPeak').onclick = () => showPeak(r.index, r.end);
     if ($('seekQueues'))

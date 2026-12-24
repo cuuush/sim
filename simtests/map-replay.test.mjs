@@ -202,6 +202,49 @@ test('quiet scenario frames can be reused without freezing walking or reverse se
   assert.equal(paints, 3);
 });
 
+test('an ACK can reach a relay without reaching the sender and without adding a forward hop', () => {
+  const map = view();
+  const trial = {
+    at: 0,
+    end: 1.5,
+    snapshot: 0,
+    events: [
+      { t: 0, end: 0.3, from: 0, wave: 0, parent: -1, snapshot: 0, received: [2] },
+      { t: 0.4, end: 0.75, from: 2, wave: 0, reply: true, parent: -1, snapshot: 0, received: [1] },
+      { t: 1, end: 1.5, from: 1, wave: 1, reply: true, parent: 2, parentTx: 1, snapshot: 0, received: [] },
+    ],
+    forward: [{ tx: 0 }, {}, { at: 0.3, receivedTx: 0 }],
+    backward: [{ at: null }, { at: 0.75, receivedTx: 1, tx: 2 }, { tx: 1 }],
+  };
+  const overview = { duration: trial.end, highlight: -1 };
+  map.animation = {
+    trial,
+    targets: new Set(),
+    overview,
+    paint() {},
+    ink: () => ({ hex: '#ffbf57' }),
+  };
+  const links = (time) => {
+    map.animation.time = time;
+    map.segments.length = 0;
+    map.drawReplay();
+    return [...map.segments];
+  };
+  const data = [
+    [40, 50],
+    [170, 90],
+  ];
+  const ack = [
+    [170, 90],
+    [90, 80],
+  ];
+  assert.deepEqual(links(0.74), [data]);
+  assert.deepEqual(links(0.75), [data, ack]);
+  assert.deepEqual(links(1.5), [data, ack]);
+  overview.highlight = 0;
+  assert.deepEqual(links(1.5), [data]);
+});
+
 test('the opening camera includes the relay tree and ignores later transmissions', () => {
   const map = view();
   map.padding = () => ({ left: 0, top: 12, bottom: 30 });

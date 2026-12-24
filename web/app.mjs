@@ -1,5 +1,6 @@
 import { incoming, inboundMode } from './inbound-view.mjs';
 import { load } from './site-loader.mjs';
+import { receptionPath } from './forwarding.mjs';
 // The browser regression checks inspect the same renderer that the app uses,
 // including when the production build has bundled the individual modules.
 export { PulseLayer } from './pulse.mjs';
@@ -154,6 +155,7 @@ function open(title, html, wide = false, help = '', keepInbound = false) {
   $('body').innerHTML = html;
   dialog.classList.toggle('wide', wide);
   if (!dialog.open) dialog.showModal();
+  $('dialogTitle').focus({ preventScroll: true });
   dialog.scrollTop = 0;
 }
 function sheet(expanded) {
@@ -464,16 +466,16 @@ function legend() {
         )
         .join('') +
       (map.heat
-        ? '<span class="rf-edge">Direct limit ' + modem(c).threshold.toFixed(1) + ' dBm</span>'
-        : '<span class="rf-edge pending-edge">Calculating signal…</span>');
+        ? '<span class="rf-edge">Median edge · ' + modem(c).threshold.toFixed(1) + ' dBm</span>'
+        : '<span class="rf-edge pending-edge">Drawing coverage…</span>');
     return;
   }
-  const threshold = Math.round(modem(c).threshold);
+  const threshold = modem(c).threshold;
   const [lo, hi, gradient] =
     map.view === 'signal'
-      ? [threshold + ' dBm', threshold + 40 + '+', '#1170a7,#16baa3,#99e56b']
+      ? [threshold.toFixed(1) + ' dBm', (threshold + 34).toFixed(1) + '+', '#0c90ca,#1ac093,#7ef05c']
       : map.view === 'terrain'
-        ? ['208 m', '243 m', '#255478,#798849,#d3bf6e']
+        ? ['208 m', '238 m', '#194f6e,#6c7a55,#c0a438']
         : ['Sparse', 'Dense', '#d38638,#ffae57,#ff548d'];
   $('legend').innerHTML =
     '<span><em class="dot"></em>Node</span><span><em class="dot beacon"></em>Beacon</span><div><div class="gradient" style="background:linear-gradient(90deg,' +
@@ -488,7 +490,7 @@ function hopHint(n) {
   $('hopVal').textContent = n;
   $('hopHint').textContent =
     n === 0
-      ? 'Direct only · test without forwarding'
+      ? 'Direct only · simulation test'
       : n > 3
         ? 'Hypothetical · EF27 caps the network at 3'
         : n === 3
@@ -761,6 +763,12 @@ function editorState() {
 }
 function run(reset = false, play = false, compare = null) {
   endIncoming(false);
+  // A changed ad hoc setup creates a fresh experiment. Its first trial
+  // is a preview, never a message the user has already sent.
+  if (!play && !story) {
+    trial = 0;
+    hasMessage = false;
+  }
   map.waveWindow.reset();
   version++;
   previousCase = compare;
@@ -1029,7 +1037,6 @@ function stopPulse() {
   fields = null;
   jumpTime = jumpIndex = undefined;
   map.stop();
-  map.trial = null;
   pulsing = false;
   status();
   editorState();
@@ -1376,7 +1383,10 @@ function metrics() {
     m = modem(c);
   open(
     'Network & battery report',
-    '<p>Four minutes after a one-minute warm-up. Simulating ' +
+    (isolated
+      ? '<p><strong>With traffic</strong> · This report runs a separate test with background traffic. The map stays on Propagation only.</p>'
+      : '') +
+      '<p>After a minute of warm-up, the four-minute run includes ' +
       r.probes +
       ' ' +
       (dm ? 'direct message' : group.length ? 'private group broadcast' : 'public broadcast') +
@@ -1394,22 +1404,30 @@ function metrics() {
         ],
         ['RF reception · all handhelds', pct(r.mesh)],
         ...(group.length ? [['Group members reached', pct(groupReach(r, group, friend))]] : []),
-        [c.chatSize ? 'Background group delivery' : 'Background broadcast delivery', pct(r.text)],
+        [
+          c.mixedTraffic
+            ? 'Public and group delivery'
+            : c.chatSize
+              ? 'Background group delivery'
+              : 'Background broadcast delivery',
+          pct(r.text),
+        ],
         ...(friend >= 0 ? [[radioName(friend) + ' received', r.delivered + ' / ' + r.probes]] : []),
         ...(dm ? [['Test ACKs returned', r.confirmed + ' / ' + r.probes]] : []),
         ['Channel busy · median / p95', pct(r.busy) + ' / ' + pct(r.busy95)],
-        ['Background DMs received / sent', r.dmHits + ' / ' + r.dm],
+        ['Background DMs received / requested', r.dmHits + ' / ' + r.dm],
         ['Background ACKs returned', r.ack],
-        ['Position packets queued / due', r.sentPos + ' / ' + r.offeredPos],
+        ['Position requests after load check / due', r.sentPos + ' / ' + r.offeredPos],
         ['Held by polite gate', r.gated],
-        ['Position packets transmitted', r.onAirPos],
+        ['Position starts by 4:00', r.positionStartsInWindow],
+        ['Position starts by 5:00', r.onAirPos],
         ['Queued fixes replaced by fresher positions', r.stalePositions],
         ['Forest fixes reaching camp', c.beacons ? pct(r.positions) : 'No beacons'],
         ['Distinct Forest senders heard at camp', r.heardOrigins + ' / ' + r.publicOrigins],
         ['On-air transmissions', fmt(r.attempts)],
         ['Relays', fmt(r.relays)],
         ['Carrier-sense deferrals', fmt(r.deferrals)],
-        ['Queue rejects and evictions', fmt(r.queueDrops)],
+        ['Queue rejects and evictions by 5:00', fmt(r.queueDrops)],
         ['Receiver threshold', m.threshold.toFixed(1) + ' dBm'],
         ['Text airtime · ' + probeSize(c, dm) + ' B', Math.round(m.air(probeSize(c, dm)) * 1000) + ' ms'],
         [
@@ -1418,6 +1436,7 @@ function metrics() {
         ],
         ['Parked vehicles', fmt(site.parking.count)],
       ]) +
+      '<p class="sub">Battery and busy time cover four minutes. Delivery and queue drops include an extra minute to finish requests from those four minutes.</p>' +
       '<h3>Handheld battery projection</h3>' +
       rows([
         ...(r.oldCount ? [[r.oldCount + ' × T1000-E · median', r.oldLife.toFixed(1) + ' h']] : []),
@@ -1556,6 +1575,64 @@ function details(focus = -1, selectedTest = trial) {
     },
   });
 }
+// This is a trace of one completed simulation, never an inferred shortest
+// path. Each hop points to the exact copy that its receiver decoded.
+function packetEvidence(preview, legs, id) {
+  const t = preview.trial;
+  const mode = isolated ? 'Propagation only' : 'With traffic';
+  const label = 'Test ' + (preview.testIndex + 1) + ' of ' + packet().probes;
+  const stamp = (s) => (s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(2) + ' s');
+  const signal = (dbm) => (Number.isFinite(dbm) ? dbm.toFixed(1) + ' dBm' : 'Unknown');
+  const sample = t.forward[id];
+  const trace = (path) =>
+    path
+      .map((leg) => {
+        const frame = c.move ? ' · ' + t.events[leg.tx].snapshot + ' min snapshot' : '';
+        return (
+          '<li>' +
+          radioName(leg.from) +
+          ' → ' +
+          radioName(leg.to) +
+          '<small>' +
+          stamp(leg.t) +
+          ' · ' +
+          signal(leg.dbm) +
+          frame +
+          '</small></li>'
+        );
+      })
+      .join('');
+  const first = t.events.find((e) => !e.wave && !e.reply && !e.receipt);
+  const policy = !first
+    ? 'The sender never got on air.'
+    : first.via >= 0
+      ? 'The first send requested ' + radioName(first.via) + ' as the next hop.'
+      : 'The first send used flooding. Eligible radios can relay it.';
+  const missed =
+    Number.isFinite(sample.best) && sample.via >= 0
+      ? '<p>Strongest attempt from ' + radioName(sample.via) + ' · ' + signal(sample.best) + '</p>'
+      : '';
+  const ack =
+    dm && id === friend && legs.length
+      ? t.reply?.length
+        ? '<b>ACK returned</b><ol>' + trace(t.reply) + '</ol>'
+        : '<p>' + (t.truncated ? 'No ACK by cutoff.' : 'No ACK returned.') + '</p>'
+      : '';
+  return (
+    '<details class="packet-evidence"><summary>Packet trace · ' +
+    label +
+    '</summary><p>' +
+    mode +
+    ' · ' +
+    policy +
+    '</p>' +
+    (legs.length
+      ? '<p>First decoded copy. Times start at the send request.</p><ol>' + trace(legs) + '</ol>'
+      : missed) +
+    ack +
+    '</details>'
+  );
+}
 function link(id, point, { from = source, snapshot = frame, level, back, preview } = {}) {
   const direct = from === source && snapshot === frame;
   map.target = friend === id || !direct ? -1 : id;
@@ -1578,22 +1655,25 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
   const loss = (v) => v.toFixed(1) + ' dB';
   const crowns = canopyStats(site, dest.x, dest.y);
   const steps = preview ? chain(preview, id) : [];
-  const sample = preview ? packet().trials[preview.testIndex].forward[id] : null;
+  const sample = preview?.trial.forward[id];
+  const legs = preview ? receptionPath(preview.trial, id) : [];
   const context = preview
-    ? '<div class="link-brief"><strong>' +
+    ? '<div class="link-brief"><strong>Preview · ' +
       radioName(id) +
       ' · ' +
       reachLabel(preview, id) +
       '</strong><p>' +
       (steps.length ? steps.map(radioName).join(' → ') : explainReason(sample)) +
       (steps.length && dest.beacon ? '<br>' + relayAction(preview.trial, id, radioName) : '') +
-      '</p><p class="sub">' +
-      (outsideAudience(id) ? 'Encrypted packet only. Radio reception in ' : 'Received ') +
+      '</p>' +
+      packetEvidence(preview, legs, id) +
+      '<p class="sub">' +
+      (outsideAudience(id) ? 'Encrypted packet only. Heard in ' : 'Received in ') +
       packet().reach[id] +
       ' of ' +
       packet().probes +
-      (packet().probes === 1 ? ' send' : ' sends') +
-      ' via the mesh. The profile below measures the direct path.</p></div>'
+      (packet().probes === 1 ? ' simulation.' : ' simulated sends.') +
+      ' The graph below shows the direct path only.</p></div>'
     : '';
   open(
     'Link details',
@@ -1640,7 +1720,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
       (id >= 0 && latest && (direct || level != null)
         ? rows([
             [
-              level == null ? 'Sampled direct signal' : 'Signal on this attempt',
+              level == null ? 'Modeled direct signal' : 'Signal on this attempt',
               (level ?? latest.direct[id]).toFixed(1) + ' dBm',
             ],
             [
@@ -2107,17 +2187,19 @@ function notes() {
     `
   <h3>Test a connection</h3>
   <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
-  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Private group messages travel as one encrypted broadcast. Only group members read it. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
-  <p>The thin blue line marks estimated direct reception at the modem’s sensitivity for a typical backpack radio. Green shading is stronger. A real receiver can miss inside this boundary or hear outside it. Dots show simulated delivery, including other radios forwarding the packet. A red × marks one or more nearby misses. Zoom in to separate them.</p>
+  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes members have set a private key in place of the public EF27 squad placeholder. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
+  <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
+  <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The thin blue line marks the modem’s sensitivity. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
   <p>Open Camp beacons in Reach by area or Delivery for each beacon’s decision on that send. Client mode with rebroadcast ALL lets beacons relay eligible packets. A beacon can hear another copy while it waits and cancel its own transmission. A packet with no hops left stops there.</p>
   <p>Tap the pie chart for reach by area on the next send. Replay repeats the last send. Link details traces the first copy a receiver decoded and shows terrain, trees, cars and signal strength. A relay forwards a copy. Three relay hops allow up to four radio links. A direct message also requests an acknowledgment.</p>
   <details><summary>How direct messages find a route</summary>
   <p>Choose Direct and tap the receiver. Tap Direct again to adjust routing. Both radios must already have each other’s public keys in this test. Automatic models EF27 choosing a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
+  <p>The model checks which neighbors are in range now to decide whether a learned next hop is usable. EF27 checks the radio’s own recent neighbor history. The choices can differ after people move.</p>
   <p>With Test eight send times, the eight sends form one sequence. Only evidence available before a send can guide it. Changing the setup resets route memory. Forget between sends clears that memory for each DM. Traceroute first tries one readable request and reply before the sequence. These comparisons happen in the simulator. They do not change your firmware.</p>
   <p>Direct requests an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open the radio details to see the first routing choice and what the radios learned.</p></details>
   <h3>Plan the network</h3><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
   <p>Network load starts with mixed traffic. Android and Apple clients can request another attempt if they hear no relay echo. Switch Phone app retries off in Settings to repeat the single-attempt study. Under Results, open “How much does radio timing matter?” to compare two receive timer models with identical crowd movement and text demand.</p>
-  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
+  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage in the simulator. When a phone requests an ACK with zero hops, EF27 uses the configured hop limit. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
@@ -2137,7 +2219,7 @@ function notes() {
   </details><details><summary>Radio model and limitations</summary>
   <p>915 MHz smooth-ground two-ray propagation, terrain and roof diffraction, woodland attenuation and adjustable crowd and body losses. A radio wave crosses 1 km in 3.34 μs. The highlight stretches an outward sweep over packet airtime so you can follow the transmission. It cannot show physical wave travel at this timescale. Radio markers change on actual simulated decode or send events, with shadowing and packet overlaps included. Ground interference is included in the link budget.</p>
   <p>This is an experimental model of <a target="_blank" href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27</a> behavior. The app runs on your device without radio or firmware access. Verify the predictions with measurements before adopting settings.</p>
-  <p>Packet airtime follows the EF27 modem settings. The simulation approximates hardware timing, priority queues, DM retries and route learning. It cannot predict every collision or reflected ray.</p>
+  <p>Packet airtime follows the EF27 modem settings. All presets use 915 MHz as a reference and the same receiver sensitivity for every device on a given preset. During a collision the desired signal must beat each overlapping signal by 6 dB. The model does not add their powers together or simulate receiver lock in detail. Crowd locations, parked cars and body losses are estimates.</p>
   </details><button class="outline" id="save">Download scenario and results</button>`,
   );
   $('save').onclick = () => {
@@ -2523,16 +2605,18 @@ async function init() {
   ]);
   // Decode concurrently with the mandatory grids, and prepare the worker
   // as soon as its inputs are available. A missing cache triggers full RF.
-  pathRequest = Promise.all([grids, load('paths.bin')]).then(([[ground, canopy], cache]) => {
-    paths = cache;
-    pathRequest = null;
-    worker?.postMessage({ id: version, prepare: true, buffer: ground, fine: canopy, paths, c });
-  }).catch((error) => {
-    pathRequest = null;
-    worker?.terminate();
-    worker = null;
-    console.error('Could not prepare radio worker', error);
-  });
+  pathRequest = Promise.all([grids, load('paths.bin')])
+    .then(([[ground, canopy], cache]) => {
+      paths = cache;
+      pathRequest = null;
+      worker?.postMessage({ id: version, prepare: true, buffer: ground, fine: canopy, paths, c });
+    })
+    .catch((error) => {
+      pathRequest = null;
+      worker?.terminate();
+      worker = null;
+      console.error('Could not prepare radio worker', error);
+    });
   wire();
   controls();
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = true;

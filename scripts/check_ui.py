@@ -182,16 +182,19 @@ def check_journey(page):
     ready(page)
     expect(source).to_have_text(friend)
     expect(recipient).to_have_text(sender)
-    expect(page.locator("#outcome")).to_be_visible()
+    expect(page.locator("#outcome")).to_be_hidden()
+    expect(page.locator("#playAgain")).to_be_hidden()
+    expect(page.locator("#reachCard")).to_contain_text("Preview")
     print(f"Message details, link profile and reverse passed for {sender} ↔ {friend}", flush=True)
 
     # At 5 ft the focused radio sits just above the center of the map.
-    # Inspect it directly during playback, move it and replay the edited link.
+    # Inspect it during playback, move it and send on the edited link.
     page.locator("#sender").tap()
     page.locator("#zoomTo").tap()
     expect(page.locator("#scale")).to_have_text("5 ft")
-    page.locator("#playAgain").tap()
+    page.locator("#pulse").tap()
     replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("1/8")
     canvas = page.locator("#map")
     box = canvas.bounding_box()
     x, y = box["width"] / 2, box["height"] / 2 - 25
@@ -202,7 +205,8 @@ def check_journey(page):
     canvas.tap(position={"x": x + 90, "y": y})
     ready(page)
     expect(page.locator("#splits")).to_contain_text("Manual placements")
-    page.locator("#playAgain").tap()
+    expect(page.locator("#outcome")).to_be_hidden()
+    page.locator("#pulse").tap()
     replay_ready(page)
     expect(page.locator(".replay-header")).to_contain_text(friend)
     page.locator(".replay-close").tap()
@@ -434,7 +438,8 @@ def check_load(page):
                 el.dispatchEvent(new Event(kind, {bubbles: true}));
         }""", value)
         ready(page)
-    expect(page.locator("#stress-detail")).to_contain_text("Positions held")
+    for label in ("Positions held at 4:00", "Queue drops by 4:00", "Origin drops by 4:00", "Origin packets waiting at 5:00"):
+        expect(page.locator("#stress-detail")).to_contain_text(label)
     expect(page.locator("#stressContainer")).to_contain_text("325 in 5 seconds")
     expect(page.locator("#stress-hops")).to_have_value("3")
     page.locator(".live-seek").evaluate("""el => {
@@ -960,6 +965,9 @@ def check_hop_change(page):
 def desktop(page):
     page.locator("#metrics").click()
     report = page.locator("#body")
+    expect(report).to_contain_text("The map stays on Propagation only")
+    expect(report).to_contain_text("Background DMs received / requested")
+    expect(report).to_contain_text("Queue rejects and evictions by 5:00")
     for label in ("Direct RF reach", "RF reception", "Channel busy", "Fleet median"):
         expect(report.locator(".data").filter(has_text=label).locator("b")).to_have_text(re.compile(r"\d+"))
     page.locator("#close").click()

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { describe, measureLoad, profileFor, profiles } from '../web/load-controls.mjs';
+import { queueRows } from '../web/stress.mjs';
 
 const c = { users: 800, beacons: 5, mast: 3, ...profiles.chat };
 const report = (messages) =>
@@ -16,9 +17,35 @@ const report = (messages) =>
 test('traffic profiles distinguish offered times and demand from a stage departure', () => {
   for (const [id, profile] of Object.entries(profiles)) assert.equal(profileFor(profile), id);
   assert.equal(profileFor({ ...c, departureShare: 0.2 }), 'custom');
+  assert.equal(describe({ ...c, departureShare: 15 }), 'Ranch exit · 15% text in 1 min');
   assert.equal(profileFor({ ...c, burstWindow: 3 }), 'custom');
   assert.equal(describe(c), 'Walk + 200 texts in 60 s');
   assert.equal(describe({ ...c, ...profiles.all }), 'Walk + 800 texts at once');
+});
+test('Group chat highlights only the controlled group audience, independent of group size', () => {
+  assert.equal(profileFor({ ...c, chatSize: 10 }), 'chat');
+  assert.equal(profileFor({ ...c, chatSize: 0 }), 'custom');
+  assert.equal(profileFor({ ...c, chatSize: 0, mixedTraffic: true }), 'custom');
+  assert.equal(profileFor({ ...c, ...profiles.rush, chatSize: 0 }), 'rush');
+});
+test('live queue rows use observed drops, while a report without the trace labels the longer window', () => {
+  const health = {
+    duration: 240,
+    network: { 240: { drops: 6, originDrops: 0, relayDrops: 6, pending: 15 } },
+    areas: [],
+  };
+  const r = { load: { health, messages: [], monitors: [] }, queueDrops: 9, sourceDrops: 1, unsent: 2 };
+  const totals = measureLoad(c, r).queues;
+  assert.deepEqual(queueRows(r), [
+    ['Queue drops by 4:00', totals.originDrops + totals.relayDrops],
+    ['Origin drops by 4:00', totals.originDrops],
+    ['Origin packets waiting at 5:00', 2],
+  ]);
+  assert.deepEqual(queueRows({ ...r, load: {} }), [
+    ['Queue drops by 5:00', 9],
+    ['Origin drops by 5:00', 1],
+    ['Origin packets waiting at 5:00', 2],
+  ]);
 });
 test('traffic score includes queued chat requests in reach but not in source waits', () => {
   const text = { kind: 'text', burst: true, born: 120, reached: 799, start: 180 };

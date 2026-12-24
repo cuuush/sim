@@ -49,6 +49,11 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
         key('#78e6ff', 'Position') +
         key('#ffbf57', 'Relay') +
         key('#d7b5ff', 'Other');
+    if (c.move)
+      $('legend').insertAdjacentHTML(
+        'beforeend',
+        '<small class="radio-sampling">Radio positions · nearest minute</small>',
+      );
   };
   const controls = () => {
     lab.controls();
@@ -86,6 +91,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     $('liveWait').hidden = false;
     $('liveWait').firstElementChild.textContent = 'Computing local airtime…';
     $('status').hidden = true;
+    if ($('feedback')) $('feedback').hidden = true;
     controls();
   }
   for (const b of $('trafficProfiles').children)

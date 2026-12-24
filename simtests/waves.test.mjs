@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WaveWindow } from '../web/wave-window.mjs';
-import { PulseLayer, transmitterColors, atTime, footprint } from '../web/pulse.mjs';
+import { PulseLayer, transmitterColors, atTime, footprint, waveTile } from '../web/pulse.mjs';
 
 const events = [
   { from: 0, snapshot: 0, t: 0, end: 0.2 },
@@ -58,6 +58,50 @@ test('interpolation preserves blocked sectors and empty samples; it never change
   assert.equal(tile.indices.indexOf(origin + 7), -1);
   assert.equal(tile.indices.indexOf(origin + 29), -1);
   assert.deepEqual([...values], [-127, -8]);
+});
+
+test('the moving crest and fading edge respect holes, unsampled gaps and the current sweep radius', () => {
+  // Two covered islands due east, separated by a large shadow. The full
+  // raster marks that shadow weak. The sparse relay tile has no samples there.
+  const near = 100 * 210 + 10,
+    far = near + 90;
+  const grid = new Int8Array(210 * 210).fill(-1);
+  grid[near] = grid[far] = 10;
+  const sparse = { indices: [near, far], power: [10, 10], alpha: [255, 255] };
+  const arcs = [];
+  const ctx = {
+    save() {},
+    restore() {},
+    setLineDash() {},
+    beginPath() {},
+    moveTo() {},
+    drawImage() {},
+    stroke() {},
+    arc(x, y, radius) {
+      arcs.push(radius);
+    },
+  };
+  for (const samples of [{ power: grid }, sparse]) {
+    const tile = waveTile(samples, 64, 864);
+    const layer = Object.assign(Object.create(PulseLayer.prototype), {
+      trial: { events: [{ from: 0, t: 0, end: 1 }] },
+      fields: {},
+      pass: 0,
+      colors: transmitterColors(events),
+      image: { data: new Uint8ClampedArray(210 * 210 * 4) },
+      ctx: { putImageData() {} },
+      tile: () => tile,
+    });
+    const sweep = (t) => {
+      arcs.length = 0;
+      layer.paint(ctx, t < 1 ? [0] : [], t, 0, 0, 1680, 1680, 1680, t < 1 ? [] : [{ index: 0, level: 1 }]);
+      return [...arcs];
+    };
+    assert.ok(sweep(0.1).includes(80));
+    assert.deepEqual(sweep(0.5), []);
+    assert.deepEqual(sweep(0.9), []);
+    assert.ok(sweep(1).includes(800));
+  }
 });
 
 test('each active radio paints strength and an outline in its own color, including overlapping relays and a retry', () => {

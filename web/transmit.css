@@ -565,7 +565,13 @@
 .monitoring .legend {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   gap: 12px;
+}
+.monitoring .legend .radio-sampling {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--muted);
 }
 .monitoring .map-info {
   top: 50px;

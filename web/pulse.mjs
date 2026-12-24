@@ -239,11 +239,16 @@ export function waveTile(tile, x, y) {
   tile.x = x;
   tile.y = y;
   const reach = (tile.reach = new Float32Array(sectors));
+  // The farthest visible sample in a direction says nothing about signal
+  // between it and the transmitter. Keep all supported cells, including
+  // disconnected islands. One bit per cell covers both sparse and full tiles.
+  const coverage = (tile.coverage = new Uint32Array(Math.ceil(cells / 32)));
   tile.times = sweepTimes(tile, x, y);
   tile.radius = cellSize;
   for (let i = 0; i < tile.power.length; i++) {
     if (tile.power[i] < 0 || (tile.alpha && tile.alpha[i] < 10)) continue;
     const k = tile.indices ? tile.indices[i] : i;
+    coverage[k >>> 5] |= 1 << (k & 31);
     const dx = LOW + ((k % SIZE) + 0.5) * cellSize - x;
     const dy = LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y;
     const d = Math.sqrt(dx * dx + dy * dy);
@@ -256,24 +261,39 @@ export function waveTile(tile, x, y) {
   }
   return tile;
 }
+// Sample at least once per display cell along the arc and group consecutive
+// hits into a single stroke. A weak cell or missing sample breaks the crest.
+function supportedArcs(ctx, tile, cx, cy, distance, zoom, start, span, minimum) {
+  const count = Math.max(minimum, Math.ceil((distance * span) / cellSize));
+  const step = span / count;
+  let first = -1;
+  for (let j = 0; j <= count; j++) {
+    if (j < count) {
+      const angle = start + (j + 0.5) * step;
+      const col = Math.floor((tile.x - LOW + distance * Math.cos(angle)) / cellSize);
+      const row = Math.floor((tile.y - LOW + distance * Math.sin(angle)) / cellSize);
+      const k = row * SIZE + col;
+      if (col >= 0 && col < SIZE && row >= 0 && row < SIZE && tile.coverage[k >>> 5] & (1 << (k & 31))) {
+        if (first < 0) first = j;
+        continue;
+      }
+    }
+    if (first < 0) continue;
+    const radius = distance * zoom;
+    const a = start + first * step;
+    ctx.moveTo(cx + radius * Math.cos(a), cy + radius * Math.sin(a));
+    ctx.arc(cx, cy, radius, a, start + j * step);
+    first = -1;
+  }
+}
 function crest(ctx, tile, phase, color, x, y, zoom) {
   const at = phase * tile.radius;
   const r = at * zoom;
   if (r < 5) return;
   const cx = x + (tile.x - LOW) * zoom,
     cy = y + (tile.y - LOW) * zoom;
-  const angle = turn / sectors;
   ctx.beginPath();
-  for (let j = 0; j < sectors; ) {
-    if (tile.reach[j] < at) {
-      j++;
-      continue;
-    }
-    const a = j * angle;
-    while (j < sectors && tile.reach[j] >= at) j++;
-    ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
-    ctx.arc(cx, cy, r, a, j * angle);
-  }
+  supportedArcs(ctx, tile, cx, cy, at, zoom, 0, turn, sectors);
   ctx.globalAlpha = Math.min(1, phase * 6) * (1 - phase * phase);
   ctx.strokeStyle = color + '38';
   ctx.lineWidth = 6;
@@ -285,17 +305,15 @@ function crest(ctx, tile, phase, color, x, y, zoom) {
 
 // Leave the last supported arc in each direction. Never bridge a gap
 // where an obstacle or a lack of samples kept the crest from reaching.
-function traceEdge(ctx, tile, color, x, y, zoom) {
+function traceEdge(ctx, tile, phase, color, x, y, zoom) {
   const cx = x + (tile.x - LOW) * zoom;
   const cy = y + (tile.y - LOW) * zoom;
   const angle = turn / sectors;
   ctx.beginPath();
   for (let j = 0; j < sectors; j++) {
-    const r = tile.reach[j] * zoom;
-    if (r < 5) continue;
-    const a = j * angle;
-    ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
-    ctx.arc(cx, cy, r, a, a + angle);
+    const d = tile.reach[j];
+    if (d * zoom < 5 || (phase < 1 && d > phase * tile.radius)) continue;
+    supportedArcs(ctx, tile, cx, cy, d, zoom, j * angle, angle, 1);
   }
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.5;
@@ -333,6 +351,7 @@ export class PulseLayer {
       tile.indices.byteLength +
       tile.alpha.byteLength +
       (tile.times?.byteLength ?? 0) +
+      (tile.coverage?.byteLength ?? 0) +
       (tile.reach?.byteLength ?? 0);
     while (this.tiles.size && (this.tiles.size >= 96 || this.tileBytes + tile.bytes > 2 * 1024 * 1024)) {
       const first = this.tiles.keys().next().value;
@@ -441,7 +460,7 @@ export class PulseLayer {
     for (const { tile, phase, hex, trail } of fronts)
       if (trail || phase > 0.8) {
         ctx.globalAlpha = 0.35 * (trail ? trail.level : (phase - 0.8) * 5);
-        traceEdge(ctx, tile, hex, x, y, zoom);
+        traceEdge(ctx, tile, phase, hex, x, y, zoom);
       }
     ctx.globalAlpha = 1;
     for (const { tile, phase, hex, trail } of fronts) if (!trail) crest(ctx, tile, phase, hex, x, y, zoom);
