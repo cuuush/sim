@@ -249,15 +249,33 @@ export class MapView {
     const first = groups.slice(0, 4).reduce((n, c) => n + 2 * c, 0);
     const middle = first + 2 * groups[4],
       end = middle + 2 * groups[5];
+    // Reusing the same crowd while changing mast height or fleet size
+    // should not allocate another 2520 × 2520 overview canvas (~25 MB).
+    const colorKey = [first, middle, end].join(',');
+    // A moved wearer edits the base typed array in place. Compare the
+    // coordinates themselves so that a drag cannot leave a stale dot.
+    if (this.personCoords?.length === scene.people.length && this.colorKey === colorKey) {
+      let i = 0;
+      while (i < scene.people.length && this.personCoords[i] === scene.people[i]) i++;
+      if (i === scene.people.length) return;
+    }
+    this.personCoords = scene.people.slice();
+    this.colorKey = colorKey;
     this.peopleColor = (i) => (i < first || i >= end ? '#ffbd90' : i < middle ? observatory : honeycomb);
-    this.people = population(scene.people, this.peopleColor);
+    this.people = null;
+    this.peopleTiles = null;
+    this.cloud = null;
+  }
+  indexPeople(scene) {
     this.peopleTiles = new Map();
     for (let i = 0; i < scene.people.length; i += 2) {
       const key = (scene.people[i] >> 6) + 32 * (scene.people[i + 1] >> 6);
       if (!this.peopleTiles.has(key)) this.peopleTiles.set(key, []);
       this.peopleTiles.get(key).push(i);
     }
-    this.cloud = pixels(W, (a, k, i) => {
+  }
+  crowdRaster(scene) {
+    return pixels(W, (a, k, i) => {
       const d = scene.density[i];
       if (!d) return;
       a[k] = 255;
@@ -457,7 +475,7 @@ export class MapView {
       tile(this.heat);
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
-    if (view === 'crowd') tile(this.cloud);
+    if (view === 'crowd') tile((this.cloud ??= this.crowdRaster(this.scene)));
     if (!festival && this.layers.camps) {
       for (const [, l, t, r, b] of camps) {
         ctx.strokeStyle = '#edcf925e';
@@ -488,9 +506,11 @@ export class MapView {
       parking.draw(ctx, { sx, sy, z, w, h });
     }
     if (this.layers.people && !this.live) {
-      if (z < 2.7) tile(this.people, view === 'crowd' ? 1 : 0.7);
+      if (z < 2.7)
+        tile((this.people ??= population(this.scene.people, this.peopleColor)), view === 'crowd' ? 1 : 0.7);
       else {
         const p = this.scene.people;
+        if (!this.peopleTiles) this.indexPeople(this.scene);
         for (const [key, indices] of this.peopleTiles) {
           if (!visible(sx((key % 32) * 64), sy(Math.floor(key / 32) * 64), 65 * z)) continue;
           for (const i of indices) {
@@ -516,7 +536,7 @@ export class MapView {
     }
     if (staticLinks && this.friend < 0 && this.trial) {
       for (const id of this.audience) {
-        for (const leg of decodedPath(this.trial.forward, id, Infinity))
+        for (const leg of decodedPath(this.trial, id, Infinity))
           path(ctx, [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])], '#ffe1ef', 2);
       }
     }
@@ -779,7 +799,7 @@ export class MapView {
         const id = route[j],
           prev = xy(route[j - 1]),
           here = xy(id),
-          tone = hopColor(depth[id]);
+          tone = hopColor(j);
         path(ctx, [prev, here], tone, 3);
         const dx = here[0] - prev[0],
           dy = here[1] - prev[1];
@@ -803,9 +823,9 @@ export class MapView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 11px Manrope';
-    for (const id of route.length ? route.slice(1) : [focus]) {
+    for (const [index, id] of (route.length ? route.slice(1) : [focus]).entries()) {
       const [x, y] = xy(id),
-        d = depth[id],
+        d = route.length ? index + 1 : depth[id],
         tone = hopColor(d),
         end = id === focus;
       if (nodes[id].beacon) {
@@ -884,9 +904,18 @@ export class MapView {
       this.animation = new PulseLayer(trial, fields);
       this.redraw();
     }
-    this.animation.time = seconds;
-    this.animation.audience = audience;
-    if (!this.pending) this.drawReplay();
+    const pulse = this.animation;
+    pulse.time = seconds;
+    const sameAudience = pulse.audience === audience;
+    if (!sameAudience) {
+      pulse.audience = audience;
+      pulse.targets = new Set(audience);
+    }
+    // Keep the deck clock running during channel waits. No pixels change
+    // between events once the short receiver flashes have expired. Map
+    // edits and viewport changes still force a draw through redraw().
+    if (this.pending || (sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil)) return;
+    this.drawReplay();
   }
   stop() {
     this.spotlight = -1;
@@ -897,7 +926,7 @@ export class MapView {
   }
   drawReplay() {
     const pulse = this.animation;
-    const { trial, fields, time, audience } = pulse;
+    const { trial, fields, time, targets } = pulse;
     const { events, forward, backward } = trial;
     const state = atTime(trial, time);
     const { nodes } = this.scene;
@@ -908,9 +937,24 @@ export class MapView {
     const sy = (y) => (y - this.cy) * z + this.h / 2;
     const positions = fields?.positions[state.snapshot];
     pulse.positions = positions;
-    const screen = (i) =>
-      positions ? [sx(positions[2 * i]), sy(positions[2 * i + 1])] : this.screen(nodes[i]);
-    const targets = new Set(audience);
+    // Reuse one projection per radio across links, markers and progress
+    // rings. Reproject after seeking to another waypoint or panning.
+    const projection = (pulse.projection ??= nodes.map(() => [0, 0]));
+    if (
+      pulse.xy !== positions ||
+      pulse.z !== z ||
+      pulse.cx !== this.cx ||
+      pulse.cy !== this.cy ||
+      pulse.w !== this.w ||
+      pulse.h !== this.h
+    ) {
+      for (let i = 0; i < nodes.length; i++) {
+        projection[i][0] = sx(positions ? positions[2 * i] : nodes[i].x);
+        projection[i][1] = sy(positions ? positions[2 * i + 1] : nodes[i].y);
+      }
+      Object.assign(pulse, { xy: positions, z, cx: this.cx, cy: this.cy, w: this.w, h: this.h });
+    }
+    const screen = (i) => projection[i];
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
@@ -925,24 +969,42 @@ export class MapView {
         const color = e.reply ? gold : blue;
         path(ctx, segment, color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
-      const route = (records, id, ack = false) => {
-        for (const leg of decodedPath(records, id, time)) {
+      const route = (id, ack = false) => {
+        for (const leg of decodedPath(trial, id, time, ack)) {
           const segment = [screen(leg.from), screen(leg.to)];
           path(ctx, segment, '#142331d9', 5);
           path(ctx, segment, ack ? gold : '#ffe7f1', 2.5, ack ? [5, 4] : []);
         }
       };
-      for (const id of targets) route(forward, id);
-      if (backward) route(backward, source, true);
+      for (const id of targets) route(id);
+      if (backward) route(source, true);
     }
 
     const radius = clamp(1.6 + z, 2, 6);
-    const onAir = new Set(state.active.map((i) => events[i].from));
-    const recent = new Set();
+    const onAir = (pulse.onAir ??= new Uint8Array(nodes.length));
+    const recent = (pulse.recent ??= new Uint8Array(nodes.length));
+    onAir.fill(0);
+    recent.fill(0);
+    for (const i of state.active) onAir[events[i].from] = 1;
+    // The idle interval is half-open to match frame starts, completed
+    // decodes and flash expiration exactly, even when scrubbing backwards.
+    let idleFrom = state.active.length ? Infinity : -Infinity,
+      idleUntil = Infinity;
     for (const e of events) {
-      if (e.t > time) break;
-      if (e.end <= time && time - e.end < 0.12) for (const i of e.received) recent.add(i);
+      if (e.t > time) {
+        idleUntil = Math.min(idleUntil, e.t);
+        break;
+      }
+      if (e.end > time) continue;
+      const expiry = e.end + 0.12;
+      if (e.received.length && time < expiry) {
+        for (const i of e.received) recent[i] = 1;
+        idleFrom = Math.max(idleFrom, e.end);
+        idleUntil = Math.min(idleUntil, expiry);
+      } else idleFrom = Math.max(idleFrom, e.received.length ? expiry : e.end);
     }
+    pulse.idleFrom = idleFrom;
+    pulse.idleUntil = idleUntil;
     const colorAt = (i) => {
       if (transmitted(backward?.[i], events, time) || (i === source && decoded(backward?.[i], time)))
         return gold;
@@ -953,13 +1015,12 @@ export class MapView {
     for (let i = 0; i < nodes.length; i++) {
       const [x, y] = screen(i);
       if (x < -25 || x > this.w + 25 || y < -25 || y > this.h + 25) continue;
-      if (!this.layers.users && !nodes[i].beacon && !onAir.has(i) && !targets.has(i) && i !== source)
-        continue;
+      if (!this.layers.users && !nodes[i].beacon && !onAir[i] && !targets.has(i) && i !== source) continue;
       const color = colorAt(i);
       // Preserve message state at festival zoom. Flash ACK receptions briefly,
       // keeping the fine amber outline visible when inspecting single radios.
-      const ack = decoded(backward?.[i], time) && (z >= 1.25 || time - backward[i].at < 0.12);
-      const r = radius + (recent.has(i) ? 1.4 : 0);
+      const ack = decoded(backward?.[i], time) && (z >= 1.25 || time < backward[i].at + 0.12);
+      const r = radius + (recent[i] ? 1.4 : 0);
       if (nodes[i].beacon) {
         ctx.save();
         ctx.translate(x, y);
@@ -1029,7 +1090,7 @@ export class MapView {
     if (this.spotlight >= 0 && nodes[this.spotlight]) {
       const id = this.spotlight;
       if (this.layers.links)
-        for (const part of decodedPath(forward, id, time)) {
+        for (const part of decodedPath(trial, id, time)) {
           const points = [screen(part.from), screen(part.to)];
           path(ctx, points, '#09161e', 5);
           path(ctx, points, '#e8fff1', 2.2);

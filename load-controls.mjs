@@ -1,9 +1,10 @@
+import { cohort, scoreMessages } from './traffic-results.mjs';
 // Profile names describe offered demand. Channel access and smart GPS
 // scheduling remain active in every case. Timed bursts are app requests.
 export const profiles = {
   normal: { label: 'Normal', move: false, burst: 0, burstWindow: 5 },
   walk: { label: 'Walking', move: true, burst: 0, burstWindow: 5 },
-  chat: { label: 'Group chat', move: true, burst: 25, burstWindow: 60 },
+  chat: { label: 'Group chat', chatSize: 5, move: true, burst: 25, burstWindow: 60 },
   rush: { label: '25% rush', move: true, burst: 25, burstWindow: 0 },
   all: { label: 'All send', move: true, burst: 100, burstWindow: 0 },
 };
@@ -34,16 +35,11 @@ export function relayLabel(hops) {
 // Use the message cohort, including requests that never got on air. Reporting
 // waits only for frames that started can otherwise hide a saturated queue.
 export function measureLoad(c, r) {
-  const all = r.load.messages.filter((p) => p.kind === 'text');
-  const burst = all.filter((p) => p.burst);
-  const messages = burst.length ? burst : all;
+  const messages = cohort(r.load.messages);
   const waits = messages
     .filter((p) => p.start != null)
     .map((p) => p.start - p.born)
     .sort((a, b) => a - b);
-  const reach = messages.length
-    ? (100 * messages.reduce((n, p) => n + p.reached, 0)) / (messages.length * (c.users - 1))
-    : null;
   const worst = r.load.monitors.reduce(
     (worst, p, index) => {
       const peak = Math.max(...p.busy);
@@ -59,13 +55,18 @@ export function measureLoad(c, r) {
     hops: c.hops,
     power: c.power,
     description: describe(c),
+    channel:
+      (c.chatSize ? 'Private groups of ' + c.chatSize : 'Public channel') +
+      (c.broadcastAck ? ' · retry on silence' : ''),
+    chatSize: c.chatSize || 0,
+    areas: r.load.areas ?? [],
     attempted: messages.length,
     started: waits.length,
     dropped: messages.filter((p) => p.dropped && p.start == null).length,
     within: waits.filter((t) => t <= 60).length,
-    reach,
+    ...scoreMessages(messages, c.users),
     p95: waits[Math.floor((waits.length - 1) * 0.95)] ?? null,
-    burst: burst.length,
+    burst: messages[0]?.burst ? messages.length : 0,
     held: r.gated,
     due: r.offeredPos,
     sent: r.positionStartsInWindow,
@@ -88,6 +89,29 @@ const ft = (m) => Math.round(m / 0.3048) + ' ft';
 const wait = (n) => (n == null ? '—' : n < 1 ? Math.round(1000 * n) + ' ms' : n.toFixed(1) + ' s');
 const value = (v, label) => '<div><b>' + v + '</b>' + label + '</div>';
 
+function areaTable(list) {
+  if (!list.length) return '';
+  return (
+    '<details id="areaTraffic"><summary>Delivery by area · ' +
+    list.length +
+    ' areas</summary><p class="sub">Grouped by each recipient’s starting area, even while walking. Areas with the most missed copies appear first. Small groups can give unstable rates.</p><table class="checks"><thead><tr><th>Start area</th><th>Received</th><th>Missed</th><th>Rate</th></tr></thead><tbody>' +
+    list
+      .map(
+        (a) =>
+          '<tr><td>' +
+          a.name +
+          '</td><td>' +
+          a.received +
+          '</td><td>' +
+          (a.attempts - a.received) +
+          '</td><td>' +
+          pct((100 * a.received) / a.attempts) +
+          '</td></tr>',
+      )
+      .join('') +
+    '</tbody></table></details>'
+  );
+}
 export function loadControls({ c, base, apply, open, track, showPeak }) {
   const history = [];
   const customHeight = () =>
@@ -136,7 +160,16 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
       paint();
       input.onchange();
     };
+  const channel = $('trafficChannel');
+  channel.onchange = () => apply({ chatSize: Number(channel.value) });
   function controls() {
+    const size = c.chatSize || 0;
+    const options = [...new Set([0, 2, 3, 4, 5, 8, 10, 15, 20, 30, 50, 100, 200, 500, c.users, size])]
+      .filter((x) => x <= c.users)
+      .sort((a, b) => a - b);
+    channel.replaceChildren(
+      ...options.map((x) => new Option(x ? 'Group · ' + x : 'Public', x, false, x === size)),
+    );
     // Advanced accepts exact counts that a ten-radio slider would round.
     $('networkSize').step = c.users % 10 ? 1 : 10;
     for (const [id, key] of inputs) $(id).value = c[key];
@@ -158,17 +191,22 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
         r.power +
         ' dBm · ' +
         r.description +
+        ' · ' +
+        r.channel +
         '</p>' +
         (r.hops > 3
           ? '<p class="sub">The draft EF27 profile caps forwarding at three hops. This test assumes a higher limit across the whole network.</p>'
           : '') +
         '<div class="power-readout">' +
-        value(pct(r.reach), 'Mean reach') +
+        value(pct(r.reach), r.chatSize ? 'Member delivery' : 'Delivery') +
         value(wait(r.p95), 'P95 wait') +
         value(r.within + ' / ' + r.attempted, 'Started in 60 s') +
         '</div>' +
         '<p class="sub">' +
-        (r.burst ? 'Scoring just the extra group broadcasts.' : 'Scoring ordinary channel broadcasts.') +
+        (r.burst ? 'Surge requests only.' : 'Ordinary texts, excluding DMs.') +
+        (r.chatSize
+          ? ' Each request is one encrypted broadcast. The group size includes the sender. Nonmembers can forward without reading.'
+          : '') +
         ' ' +
         r.started +
         ' of ' +
@@ -182,7 +220,24 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
             ' still queued, ' +
             r.dropped +
             ' dropped before sending. ') +
-        'Reach averages the share of other handhelds decoding each request. Unsent requests score zero. P95 is the wait to start for the 95th percentile of messages that went on air.</p>' +
+        'Delivery counts intended copies, including misses when a request never started. P95 measures time until transmission starts for requests that went on air.</p>' +
+        (r.attempted
+          ? '<h3>Who got the text?</h3><p>' +
+            r.delivered.toLocaleString('en-US') +
+            ' of ' +
+            r.targets.toLocaleString('en-US') +
+            ' intended copies arrived. ' +
+            r.allReceived +
+            ' of ' +
+            r.attempted +
+            ' messages reached every intended recipient.</p>' +
+            (r.chatSize
+              ? '<p class="sub">Across all other handhelds, ' +
+                pct(r.rfReach) +
+                ' of radio copies were heard, including encrypted copies outside the group. The last group may differ in size to avoid a group of one.</p>'
+              : '') +
+            areaTable(r.areas)
+          : '') +
         '<h3>Local congestion</h3><p>' +
         r.at +
         ' had the busiest minute at ' +
@@ -224,6 +279,8 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
               '<small>' +
               h.description +
               ' · ' +
+              h.channel +
+              ' · ' +
               h.preset +
               ' · ' +
               relayLabel(h.hops) +
@@ -244,7 +301,7 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
           )
           .join('') +
         '</tbody></table><p class="sub">Change one setting between runs. More radios can create routes and add traffic. These are simulated four-minute outcomes, sensitive to timing and radio placement.</p>' +
-        '<details><summary>What these scenarios assume</summary><p class="sub">Walking moves the stage audiences along paths. Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum. Start times assume an already running fleet. Group chat spreads one broadcast each from 25% of handhelds over a minute at 2:00. Rush makes them request at once. All send is an extreme test. These fractions are adjustable assumptions.</p></details>',
+        '<details><summary>What these scenarios assume</summary><p class="sub">Walking moves the stage audiences along paths. Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum. Start times assume an already running fleet. Chat starts with private groups of five and spreads requests from 25% of handhelds over one minute at 2:00. Rush requests them at once. Use the audience menu to compare with public broadcasts under the same demand. All send is an extreme test. These fractions are adjustable assumptions.</p></details>',
     );
     $('seekPeak').onclick = () => showPeak(r.index, r.end);
   };

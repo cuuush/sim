@@ -1,9 +1,10 @@
+import { summarizeAreas } from './traffic-results.mjs';
 import { campStudy } from './beacons.mjs';
-import { sensitivity, collectTerms } from './sensitivity.mjs';
+import { sensitivity } from './sensitivity.mjs';
 import { planStudy } from './planning.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
-import { pulseFields } from './pulse.mjs';
+import { pulseFields, marginCode } from './pulse.mjs';
 import { readSite, densityOf, field, modem, txPower } from './rf.mjs';
 import { simulate } from './network.mjs';
 
@@ -13,6 +14,7 @@ let site, bundle, dayBundle, scans, geometryKey, result, resultKey, fieldKey, he
 let painting,
   quiet,
   traffic,
+  motion,
   walk = [];
 
 function sendPulse({ id, trial: index, frame, source, c, isolated }) {
@@ -63,6 +65,13 @@ function advance(job) {
 self.onmessage = ({ data }) => {
   try {
     const { c, source, friend, dm, base, frame, id, key } = data;
+    // A tap in propagation mode needs only the isolated probe. Run the
+    // competing-traffic experiment on demand using the same path cache.
+    if (data.metrics) {
+      result ??= simulate(c, scans, source, friend, dm, true);
+      self.postMessage({ id, networkReport: result });
+      return;
+    }
     if (data.pulse) {
       if (painting?.id === id) painting.pulse = data;
       sendPulse(data);
@@ -95,15 +104,21 @@ self.onmessage = ({ data }) => {
       site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
       site.tag = siteTag(site);
     }
+    if (data.prepare) return;
     const starting = data.dayKey ? dayBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
     if (key !== geometryKey) {
       const frames = [];
+      motion = [];
       for (let i = 0; i <= (c.move ? 4 : 0); i++) {
         const { nodes, people } = movement(base, c, i * 60);
+        // Reuse the RF model's exact waypoints for the live display.
+        // A second 50,000-person simulation would block the UI thread.
+        if (c.move && i) motion.push({ nodes, people });
         const terrain = { ...site, density: densityOf(people) };
-        frames.push(snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting, collectTerms));
+        frames.push(snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting));
         if (c.move) self.postMessage({ id, step: i + 1 });
       }
+      if (c.move) frames[0].movementBase = base;
       scans = frames;
       geometryKey = key;
     }
@@ -117,19 +132,19 @@ self.onmessage = ({ data }) => {
     }
     // Background probes are useful for link reports, but should not inject
     // synthetic test traffic into the passive monitoring run.
-    if (!data.live) result ??= simulate(c, scans, source, friend, dm, true);
+    if (!data.live && !data.isolated) result ??= simulate(c, scans, source, friend, dm, true);
     if (!data.live && data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
-    const liveOptions = data.live ? { ...c, omitProbes: true } : null;
+    const liveOptions = data.live ? { ...c, omitProbes: true, collectText: true } : null;
     if (data.live && !traffic) {
       traffic = simulate(liveOptions, scans, source, -1, false, true);
+      summarizeAreas(traffic.load, scans[0].nodes, c.users);
       // Compact dB display samples, separate from the full-precision receiver tests.
       const threshold = modem(c).threshold;
       traffic.load.margins = scans.map(({ nodes, loss }) => {
         const levels = new Int8Array(loss.length);
         for (let i = 0; i < n; i++) {
           const budget = txPower(c, nodes[i]) - threshold;
-          for (let k = i * n; k < (i + 1) * n; k++)
-            levels[k] = Math.min(127, Math.max(-127, Math.round(budget - loss[k])));
+          for (let k = i * n; k < (i + 1) * n; k++) levels[k] = marginCode(budget - loss[k]);
         }
         return levels;
       });
@@ -148,14 +163,20 @@ self.onmessage = ({ data }) => {
     // The median display raster is independent of packet delivery. Return
     // usable results as soon as the actual link and traffic models finish.
     const direct = Float32Array.from(current.loss.subarray(source * n, (source + 1) * n), (l) => power - l);
-    self.postMessage({
-      id,
-      heat: fieldKey === fk ? heat : null,
-      direct,
-      result: data.live ? null : result,
-      quiet: !data.live && data.isolated ? quiet : null,
-      traffic: data.live ? traffic : null,
-    });
+    self.postMessage(
+      {
+        id,
+        heat: !data.live && fieldKey === fk ? heat : null,
+        direct,
+        result: data.live ? null : result,
+        quiet: !data.live && data.isolated ? quiet : null,
+        traffic: data.live ? traffic : null,
+        motion: data.live ? motion : null,
+      },
+      data.live ? [direct.buffer, ...traffic.load.margins.map((m) => m.buffer)] : [direct.buffer],
+    );
+    // Ownership moved to the UI's bounded comparison history.
+    if (data.live) traffic = null;
     if (data.live || fieldKey === fk) painting = null;
     else if (painting?.key !== fk) {
       const job = {

@@ -109,6 +109,9 @@ export class TrafficLayer extends PulseLayer {
     this.people = people;
     this.air = airtimeIndex(load.transmissions);
     this.xy = new Float32Array(frames[0].length * 2);
+    // A frame's start positions are sampled separately from the current
+    // playhead. The footprint copies its output before the next start.
+    this.startXY = new Float32Array(this.xy.length);
   }
   ink(e) {
     return colors[trafficKind(e)];
@@ -118,7 +121,7 @@ export class TrafficLayer extends PulseLayer {
       const e = this.load.transmissions[i],
         n = this.frames[0].length;
       const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
-      const xy = radioPositions(this.frames, e.t);
+      const xy = radioPositions(this.frames, e.t, this.startXY);
       if (this.tiles.size >= 96) this.tiles.delete(this.tiles.keys().next().value);
       this.tiles.set(i, footprint(xy, margins, this.scratch));
     }

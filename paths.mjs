@@ -1,7 +1,7 @@
 // Optional cache of expensive handheld paths. Never cache packet outcomes.
 // Use a version tag and checksums of the actual numerical model inputs so a
 // changed map, moved wearer or different radio budget invalidates the bundle.
-import { matrix, txPower } from './rf.mjs';
+import { matrix, shadowSlots, txPower } from './rf.mjs';
 
 function checksum(grid) {
   const words = new Uint32Array(grid.buffer, grid.byteOffset, grid.byteLength / 4);
@@ -15,7 +15,7 @@ export function siteTag(site) {
 
 export function geometryTag(terrain, c, nodes) {
   const settings = [
-    2,
+    3,
     ...terrain.tag,
     checksum(terrain.density),
     c.users,
@@ -29,14 +29,17 @@ export function geometryTag(terrain, c, nodes) {
     c.bodies,
     c.forest,
   ];
-  const placements = new Float64Array(c.users * 6);
+  const slots = shadowSlots(nodes);
+  const placements = new Float64Array(c.users * 7);
   for (let i = 0; i < c.users; i++) {
     const p = nodes[i];
     // Browser and Node trigonometry can differ by a few double-precision
     // ulps. Round only the key, far below the site grid's resolution.
     placements.set(
-      [p.x, p.y, p.fx, p.fy, p.person, p.radioHeight].map((value) => Math.round((value ?? -100) * 1e8)),
-      6 * i,
+      [p.x, p.y, p.fx, p.fy, p.person, p.radioHeight, slots[i]].map((value) =>
+        Math.round((value ?? -100) * 1e8),
+      ),
+      7 * i,
     );
   }
   return [...settings, checksum(placements)].join(',');
@@ -76,11 +79,16 @@ export function unpackPaths(buffer) {
     for (let i = 1; i < users; i++) {
       for (let j = 0; j < i; j++) loss[i * users + j] = loss[j * users + i] = data[(i * (i - 1)) / 2 + j];
     }
-    return { tag, loss, power, heatSource, heat: data.subarray(count) };
+    return { tag, loss, power, heatSource, heat: data.slice(count) };
   } catch {
     return null;
   }
 }
+
+// Keep mast signatures outside the transferable snapshot. A planner often
+// tests one additional pole at several heights. Capture numbers at trace
+// time, since dragging a beacon can mutate its original object in place.
+const mastKeys = new WeakMap();
 
 export function snapshot(terrain, c, nodes, previous, bundle, collect) {
   const tag = geometryTag(terrain, c, nodes);
@@ -95,13 +103,21 @@ export function snapshot(terrain, c, nodes, previous, bundle, collect) {
   ) {
     cached = previous;
   }
-  // Beacons always follow the handhelds, so their new shadow draws retain
-  // their normal position in the seeded stream, even when some are removed.
+  const slots = shadowSlots(nodes);
+  const keys = nodes
+    .slice(c.users)
+    .map((p, i) => JSON.stringify([slots[i + c.users], p.x, p.y, p.radioHeight ?? c.mast, c.beaconGain]));
+  // A matched geometry tag covers all handhelds and the entire terrain.
+  // Reuse a mast link only when both endpoints also retain their slots.
+  const old = cached?.tag === tag ? mastKeys.get(cached) : null;
+  const retained = old ? keys.map((key, i) => key === old[i]) : null;
   // Optional attribution for interactive sensitivity checks. Preserve the fast
   // path on a cache hit. Missing terms can be computed on demand.
   const terms = !cached && collect ? collect(nodes.length) : undefined;
-  const loss = matrix(terrain, c, nodes, cached?.loss, terms?.record, cached?.users);
-  return { tag, nodes, terrain, loss, terms, users: c.users };
+  const loss = matrix(terrain, c, nodes, cached?.loss, terms?.record, cached?.users, retained);
+  const scan = { tag, nodes, terrain, loss, terms, users: c.users };
+  mastKeys.set(scan, keys);
+  return scan;
 }
 
 export function rasterKey(scan, c, source) {

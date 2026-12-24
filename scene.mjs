@@ -189,6 +189,8 @@ export const defaults = {
   shadow: 5,
   relay: 100,
   traffic: 1,
+  deviceTelemetry: false,
+  chatSize: 0, // Zero selects the public channel for background texts.
   burst: 0,
   burstWindow: 5,
   beaconInterval: 10800,
@@ -212,7 +214,13 @@ export const festivalScenarios = {
   night: { ...scenarios.night, festivalLayout: true, split: [...evening] },
   solo: { ...scenarios.solo, festivalLayout: true, split: [...evening] },
 };
-export const festivalDefaults = { ...defaults, festivalLayout: true, split: [...evening] };
+export const festivalDefaults = {
+  ...defaults,
+  routing: 'auto',
+  broadcastAck: false,
+  festivalLayout: true,
+  split: [...evening],
+};
 
 // Largest remainders preserve the exact population, even in small groups.
 function divide(total, weights) {
@@ -387,13 +395,21 @@ export function generate(c, site) {
       const f = stages[i]?.front,
         p = group[k];
       const angle = f ? Math.atan2(f[1] - p.y, f[0] - p.x) + (yaw() + yaw() - 1) * 1.4 : yaw() * 2 * Math.PI;
-      nodes.push({ ...p, group: i, camper: solo, beacon: false, fx: Math.cos(angle), fy: Math.sin(angle) });
+      nodes.push({
+        ...p,
+        radioId: nodes.length,
+        group: i,
+        camper: solo,
+        beacon: false,
+        fx: Math.cos(angle),
+        fy: Math.sin(angle),
+      });
     }
   }
   for (let i = 0; i < c.beacons; i++) {
     let p = sampleCamp(anchors);
     while (parked(site, p)) p = sampleCamp(anchors);
-    nodes.push({ ...p, group: 7, beacon: true });
+    nodes.push({ ...p, radioId: i, group: 7, beacon: true });
   }
   return { people, nodes };
 }

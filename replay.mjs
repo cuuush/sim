@@ -101,9 +101,27 @@ const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i
 const seconds = (t) => t.toFixed(t < 10 ? 3 : t < 100 ? 2 : 1);
 const tone = (event) => (event.reply ? 'ack' : event.wave ? 'relay' : 'source');
 
+// A local ACK of ACK has its own airtime. Only a decoded return ACK in
+// trial.backward can mark the original DM confirmed.
+export function transmissionLabel(event, dm) {
+  if (event.receipt) return 'ACK of ACK';
+  if (event.reply) return event.wave ? 'Forwarding ACK' : event.retry ? 'Retrying ACK' : 'Sending ACK';
+  if (event.wave) return event.opaque ? 'Encrypted relay' : 'Forwarding';
+  return event.retry ? (dm ? 'Retrying DM' : 'Retrying broadcast') : 'Sending';
+}
+
+export function broadcastStatus(trial) {
+  const attempts = trial.originAttempts;
+  if (!attempts) return 'Sender never got on air';
+  const sends = attempts + (attempts === 1 ? ' send' : ' sends');
+  const echo = trial.echo == null ? 'No relay heard' : 'Relay heard at ' + seconds(trial.echo) + ' s';
+  return sends + ' · ' + echo;
+}
+
 export function createReplay(element, options) {
   const { trial, source, radioName, title, onSeek, onDetails, onClose } = options;
   const { events } = trial;
+  const dm = !!trial.routing || !!trial.backward;
   const plan = replayPlan(options);
   const { duration } = plan;
   const bar = document.createElement('section');
@@ -176,11 +194,15 @@ export function createReplay(element, options) {
     report.dataset.tone = finalMiss ? 'miss' : '';
     write(
       line,
-      options.message
-        ? '“' + options.message + '”'
-        : done
-          ? 'Tap a radio for its route or why it missed.'
-          : 'The sweep shows coverage during each send.',
+      done && !dm && trial.broadcastAck
+        ? broadcastStatus(trial)
+        : options.message
+          ? '“' + options.message + '”'
+          : done
+            ? dm
+              ? 'Tap a radio for its route or why it missed.'
+              : 'Only the simulator shows who received this.'
+            : 'The sweep shows coverage during each send.',
     );
     const paused = !running && !done && state.time > 0 ? 'Paused · ' : '';
     let sender = radioName(source),
@@ -194,13 +216,7 @@ export function createReplay(element, options) {
     } else if (event) {
       sender = radioName(event.from);
       color = tone(event);
-      action = event.reply
-        ? event.wave
-          ? 'Forwarding ACK'
-          : 'Confirming'
-        : event.wave
-          ? 'Forwarding'
-          : 'Sending';
+      action = transmissionLabel(event, dm);
       const seq = `TX ${index + 1}/${events.length}`;
       if (done) {
         const target = options.friend;
@@ -224,11 +240,15 @@ export function createReplay(element, options) {
           } else note = (confirmed ? 'ACK returned' : 'Broadcast delivered') + ' · ' + events.length + ' TX';
         } else {
           const firstMiss = plan.missedIds[0];
-          sender = missed ? radioName(firstMiss) : 'Everyone reached';
+          sender = missed
+            ? radioName(firstMiss)
+            : options.audience?.length
+              ? 'Group reached'
+              : 'Everyone reached';
           color = missed ? 'miss' : 'source';
           action = missed ? (missed === 1 ? 'Missed' : '+' + (missed - 1) + ' more missed') : '';
           const area = options.nodes?.[firstMiss]?.name;
-          const relays = events.length - 1;
+          const relays = new Set(events.filter((e) => e.wave && !e.reply).map((e) => e.from)).size;
           note = missed
             ? [area, problems[trial.forward[firstMiss]?.reason] ?? 'See delivery'].filter(Boolean).join(' · ')
             : relays
@@ -239,10 +259,15 @@ export function createReplay(element, options) {
         color = 'wait';
         action = 'Sent';
         note = `${seq} · Waiting for next send`;
+      } else if (event.receipt) {
+        note = `${seq} · Local reply only`;
       } else if (event.wave) {
         note = `${seq} · Heard from ${radioName(event.parent)}`;
+      } else if (trial.routing) {
+        const via = event.via >= 0 ? 'Next hop ' + radioName(event.via) : 'Flood';
+        note = `${seq} · ${via}`;
       } else {
-        note = `${seq} · ${event.reply ? 'Confirming receipt' : 'Original message'}`;
+        note = `${seq} · ${event.retry ? 'Broadcast retry' : event.reply ? 'Confirming receipt' : 'Original message'}`;
       }
     }
     status.dataset.tone = color;
@@ -257,7 +282,20 @@ export function createReplay(element, options) {
           ? 'source'
           : 'wait';
     write(delivery.firstElementChild, received + ' / ' + total);
-    write(delivery.lastElementChild, confirmed ? 'ACK received' : missedAck ? 'No ACK' : 'Reached');
+    write(
+      delivery.lastElementChild,
+      !dm
+        ? 'Simulated'
+        : confirmed
+          ? 'ACK received'
+          : missedAck
+            ? 'No ACK'
+            : received
+              ? 'Reached'
+              : done
+                ? 'Missed'
+                : 'Waiting',
+    );
     prev.disabled = state.previous < 0;
     next.disabled = state.next < 0;
     const label = running ? 'Pause' : done && duration ? 'Replay' : 'Play';

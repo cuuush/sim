@@ -1,5 +1,18 @@
 import { random } from './scene.mjs';
 
+export const routingModes = {
+  auto: 'Automatic · EF27',
+  fresh: 'Forget between sends',
+  trace: 'Traceroute first',
+};
+
+const routeHelp = {
+  auto: 'Try a learned next hop when available. Otherwise, eligible radios can relay the DM.',
+  fresh: 'Start each DM without a learned route to see what route memory changes.',
+  trace:
+    'Try one readable traceroute round trip before the eight encrypted DMs. A reply may reveal a next hop.',
+};
+
 // Sample chat members from the people actually carrying radios. Do not generate
 // another crowd or change packet timing to fake a larger audience.
 export function groupMembers(users, source, size, seed, keep = []) {
@@ -36,6 +49,8 @@ export function compose({
   nodes,
   friend,
   dm,
+  routing = 'auto',
+  broadcastAck = false,
   group,
   seed,
   isolated,
@@ -49,7 +64,9 @@ export function compose({
   const max = users + Number(source >= users);
   let mode = group.length ? 'group' : friend >= 0 ? 'one' : 'all';
   let to = friend,
-    ack = friend < 0 || dm;
+    ack = friend < 0 || dm,
+    retry = broadcastAck,
+    selectedRoute = routing;
   let members = group.length ? [...group] : groupMembers(users, source, 5, seed);
   const options = nodes
     .map((node, id) =>
@@ -67,6 +84,10 @@ export function compose({
           ${segment('all', 'Everyone', 'radio')}${segment('group', 'Group', 'people')}${segment('one', 'One radio', 'pin')}
         </div>
         <section id="sendOptions"></section>
+        <div id="broadcastReliability">
+          <label class="quiet" for="broadcastAck">Retry if no relay is heard<input type="checkbox" id="broadcastAck" aria-describedby="broadcastHelp" ${retry ? 'checked' : ''}></label>
+          <p class="sub" id="broadcastHelp">A relay echo can stop retries. Only the simulator shows who received the broadcast. Recipients send no individual confirmations.</p>
+        </div>
         <label class="quiet" for="isolate">Propagation only<input type="checkbox" id="isolate" role="switch" ${isolated ? 'checked' : ''}></label>
         <p class="sub" id="quietHelp"></p>
         <button class="accent" id="sendNow"></button>
@@ -82,15 +103,20 @@ export function compose({
     $('isolate').onchange = () => {
       isolated = $('isolate').checked;
       $('quietHelp').textContent = isolated
-        ? 'One message with its relays and any ACK. All other traffic is silent.'
+        ? 'Silence unrelated traffic. Relays, retries and acknowledgments can still use airtime.'
         : 'Test this message alongside the texts and automatic updates configured in Traffic.';
     };
     $('isolate').onchange();
+    $('broadcastAck').onchange = (e) => {
+      retry = e.target.checked;
+    };
     $('sendNow').onclick = () => {
       if (mode === 'one' && to < 0) return pick();
       apply({
         friend: mode === 'one' ? to : -1,
         dm: mode === 'one' && ack,
+        routing: mode === 'one' && ack ? selectedRoute : routing,
+        broadcastAck: mode === 'one' && ack ? broadcastAck : retry,
         group: mode === 'group' ? members : [],
         seed,
         isolated,
@@ -119,6 +145,7 @@ export function compose({
   function render() {
     const el = $('sendOptions'),
       submit = $('sendNow');
+    $('broadcastReliability').hidden = mode === 'one' && ack;
     if (mode === 'all') {
       const count = users - Number(source < users);
       el.innerHTML = `<h3>Channel broadcast</h3>
@@ -132,11 +159,21 @@ export function compose({
         <select id="toRadio" aria-label="Receiving radio"><option value="-1">Choose a radio…</option>${options}</select>
         <button class="outline" id="tapFriend"><i data-icon="crosshair"></i>Pick on map</button>
         <label class="ack-toggle">Direct message with ACK<input id="wantAck" type="checkbox" role="switch" ${ack ? 'checked' : ''}></label>
+        <div id="routeChoice">
+          <label for="routing">Simulated routing</label>
+          <select id="routing" aria-describedby="ackHelp">${Object.entries(routingModes)
+            .map(([id, name]) => `<option value="${id}">${name}</option>`)
+            .join('')}</select>
+        </div>
         <p class="sub" id="ackHelp"></p>`;
       $('toRadio').value = to;
+      $('routing').value = selectedRoute;
       const describe = () => {
+        $('routeChoice').hidden = !ack;
+        $('broadcastReliability').hidden = ack;
         $('ackHelp').textContent = ack
-          ? 'The receiver sends an acknowledgment (ACK) if the message arrives. The return trip can fail independently.'
+          ? routeHelp[selectedRoute] +
+            ' The same retry rules apply in all three tests. An ACK can be lost on the way back.'
           : 'Everyone on the channel can hear the broadcast. The test tracks this radio without asking for a reply.';
         submit.textContent =
           to < 0 ? 'Select receiver on map' : ack ? 'Use direct message' : 'Track this receiver';
@@ -148,6 +185,10 @@ export function compose({
       };
       $('wantAck').onchange = (e) => {
         ack = e.target.checked;
+        describe();
+      };
+      $('routing').onchange = (e) => {
+        selectedRoute = e.target.value;
         describe();
       };
       $('tapFriend').onclick = () => pick();
@@ -162,7 +203,7 @@ export function compose({
         <input type="number" id="groupSize" inputmode="numeric" min="2" max="${max}" step="1" value="${members.length + 1}">
         <button id="more" aria-label="Add member">+</button>
       </div>
-      <p class="sub">One broadcast for the group. Other radios can relay it, but only the selected members count toward delivery.</p>
+      <p class="sub">One encrypted channel broadcast. Members can read it. Other eligible radios can forward a sealed copy. No individual ACKs.</p>
       <div class="roster-title"><b id="rosterCount"></b><button id="newGroup"><i data-icon="shuffle"></i>Shuffle group</button></div>
       <div id="roster"></div>
       <p class="sub">Members come from the current crowd. Tap a member to replace them on the map.</p>`;

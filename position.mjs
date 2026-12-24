@@ -32,18 +32,81 @@ export function cell(point) {
   return (lat >> 13) * 524288 + (lon >> 13);
 }
 
-// PositionModule.cpp L774–820 and gps/GeoCoord.cpp L440–475. Use the
-// configured channel precision as a proxy for the last active precision.
-// A squad's primary channel is assumed to be set to all 32 bits.
-export function smartDistance(a, b, squad) {
+// PositionModule.cpp L774–820 and gps/GeoCoord.cpp L440–475.
+export function smartDistance(a, b, fullPrecision) {
   const p = coordinates(a),
     q = coordinates(b);
   const rad = Math.PI / 180e7;
-  const lat1 = squad ? p.lat : center(p.lat),
-    lat2 = squad ? q.lat : center(q.lat);
-  const lon1 = squad ? p.lon : center(p.lon),
-    lon2 = squad ? q.lon : center(q.lon);
+  const lat1 = fullPrecision ? p.lat : center(p.lat),
+    lat2 = fullPrecision ? q.lat : center(q.lat);
+  const lon1 = fullPrecision ? p.lon : center(p.lon),
+    lon2 = fullPrecision ? q.lon : center(q.lon);
   const z = (((lat1 + lat2) * rad) / 2) ** 2;
   const cos = 0.9999932946 + z * (-0.4999124376 + z * (0.0414877472 - z * 0.0012712095));
   return Math.fround(6366000 * rad * Math.hypot((lon2 - lon1) * cos, lat2 - lat1));
+}
+
+// Start at t=-60 with a valid fix and independent phases in an already
+// running festival. A squad's enabled 32-bit channel precedes forest-chat
+// (19 bits). Ordinary CLIENT, no GPS jitter or phone-supplied positions.
+export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhase, send, gate }) {
+  const interval = 900 * scale;
+  const stationary = Math.max(21960, interval); // Default.h:22–26,46
+  const minimum = c.eventMode ? Math.max(300, c.smartTime) : c.smartTime;
+  let lastPrimary = -60 - primaryPhase * (squad ? interval : stationary);
+  let lastCopy = -60 - copyPhase * c.keepalive;
+  let last = initial,
+    copy = initial,
+    current = initial;
+  // The member precision is set at packet allocation (PositionModule.cpp
+  // L502–503). Secondary sends restore the primary ID, not its precision.
+  let precise = squad && lastPrimary >= lastCopy;
+  let heldPrimary = false,
+    heldCopy = false;
+  function held(t, primary, secondary) {
+    if (t < 0) return;
+    if (primary !== heldPrimary) gate(primary ? 1 : -1);
+    if (secondary !== heldCopy) gate(secondary ? 1 : -1);
+    heldPrimary = primary;
+    heldCopy = secondary;
+  }
+  const smart = (t) => t - lastPrimary >= minimum && smartDistance(current, last, precise) >= c.smartDistance;
+  const copyDue = (t) =>
+    squad && t - lastCopy >= 900 && (t - lastCopy >= c.keepalive || cell(current) !== cell(copy));
+  function secondary(t) {
+    precise = false;
+    if (send(t, 'position')) {
+      copy = current;
+      lastCopy = t;
+    }
+  }
+  function primary(t) {
+    precise = squad;
+    if (!send(t, squad ? 'privateFix' : 'position')) return false;
+    last = current;
+    lastPrimary = t;
+    // A successful primary also checks secondary channels (L392–397).
+    if (copyDue(t)) secondary(t);
+    return true;
+  }
+  return {
+    // GPS.cpp:1717–1731 and PositionModule.cpp:837–876. Publication of a
+    // new fix invokes trySmartBroadcast outside runOnce's utilization gate.
+    fix(t, point) {
+      current = point;
+      if (smart(t) && primary(t)) held(t, false, heldCopy && copyDue(t));
+    },
+    // L678–745: poll every 5 s, checking secondary channels first. A busy
+    // period postpones evaluation. Recheck the latest sample instead of
+    // forcing a stale send if the wearer has since returned to their cell.
+    tick(t, busySeconds) {
+      const blocked = busySeconds >= 15;
+      const secondaryDue = copyDue(t);
+      if (secondaryDue && !blocked) secondary(t);
+      const due = !squad && cell(current) === cell(last) ? stationary : interval;
+      const primaryDue = t - lastPrimary >= due || smart(t);
+      held(t, blocked && primaryDue, blocked && secondaryDue);
+      if (primaryDue && !blocked) primary(t);
+    },
+  };
 }

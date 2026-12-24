@@ -1,5 +1,4 @@
 import { profiles, profileFor, loadControls } from './load-controls.mjs';
-import { movement } from './scene.mjs';
 import { createLive, liveTrace } from './live.mjs';
 import { stress } from './stress.mjs';
 
@@ -15,6 +14,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
   let player,
     initial = 0,
     preset = c.preset,
+    channel = c.chatSize,
     selected = 0,
     speed = 1,
     resume = true,
@@ -58,7 +58,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     suspend();
     // The same clock time is useful for matched settings, except when
     // switching modems. A new modem starts a new run from the warm-up reading.
-    if (preset !== c.preset) initial = 0;
+    if (preset !== c.preset || channel !== c.chatSize) initial = 0;
+    channel = c.chatSize;
     preset = c.preset;
     trace = undefined;
     lab.wait();
@@ -75,7 +76,14 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
       suspend();
       initial = 0;
       resume = true;
-      apply({ move, burst, burstWindow });
+      // Chat starts with groups of five. Other profiles retain the
+      // selected audience so demand can change without changing membership.
+      apply({
+        move,
+        burst,
+        burstWindow,
+        ...(b.dataset.profile === 'chat' && !c.chatSize ? { chatSize: 5 } : {}),
+      });
     };
   function settings() {
     $('dialog').returnValue = '';
@@ -99,17 +107,17 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     if (!closed && resume && player && !$('dialog').open) player.play();
   };
   $('dialog').addEventListener('close', afterModal);
-  function ready(result) {
+  function ready(result, motion) {
     if (trace && player) return;
     trace = result;
     lab.ready(result);
     const load = result.load;
-    const snaps = Array.from({ length: c.move ? 5 : 1 }, (_, i) => movement(base, c, i * 60));
+    const snaps = [base, ...motion];
     const data = { frames: snaps.map((s) => s.nodes), people: snaps.map((s) => s.people), load };
     $('liveWait').hidden = true;
     $('live').hidden = $('stations').hidden = false;
     $('stations').innerHTML =
-      '<h3>Local airtime</h3><p>Channel busy over the last 60 seconds</p>' +
+      '<h3>Local airtime</h3><p>Detectable RF airtime over the last 60 seconds</p>' +
       load.monitors
         .map(
           (point, i) => `<button data-listener="${i}"><span>${point.name}</span><b></b>
