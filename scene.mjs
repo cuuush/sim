@@ -1,0 +1,408 @@
+import { energyDefaults } from './energy.mjs';
+import { sampleCamp, campAt } from './camping.mjs';
+export { camps } from './camping.mjs';
+// Coordinate frame of the 2025 layout over the National Map orthophoto.
+// One map unit is 1.5 m. (0,0) is E 549500 N 4820200, NAD83 / UTM 16N.
+export const M = 1.5,
+  LOW = 60,
+  HIGH = 1740,
+  W = 840;
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * M;
+
+export function random(seed) {
+  let x = seed | 0;
+  return () => {
+    x = (x + 0x6d2b79f5) | 0;
+    let t = Math.imul(x ^ (x >>> 15), 1 | x);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Audience ellipses (centre, radii, local angle), plus approximate stage fronts.
+export const stages = [
+  { name: 'Ranch Arena', x: 1194, y: 786, rx: 54, ry: 39, angle: -0.12, front: [1248, 776] },
+  { name: 'Sherwood Court', x: 1199, y: 394, rx: 52, ry: 80, angle: 0.34, front: [1240, 318] },
+  { name: 'Tripolee', x: 983, y: 985, rx: 69, ry: 46, angle: -0.3, front: [1042, 1015] },
+  { name: 'Carousel Club', x: 1123, y: 350, rx: 24, ry: 34, angle: 0, front: [1123, 314] },
+  { name: 'The Observatory', x: 1250, y: 572, rx: 24, ry: 21, angle: 0, front: [1253, 549] },
+  { name: 'Honeycomb', x: 1297, y: 618, rx: 18, ry: 21, angle: 0, front: [1304, 597] },
+  { name: 'Grand Artique', x: 1173, y: 586, rx: 21, ry: 18, angle: 0, front: [1170, 565] },
+];
+
+export const paths = [
+  [
+    [670, 998],
+    [824, 998],
+    [890, 982],
+    [942, 973],
+  ],
+  [
+    [926, 963],
+    [979, 933],
+    [1026, 890],
+    [1087, 838],
+    [1150, 798],
+  ],
+  [
+    [1088, 825],
+    [1105, 764],
+    [1116, 693],
+    [1135, 632],
+    [1173, 586],
+    [1185, 518],
+    [1181, 464],
+  ],
+  [
+    [1190, 734],
+    [1221, 668],
+    [1240, 576],
+    [1220, 515],
+    [1210, 456],
+  ],
+  [
+    [1173, 586],
+    [1250, 572],
+    [1297, 618],
+    [1345, 623],
+    [1380, 620],
+  ],
+  [
+    [1111, 711],
+    [1218, 683],
+    [1301, 660],
+    [1369, 673],
+  ],
+  [
+    [1126, 381],
+    [1129, 437],
+    [1187, 486],
+    [1237, 474],
+    [1281, 508],
+    [1358, 485],
+  ],
+  [
+    [1240, 441],
+    [1285, 465],
+    [1314, 401],
+    [1303, 322],
+  ],
+  [
+    [1062, 821],
+    [1131, 810],
+    [1240, 813],
+    [1280, 782],
+    [1362, 777],
+  ],
+];
+export const roads = [
+  [
+    [861, 60],
+    [870, 261],
+    [1011, 682],
+    [1015, 875],
+    [1211, 1336],
+    [1482, 1740],
+  ],
+  [
+    [871, 260],
+    [1514, 260],
+    [1526, 342],
+    [1740, 345],
+  ],
+  [
+    [128, 752],
+    [1015, 781],
+  ],
+  [
+    [350, 1299],
+    [1208, 1333],
+    [1604, 1338],
+  ],
+  [
+    [1619, 346],
+    [1621, 1740],
+  ],
+  [
+    [286, 387],
+    [287, 954],
+    [559, 963],
+    [905, 971],
+  ],
+  [
+    [568, 766],
+    [560, 1301],
+  ],
+  [
+    [880, 973],
+    [880, 1300],
+  ],
+  [
+    [434, 1040],
+    [1160, 1049],
+  ],
+  [
+    [444, 1041],
+    [443, 1181],
+    [1126, 1193],
+  ],
+];
+
+export const scenarios = {
+  day: { title: 'Afternoon', time: '4:00 PM', stage: 42, camp: 33, split: [33, 24, 21, 9, 6, 4, 3] },
+  night: { title: 'Peak night', time: '12:30 AM', stage: 90, camp: 6, split: [43, 30, 27, 0, 0, 0, 0] },
+  solo: { title: 'Lone camper', time: '12:30 AM', stage: 90, camp: 6, split: [43, 30, 27, 0, 0, 0, 0] },
+};
+export const defaults = {
+  scene: 'night',
+  users: 500,
+  attendees: 50000,
+  beacons: 5,
+  seed: 42,
+  crowdSeed: 2025,
+  stage: 90,
+  camp: 6,
+  split: [...scenarios.night.split],
+  focus: 0,
+  preset: 'MediumFast',
+  hops: 3,
+  power: 20,
+  handheld: 1.22,
+  cardGain: -2,
+  wear: 5.5,
+  crowdSlope: 1.7,
+  occupancy: 85,
+  flow: true,
+  mast: 5,
+  beaconPower: 30,
+  beaconGain: 2,
+  forest: 1,
+  bodies: 1,
+  extraNoise: 0,
+  shadow: 5,
+  relay: 100,
+  traffic: 1,
+  burst: 0,
+  beaconInterval: 10800,
+  move: false,
+  smartTime: 300,
+  smartDistance: 200,
+  keepalive: 1800,
+  ...energyDefaults,
+  packetSize: 60,
+  eventMode: true,
+};
+
+// Largest remainders preserve the exact population, even in small groups.
+function divide(total, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const raw = weights.map((w) => (w * total) / sum),
+    counts = raw.map(Math.floor);
+  const order = raw.map((x, i) => i).sort((a, b) => raw[b] - counts[b] - (raw[a] - counts[a]));
+  for (let n = total - counts.reduce((a, b) => a + b, 0); n > 0; n--) counts[order.shift()]++;
+  return counts;
+}
+export function distribution(c, radios = true) {
+  const total = radios ? c.users : c.attendees;
+  if (c.scene === 'solo' && radios) {
+    const out = Array(9).fill(0);
+    out[c.focus] = total - 1;
+    out[7] = 1;
+    return out;
+  }
+  const [stage, camp, walk] = divide(total, [c.stage, c.camp, 100 - c.stage - c.camp]);
+  return [...divide(stage, c.split), camp, walk];
+}
+
+function inStage(i, rng) {
+  const s = stages[i],
+    theta = rng() * 2 * Math.PI;
+  const r = Math.pow(rng(), 0.58);
+  const u = s.rx * r * Math.cos(theta),
+    v = s.ry * r * Math.sin(theta);
+  return {
+    x: s.x + u * Math.cos(s.angle) - v * Math.sin(s.angle),
+    y: s.y + u * Math.sin(s.angle) + v * Math.cos(s.angle),
+    name: s.name,
+  };
+}
+function onPath(rng) {
+  const line = paths[Math.floor(rng() * paths.length)];
+  const i = Math.floor(rng() * (line.length - 1)),
+    a = line[i],
+    b = line[i + 1],
+    t = rng();
+  return {
+    x: a[0] + (b[0] - a[0]) * t + 12 * (rng() + rng() - 1),
+    y: a[1] + (b[1] - a[1]) * t + 12 * (rng() + rng() - 1),
+    name: 'Paths & gates',
+  };
+}
+const sample = (i, rng) => (i < 7 ? inStage(i, rng) : i === 7 ? sampleCamp(rng) : onPath(rng));
+
+// Sample handhelds *from* the crowd. A new radio seed leaves the physical crowd unchanged.
+export function parked(site, p) {
+  if (!site?.cars) return false;
+  return site.cars[Math.floor(2 * (p.y - LOW)) * 4 * W + Math.floor(2 * (p.x - LOW))] > 0;
+}
+// An occupancy increase may put a newly filled space under a person or
+// mast. Shift only those directly affected and preserve named camp boundaries.
+export function clearParking(base, site) {
+  function clear(p) {
+    if (!parked(site, p)) return p;
+    const camp = campAt(p.x, p.y);
+    for (let radius = 0.5; radius <= 12; radius += 0.5)
+      for (let i = 0; i < 16; i++) {
+        const q = {
+          x: p.x + radius * Math.cos((i * Math.PI) / 8),
+          y: p.y + radius * Math.sin((i * Math.PI) / 8),
+        };
+        if (campAt(q.x, q.y) === camp && !parked(site, q)) return q;
+      }
+    throw Error('No space beside a parked vehicle');
+  }
+  const xy = base.people;
+  for (let i = 0; i < xy.length; i += 2) {
+    const p = clear({ x: xy[i], y: xy[i + 1] });
+    xy[i] = p.x;
+    xy[i + 1] = p.y;
+  }
+  for (const p of base.nodes) {
+    if (p.beacon) Object.assign(p, clear(p));
+    else if (parked(site, p)) {
+      p.x = xy[2 * p.person];
+      p.y = xy[2 * p.person + 1];
+    }
+  }
+}
+export function generate(c, site) {
+  const people = new Float32Array(c.attendees * 2),
+    nodes = [];
+  const counts = distribution(c),
+    pop = distribution(c, false);
+  const yaw = random(c.seed + 205);
+  const crowd = random(c.crowdSeed),
+    placements = random(c.seed),
+    anchors = random((c.beaconSeed ?? c.seed) + 10719);
+  let offset = 0;
+  for (let i = 0; i < 9; i++) {
+    const group = [],
+      start = offset / 2;
+    for (let k = 0; k < pop[i]; k++) {
+      let p = sample(i, crowd);
+      // Outdoor dance floors predominantly occupy clearings. Other groups
+      // (especially in Sherwood Forest) can legitimately be under the canopy.
+      if (site?.canopy && i < 3) {
+        for (let attempt = 0; attempt < 12; attempt++) {
+          const cell = (Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW;
+          if (!site.canopy[cell]) break;
+          p = sample(i, crowd);
+        }
+      }
+      if (i === 7) while (parked(site, p)) p = sampleCamp(crowd);
+      if (c.scene === 'solo' && i === 7 && k === 0) Object.assign(p, { x: 175, y: 796, name: 'Camp AC' });
+      people[offset++] = p.x;
+      people[offset++] = p.y;
+      p.person = start + k;
+      group.push(p);
+    }
+    for (let k = 0; k < counts[i]; k++) {
+      const solo = c.scene === 'solo' && i === 7;
+      const r = solo ? 0 : k + Math.floor(placements() * (group.length - k));
+      [group[k], group[r]] = [group[r], group[k]];
+      const f = stages[i]?.front,
+        p = group[k];
+      const angle = f ? Math.atan2(f[1] - p.y, f[0] - p.x) + (yaw() + yaw() - 1) * 1.4 : yaw() * 2 * Math.PI;
+      nodes.push({ ...p, group: i, camper: solo, beacon: false, fx: Math.cos(angle), fy: Math.sin(angle) });
+    }
+  }
+  for (let i = 0; i < c.beacons; i++) {
+    let p = sampleCamp(anchors);
+    while (parked(site, p)) p = sampleCamp(anchors);
+    nodes.push({ ...p, group: 7, beacon: true });
+  }
+  return { people, nodes };
+}
+
+// Deliberately extreme set turnover. Follow broad corridors between audience areas,
+// carrying each attendee's radio with them. Keep the offset within the group so
+// thousands of walkers don't collapse onto one vertex of the polyline.
+const routes = [
+  [
+    [1160, 695],
+    [1200, 595],
+    [1193, 491],
+    [1199, 394],
+  ],
+  [
+    [1165, 503],
+    [1145, 599],
+    [1111, 742],
+    [1071, 841],
+    [984, 939],
+    [983, 985],
+  ],
+  [
+    [1015, 902],
+    [1088, 819],
+    [1194, 786],
+  ],
+];
+export function movement(base, c, seconds) {
+  if (!seconds) return base;
+  const people = base.people.slice(),
+    counts = distribution(c, false);
+  const speed = random(c.crowdSeed + 33);
+  // At departure a dense audience moves more slowly. Approximate the local
+  // speed-density relation over 12 m squares, relaxing toward walking speed
+  // as the groups disperse. A stress toggle starts everyone at free speed.
+  const count = new Uint16Array(256 * 256);
+  if (c.flow)
+    for (let i = 0; i < people.length; i += 2) count[(people[i] >> 3) + (people[i + 1] >> 3) * 256]++;
+
+  let k = 0;
+  for (let s = 0; s < 7; s++) {
+    const stage = stages[s],
+      waypoints = routes[s] || [
+        [1180, 648],
+        [1194, 786],
+      ];
+    for (let j = 0; j < counts[s]; j++, k += 2) {
+      const ox = people[k] - stage.x,
+        oy = people[k + 1] - stage.y;
+      const rho = count[(people[k] >> 3) + (people[k + 1] >> 3) * 256] / 144;
+      const slow = rho ? Math.exp(-1.913 * Math.max(0, 1 / rho - 1 / 5.4)) : 0;
+      const elapsed = seconds - slow * 120 * (1 - Math.exp(-seconds / 120));
+      let x = stage.x,
+        y = stage.y,
+        left = (elapsed * (1 + speed() * 0.5)) / M;
+      for (const [ex, ey] of waypoints) {
+        const d = Math.hypot(ex - x, ey - y);
+        if (left < d) {
+          x += ((ex - x) * left) / d;
+          y += ((ey - y) * left) / d;
+          break;
+        }
+        x = ex;
+        y = ey;
+        left -= d;
+      }
+      people[k] = x + ox;
+      people[k + 1] = y + oy;
+    }
+  }
+  const nodes = base.nodes.map((p) => {
+    if (p.beacon || p.group >= 7) return p;
+    if (p.moved) {
+      people[2 * p.person] = p.x;
+      people[2 * p.person + 1] = p.y;
+      return p;
+    }
+    const x = people[2 * p.person],
+      y = people[2 * p.person + 1];
+    const len = Math.hypot(x - p.x, y - p.y) || 1;
+    return { ...p, x, y, fx: (x - p.x) / len, fy: (y - p.y) / len, name: 'Stage change' };
+  });
+  return { nodes, people };
+}
