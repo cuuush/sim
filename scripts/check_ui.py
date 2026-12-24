@@ -27,7 +27,7 @@ def check_width(page):
     problems = page.evaluate("""() => {
         const width = document.documentElement.clientWidth;
         const elements = document.querySelectorAll(
-          'header button, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
+          'header button, #trafficLab button, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
         const bad = [];
         if (document.documentElement.scrollWidth > width) bad.push('page');
         const modal = document.querySelector('dialog[open]');
@@ -256,6 +256,34 @@ def check_load(page):
     expect(page.locator(".live-speed")).to_have_value("1")
     expect(page.locator(".live-monitor option")).to_have_count(9)
     check_width(page)
+    page.locator('[data-profile="chat"]').tap()
+    results = page.locator("#runHistory")
+    expect(results).to_contain_text("70.4%", timeout=TIMEOUT)
+    page.locator("#campToggle").tap()
+    page.locator('[data-fleet="800"]').tap()
+    page.locator("#heightDone").tap()
+    expect(results).to_contain_text("68.3%", timeout=TIMEOUT)
+    expect(page.locator("#profileNote")).to_contain_text("200 texts")
+    results.tap()
+    expect(page.locator("#body")).to_contain_text("800 handhelds")
+    expect(page.locator("#body")).to_contain_text("115.0 s")
+    expect(page.locator("#body")).to_contain_text("500 · 5 camp")
+    check_width(page)
+    peak = page.locator("#seekPeak")
+    clock, area = peak.inner_text().removeprefix("View peak at ").split(" · ")
+    peak.tap()
+    expect(page.locator(".live-time")).to_have_text(clock)
+    expect(page.locator(".live-monitor option:checked")).to_have_text(area)
+    page.locator("#campToggle").tap()
+    page.locator('[data-mast="2.4"]').tap()
+    expect(page.locator("#antennaHeight")).to_contain_text("8 ft")
+    expect(results).to_contain_text("66.6%", timeout=TIMEOUT)
+    check_width(page)
+    page.locator('[data-mast="3"]').tap()
+    page.locator('[data-fleet="500"]').tap()
+    page.locator("#heightDone").tap()
+    expect(results).to_contain_text("70.4%", timeout=TIMEOUT)
+    print("500 and 800 radio chat, canopy height and history matched the study", flush=True)
     page.locator('[data-profile="rush"]').tap()
     expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
     page.locator(".live-burst").tap()
@@ -305,12 +333,68 @@ def check_load(page):
     print("Mobile traffic sliders, airtime, surge and chart replay passed", flush=True)
 
 
+def check_camp(page):
+    # Seed 42 at the overview scale on the 393 × 852 touch viewport. Higher
+    # Love is a gold diamond. Start the drag slightly off its center.
+    page.touchscreen.tap(157, 323)
+    ready(page)
+    expect(page.locator("#sourceText")).to_have_text("Beacon 3")
+    expect(page.locator("#senderHint")).to_have_text("Higher Love")
+    page.locator("#checkBeacon").tap()
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    expect(page.locator("#coverage tr").first).to_contain_text("263")
+    expect(page.locator("#coverage tr").first).to_contain_text("180")
+    expect(page.locator("#outages tr")).to_have_count(4)
+    expect(page.locator("#powerEstimate")).to_contain_text("Wh")
+    check_width(page)
+    page.locator("#close").tap()
+    cdp = page.context.new_cdp_session(page)
+    for i, (x, y) in enumerate([(159, 322), (145, 335), (110, 363), (65, 396)]):
+        cdp.send("Input.dispatchTouchEvent", {
+            "type": "touchMove" if i else "touchStart",
+            "touchPoints": [{"x": x, "y": y, "id": 1}],
+        })
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+    ready(page)
+    expect(page.locator("#senderHint")).to_have_text("Overdrive", timeout=TIMEOUT)
+    page.locator("#moveBeacon").tap()
+    page.touchscreen.tap(283,325)  # Venue, forbidden
+    expect(page.locator("#mapPickPrompt")).to_be_visible()
+    page.touchscreen.tap(157,320)
+    ready(page)
+    expect(page.locator("#senderHint")).to_have_text("Higher Love", timeout=TIMEOUT)
+    page.locator("#reset").tap()
+    ready(page)
+    print("Overview drag, camp-only placement, two-way coverage, outages and energy passed", flush=True)
+
+
+def check_heights(page):
+    page.locator("#stories").tap()
+    page.locator('[data-story="cars"]').tap()
+    replay_ready(page)
+    expect(page.locator(".replay-message")).to_contain_text("blue flag")
+    page.locator(".replay-details").tap()
+    page.locator("#testPhysics").tap()
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    expect(page.locator("#heights tr")).to_have_count(3)
+    expect(page.locator("#checks")).to_contain_text("No vehicle roofs")
+    expect(page.locator("#checks")).to_contain_text("Wearer")
+    check_width(page)
+    page.locator("#backToTest").tap()
+    page.locator("#close").tap()
+    page.locator(".replay-close").tap()
+    print("Camp scenario, matched height tests and eight-send sensitivity checks passed", flush=True)
+
+
 def mobile(page):
     check_width(page)
+    check_camp(page)
     check_zoom(page)
     check_preview(page)
     check_load(page)
     check_journey(page)
+    check_heights(page)
     page.locator("#sheet").tap()
     check_width(page)
     day = page.locator('[data-scene="day"]')

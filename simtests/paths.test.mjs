@@ -6,6 +6,7 @@ import { festivalDefaults as defaults, generate, movement } from '../web/scene.m
 import { matrix, densityOf, field, readSite } from '../web/rf.mjs';
 import { siteTag, snapshot, unpackPaths, geometryTag } from '../web/paths.mjs';
 import { simulate } from '../web/network.mjs';
+import { grow } from '../web/growth.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 
 function read(name) {
@@ -80,4 +81,34 @@ test('cached movement reproduces the timestamped seven-stage simultaneous text s
   }
   assert.equal(r.gated, saved('position_held'));
   assert.equal(r.attempts, saved('tx'));
+});
+
+test('growing a custom fleet reuses matching owners only and never copies the old pole rows', () => {
+  const c = { ...defaults, users: 30, beacons: 3 };
+  const next = { ...c, users: 40 };
+  const site = readSite(read('site'), read('canopy'));
+  site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
+  site.tag = siteTag(site);
+  const base = generate(c, site);
+  site.density = densityOf(base.people);
+  const first = snapshot(site, c, base.nodes);
+  const { nodes } = grow(base, c, site, next.users);
+  const failOnRebuild = () => assert.fail('matching handheld block should be reused');
+  const result = snapshot(site, next, nodes, first, null, failOnRebuild);
+  assert.deepEqual(result.loss, matrix(site, next, nodes));
+  const changed = { ...next, wear: 1 };
+  assert.deepEqual(snapshot(site, changed, nodes, first).loss, matrix(site, changed, nodes));
+});
+
+test('the 500 to 800 slider shortcut has a matching full path cache for every minute', () => {
+  const site = readSite(read('site'), read('canopy'));
+  site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
+  site.tag = siteTag(site);
+  const c = { ...defaults, users: 800, move: true };
+  const base = grow(generate(defaults, site), defaults, site, c.users);
+  for (let i = 0; i <= 4; i++) {
+    const { nodes, people } = movement(base, c, 60 * i);
+    const terrain = { ...site, density: densityOf(people) };
+    assert.equal(geometryTag(terrain, c, nodes), unpackPaths(read('growth-' + i)).tag);
+  }
 });

@@ -4,11 +4,15 @@ These are planning estimates from synthetic traffic at Rothbury. Use the [EF Mes
 
 ## Current simulations
 
-The [traffic report](TRAFFIC.md) covers the interactive seven-stage layout and a three-headliner stress case. For the seven-stage surge, MediumTurbo reduced the mean 95th-percentile time to start a broadcast from 58.7 to 28.4 seconds compared with MediumFast. Its mean delivery fell from 61.7% to 59.6%. Check distant routes before trading range for airtime.
+The [traffic report](TRAFFIC.md) covers the interactive seven-stage layout and a three-headliner stress case. For the seven-stage surge, MediumTurbo reduced the mean 95th-percentile time to start a broadcast from 69.1 to 31.0 seconds compared with MediumFast. Its mean delivery fell from 64.5% to 54.8%. Check distant routes before trading range for airtime.
+
+The [growth study](GROWTH.md) compares 500 and 800 wearers, varying chat activity and camp installations on the same terrain.
+
+The [Higher Love outage study](BEACONS.md) compares five camp clients with four, one and none using the same traffic requests. Check **Crowd & radios → Beacon coverage & power** for your current placements, uplinks and battery budget.
 
 ## Earlier preset and message-rate results
 
-The preset and load sweeps below were recorded at [revision 716d3e1](https://github.com/cuuush/sim/tree/716d3e1). They retain the original crowd and scheduler for comparison. The current simulator ages the airtime counters before simultaneous requests and limits queue eviction to higher priorities. These changes can affect individual outcomes and averages.
+The preset and load sweeps below were recorded at [revision 716d3e1](https://github.com/cuuush/sim/tree/716d3e1). They retain the original crowd, 30 dBm camp assumption and scheduler for comparison. Use the current outage report for the US kit. The current simulator ages the airtime counters before simultaneous requests and limits queue eviction to higher priorities. These changes can affect individual outcomes and averages.
 
 **Try five elevated camp clients first, then test ten for the hardest edges.** In the lone-camper test the same Ranch Arena sender reached the camper in Camp AC on **0/40, 14/40, 33/40 and 40/40** MediumFast broadcasts with 0, 1, 5 and 10 clients respectively. These are eight broadcasts on each of five seeded layouts. The trials share terrain, shadowing and traffic within a run. The last result cannot guarantee coverage. Check both directions with the return-DM scenario.
 
@@ -55,28 +59,28 @@ The [paired parking experiment](out/camp.csv) uses 6,000 identical endpoint pair
 |---|---:|---:|
 | Backpack to backpack | 49.95% | 33.65% |
 | Backpack to 5 m camp mast | 83.22% | 77.18% |
-| Camp mast to backpack | 92.10% | 89.28% |
+| Camp mast to backpack | 88.68% | 83.42% |
 
-At 500–1,000 m, backpack links were especially sensitive to the parking assumptions. **802 of 1,991** crossed below the threshold. In two 108 m Kilowatt examples, the path along an aisle crossed no roofs, while the path across the rows crossed eight obstructed runs and lost an estimated 17.9 dB more than its empty-field control. Both short links still cleared sensitivity. Test facing both ways. Hearing a 1 W camp client does not establish that a 20 dBm card can reach it.
+At 500–1,000 m, backpack links were especially sensitive to the parking assumptions. **802 of 1,991** crossed below the threshold. In two 108 m Kilowatt examples, the path along an aisle crossed no roofs, while the path across the rows crossed eight obstructed runs and lost an estimated 17.9 dB more than its empty-field control. Both short links still cleared sensitivity. Test facing both ways. Hearing a 24.5 dBm camp client does not establish that a 20 dBm card can reach it.
 
 A [parking sensor study at 868 MHz](https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/iet-map.2013.0566) supports treating vehicles as obstructions. Its near-ground sensor differs from a backpack. We assign no fixed loss per car. The two-dimensional diffraction model can overstate the penalty when a signal can go around the sides of vehicles.
 
 ## Airtime and saturation
 
-[EF27 preset parameters](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshRadio.h#L215-L296) and the [firmware airtime calculation](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L820-L852) give the following nominal physical durations in milliseconds. Frame lengths include the 16-byte mesh header. The default 12 extra DM bytes, 48-byte position and 41-byte ACK are size assumptions. Actual encoded frames vary. The radio preamble, explicit header and CRC are handled by the modulation formula.
+[EF27 preset parameters](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshRadio.h#L215-L296) and the [firmware airtime calculation](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L820-L852) give the following nominal physical durations in milliseconds. Frame lengths include the 16-byte mesh header. These examples include 12 extra PKI bytes for a DM, a full GPS fix and a shared-channel EF27 proof ACK. The [frame calculator](web/frames.mjs) also supports 42-byte fixes with optional flags off and 48-byte compact fixes. Actual encoded frames vary. The radio preamble, explicit header and CRC are handled by the modulation formula.
 
-| Preset | Text, 60 B | DM, 72 B | Position, 48 B | ACK, 41 B |
+| Preset | Text, 60 B | DM, 72 B | Position, 59 B | ACK, 39 B |
 |---|---:|---:|---:|---:|
-| ShortTurbo | 30.272 | 35.392 | 26.432 | 23.872 |
-| ShortFast | 60.544 | 70.784 | 52.864 | 47.744 |
-| ShortSlow | 110.848 | 126.208 | 95.488 | 85.248 |
-| MediumTurbo | 100.608 | 115.968 | 85.248 | 80.128 |
-| MediumFast | 201.216 | 231.936 | 170.496 | 160.256 |
-| MediumSlow | 381.952 | 422.912 | 320.512 | 300.032 |
-| LongTurbo | 476.160 | 574.464 | 410.624 | 377.856 |
-| LongFast | 681.984 | 804.864 | 600.064 | 559.104 |
-| LongModerate | 2,297.856 | 2,560.000 | 1,904.640 | 1,773.568 |
-| LongSlow | 4,071.424 | 4,857.856 | 3,547.136 | 3,284.992 |
+| ShortTurbo | 30.272 | 35.392 | 30.272 | 22.592 |
+| ShortFast | 60.544 | 70.784 | 60.544 | 45.184 |
+| ShortSlow | 110.848 | 126.208 | 110.848 | 85.248 |
+| MediumTurbo | 100.608 | 115.968 | 100.608 | 75.008 |
+| MediumFast | 201.216 | 231.936 | 201.216 | 150.016 |
+| MediumSlow | 381.952 | 422.912 | 361.472 | 279.552 |
+| LongTurbo | 476.160 | 574.464 | 476.160 | 377.856 |
+| LongFast | 681.984 | 804.864 | 681.984 | 559.104 |
+| LongModerate | 2297.856 | 2560.000 | 2297.856 | 1642.496 |
+| LongSlow | 4071.424 | 4857.856 | 4071.424 | 3022.848 |
 
 For spreading factor SF and bandwidth BW in Hz, symbol duration is `T = 2^SF / BW` seconds. Set DE to 1 for T above 16 ms, otherwise 0. For a coding rate of 4/R and a frame length of B bytes the model uses
 
@@ -87,7 +91,7 @@ seconds = (16 + 4.25 + 8 + R × blocks) × T
 
 The simulator keeps the fractional milliseconds on air. Firmware counters use whole milliseconds. An [independent integer calculation](simtests/load.test.mjs) checks every frame length from 1 through 252 bytes across all ten presets.
 
-For a 60 B MediumFast message with an idle channel, the simulator adds 0–7 slots of 16 ms, a 9.216 ms scan and a board startup allowance of 0–1 ms. From an empty queue to the end of the first transmission that gives **210.432–323.432 ms**, before any relay or ACK. Busy channels can add seconds of waiting. The scan and board costs are estimates. No card timing trace was available.
+For a 60 B MediumFast message with an idle channel, the simulator adds 0–7 slots of 16 ms and a 9.216 ms scan on either warm card radio. From an empty queue to the end of the first transmission that gives **210.432–322.432 ms**, before any relay or ACK. Busy channels can add seconds of waiting. Actual scheduler, app and device latencies need hardware traces.
 
 Traffic replays four simulated minutes. The chart compares the selected passive receiver with the median handheld over the previous minute. At each point, overlapping detectable signals count once. The one-second counts include transmission starts across the fleet, with original texts and position updates identified separately. Total airtime across radios can exceed elapsed time. The 25% and 40% lines show where local policies start holding particular types of traffic. The fleet summary calculates each handheld’s full-run busy time before taking percentiles. A rolling peak at one stage can be much higher.
 
@@ -100,7 +104,7 @@ The [link model](web/rf.mjs) samples a vertical section between each pair of rad
 1. **Spreading and ground reflection.** Free-space loss is `20 log10(4πd/λ)` at slant distance d. A smooth-ground reference coherently sums the direct and reflected fields for vertical polarization, relative permittivity 15 and the two antenna heights. This is a baseline for low antennas. The profile only draws the ideal bounce where the terrain and roofs plausibly clear it.
 2. **Terrain and roofs.** The model samples at most every 1.5 m, or 0.75 m near parking, with effective Earth radius 4/3 of the physical radius. It compares each obstacle with the first Fresnel radius `sqrt(λdu(1−u))` at fractional distance u. It borrows [Bullington horizon geometry](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=30) and the [knife-edge approximation](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=22). It adds the terrain excess above a smooth reference, then the incremental loss with roofs. This is a simplified hybrid. It omits full P.526 corrections, stage structures, metallic reflections and side paths.
 3. **Trees.** Intersections with the mapped tree layer contribute a total length L in metres along the horizontal projection. The default attenuation is `26.5 × (1 − exp(−0.17L / 26.5))` dB. This borrows the 949 MHz mixed-stand parameters in [ITU-R P.833-10, Table 1](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I%21%21PDF-E.pdf#page=5). Applying a woodland curve to multiple patches is an approximation. Survey year, tree type and wet foliage matter.
-4. **Backpacks and people.** An assumed 5.5 dB loss per wearer varies by ±50% with facing direction. [ITU-R P.1238-12 §9](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1238-12-202308-I%21%21PDF-E.pdf#page=25) provides context for body losses near 900 MHz. The surrounding crowd contributes `24 × (1 − exp(−1.7I / 24))` dB. I integrates smoothed persons per square metre along the path, weighted fully below 1.45 m and tapered to zero at 2.05 m. Trees and people use the terrain clearance path where the direct ray would go underground. The crowd curve is a stress assumption informed by the scale of [868 MHz festival measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/). It has no local fit.
+4. **Backpacks and people.** An assumed 5.5 dB loss per wearer varies by ±50% with facing direction. [ITU-R P.1238-12 §9](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1238-12-202308-I%21%21PDF-E.pdf#page=25) provides context for body losses near 900 MHz. The surrounding crowd contributes `24 × (1 − exp(−1.7I / 24))` dB. We remove the endpoint carriers’ exact smoothing contributions before integrating the remaining crowd. The integral I measures smoothed persons per square metre along the path, weighted fully below 1.45 m and tapered to zero at 2.05 m. Trees and people use the terrain clearance path where the direct ray would go underground. The crowd curve is a stress assumption informed by the scale of [868 MHz festival measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/). It has no local fit.
 5. **Reception.** The model adds transmitter power and both antenna gains, subtracts the losses above and applies reciprocal 5 dB standard-deviation Gaussian shadowing per pair. The map shows the median estimate at 12 m spacing for a generic receiver. Individual links use their own height, facing and shadow draw. Thermal noise is `−174 + 10 log10(BW) + 6` dBm plus the selected noise increase. The assumed minimum SNR is `−7.5 − 2.5(SF − 7)` dB. Simultaneous signals are checked separately for capture.
 
 A 1 km direct flight takes about 3.34 microseconds. During a transmission, the animated highlight sweeps through contours of estimated signal margin. The initial sender uses a 12 m median grid when available. For relays, acknowledgments, live traffic and the initial preview during grid calculation, it interpolates nearby receiver samples within 42 m. Unsampled areas stay blank. This rendering has no effect on delivery. Reception changes at the decoding event and a relay changes color only when it transmits. Playback includes the queue wait. Choose 1× for real elapsed time or Auto to make short transmissions visible.

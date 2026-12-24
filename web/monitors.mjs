@@ -38,6 +38,7 @@ export function listeners(c, scans, threshold) {
     c.bodies,
     c.forest,
     c.crowdSlope,
+    c.crowdCap,
   ]);
   function heard(scan, from) {
     if (!cache[scan][from]) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { campAt, camps } from '../web/camping.mjs';
 import { energyDefaults, fleet } from '../web/energy.mjs';
 import { setup, relocate } from '../web/journeys.mjs';
+import { ackFrame } from '../web/frames.mjs';
 import { simulate } from '../web/network.mjs';
 import { modem, pathLoss } from '../web/rf.mjs';
 import { defaults, LOW, HIGH, M, W, movement, parked } from '../web/scene.mjs';
@@ -134,7 +135,7 @@ test('DM delivery and its return acknowledgment record ordered legs with actual 
       ],
     );
     for (const [i, f] of trace.entries()) {
-      const duration = m.air(f.reply ? 41 : config.packetSize + 12);
+      const duration = m.air(f.reply ? ackFrame() : config.packetSize + 12);
       assert.ok(Math.abs(legs[i].t - f.t - duration) < 1e-8);
       if (i) assert.ok(f.t >= legs[i - 1].t);
     }
@@ -179,7 +180,7 @@ test('the fleet projection excludes the beacon even when it transmits both ways'
   ]) {
     const r = run({ options });
     assert.equal(r.attempts, r.probes * 4);
-    const handheldTime = [m.air(config.packetSize + 12) * r.probes, m.air(41) * r.probes];
+    const handheldTime = [m.air(config.packetSize + 12) * r.probes, m.air(ackFrame()) * r.probes];
     const expected = fleet({ ...config, ...options }, handheldTime, 240);
     assert.ok(Math.abs(r.life10 - expected.life10) < 1e-8);
     assert.ok(Math.abs(r.life - expected.life) < 1e-8);

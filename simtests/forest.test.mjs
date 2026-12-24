@@ -195,7 +195,13 @@ test('foliage, crowd and body losses separate and disappear above their respecti
   assert.equal(full.body, 11);
   const clear = pathLoss(site, { ...defaults, forest: 0, bodies: 0 }, a, b);
   near(full.loss - clear, full.forest + full.crowd + full.body);
-  const elevated = pathLoss(site, defaults, { ...a, beacon: true }, { ...b, beacon: true }, []);
+  const poles = (mast) =>
+    pathLoss(site, { ...defaults, mast }, { ...a, beacon: true }, { ...b, beacon: true }, []);
+  // A canopy mount clears people but remains underneath 4 m trees.
+  const canopy = poles(3);
+  near(canopy.forest, full.forest);
+  near(canopy.crowd + canopy.body, 0);
+  const elevated = poles(5);
   near(elevated.forest + elevated.crowd + elevated.body, 0);
 });
 

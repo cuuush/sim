@@ -4,8 +4,10 @@
 
 Test Meshtastic radio settings on your phone or desktop with no installation. Tap a radio to preview its reach, then use **Transmit** to replay one message. Open **Traffic** to watch moving crowds and compare local airtime across seven stages, the entrance and GA camping.
 
-The starting scenario puts 500 backpack radios among 50,000 people and five elevated camp clients in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
+- [How 500 and 800 radios compare](GROWTH.md) · [Traffic and mast data](out/growth.csv)
+- [Camp hardware, battery and Higher Love outage tests](BEACONS.md) · [80 matched runs](out/beacons.csv)
 - [What happens when 125 people text together](TRAFFIC.md) · [Seven-stage runs](out/venues.csv)
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
@@ -32,11 +34,19 @@ GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuus
 2. **Transmit** to everyone, to one radio, or to a group. Five people means the sender and four other handhelds. Shuffle the group or tap a member to replace them on the map. A group uses one broadcast, with no individual acknowledgments. Other radios can still relay it. **Reply to group** starts a fresh test from a member who received the message.
 3. **Propagation only** silences other traffic. Turn it off to include competing broadcasts, DMs and automatic updates. A direct message can arrive even if its acknowledgment fails.
 4. **Pause or scrub the replay** to follow each send and decode. Step through transmissions, tap a radio, or open **Details** for the actual forwarding order, first decoded route and reasons for misses. The eight test times expose different contention outcomes. Auto stretches short events for visibility. Choose 1× to keep the simulation clock at real time.
-5. **Scenarios** starts a new layout. Try Lone camper or Opposite corners. Close the replay to keep editing that layout. Pinch to zoom, drag radios or use the 5 ft shortcut. **Inspect link** plots terrain, vehicles, foliage and the Fresnel zone.
+5. **Scenarios** starts a new layout. Try Ranch lets out, Meet at the gate, Split up in the forest or Find the car. In replay, **Details → Test height & assumptions** reruns the message with one change at a time. Close the replay to keep editing that layout. Pinch to zoom, drag radios or use the 5 ft shortcut. **Inspect link** plots terrain, vehicles, foliage and the Fresnel zone.
+
+## Check a camp beacon
+
+Tap a gold diamond and select **Coverage**. The table separates direct outgoing and return links, then compares the network with that beacon offline. Check the no-sun battery estimate against your actual pack and power supply. You can also open **Crowd & radios → Beacon coverage & power** and choose a camp from the list.
+
+On a phone, drag a beacon at any zoom or select **Move beacon**, pan or pinch and tap inside a gold campground outline. A point on a vehicle can shift to a nearby clear spot in the same camp. The default 24.5 dBm is the US kit’s stated output ceiling. Confirm your hardware and antenna configuration before relying on the result.
 
 ## Test a stage change
 
-**Traffic** offers stationary activity, moving stage crowds and a 25% texting surge. By default 125 different radios request a text simultaneously at 2:00 during a stage change. The live chart compares channel occupancy over the previous minute at one site and the median across handhelds. [Settings](charts/load-mobile.png) adjusts the modem, frame size, relays, movement thresholds, text rate, burst size and spread. **Compare presets** reruns the same demand across ten modems.
+Open [**Traffic → Chat**](charts/traffic-mobile.png). One in four people with a radio requests a broadcast over a minute during a stage change. Use the radio slider to increase the network from 500 to 800 without changing the crowd. Tap **5 camp · 10 ft** for exact fleet sizes, a beacon count slider and mounting heights including an 8 ft canopy. **Results** compares the last 12 completed runs in this session, including messages still waiting when scoring stops. **View peak** jumps to the time and place of the busiest measured minute.
+
+Try **Walking** to isolate movement and automatic traffic, **25% rush** to request those group broadcasts simultaneously, and **All send** for an intentionally extreme case. The live chart compares channel occupancy over the previous minute at one site and the median across handhelds. [Settings](charts/load-mobile.png) adjusts the modem, frame size, relays, movement thresholds, text rate, burst size and spread. **Compare presets** reruns the same demand across ten modems.
 
 **Crowd & radios** controls population, stage shares, parking, camp clients and hop limit. Open the network and battery report for fleet statistics. The model guide exports JSON.
 
@@ -51,11 +61,13 @@ node --test simtests/*.test.mjs
 node scripts/local_study.mjs --festival > out/venues.csv
 node scripts/local_study.mjs > out/local.csv
 node scripts/camp_study.mjs > out/camp.csv
+node scripts/beacon_study.mjs > out/beacons.csv
+node scripts/growth_study.mjs > out/growth.csv
 ```
 
 The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 
-After changing geometry or radio paths, run `node scripts/build_paths.mjs` to regenerate the five optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls.
+After changing geometry or radio paths, run `node scripts/build_paths.mjs` to regenerate the optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls.
 
 ## Original Python simulator
 

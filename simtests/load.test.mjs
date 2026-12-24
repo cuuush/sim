@@ -76,14 +76,14 @@ test('chart sampling never changes the packet schedule or battery, including at 
   assert.ok(load.radioSeconds > 0 && load.requestedAir > 0);
 });
 
-test('an idle X1 or T1000-E budgets CAD and oscillator separately from physical airtime', () => {
+test('an idle X1 or T1000-E budgets the same warm CAD separately from physical airtime', () => {
   const a = run({ x1Share: 100 }),
     b = run({ x1Share: 0 });
   const m = modem(defaults);
   assert.equal(a.attempts, 8);
   for (const [i, p] of a.trials.entries()) {
     assert.ok(p.trace[0].t >= 4.5 * m.symbol - 1e-10);
-    assert.ok(Math.abs(b.trials[i].trace[0].t - p.trace[0].t - 0.001) < 1e-10);
+    assert.ok(Math.abs(b.trials[i].trace[0].t - p.trace[0].t) < 1e-10);
   }
   assert.ok(Math.abs(a.load.radioSeconds - 8 * m.air(60)) < 1e-8);
   assert.ok(Math.abs(b.load.radioSeconds - a.load.radioSeconds) < 1e-8);

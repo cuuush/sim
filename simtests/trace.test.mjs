@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { explainReason, simulate } from '../web/network.mjs';
 import { defaults } from '../web/scene.mjs';
+import { ackFrame } from '../web/frames.mjs';
 import { modem } from '../web/rf.mjs';
 
 // Give each synthetic link a known loss. Seed 12 keeps small fixtures quiet.
@@ -48,14 +49,14 @@ test('DM and ACK events share a request clock and record each first decode exact
       assert.deepEqual(tx, trial.trace[k]);
       if (k) assert.ok(e.t >= events[k - 1].end);
       assert.equal(snapshot, Math.min(4, Math.round((trial.at + e.t) / 60)));
-      assert.ok(Math.abs(end - e.t - m.air(e.reply ? 41 : defaults.packetSize + 12)) < 1e-9);
+      assert.ok(Math.abs(end - e.t - m.air(e.reply ? ackFrame() : defaults.packetSize + 12)) < 1e-9);
       const records = e.reply ? backward : forward;
       assert.equal(records[e.from].tx, k);
       assert.equal(records[e.from].parent, e.parent);
       const dest = records[received[0]];
       assert.equal(dest.at, end);
       assert.equal(dest.snapshot, snapshot);
-      assert.equal(dest.dbm, [-80, -80, -90, -70][k] - snapshot);
+      assert.equal(dest.dbm, [-80, -85.5, -90, -75.5][k] - snapshot);
       assert.equal(dest.parent, e.from);
     }
   }
@@ -71,7 +72,7 @@ test('asymmetric powers separate a successful delivery from a weak ACK', () => {
     true,
   );
   for (const { forward, backward, reply } of r.trials) {
-    assert.equal(forward[1].dbm, -120);
+    assert.equal(forward[1].dbm, -125.5);
     assert.deepEqual(reply, []);
     assert.equal(backward[2].reason, 'weak');
     assert.equal(backward[2].best, -130);
@@ -140,7 +141,7 @@ test('simultaneous local TX takes precedence over external interference', () => 
 });
 
 test('a frame still in flight at the drain cutoff has no completed decode', () => {
-  const r = run(null, { ...heavy, users: 2, preset: 'LongSlow', seed: 4 }, true);
+  const r = run(null, { ...heavy, users: 2, preset: 'LongSlow', seed: 10 }, true);
   const trial = r.trials.at(-1);
   assert.ok(trial.at + trial.events[0].t < 300);
   assert.ok(trial.at + trial.end > 300);
@@ -151,7 +152,7 @@ test('a frame still in flight at the drain cutoff has no completed decode', () =
 
 test('queue loss and automatic traffic gates are distinct under extreme synthetic load', () => {
   // Deliberately exceed the UI range to exercise all three unsent outcomes.
-  const r = run(null, { ...heavy, users: 25, hops: 2, traffic: 450 }, true);
+  const r = run(null, { ...heavy, users: 25, hops: 2, traffic: 450, seed: 1 }, true);
   const outcomes = new Set(r.trials.map((t) => t.forward[0].reason));
   for (const code of ['evicted', 'rejected', 'queued']) assert.ok(outcomes.has(code));
   for (const t of r.trials.filter((p) => !p.events.length)) {

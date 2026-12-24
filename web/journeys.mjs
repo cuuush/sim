@@ -1,8 +1,52 @@
 import { campAt } from './camping.mjs';
-import { scenarios, festivalScenarios, generate } from './scene.mjs';
+import { scenarios, festivalScenarios, generate, distribution, distance, stages, LOW, W } from './scene.mjs';
 
 // Scripts always start with the current fleet, mast layout seed and radio settings.
+export const messages = {
+  cars: 'Which row are you in? I’m by the blue flag.',
+  gate: 'Made it through the gate. Meet at Tripolee in 15?',
+  woods: 'Still at Honeycomb. Where did you go?',
+  jacket: 'Can you bring my jacket? I’m at Sherwood Court.',
+  return: 'Got your jacket. Meet me at the back of Sherwood?',
+  exit: 'Leaving Ranch now. Are you still at Tripolee?',
+};
 export const journeys = [
+  [
+    'cars',
+    'tent',
+    'Find the car',
+    'Two friends are in different parts of Kilowatt. Find out if the parked rows block their backpack radios.',
+  ],
+  [
+    'gate',
+    'people',
+    'Meet at the gate',
+    'One afternoon broadcast to four friends at Tripolee, Honeycomb, the Observatory and GA camping.',
+  ],
+  [
+    'woods',
+    'moon',
+    'Split up in the forest',
+    'Send a DM from Honeycomb to Tripolee. Look for a relay out of the trees and an ACK back.',
+  ],
+  [
+    'jacket',
+    'radio',
+    'Left my jacket at camp',
+    'Message a friend in Kilowatt from the middle of the Sherwood Court crowd.',
+  ],
+  [
+    'return',
+    'route',
+    'Back from camp',
+    'Reverse the jacket trip. The same two radios trade places as sender and receiver.',
+  ],
+  [
+    'exit',
+    'walk',
+    'Ranch lets out',
+    'Only Ranch moves. One in five departing radios texts over the first minute. Reach a friend staying at Tripolee.',
+  ],
   [
     'group',
     'people',
@@ -67,16 +111,127 @@ export function relocate(base, id, point, name) {
   }
 }
 
+// Select by location before computing ANY link budgets. Prefer an existing
+// wearer within the target area. If no radio is there, give a radio to an
+// attendee already there. Never add a person or put a wearer on a car roof.
+function casting(base, c, site) {
+  const counts = distribution(c, false);
+  const taken = new Set();
+  const owners = new Set(base.nodes.slice(0, c.users).map((p) => p.person));
+  return (group, point = stages[group], name = point.name, wooded = false) => {
+    const stage = stages[group];
+    const score = (p) => {
+      const underTrees = site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW];
+      const wrongCamp = group === 7 && campAt(p.x, p.y) !== name;
+      return distance(p, point) + (wrongCamp || (wooded && site?.canopy && !underTrees) ? 10000 : 0);
+    };
+    let best = Infinity,
+      chosen = -1;
+    for (let i = 0; i < c.users; i++) {
+      const p = base.nodes[i];
+      if (p.group !== group || taken.has(i)) continue;
+      const d = score(p);
+      if (d < best) {
+        best = d;
+        chosen = i;
+      }
+    }
+    const maxDistance = stage ? 32 : 15;
+    if (best > maxDistance) {
+      let candidate;
+      const start = counts.slice(0, group).reduce((a, b) => a + b, 0);
+      for (let person = start; person < start + counts[group]; person++) {
+        if (owners.has(person)) continue;
+        const p = { person, x: base.people[person * 2], y: base.people[person * 2 + 1] };
+        const d = score(p);
+        if (d < best) {
+          best = d;
+          candidate = p;
+        }
+      }
+      if (candidate) {
+        if (chosen < 0) {
+          // With a tiny fleet borrow from the most represented group.
+          const size = Array(9).fill(0);
+          for (let i = 0; i < c.users; i++) if (!taken.has(i)) size[base.nodes[i].group]++;
+          chosen = base.nodes.findIndex(
+            (p, i) => !p.beacon && !taken.has(i) && size[p.group] === Math.max(...size),
+          );
+        }
+        const node = base.nodes[chosen];
+        owners.delete(node.person);
+        owners.add(candidate.person);
+        Object.assign(node, candidate, { group });
+        if (stage) {
+          const angle = Math.atan2(stage.front[1] - node.y, stage.front[0] - node.x);
+          node.fx = Math.cos(angle);
+          node.fy = Math.sin(angle);
+        }
+      }
+    }
+    if (chosen < 0) throw Error('No attendee available in the selected area');
+    const radio = base.nodes[chosen];
+    radio.name = group === 7 ? campAt(radio.x, radio.y) : name;
+    taken.add(chosen);
+    return chosen;
+  };
+}
+
 export function setup(c, id, site) {
-  const scene = id === 'day' ? 'day' : id === 'lone' || id === 'back' ? 'solo' : 'night';
+  if (messages[id]) c = { ...c, festivalLayout: true };
+  const scene = ['gate', 'day', 'cars'].includes(id)
+    ? 'day'
+    : id === 'lone' || id === 'back'
+      ? 'solo'
+      : 'night';
   const { stage, camp, split } = (c.festivalLayout ? festivalScenarios : scenarios)[scene];
-  const config = { ...c, scene, stage, camp, split: [...split], focus: 0, move: id === 'turnover' };
+  const config = {
+    ...c,
+    scene,
+    stage,
+    camp,
+    split: [...split],
+    focus: 0,
+    move: id === 'turnover' || id === 'exit',
+    probeText: messages[id] || '',
+    departureShare: id === 'exit' ? 20 : 0,
+  };
   const base = generate(config, site);
   const find = (g) => base.nodes.findIndex((p) => p.group === g);
   let source = 0,
     friend = -1,
     dm = false;
+  let group = [];
+  const pick = casting(base, config, site);
+  const campFriend = (y = 1146) => pick(7, { x: 765, y }, 'Kilowatt');
   switch (id) {
+    case 'cars':
+      source = campFriend(1074);
+      friend = campFriend();
+      dm = true;
+      break;
+    case 'gate':
+      source = pick(8, { x: 904, y: 968 }, 'Main entrance');
+      group = [pick(2), pick(5), pick(4), campFriend()];
+      break;
+    case 'woods':
+      source = pick(5, stages[5], stages[5].name, true);
+      friend = pick(2);
+      dm = true;
+      break;
+    case 'jacket':
+    case 'return':
+      source = pick(1);
+      friend = campFriend();
+      if (id === 'return') [source, friend] = [friend, source];
+      dm = true;
+      break;
+    case 'exit':
+      base.departingStage = 0;
+      source = pick(0);
+      friend = pick(2);
+      dm = true;
+      break;
     case 'group':
       break;
     case 'lone':
@@ -118,5 +273,5 @@ export function setup(c, id, site) {
     default:
       throw Error('Unknown journey');
   }
-  return { config, base, source, friend, dm };
+  return { config, base, source, friend, dm, group };
 }

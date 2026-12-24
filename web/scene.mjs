@@ -172,10 +172,16 @@ export const defaults = {
   cardGain: -2,
   wear: 5.5,
   crowdSlope: 1.7,
+  crowdCap: 24,
+  positionProfile: 'full',
+  probeText: '',
   occupancy: 85,
   flow: true,
-  mast: 5,
-  beaconPower: 30,
+  mast: 3,
+  beaconPower: 24.5,
+  campBattery: 10000,
+  campIdle: 18,
+  departureShare: 0,
   beaconGain: 2,
   forest: 1,
   bodies: 1,
@@ -308,19 +314,24 @@ export function parked(site, p) {
 }
 // An occupancy increase may put a newly filled space under a person or
 // mast. Shift only those directly affected and preserve named camp boundaries.
+export function clearSpot(site, p, maxRadius = 12) {
+  if (!parked(site, p)) return p;
+  const camp = campAt(p.x, p.y);
+  for (let radius = 0.5; radius <= maxRadius; radius += 0.5)
+    for (let i = 0; i < 16; i++) {
+      const q = {
+        x: p.x + radius * Math.cos((i * Math.PI) / 8),
+        y: p.y + radius * Math.sin((i * Math.PI) / 8),
+      };
+      if (campAt(q.x, q.y) === camp && !parked(site, q)) return q;
+    }
+  return null;
+}
 export function clearParking(base, site) {
   function clear(p) {
-    if (!parked(site, p)) return p;
-    const camp = campAt(p.x, p.y);
-    for (let radius = 0.5; radius <= 12; radius += 0.5)
-      for (let i = 0; i < 16; i++) {
-        const q = {
-          x: p.x + radius * Math.cos((i * Math.PI) / 8),
-          y: p.y + radius * Math.sin((i * Math.PI) / 8),
-        };
-        if (campAt(q.x, q.y) === camp && !parked(site, q)) return q;
-      }
-    throw Error('No space beside a parked vehicle');
+    const q = clearSpot(site, p);
+    if (!q) throw Error('No space beside a parked vehicle');
+    return q;
   }
   const xy = base.people;
   for (let i = 0; i < xy.length; i += 2) {
@@ -454,13 +465,22 @@ export function movement(base, c, seconds) {
   if (c.flow)
     for (let i = 0; i < people.length; i += 2) count[(people[i] >> 3) + (people[i + 1] >> 3) * 256]++;
 
+  // Keep the bearing of the current leg, including after a turn. At the
+  // destination face the stage. Only the departing audience changes heading.
+  const heading = new Float32Array(people.length);
+  const leaving = (s) => base.departingStage == null || s === base.departingStage;
   let k = 0;
   for (let s = 0; s < 7; s++) {
+    if (!leaving(s)) {
+      k += 2 * counts[s];
+      continue;
+    }
     const stage = stages[s],
       waypoints = (c.festivalLayout ? festivalRoutes : routes)[s] || [
         [1180, 648],
         [1194, 786],
       ];
+    const destination = stages.find((p) => p.x === waypoints.at(-1)[0] && p.y === waypoints.at(-1)[1]);
     for (let j = 0; j < counts[s]; j++, k += 2) {
       const ox = people[k] - stage.x,
         oy = people[k + 1] - stage.y;
@@ -473,6 +493,8 @@ export function movement(base, c, seconds) {
       for (const [ex, ey] of waypoints) {
         const d = Math.hypot(ex - x, ey - y);
         if (left < d) {
+          heading[k] = (ex - x) / d;
+          heading[k + 1] = (ey - y) / d;
           x += ((ex - x) * left) / d;
           y += ((ey - y) * left) / d;
           break;
@@ -483,10 +505,17 @@ export function movement(base, c, seconds) {
       }
       people[k] = x + ox;
       people[k + 1] = y + oy;
+      if (destination && !heading[k] && !heading[k + 1]) {
+        const vx = destination.front[0] - people[k],
+          vy = destination.front[1] - people[k + 1];
+        const len = Math.hypot(vx, vy) || 1;
+        heading[k] = vx / len;
+        heading[k + 1] = vy / len;
+      }
     }
   }
   const nodes = base.nodes.map((p) => {
-    if (p.beacon || p.group >= 7) return p;
+    if (p.beacon || p.group >= 7 || !leaving(p.group)) return p;
     if (p.moved) {
       people[2 * p.person] = p.x;
       people[2 * p.person + 1] = p.y;
@@ -494,8 +523,7 @@ export function movement(base, c, seconds) {
     }
     const x = people[2 * p.person],
       y = people[2 * p.person + 1];
-    const len = Math.hypot(x - p.x, y - p.y) || 1;
-    return { ...p, x, y, fx: (x - p.x) / len, fy: (y - p.y) / len, name: 'Stage change' };
+    return { ...p, x, y, fx: heading[2 * p.person], fy: heading[2 * p.person + 1], name: 'Stage change' };
   });
   return { nodes, people };
 }

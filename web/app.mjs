@@ -1,3 +1,6 @@
+import { grow } from './growth.mjs';
+import { showCamp, showChecks, heightTable } from './checks.mjs';
+import { positionFrame } from './frames.mjs';
 import { chain, label as hopLabel } from './preview.mjs';
 import { compose, groupMembers, changeSpeaker } from './audience.mjs';
 import { deliveryReport } from './delivery.mjs';
@@ -16,6 +19,7 @@ import {
   stages,
   camps,
   clearParking,
+  clearSpot,
 } from './scene.mjs';
 import { presets, readSite, densityOf, modem, pathLoss } from './rf.mjs';
 import { MapView } from './map.mjs';
@@ -73,6 +77,7 @@ function track(el) {
   el.style.setProperty('--value', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
 }
 function open(title, html, wide = false) {
+  cancelCheck();
   autoplay = false;
   live?.pause();
   replay?.pause();
@@ -103,7 +108,8 @@ function where(p) {
 }
 const map = new MapView({
   dismiss,
-  placing: () => intent === 'move',
+  placement: () => (intent === 'move' ? movingId : -1),
+  campLabel: (p) => campAt(p.x, p.y),
   choose(id, point) {
     if (live) return;
     if (intent === 'reach') return focusReach(id);
@@ -130,7 +136,7 @@ const map = new MapView({
     }
     if (id >= 0) {
       if (pulsing) return details(id);
-      if (id === source) return transmit();
+      if (id === source) return base.nodes[id].beacon ? relocateMode(id) : transmit();
       setSource(id);
       trial = 0;
       hasMessage = false;
@@ -183,6 +189,8 @@ function currentStatus(id) {
 function move(id, point) {
   const p = base.nodes[id];
   const name = p.beacon ? campAt(point.x, point.y) : where(point);
+  const beside = p.beacon && name && parked(site, point);
+  if (beside) point = clearSpot(site, point, 3) ?? point;
   if (parked(site, point)) {
     map.redraw();
     return status('Choose a spot beside the vehicle or in the lane.', intent ? 0 : 3000);
@@ -196,6 +204,7 @@ function move(id, point) {
   map.target = -1;
   geo++;
   run();
+  if (p.beacon) status(radioName(id) + ' · ' + name + (beside ? ' · Placed beside the vehicle' : ''), 2400);
 }
 const colors = [
   ['#b6ff91', 'Direct'],
@@ -312,23 +321,50 @@ function controls() {
   map.audience = audience();
   legend();
 }
-let walkCache, walkPending;
+const pathSets = {},
+  pendingSets = {};
+const growthBase = () => (pendingSets.base800 ??= load('growth-0.bin').catch(() => null));
 let running = false,
   paths;
 function dispatch(compare = false) {
   const id = version;
+  const kind = base?.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
+  if (
+    kind === 'growth' &&
+    !c.move &&
+    c.scene === 'night' &&
+    c.seed === defaults.seed &&
+    !pathSets.growth &&
+    !pathSets.static800
+  ) {
+    growthBase().then((part) => {
+      pathSets.static800 = [null, null, null, null, part];
+      if (id === version) dispatch(compare);
+    });
+    return;
+  }
+  const walkCache = c.move
+    ? pathSets[kind]
+    : kind === 'growth'
+      ? (pathSets.growth ?? pathSets.static800)
+      : undefined;
+  const cacheKey = kind === 'growth' && walkCache === pathSets.static800 ? 'static800' : kind;
   if (
     c.move &&
     !walkCache &&
-    c.users === defaults.users &&
+    (c.users === defaults.users || (c.users === 800 && kind === 'growth')) &&
     c.seed === defaults.seed &&
     c.scene === defaults.scene
   ) {
     // Download only on the first stage-change request. The worker verifies
     // every path cache against geometry and radio settings before reusing it.
-    walkPending ??= Promise.all([1, 2, 3, 4].map((i) => load('walk-' + i + '.bin').catch(() => null)));
-    walkPending.then((parts) => {
-      walkCache = parts;
+    pendingSets[kind] ??= Promise.all(
+      (kind === 'growth' ? [1, 2, 3, 4, 0] : [1, 2, 3, 4]).map((i) =>
+        !i ? growthBase() : load(kind + '-' + i + '.bin').catch(() => null),
+      ),
+    );
+    pendingSets[kind].then((parts) => {
+      pathSets[kind] = parts;
       if (id === version) dispatch(compare);
     });
     return;
@@ -363,7 +399,7 @@ function dispatch(compare = false) {
   } else
     worker.postMessage({
       ...mode,
-      walkCache: worker.walk ? undefined : walkCache,
+      walkCache: worker.walk === cacheKey ? undefined : walkCache,
       id,
       c,
       source,
@@ -375,7 +411,7 @@ function dispatch(compare = false) {
       base: worker.geo === geo ? null : base,
       compare,
     });
-  worker.walk = !!walkCache;
+  if (walkCache) worker.walk = cacheKey;
   worker.geo = geo;
   running = true;
 }
@@ -400,10 +436,13 @@ function editorState() {
   $('editor').hidden = pulsing || !!intent;
   $('playAgain').hidden = !(hasMessage && latest);
   $('outcome').hidden = !(hasMessage && latest);
+  const beacon = !!base?.nodes[source]?.beacon;
+  $('moveBeacon').hidden = $('checkBeacon').hidden = !beacon || hasMessage;
+  $('checkBeacon').disabled = $('campReport').disabled = !latest || !c.beacons;
   $('senderHint').hidden = hasMessage && !!latest;
   $('playAgain').querySelector('span').textContent = story ? 'Replay scenario' : 'Replay';
   $('senderHint').textContent = latest
-    ? shown.nodes[source].name + ' · ' + c.preset
+    ? shown.nodes[source].name + (beacon ? '' : ' · ' + c.preset)
     : 'Computing radio paths…';
   document.body.classList.toggle('playing', pulsing);
   if (pulsing) {
@@ -438,13 +477,25 @@ function run(reset = false, play = false) {
   if (!live) status(c.move ? 'Computing the crowd movement…' : 'Computing radio paths…');
   dispatch();
 }
+function clearStory() {
+  story = '';
+  c.probeText = '';
+}
+function leaveRanchMode() {
+  if (base?.departingStage == null) return;
+  delete base.departingStage;
+  c.departureShare = 0;
+  if (story === 'exit') clearStory();
+  geo++;
+}
 function populate(reset = false, groupSize = 0) {
+  c.departureShare = 0;
   isolated = true;
   source = 0;
   friend = c.scene === 'solo' && !groupSize ? c.users - 1 : -1;
   groupSeed = c.seed;
   group = groupSize ? groupMembers(c.users, source, groupSize, groupSeed) : [];
-  story = '';
+  clearStory();
   trial = 0;
   hasMessage = false;
   dm = false;
@@ -454,8 +505,68 @@ function populate(reset = false, groupSize = 0) {
   base = generate(c, site);
   run(reset);
 }
+let checkId = 0,
+  showRow;
+function cancelCheck() {
+  if (!showRow) return;
+  showRow = null;
+  worker?.postMessage({ cancelCheck: true });
+}
+function request(data, handle) {
+  showRow = handle;
+  worker.postMessage({
+    id: version,
+    check: ++checkId,
+    c,
+    source,
+    friend,
+    dm,
+    isolated,
+    frame,
+    audience: audience(),
+    ...data,
+  });
+}
+function campReport(beacon) {
+  if (!latest || !c.beacons) return;
+  const nodes = shown.nodes;
+  const higher = nodes.findIndex((p) => p.beacon && p.name === 'Higher Love');
+  beacon ??= source >= c.users ? source : higher >= 0 ? higher : c.users;
+  showCamp({
+    open,
+    request,
+    c,
+    nodes,
+    beacon,
+    frame,
+    radioName,
+    select: campReport,
+    move: relocateMode,
+    settings: advanced,
+    send: (id) => {
+      dialog.close();
+      dismiss();
+      setSource(id);
+      group = [];
+      friend = -1;
+      dm = false;
+      isolated = true;
+      trial = nextInFrame(0);
+      hasMessage = true;
+      run(false, true);
+    },
+  });
+}
 function receive({ data: d }) {
   if (d.id !== version) return;
+  if (d.check) {
+    if (d.check !== checkId || !showRow || !$('checkStatus')) return;
+    if (d.done || d.error) {
+      showRow = null;
+      $('checkStatus').textContent = d.error || 'Comparison complete';
+    } else $('checkStatus').textContent = showRow(d.row);
+    return;
+  }
   if (d.error) {
     running = false;
     stopPulse();
@@ -526,6 +637,7 @@ function startReplay(current, data) {
     audience: targets,
     radioName,
     friend,
+    message: c.probeText,
     title: title + ' · ' + (trial + 1) + '/8',
     onSeek: (time) => map.seek(current, fields, time, targets),
     onDetails: () => details(),
@@ -590,7 +702,7 @@ function setSource(id) {
   if (friend === id) friend = source;
   group = changeSpeaker(group, source, id, c.users);
   source = id;
-  story = '';
+  clearStory();
   map.target = -1;
 }
 function transmit(proposed = -1) {
@@ -617,7 +729,7 @@ function transmit(proposed = -1) {
         friend === choice.friend &&
         dm === choice.dm &&
         group.join() === choice.group.join();
-      if (!same) story = '';
+      if (!same) clearStory();
       const previewing =
         choice.isolated && !choice.dm && latest?.preview && (proposed >= 0 || !hasMessage || !same);
       trial = previewing ? latest.preview.testIndex : hasMessage && same ? (trial + 1) % 8 : 0;
@@ -650,9 +762,13 @@ function stories() {
       .join('');
   open(
     'Play a scenario',
-    '<p>Start a new layout with your current modem and beacon count. Close the replay to move radios or change settings.</p>' +
-      section('Find friends', ['group', 'lone', 'back', 'across']) +
-      section('Around the stages', ['stages', 'turnover', 'day']) +
+    '<p>Each story starts a fresh crowd with your radio settings. In Details, compare eight sends and test height, noise and other assumptions.</p>' +
+      section('After the set', ['exit', 'woods', 'gate']) +
+      section('Back at camp', ['cars', 'jacket', 'return']) +
+      section('Stress tests', ['lone', 'back', 'turnover', 'across']) +
+      '<details><summary>Other broadcasts and stage links</summary>' +
+      section('Around the stages', ['group', 'stages', 'day']) +
+      '</details>' +
       '<details id="parkingTests"><summary>Compare two 108 m paths through camp</summary>' +
       section('Parking experiments', ['lane', 'rows']) +
       '</details>',
@@ -665,7 +781,7 @@ function stories() {
       const scene = setup(c, story, site);
       Object.assign(c, scene.config);
       ({ base, source, friend, dm } = scene);
-      group = story === 'group' ? groupMembers(c.users, source, 5, ++groupSeed) : [];
+      group = story === 'group' ? groupMembers(c.users, source, 5, ++groupSeed) : scene.group;
       trial = story === 'turnover' ? 4 : 0;
       hasMessage = true;
       frame = story === 'turnover' ? 2 : 0;
@@ -675,7 +791,7 @@ function stories() {
       dismiss();
       $('views').children[0].click();
       run(true, true);
-      if (['lane', 'rows'].includes(story)) map.fitPair();
+      if (['lane', 'rows', 'cars'].includes(story)) map.fitPair();
     };
 }
 function rows(values) {
@@ -684,7 +800,7 @@ function rows(values) {
     .join('');
 }
 function metrics() {
-  if (!latest) return;
+  if (!latest?.result) return;
   const r = latest.result,
     m = modem(c);
   open(
@@ -720,7 +836,10 @@ function metrics() {
         ['Queue rejects and evictions', fmt(r.queueDrops)],
         ['Receiver threshold', m.threshold.toFixed(1) + ' dBm'],
         ['Text airtime · ' + c.packetSize + ' B', Math.round(m.air(c.packetSize) * 1000) + ' ms'],
-        ['Position airtime · 48 B', Math.round(m.air(48) * 1000) + ' ms'],
+        [
+          'Position airtime · ' + positionFrame(c.positionProfile) + ' B',
+          Math.round(m.air(positionFrame(c.positionProfile)) * 1000) + ' ms',
+        ],
         ['Parked vehicles', fmt(site.parking.count)],
       ]) +
       '<h3>Handheld battery projection</h3>' +
@@ -769,9 +888,14 @@ function pick() {
 }
 function relocateMode(id) {
   movingId = id;
-  chooseMap('move', 'Tap a new ' + (base.nodes[id].beacon ? 'camp ' : '') + 'location for ' + radioName(id));
+  chooseMap(
+    'move',
+    base.nodes[id].beacon
+      ? radioName(id) + ' · Tap inside a gold camp outline. Pan or pinch to aim.'
+      : 'Tap a new location for ' + radioName(id),
+  );
 }
-function details(focus = -1) {
+function details(focus = -1, selectedTest = trial) {
   if (!latest) return;
   replay?.pause();
   const lossAt = (from, to, snapshot) => {
@@ -781,7 +905,7 @@ function details(focus = -1) {
   };
   deliveryReport({
     result: packet(),
-    index: trial,
+    index: selectedTest,
     source,
     friend,
     dm,
@@ -793,6 +917,25 @@ function details(focus = -1) {
     open,
     focus,
     lossAt,
+    check: (i, selected) => {
+      const t = packet().trials[i];
+      const moment = t.snapshot === frame ? shown : movement(base, c, t.snapshot * 60);
+      showChecks({
+        open,
+        request,
+        c,
+        dm,
+        source,
+        friend,
+        group,
+        radioName,
+        selected,
+        nodes: moment.nodes,
+        at: t.at,
+        site: { ...site, density: moment.density ?? densityOf(moment.people) },
+        back: () => details(selected, i),
+      });
+    },
     playhead:
       replay && replay.time < replay.duration
         ? { time: replay.time, index: trial, status: currentStatus }
@@ -856,7 +999,7 @@ function link(id, point, { from = source, snapshot = frame, level } = {}) {
       '</p><canvas id="profile" width="850" height="328"></canvas>' +
       '<p class="sub">Green trees · amber roofs · dashed Fresnel boundary. ' +
       (d.blocked
-        ? 'The direct ray is blocked. The white line shows an idealized diffraction edge.'
+        ? 'The direct ray is blocked. The white dashes trace an equivalent diffraction edge. Its mathematical peak can extend above the chart.'
         : d.canReflect
           ? 'The dashed gold ray is the ideal ground reflection.'
           : 'The direct ray clears the ground.') +
@@ -885,13 +1028,14 @@ function link(id, point, { from = source, snapshot = frame, level } = {}) {
       (direct && id >= 0 && friend !== id
         ? '<button id="trackFriend" class="accent">Send to ' + radioName(id) + '</button>'
         : '') +
+      heightTable({ ...site, density: scene.density ?? densityOf(scene.people) }, c, origin, dest) +
       '<p class="sub">Roof crossings count separate obstructed runs. The model uses roof clearance and diffraction, so a row of cars does not incur a fixed penalty per car. The map uses the median signal. The packet engine adds random shadowing. A negative margin indicates that the median signal is below sensitivity.</p>',
   );
   if ($('trackFriend'))
     $('trackFriend').onclick = () => {
       friend = id;
       group = [];
-      story = '';
+      clearStory();
       hasMessage = true;
       trial = 0;
       dm = true;
@@ -902,11 +1046,7 @@ function link(id, point, { from = source, snapshot = frame, level } = {}) {
   const ctx = $('profile').getContext('2d');
   const bottom = Math.min(...samples.map((p) => Math.min(p.earth, p.ray - p.r)), d.za, d.zb) - 1;
   const top =
-    Math.max(
-      ...samples.map((p) => Math.max(p.ray + p.r, p.earth + Math.max(p.top, p.car), p.envelope ?? p.path)),
-      d.za,
-      d.zb,
-    ) + 1;
+    Math.max(...samples.map((p) => Math.max(p.ray + p.r, p.earth + Math.max(p.top, p.car))), d.za, d.zb) + 1;
   const y = (z) => 305 - ((z - bottom) * 280) / (top - bottom),
     x = (u) => 20 + 810 * u;
   ctx.lineWidth = 4;
@@ -964,8 +1104,16 @@ function link(id, point, { from = source, snapshot = frame, level } = {}) {
     ],
     d.blocked ? '#fd8987' : '#aeef99',
   );
-  if (d.blocked)
+  if (d.blocked) {
+    // The equivalent diffraction vertex can be far above the actual skyline.
+    // Clip the construction line, retaining the terrain and antenna scales.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 25, 850, 280);
+    ctx.clip();
     line([[0, d.za], ...samples.map((p) => [p.u, p.envelope ?? p.path]), [1, d.zb]], '#f7fbfc', [5, 6]);
+    ctx.restore();
+  }
   for (const [u, z] of [
     [0, d.za],
     [1, d.zb],
@@ -1038,6 +1186,7 @@ function advanced() {
       input('cardGain', 'Card antenna gain (dBi)', -15, 6, 0.5) +
       input('wear', 'Mean body loss per card (dB)', 0, 15, 0.5) +
       input('crowdSlope', 'Crowd slope (dB · m / person)', 0, 4, 0.05) +
+      input('crowdCap', 'Crowd loss cap (dB)', 1, 60, 0.5) +
       input('relay', 'Handhelds relaying (%)', 0, 100) +
       input('extraNoise', 'Extra noise floor (dB)', 0, 30) +
       input('shadow', 'Shadowing σ (dB)', 0, 15, 0.5) +
@@ -1048,17 +1197,20 @@ function advanced() {
       '></label>' +
       '<h3>Campgrounds</h3><p>' +
       fmt(site.parking.count) +
-      ' parked vehicles. Parking fills from the venue out, with empty spaces at the perimeter. 0% removes vehicle obstructions. Beacons are elevated camp clients modeled on the <a target="_blank" href="https://efmesh.com/docs/camp-nodes.html">PeakMesh 1 W recommendation</a>. Height and net gain are assumptions.</p>' +
+      ' parked vehicles. Parking fills from the venue out, with empty spaces at the perimeter. 0% removes vehicle obstructions. Beacons are elevated camp clients modeled on the <a target="_blank" href="https://efmesh.com/docs/camp-nodes.html">PeakMesh High Power recommendation</a>. RAK lists about 24.5 dBm for its current US kit. Higher values are hypothetical. This is output at the antenna connector, not a firmware setting. Height and net antenna gain are assumptions.</p>' +
       input('occupancy', 'Parking filled from venue (%)', 0, 100) +
-      input('mast', 'Flagpole antenna height (m)', 1, 30, 0.5) +
-      input('beaconPower', 'Camp TX power (dBm)', 1, 30) +
+      input('mast', 'Camp antenna height above ground (m)', 1, 10, 0.1) +
+      input('beaconPower', 'Camp RF output (dBm)', 1, 30, 0.5) +
       input('beaconGain', 'Net camp antenna gain (dBi)', -10, 8, 0.5) +
+      input('campBattery', 'Camp battery at 3.7 V (mAh)', 200, 100000, 100) +
+      input('campIdle', 'Whole camp node listening at 5 V (mA)', 12, 500, 0.5) +
       input('beaconInterval', 'Camp node info interval (s)', 30, 86400) +
       '<h3>Packet load</h3><label>Event mode scaling<input type="checkbox" name="event" ' +
       (c.eventMode ? 'checked' : '') +
       '></label>' +
       input('packetSize', 'Text frame size (B)', 24, 240) +
       input('traffic', 'Text rate multiplier', 0, 30, 0.5) +
+      '<p class="sub">EF27 event mode enforces at least 300 seconds between smart sends. Disable event mode to test shorter intervals.</p>' +
       input('smartTime', 'Smart position minimum (s)', 15, 1800) +
       input('smartDistance', 'Movement threshold (m)', 10, 1000) +
       input('keepalive', 'Forest keepalive (s)', 900, 14400) +
@@ -1109,6 +1261,7 @@ function advanced() {
             'bodies',
             'wear',
             'crowdSlope',
+            'crowdCap',
             'cardGain',
             'beaconGain',
             'occupancy',
@@ -1216,7 +1369,7 @@ function notes() {
   <p>Tap a radio to select the sender. Transmit opens three audience choices. A group broadcast uses the same airtime as an equal-sized channel broadcast. Membership controls which handhelds count toward delivery. Other clients can still relay. A direct message asks one receiver for an acknowledgment (ACK).</p>
   <p>Scenarios start a new layout. Crowd &amp; radios adjusts the current setup. Use two fingers or the mouse wheel to zoom, drag a radio or tap its name to move it. Open Network &amp; battery report in the settings panel for fleet statistics.</p>
   <p>Replay follows one of eight sends. Step between transmitters or drag the time slider. Auto stretches short events and compresses waits. Choose 1× for simulated elapsed time. Tap a radio for its delivery result or choose Details to see every relay, the other send times and reasons for misses. Closing playback keeps the layout for editing.</p>
-  <p>Traffic plays a four-minute simulation. Select any of seven stages, the entrance or GA camping in the chart. Each reading uses a passive handheld receiver and counts the share of the last 60 seconds with a detectable transmission. These receivers never transmit or appear on the map. The second line shows the median across actual handhelds. The 25% texting test requests simultaneous sends at 2:00. Each device still contends for airtime. Open Settings to adjust the background rate, position updates and modem.</p>
+  <p>Traffic plays a four-minute simulation. Select any of seven stages, the entrance or GA camping in the chart. Each reading uses a passive handheld receiver and counts the share of the last 60 seconds with a detectable transmission. These receivers never transmit or appear on the map. The second line shows the median across actual handhelds. Move the radio slider to grow the same crowd. Chat spreads texts from one quarter of users over a minute. The 25% rush and All send tests request simultaneous sends at 2:00. Open Results to compare runs. Tap the camp count to change height and number. Each device still contends for airtime. Open Settings to adjust the background rate, position updates and modem.</p>
   <p>Propagation only isolates one message, its relays and any ACK. Switch it off to add background traffic. Scenarios use the busy channel. Traffic omits test messages and Compare follows the current traffic mode.</p>
   <h3>What the layers mean</h3>
   <p>Signal shows median direct received power for a handheld, from blue near the receiver threshold to green at stronger levels. Dots are handhelds and diamonds are camp beacons. On Signal, colors show which radios decoded one quiet broadcast from the selected sender at this map time. Direct means one link without relays. A two-relay route needs three links. Select Inspect hops and tap a receiver to trace its first decoded copy. Different send times and background traffic can change the route. Replay shows the links used by the simulated packet. A tap on Inspect link measures any path.</p>
@@ -1224,6 +1377,7 @@ function notes() {
   <h3>Snapshot assumptions</h3>
   <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from 2016 Oceana LiDAR. The 1.5 m canopy outline combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
   <p>Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information. Stage change moves stage groups along broad corridors. Its slider changes the map snapshot, while results summarize the entire four minutes.</p>
+  <p>Drag a gold beacon at any zoom, or select it and tap Move beacon, then tap inside a gold outline. Coverage compares direct links both ways and reruns the current traffic with that camp client offline.</p>
   <p>Vehicles use the <a target="_blank" href="https://electricforest.com/passes/">current 12 × 35 ft plots</a> on the 2025 layout. Paired rows share an estimated 5.5 m aisle. Zoom into GA camping to see cars and RVs. In Advanced, set parking occupancy to zero to compare the same radio locations without vehicle roofs.</p>
   <h3>What is simulated</h3>
   <p>915 MHz smooth-ground two-ray propagation, terrain and roof diffraction, woodland attenuation and adjustable crowd and body losses. A radio wave crosses 1 km in 3.34 μs. The animated contours highlight estimated signal strength during each transmission. They are not time-of-flight measurements. Radio markers change on actual simulated decode or send events, with shadowing and packet overlaps included. Ground interference is included in the link budget.</p>
@@ -1266,11 +1420,13 @@ function exitTraffic() {
   status();
   editorState();
   if (!latest || !latest.preview) {
-    version++;
-    dispatch();
+    run();
   }
 }
 function wire() {
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) cancelCheck();
+  });
   icons();
   $('close').onclick = () => dialog.close();
   dialog.onclick = (e) => {
@@ -1297,6 +1453,40 @@ function wire() {
       open,
       exit: exitTraffic,
       apply: (patch) => {
+        if (patch.users != null || patch.beacons != null) {
+          const old = base.nodes;
+          if (patch.users != null) {
+            const resized = grow(base, c, site, patch.users);
+            base.nodes = resized.nodes;
+          } else {
+            const keep = old.slice(0, c.users + patch.beacons);
+            base.nodes = keep.concat(
+              patch.beacons > c.beacons ? generate({ ...c, ...patch }, site).nodes.slice(keep.length) : [],
+            );
+          }
+          // Pole IDs move as handhelds are added. Track identities before
+          // falling back to a new sender if an edited radio disappeared.
+          const lookup = (id) => base.nodes.indexOf(old[id]);
+          const from = lookup(source),
+            to = lookup(friend);
+          const kept = group.map(lookup).filter((id) => id >= 0);
+          if (from < 0 || (friend >= 0 && to < 0) || kept.length !== group.length) {
+            source = Math.max(0, from);
+            friend = -1;
+            group = [];
+            dm = false;
+            hasMessage = false;
+            clearStory();
+          } else {
+            source = from;
+            friend = to;
+            group = kept;
+          }
+          map.target = -1;
+          geo++;
+        }
+        if (patch.mast != null) geo++;
+        if (patch.move !== undefined) leaveRanchMode();
         if (patch.move !== undefined && c.move !== patch.move) {
           geo++;
           frame = 0;
@@ -1359,13 +1549,15 @@ function wire() {
     populate(true);
   };
   for (const key of ['users', 'people', 'advanced']) $(key).onclick = advanced;
+  $('moveBeacon').onclick = () => relocateMode(source);
+  $('campReport').onclick = $('checkBeacon').onclick = () => campReport();
   $('sender').onclick = $('select').onclick = () => pick(false);
   $('reachPreview').onclick = () => chooseMap('reach', 'Tap a receiving radio to trace its first copy');
   $('recipient').onclick = () => transmit();
   $('swap').onclick = () => {
     if (friend >= 0) {
       [source, friend] = [friend, source];
-      story = '';
+      clearStory();
       trial = 0;
       map.target = -1;
       run();
@@ -1398,6 +1590,7 @@ function wire() {
   };
   $('distribution').onclick = adjust;
   $('move').onchange = (e) => {
+    leaveRanchMode();
     c.move = e.target.checked;
     frame = 0;
     geo++;

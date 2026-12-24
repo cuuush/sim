@@ -114,6 +114,7 @@ export function createReplay(element, options) {
       <button type="button" class="replay-details">Details</button>
       <button type="button" class="replay-close" aria-label="Close replay" title="Return to editing">${icon('Close')}</button>
     </div>
+    <div class="replay-message" hidden></div>
     <div class="replay-status">
       <div class="replay-event"><b></b><span></span></div>
       <div class="replay-delivery"><b></b><span></span></div>
@@ -144,6 +145,11 @@ export function createReplay(element, options) {
     delivery = find('delivery');
   const heading = find('header strong');
   heading.textContent = heading.title = title || 'Packet replay';
+  if (options.message) {
+    const line = find('message');
+    line.hidden = false;
+    line.textContent = '“' + options.message + '”';
+  }
   range.max = duration || 1;
   range.disabled = speed.disabled = playButton.disabled = !duration;
   if (duration)

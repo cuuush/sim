@@ -1,3 +1,4 @@
+import { profiles, profileFor, loadControls } from './load-controls.mjs';
 import { movement } from './scene.mjs';
 import { createLive } from './live.mjs';
 import { stress } from './stress.mjs';
@@ -7,15 +8,7 @@ const points = (values) => Array.from(values, (v, i) => i + ',' + (100 - v)).joi
 const key = (hex, label) =>
   '<span><em class="dot" style="background:' + hex + ';box-shadow:none"></em>' + label + '</span>';
 
-export function profileFor(c) {
-  return c.burst === 0
-    ? c.move
-      ? 'walk'
-      : 'normal'
-    : c.move && c.burst === 25 && c.burstWindow === 0
-      ? 'rush'
-      : 'custom';
-}
+export { profileFor };
 
 // One simulation clock drives the map, the local receivers and the time series.
 // A display listener never becomes a network participant.
@@ -27,7 +20,20 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     resume = true,
     closed = false,
     trace;
+  const lab = loadControls({
+    c,
+    apply,
+    open,
+    track,
+    showPeak(index, end) {
+      resume = false;
+      player.select(index);
+      player.seek(end);
+      $('dialog').close();
+    },
+  });
   const controls = () => {
+    lab.controls();
     const profile = profileFor(c);
     for (const b of $('trafficProfiles').children)
       b.setAttribute('aria-pressed', b.dataset.profile === profile);
@@ -49,6 +55,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
   }
   function wait() {
     suspend();
+    lab.wait();
     map.stopTraffic();
     $('live').hidden = $('stations').hidden = $('surgeNote').hidden = true;
     $('liveWait').hidden = false;
@@ -58,12 +65,11 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
   }
   for (const b of $('trafficProfiles').children)
     b.onclick = () => {
-      const mode = b.dataset.profile,
-        rush = mode === 'rush';
+      const { move, burst, burstWindow } = profiles[b.dataset.profile];
       suspend();
-      initial = rush ? 115 : 0;
+      initial = burst ? 115 : 0;
       resume = true;
-      apply({ move: mode !== 'normal', burst: rush ? 25 : 0, burstWindow: rush ? 0 : 5 });
+      apply({ move, burst, burstWindow });
     };
   function settings() {
     $('dialog').returnValue = '';
@@ -90,6 +96,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
   function ready(result) {
     if (trace && player) return;
     trace = result;
+    lab.ready(result);
     const load = result.load;
     const snaps = Array.from({ length: c.move ? 5 : 1 }, (_, i) => movement(base, c, i * 60));
     const data = { frames: snaps.map((s) => s.nodes), people: snaps.map((s) => s.people), load };
@@ -109,7 +116,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
       c.preset +
       '</b><p>' +
       (c.move
-        ? 'Stage crowds are walking. Camp radios stay put.'
+        ? c.departureShare
+          ? 'Ranch lets out. Other stages stay put. About one in five departing radios texts in the first minute.'
+          : 'Stage crowds are walking. Camp radios stay put.'
         : 'Radios stay in place. Position updates and texts continue.') +
       '</p>' +
       (c.burst
@@ -182,6 +191,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     },
     destroy() {
       closed = true;
+      lab.destroy();
       $('dialog').removeEventListener('close', afterModal);
       suspend();
       $('surgeNote').hidden =

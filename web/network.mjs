@@ -1,9 +1,11 @@
 import { loadMonitor } from './load.mjs';
 import { listeners } from './monitors.mjs';
-import { fleet, deviceOrder } from './energy.mjs';
+import { fleet } from './energy.mjs';
+import { positionFrame, ackFrame, probeSize } from './frames.mjs';
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
 import { modem, txPower } from './rf.mjs';
-import { random, clamp, distance } from './scene.mjs';
+import { cell, smartDistance } from './position.mjs';
+import { random, clamp } from './scene.mjs';
 
 const reasons = {
   source: 'This radio sent the original packet.',
@@ -154,8 +156,14 @@ export function simulate(
     dmHits = 0,
     ack = 0;
   const snapshot = (t) => clamp(Math.round(t / 60), 0, scans.length - 1);
-  const powers = scans[0].nodes.map((node) => txPower(c, node));
-  const signal = (frame, i) => powers[frame.from] - frame.loss[frame.from * n + i];
+  // A matched outage keeps node IDs, shadow draws, and the demand RNG stable.
+  const disabled = new Set(c.offlineBeacons ?? []);
+  const powers = scans[0].nodes.map((node, i) =>
+    node.beacon && disabled.has(i) ? -Infinity : txPower(c, node),
+  );
+  const signal = (frame, i) =>
+    powers[i] === -Infinity ? -Infinity : powers[frame.from] - frame.loss[frame.from * n + i];
+  const campStats = Array.from({ length: n - c.users }, () => ({ received: 0, forwarded: 0, first: 0 }));
   const capable = (frame, i) => frame.from === i || signal(frame, i) >= radio.threshold;
   // An isolated LongSlow flood can take several minutes. Drain every trial
   // to completion at the final waypoint, including the last request at 220 s.
@@ -222,8 +230,10 @@ export function simulate(
   }
   // One priority queue and one active TX timer per physical radio. Stale
   // timers are harmless when a duplicate or a higher priority arrival wins.
-  const x1 = new Set(deviceOrder(c.users, c.seed).slice(0, Math.round((c.users * c.x1Share) / 100)));
-  const startDelay = Array.from({ length: n }, (_, i) => 4.5 * radio.symbol + (x1.has(i) ? 0 : 0.001));
+  // EF27's LR11x0 and LR20x0 drivers leave the oscillator running in
+  // standby. Budget CAD here, with no invented per-card cold start.
+  const startDelay = 4.5 * radio.symbol;
+  const positionBytes = positionFrame(c.positionProfile);
   const priority = {
     reply: 5,
     ack: 5,
@@ -250,7 +260,10 @@ export function simulate(
       if (dropped.details) dropped.details[from].reason = evict ? 'evicted' : 'rejected';
       if (dropped.born >= 0 && dropped.born < end) {
         queueDrops++;
-        if (dropped.from === from) sourceDrops++;
+        if (dropped.from === from) {
+          sourceDrops++;
+          if (dropped.message && dropped.message.start == null) dropped.message.dropped = true;
+        }
       }
       if (!evict) return;
     }
@@ -275,7 +288,7 @@ export function simulate(
     const { p, wave, cw } = q[0];
     const backoff =
       radio.slot * (wave ? 16 + slots(cw) : slots(3 + Math.floor(5 * clamp(busy[from] / 60, 0, 1))));
-    const when = now + backoff + startDelay[from];
+    const when = now + backoff + startDelay;
     events.add(when, (t) => {
       if (token[from] !== ticket) return;
       let wait = null;
@@ -326,6 +339,8 @@ export function simulate(
       }
       load?.start(t, finish, wave, p.born, from, p.kind, scan);
       if (!wave && p.message) p.message.start = t;
+      if (from >= c.users && p.kind === 'text' && p.born >= 0 && p.born < end)
+        campStats[from - c.users].forwarded++;
       txTime[from] += Math.max(0, Math.min(end, finish) - Math.max(t, 0));
       for (let i = 0; i < n; i++) {
         if (!capable(frame, i)) continue;
@@ -414,7 +429,12 @@ export function simulate(
           if (i < c.users) p.reached++;
           if (p.message) p.message.reached = p.reached;
           if (p.born >= 0 && p.born < end) {
-            if (p.kind === 'text' && i < c.users) textHits++;
+            if (p.kind === 'text') {
+              if (i < c.users) {
+                textHits++;
+                if (from >= c.users) campStats[from - c.users].first++;
+              } else campStats[i - c.users].received++;
+            }
             if (p.kind === 'position' && !p.atBeacon && i >= c.users) {
               p.atBeacon = true;
               uplinkHits++;
@@ -424,7 +444,7 @@ export function simulate(
           if (p.to === i) {
             if (status) status.reason = 'destination';
             if (p.kind === 'probe') {
-              send(now, i, 'reply', 41, p.from, Math.min(c.hops, wave + 2), p.born, p);
+              send(now, i, 'reply', ackFrame(), p.from, Math.min(c.hops, wave + 2), p.born, p);
             }
             if (p.kind === 'ack' && p.requestTime >= 0 && p.requestTime < end) ack++;
             if (p.kind === 'dm') {
@@ -433,7 +453,7 @@ export function simulate(
                 dmHits++;
                 delays.push(now - p.born);
               }
-              send(now, i, 'ack', 41, p.from, Math.min(c.hops, wave + 2), p.born);
+              send(now, i, 'ack', ackFrame(), p.from, Math.min(c.hops, wave + 2), p.born);
             }
             continue;
           }
@@ -469,12 +489,14 @@ export function simulate(
     };
     if (i >= c.users) {
       periodic(c.beaconInterval, (t) => {
+        if (disabled.has(i)) return;
         if (busy[i] < 24) send(t, i, 'beacon', 92);
         else if (gates && t >= 0) gates[i].nodeInfo++;
       });
       continue;
     }
-    const cap = demand() < 0.4 ? 200 : 120;
+    demand(); // Keep the historical demand phases after removing the ESP32 mix.
+    const cap = 120; // Both modeled cards have the nRF52840 hot node store.
     let heard = 0;
     for (let j = 0; j < n; j++) if (powers[j] - scans[0].loss[i * n + j] >= radio.threshold) heard++;
     const scale =
@@ -490,18 +512,18 @@ export function simulate(
       copy = last;
     let held = false,
       heldCopy = false;
-    // 19-bit coordinate cells near Rothbury, approximately 66 x 91 m.
-    const cell = (p) => Math.floor((p.x * 1.5) / 66) + 100 * Math.floor((p.y * 1.5) / 91);
+    // EF27 PositionModule.h enforces a five-minute minimum in event mode.
+    const minimum = c.eventMode ? Math.max(300, c.smartTime) : c.smartTime;
     const positionTick = (t) => {
       const minute = Math.max(0, t / 60);
       const j = Math.min(Math.floor(minute), scans.length - 1);
       const a = scans[j].nodes[i],
         b = scans[Math.min(j + 1, scans.length - 1)].nodes[i];
       const pos = a === b ? a : { x: a.x + (b.x - a.x) * (minute - j), y: a.y + (b.y - a.y) * (minute - j) };
-      const moving = scans.length > 1 && distance(pos, last) >= c.smartDistance;
+      const moving = scans.length > 1 && smartDistance(pos, last, squad) >= c.smartDistance;
       // The coarse primary channel loses its stationary floor upon a cell change.
       const due = !squad && cell(pos) === cell(last) ? Math.max(21960, interval) : interval;
-      if (held || t - lastPrimary >= due || (moving && t - lastPrimary >= c.smartTime)) {
+      if (held || t - lastPrimary >= due || (moving && t - lastPrimary >= minimum)) {
         if (busy[i] >= 15) {
           if (!held && t >= 0) positionGate(i, 1);
           held = true;
@@ -510,7 +532,7 @@ export function simulate(
           held = false;
           last = pos;
           lastPrimary = t;
-          send(t, i, squad ? 'privateFix' : 'position', 48);
+          send(t, i, squad ? 'privateFix' : 'position', positionBytes);
         }
       }
       if (
@@ -526,7 +548,7 @@ export function simulate(
           heldCopy = false;
           copy = pos;
           lastCopy = t;
-          send(t, i, 'position', 48);
+          send(t, i, 'position', positionBytes);
         }
       }
     };
@@ -557,6 +579,18 @@ export function simulate(
       );
     }
   }
+  // One set ends while the other audiences stay. Keep these extra messages
+  // independent of both the ordinary background and the all-stage stress test.
+  if (!isolated && c.move && c.departureShare) {
+    const randomize = random(c.seed + 70031);
+    const leaving = scans[0].nodes.flatMap((p, i) => (p.group === 0 && !p.moved && i !== source ? [i] : []));
+    const count = Math.round((leaving.length * c.departureShare) / 100);
+    for (let i = 0; i < count; i++) {
+      const j = i + Math.floor(randomize() * (leaving.length - i));
+      [leaving[i], leaving[j]] = [leaving[j], leaving[i]];
+      events.add(randomize() * 60, (now) => send(now, leaving[i], 'text', c.packetSize));
+    }
+  }
   // A synchronized post-set meetup. Keep this demand independent of the
   // background text process, contention RNG and radio preset.
   if (!isolated && c.burst) {
@@ -574,9 +608,7 @@ export function simulate(
     }
   }
   for (let t = 10; !c.omitProbes && t < end; t += 30)
-    events.add(t, (now) =>
-      send(now, source, 'probe', c.packetSize + (dmProbe ? 12 : 0), dmProbe ? friend : -1),
-    );
+    events.add(t, (now) => send(now, source, 'probe', probeSize(c, dmProbe), dmProbe ? friend : -1));
   events.run(drainEnd); // airtime and battery remain clipped to the scoring window
   // Count original requests still queued across all radios at cutoff.
   // A pending relay is not an additional unsent user message.
@@ -631,6 +663,7 @@ export function simulate(
     ...(isolated && {
       isolatedOverlap: trials.some((p, i) => i + 1 < trials.length && p.at + p.end > trials[i + 1].at),
     }),
+    campStats: campStats.map((stats, i) => ({ ...stats, txSeconds: txTime[c.users + i] })),
     queueDrops,
     sourceDrops,
     unsent,

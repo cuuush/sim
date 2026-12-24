@@ -41,9 +41,9 @@ export const index = (x, y) =>
   clamp(Math.floor((y - LOW) / 2), 0, W - 1) * W + clamp(Math.floor((x - LOW) / 2), 0, W - 1);
 
 // A normalized 5x5 binomial kernel on the 3 m grid. Integral = number of people.
+const k = [1, 4, 6, 4, 1];
 export function densityOf(people) {
-  const d = new Float32Array(W * W),
-    k = [1, 4, 6, 4, 1];
+  const d = new Float32Array(W * W);
   for (let n = 0; n < people.length; n += 2) {
     const at = index(people[n], people[n + 1]);
     const dx = at % W,
@@ -60,6 +60,27 @@ export function densityOf(people) {
   return d;
 }
 
+// Remove just the two carriers from the smoothed crowd. They are already
+// covered by wearable(). Anonymous receivers and masts have no crowd entry.
+function kernel(axis, centre) {
+  const offset = axis - centre;
+  if (Math.abs(offset) > 2) return 0;
+  if (axis === 0 || axis === W - 1) return [11, 5, 1][Math.abs(offset)];
+  return k[offset + 2];
+}
+function contribution(cell, owner) {
+  return (kernel(cell % W, owner % W) * kernel((cell / W) | 0, (owner / W) | 0)) / (9 * 256);
+}
+function ownerCell(p) {
+  return !p.beacon && Number.isInteger(p.person) && p.person >= 0
+    ? index(Math.fround(p.x), Math.fround(p.y))
+    : -1;
+}
+export function crowdLoss(c, people) {
+  const cap = c.crowdCap ?? 24;
+  return cap * (1 - Math.exp((-c.crowdSlope * people) / cap)) * c.bodies;
+}
+export const antennaHeight = (c, p) => (p.beacon ? c.mast : (p.radioHeight ?? c.handheld));
 const C = 299792458;
 export const wavelength = C / 915e6;
 export function knife(v) {
@@ -87,16 +108,18 @@ export function reflection(d, a, b) {
 // A radio hanging on a backpack radiates best behind its carrier. The smooth
 // bearing term varies a nominal endpoint penalty by ±50%. Unspecified headings
 // (including virtual map receivers) use the angular mean.
-function wearable(node, ux, uy, c) {
+function wearable(node, ux, uy) {
   if (node.beacon) return 0;
   const facing = node.fx === undefined ? 0 : node.fx * ux + node.fy * uy;
-  return c.wear * (1 + 0.5 * facing);
+  return 1 + 0.5 * facing;
 }
 
-export function pathLoss(site, c, a, b, profile = null) {
+export function pathLoss(site, c, a, b, profile = null, exposure = null) {
   const { ground, trees, density, canopy: fine, cars } = site;
-  const ha = a.beacon ? c.mast : c.handheld,
-    hb = b.beacon ? c.mast : c.handheld;
+  const ha = antennaHeight(c, a),
+    hb = antennaHeight(c, b);
+  const carrierA = ownerCell(a),
+    carrierB = a.person === b.person ? -1 : ownerCell(b);
   const d = Math.max(1, distance(a, b)),
     ax = a.x,
     ay = a.y,
@@ -138,6 +161,13 @@ export function pathLoss(site, c, a, b, profile = null) {
       const earth = ground[cell] + curvature * u * q,
         ray = za + (zb - za) * u;
       let h = ray - earth;
+      // A 5x5 kernel cannot reach farther than three cell diagonals.
+      let rho = density[cell];
+      if (rho && (h < 2.05 || profile)) {
+        if (carrierA >= 0 && u * d < 13) rho -= contribution(cell, carrierA);
+        if (carrierB >= 0 && q * d < 13) rho -= contribution(cell, carrierB);
+        rho = Math.max(0, rho);
+      }
       if (!pass) {
         const car = parking ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
         const r = Math.sqrt(wavelength * d * u * q);
@@ -161,7 +191,7 @@ export function pathLoss(site, c, a, b, profile = null) {
         under = car > 0 && car > h;
         if (profile) {
           if (h - car + 0.15 < 2 * Math.min(q * ha, u * hb)) canReflect = false;
-          profile.push({ u, earth, top, car, ray, r, density: density[cell], path: ray });
+          profile.push({ u, earth, top, car, ray, r, density: rho, path: ray });
         }
       } else {
         // Correct the terrain path before integrating forest and crowd.
@@ -172,7 +202,7 @@ export function pathLoss(site, c, a, b, profile = null) {
         if (profile) profile[i].path = ray + rise;
       }
       if (top && h < top) canopy += step;
-      if (h < 2.05) people += density[cell] * step * clamp((2.05 - h) / 0.6, 0, 1);
+      if (h < 2.05) people += rho * step * clamp((2.05 - h) / 0.6, 0, 1);
     }
     metalL = Math.max(left, metalL);
     metalR = Math.max(right, metalR);
@@ -189,10 +219,18 @@ export function pathLoss(site, c, a, b, profile = null) {
   const terrain = Math.max(0, knife(v) - flat);
   const vehicle = Math.max(0, knife(combined) - flat - terrain);
   const forest = 26.5 * (1 - Math.exp((-0.17 * canopy) / 26.5)) * c.forest;
-  const crowd = 24 * (1 - Math.exp((-c.crowdSlope * people) / 24)) * c.bodies;
+  const crowd = crowdLoss(c, people);
+
   const ux = (dx * M) / d,
     uy = (dy * M) / d;
-  const body = (wearable(a, ux, uy, c) + wearable(b, -ux, -uy, c)) * c.bodies;
+  const facing = (wearable(a, ux, uy) + wearable(b, -ux, -uy)) * c.bodies;
+  const body = c.wear * facing;
+  if (exposure) {
+    exposure.people = people;
+    exposure.forest = forest;
+    exposure.vehicle = vehicle;
+    exposure.facing = facing;
+  }
   const gain = (a.beacon ? c.beaconGain : c.cardGain) + (b.beacon ? c.beaconGain : c.cardGain);
   const loss = fs + bounce + terrain + vehicle + forest + crowd + body - gain;
   if (profile && metalL)
@@ -225,8 +263,10 @@ export function pathLoss(site, c, a, b, profile = null) {
 }
 
 // Reciprocal links. A single shadow realization per pair remains fixed during each snapshot.
-export function matrix(site, c, nodes, handhelds) {
+export function matrix(site, c, nodes, handhelds, record, reuse = c.users) {
+  const terms = record ? {} : null;
   const width = handhelds ? Math.sqrt(handhelds.length) : 0;
+  const cached = Math.min(width, reuse, c.users);
   const n = nodes.length,
     loss = new Float32Array(n * n),
     rng = random(c.seed + 17031);
@@ -235,12 +275,13 @@ export function matrix(site, c, nodes, handhelds) {
     for (let j = 0; j < i; j++) {
       const u = rng(),
         v = rng();
-      if (handhelds && i < c.users) {
+      if (i < cached) {
         loss[i * n + j] = loss[j * n + i] = handhelds[i * width + j];
         continue;
       }
       const normal = Math.sqrt(-2 * Math.log(1 - u)) * Math.cos(2 * Math.PI * v);
-      const budget = pathLoss(site, c, nodes[i], nodes[j]) + normal * c.shadow;
+      const budget = pathLoss(site, c, nodes[i], nodes[j], null, terms) + normal * c.shadow;
+      if (record) record(i, j, terms);
       loss[i * n + j] = loss[j * n + i] = budget;
     }
   }
