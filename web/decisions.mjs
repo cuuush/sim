@@ -124,7 +124,7 @@ export function areaReport({
     `
     <p>${radioName(preview.source)} · ${c.preset} · ${c.hops} hops · ${isolated ? 'Propagation only' : 'With traffic'}</p>
     <div class="power-readout"><div><b>${counts[0]}</b>Direct</div><div><b>${hits - counts[0]}</b>Via another radio</div><div><b class="gap">${total - hits}</b>${pending ? 'Unresolved' : 'Missed'}</div></div>
-    <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}A relay is a radio that forwards a copy. Select an area to inspect a receiver or trace an example route.</p>
+    <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}Select an area to inspect a receiver.</p>
     <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
     ${campForwarding(preview.trial, preview.source, nodes, radioName)}
     <div class="district-list">${areas
@@ -134,8 +134,12 @@ export function areaReport({
       <small class="${misses.length ? 'gap' : ''}">${misses.length ? misses.length + (pending ? ' unresolved' : ' missed') : 'All reached'} ›</small></button>`,
       )
       .join('')}</div>
-    <p class="sub">Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
     ${c.beacons < 20 ? '<button class="outline" id="tryCamp">Test a camp beacon location</button>' : ''}`,
+    false,
+    `<h3>Reading the reach chart</h3>
+    <p>Direct counts recipients who heard the original sender. A relay forwards a copy to another radio. A recipient who first heard that copy counts under Via another radio.</p>
+    <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
+    <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>`,
   );
   $('trySettings').onclick = () => study();
   if ($('tryCamp')) $('tryCamp').onclick = () => place();
@@ -175,7 +179,11 @@ export function experiment({
     <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : 'Try other settings with the same radios. The draft EF27 limit is 3. Higher values require different firmware.'} Each row runs ${timing}. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
     <table class="checks plan"><thead><tr><th>${candidate ? 'Height' : 'Preset · hops'}</th><th>Received</th>${dm ? '<th>ACK</th>' : ''}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
     <p id="checkStatus" role="status">Running test…</p>
-    <p class="sub">Received counts deliveries observed before cutoff. ${dm ? 'ACK counts confirmations that made it back to the sender. ' : ''}Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. ${oneSend ? 'One send cannot establish reliability.' : 'The eight trials share radio paths, so small differences can be timing effects.'}</p>`,
+    <p class="sub">${oneSend ? 'One send cannot establish reliability.' : 'The eight trials share radio paths, so small differences can be timing effects.'}</p>`,
+    false,
+    `<h3>Reading the comparison</h3>
+    <p>Received counts deliveries observed before cutoff. ${dm ? 'ACK counts confirmations that made it back to the sender. A message can arrive even if its acknowledgment is lost. ' : ''}</p>
+    <p>Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. A small gain in reach can mean more time on the channel.</p>`,
   );
   request({ plan: true, candidate, scope }, (r) => {
     const row = $('planRows').insertRow();

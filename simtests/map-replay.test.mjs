@@ -143,6 +143,7 @@ test('moving radios keep each route leg and the transmitter gauge at its on-air 
   };
   map.drawReplay();
   assert.deepEqual(map.animation.positions, positions[1]);
+  assert.equal(map.animation.waypoint, 1);
   assert.deepEqual(map.segments[0], [
     [40, 50],
     [90, 80],

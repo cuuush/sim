@@ -41,6 +41,19 @@ In the default Peak night layout, the first [public send from Camp AC](https://c
 
 With unrelated traffic off, Node 145 heard five of eight sends from Node 461. Node 461 heard six of eight in reverse. These counts describe one layout and one set of relay timers. They cannot establish a permanent coverage hole. In **Reach by area** or **Delivery**, open **Camp beacons** to check the actual decision for each radio on a particular send.
 
+### What if beacons ignored duplicates?
+
+In a separate sensitivity test, the five camp clients kept their queued relays when a duplicate would normally cancel them. Only the `cancelReadable` decision for camp clients changed. This was a hypothetical simulation change. The live site uses the firmware-style rule above.
+
+| Eight public sends from Camp AC | Default | Keep queued camp relays |
+|---|---:|---:|
+| Node 145 received, quiet | 5/8 | 8/8 |
+| Camp transmissions for those eight messages, quiet | 3 | 40 |
+| Node 145 received by cutoff, mixed traffic | 1/8 | 2/8 |
+| Fleet queue drops in the mixed-traffic run | 4 | 50 |
+
+The mixed-traffic run used the same Peak night crowd, Medium Fast and three relay hops. Six of the eight tests still had activity pending at cutoff with cancellation disabled. Queue drops include other packets across the fleet. The extra camp transmissions improved this quiet link, but the busy run shows why a placement decision also needs a load test.
+
 ## Removing the radio under load
 
 The [paired study](out/beacons.csv) fixes the five poles at seed 42. Ten seeds, 42 through 51, vary handheld placement, shadowing and traffic. Each seed has four camp configurations and two demand levels. We keep 50,000 attendees stationary, with a minute of warm-up, four scored minutes and a minute to drain queues. The surge adds 125 simultaneous broadcast requests at two minutes. The separate [stage-change experiment](TRAFFIC.md) includes movement.
@@ -83,3 +96,21 @@ A weekend appears feasible for this example. Measure whole-device energy and min
 2. Test both directions at fixed points. Compare a backpack at 1.22 m with a raised card, then test the same endpoint with two safe mast heights. Include peak crowds, the forest, and paths along and across parked rows. Keep power constant and record both orientations.
 3. Log offered messages, packet IDs, times, actual airtime, receiver RSSI and SNR, hop counts, missing packets and returned ACKs. Sample quiet and busy minutes separately. Coordinate load testing away from the public channel.
 4. Use some routes for calibration and others for validation. The 5.5 dB body penalty, orientation factor, 24 dB crowd cap, synthetic roof heights, smooth-ground reflection and 6 dB overlap rule all need field checks. A [915 MHz worn tracker study](https://doi.org/10.1109/ACCESS.2023.3239896) measured about 3 dB average shadowing for a chest mount. A [Tomorrowland study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/) found about 19 dB peak mean change across fixed 868 MHz links. Neither measured the Electric Forest crowd or these backpacks.
+
+## Choosing camp sites with Optimize placement
+
+**Two-way reach** counts handhelds that can hear at least one beacon and be heard by that same beacon at the displayed moment. Both signals must meet receiver sensitivity. The calculation includes each pair’s simulated shadow loss. A second qualifying beacon gives that handheld backup coverage. **Largest beacon group** counts the largest group connected by direct beacon-to-beacon links, including chains through other beacons. These measures precede interference, relay decisions and hop limits.
+
+The [placement search](web/optimization.mjs) keeps the radio identities and heights. It samples two points in each mapped camp rectangle, avoiding parked vehicles. It traces paths through the current terrain, trees, cars and crowd. To limit work on phones, large fleets or many distinct mast heights can use a sample of handhelds for screening. The search estimates reach across possible shadow losses and swaps one site at a time. A second pass gives backup links some weight. Finalists are checked against **all handhelds**. This limited search can miss better layouts. Confirm access, safe mounting and actual signals on site.
+
+The simulator replays the same sender, audience, motion and traffic settings for each promising layout. A selected beacon moves with its radio. The search rejects a smaller linked group, fewer total deliveries or fewer DM confirmations. It can try a single move if a broader rearrangement fails. Individual recipients may still lose service.
+
+**Airtime per send** sums the transmission durations of the test message, relays, retries and replies, then averages over sends. Overlapping transmissions each count. More reach can cost airtime and increase collisions. Test the proposal under load and check local channel use, queues and drops before choosing sites.
+
+## Who can reach this radio?
+
+Select a radio, then use the two arrows in broadcast or group mode. The [incoming DM test](web/inbound.mjs) freezes the crowd at the current snapshot. Each other handheld, or each friend in the group, sends one simulated DM to that radio in a separate experiment. The model assumes both devices have the required keys. Each experiment starts with fresh routing state and uses the selected routing policy, modem, hop limit, antenna heights and transmit powers.
+
+**Direct** means the receiver decoded the sender’s own transmission first. **Relayed** means a forwarded copy arrived first. **Confirmed** means an acknowledgment also made it back. A high beacon can reach a handheld that cannot reach it in return. The test simulates both paths, including backoff, competing relays, collisions and retries.
+
+Unrelated traffic stays quiet. One result per sender gives a snapshot of possible delivery. To check reliability, repeat important routes with background traffic and different crowds. Use Network load to test many simultaneous senders.

@@ -1,0 +1,105 @@
+"""Check local settings on a 320 px phone using scripts/check_ui.py's local server."""
+
+import shutil
+
+from playwright.sync_api import expect, sync_playwright
+
+from check_ui import URL, check_width, exercise, ready
+
+
+def settings(page):
+    def tap(selector):
+        page.locator(selector).tap()
+
+    def open_panel():
+        if page.locator("#sheet").get_attribute("aria-expanded") == "false":
+            tap("#sheet")
+
+    def current():
+        return page.evaluate("JSON.parse(localStorage.getItem('forest-mesh.current.v1'))")
+
+    def visit(query=""):
+        page.goto(URL + query)
+        page.wait_for_function("() => !document.querySelector('#panel').inert && document.querySelector('#preset').value")
+
+    page.on("dialog", lambda dialog: dialog.accept())
+    open_panel()
+    check_width(page)
+    page.select_option("#preset", "MediumTurbo")
+    page.fill("#hops", "6")
+    tap("#advanced")
+    changes = {"users": 32, "attendees": 10000, "handheld": 1.37, "beaconSeed": 74,
+               "forest": 1.8, "x1Idle": 12.32, "occupancy": 25, "traffic": 2.5}
+    for key, value in changes.items():
+        page.fill(f"#tuning [name={key}]", str(value))
+    tap("#tuning [name=telemetry]")
+    tap("#tuning .accent")
+    ready(page)
+    open_panel()
+    tap("#campReport")
+    page.fill("#localMast", "5.4")
+    page.wait_for_selector("#localMast")
+    tap("#close")
+    initial = current()
+    assert any(x.get("radioHeight") == 5.4 for x in initial["camp"])
+
+    tap("#savedPresets")
+    name = "<img src=x onerror=alert(1)>" + "w" * 20
+    page.fill("#presetName", name)
+    tap("#savePreset .accent")
+    expect(page.locator("#presetNotice")).to_contain_text("Saved")
+    expect(page.locator(".preset-item b")).to_have_text(name)
+    expect(page.locator(".preset-item img")).to_have_count(0)
+    check_width(page)
+
+    page.reload()
+    ready(page)
+    open_panel()
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    expect(page.locator("#hops")).to_have_value("6")
+    tap("#advanced")
+    for key, value in changes.items():
+        expect(page.locator(f"#tuning [name={key}]")).to_have_value(str(value))
+    expect(page.locator("#tuning [name=telemetry]")).to_be_checked()
+    tap("#close")
+    tap("#campReport")
+    expect(page.locator("#localMast")).to_have_value("5.4")
+    tap("#close")
+
+    page.select_option("#preset", "LongFast")
+    tap("#savedPresets")
+    tap(".preset-item button:first-of-type")
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    assert current() == initial
+    for query in ("?source=461&inspect=145", "?scenario=day"):
+        visit(query)
+        expect(page.locator("#preset")).to_have_value("MediumFast")
+        assert current() == initial
+    visit()
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    tap("#reset")
+    tap("#confirmReset")
+    assert current() is None
+    open_panel()
+    tap("#savedPresets")
+    tap(".preset-item button:last-of-type")
+    expect(page.locator(".preset-item")).to_have_count(0)
+
+    page.add_init_script("Object.defineProperty(window, 'localStorage', {get: () => {throw Error('Storage blocked')}})")
+    visit()
+    open_panel()
+    page.select_option("#preset", "LongFast")
+    tap("#savedPresets")
+    page.fill("#presetName", "Disabled")
+    tap("#savePreset .accent")
+    expect(page.locator("#presetNotice")).to_contain_text("storage")
+    check_width(page)
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        chromium = shutil.which("chromium") or shutil.which("chromium-browser")
+        browser = playwright.chromium.launch(executable_path=chromium, args=["--disable-dev-shm-usage"])
+        exercise(browser, settings, 320, 680)
+        browser.close()
+        print("Mobile reload, settings, camp height, preset controls, shared examples and blocked storage passed.")

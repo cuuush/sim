@@ -62,10 +62,7 @@ export function failure(state, origin, threshold, name, loss) {
         ['Terrain', loss.terrain],
         ['Body shielding', loss.body],
       ];
-      const significant = terms
-        .filter(([, v]) => v >= 1)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 2);
+      const significant = terms.filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]);
       if (significant.length)
         text += ' ' + significant.map(([k, v]) => k + ' cost ' + v.toFixed(1) + ' dB').join('. ') + '.';
     }
@@ -310,7 +307,7 @@ export function deliveryReport({
        ${series && isReceiver ? '<p class="sub">' + (s.opaque ? 'Heard the encrypted packet in ' : 'Received in ') + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
        <div class="probe-actions">
          ${locate ? '<button id="locateReceiver">Show on map</button>' : ''}
-         ${isReceiver ? '<button id="examine">Inspect link</button>' : ''}
+         ${isReceiver ? '<button id="examine">Link details</button>' : ''}
          ${canReply ? '<button id="newSender">Reply to group</button>' : ''}
        </div>
        <div class="delivery-edits">
@@ -324,7 +321,7 @@ export function deliveryReport({
       ['misses', missing, misses],
       ['relays', 'Forwarded', relayIds],
       ['all', 'All radios', [source, ...f.map((_, id) => id).filter((id) => id !== source)]],
-      ...(misses.length > 1 && first ? gaps.slice(0, 3).map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
+      ...(misses.length > 1 && first ? gaps.map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
     ];
     const unselected = groups.filter(([, , ids]) => ids.length);
     const initial = !targets.includes(chosen)
@@ -334,8 +331,7 @@ export function deliveryReport({
         : 'targets';
     const areaLinks =
       misses.length > 1 && first
-        ? `<div class="delivery-areas" aria-label="Areas with most ${missing.toLowerCase()} recipients">${gaps
-            .slice(0, 3)
+        ? `<div class="delivery-areas" aria-label="Areas with ${missing.toLowerCase()} recipients">${gaps
             .map(
               (g, i) =>
                 `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} ${missing.toLowerCase()} ›</b></button>`,

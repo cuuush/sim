@@ -4,7 +4,7 @@
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
-Choose a message in **Scenarios**. Watch the radios light up and tap **Hop 1**, **Hop 2** or **Hop 3** to isolate the links for that hop. Tap the same hop again to see the whole path. **See result** skips the animation. Other radios still compete for airtime. Open **Network load** to see all traffic. **Review** shows what happened and offers one change to try on the same conversation. To design your own test, tap a radio, choose an audience and tap **Transmit**.
+Choose a message in **Scenarios**. The map waits for **Play**. **Steps** shows every transmission of that message, pausing after each hop and grouping acknowledgments in a separate step. **Live** shows the same transmissions in time order from the send request through the last recorded packet. Both start at ¼×. Open **Review** at any time to check delivery or try a change with the same people. Background radios still compete for airtime. Open **Network load** to see them.
 
 | Scenario | What to look for |
 |---|---|
@@ -13,11 +13,17 @@ Choose a message in **Scenarios**. Watch the radios light up and tap **Hop 1**, 
 | Broadcast to everyone | How many radios received it? Where were the most misses? |
 | Reach a lone camper | Does adding camp beacons make the difference? |
 
-To see what the hop limit changes, run **Broadcast to everyone**, open **Review → Settings**, set the limit to one and tap **Play changes**. The two bars compare how many handhelds heard the packet. **So far** uses the same elapsed time since the request in both runs. **Full run** includes later copies. A peach ring marks a radio reached only in the earlier run. A mint ring marks one reached only with the new settings. Rings disappear when the other run catches up.
+To see what the hop limit changes, run **Broadcast to everyone**, open **Review → Settings**, set the limit to one and tap **Play changes**. In Steps, compare the number of handhelds reached by the end of each hop. In Live, **So far** compares both runs at the same elapsed time since the request. **Full run** includes later copies. A peach ring marks a radio reached only in the earlier run. A mint ring marks one reached only with the new settings.
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
 The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+
+### Save a setup
+
+The [simulator](https://cuuush.github.io/sim/) remembers edited settings, including **Advanced**, crowd and traffic controls, and camp beacon locations and heights. Under **Crowd & radios → Saved presets**, just below **Modem preset**, enter a name and tap **Save**. You can load, replace or delete a saved setup. Reset clears the current setup and keeps named presets.
+
+Settings stay in local storage in this browser on this device. Clearing site data removes them. A reload creates a fresh run, so a replay, chat, temporary route or manually dragged handheld won’t resume. Shared scenario and radio links start from the documented defaults and leave your automatic save alone. You can explicitly save a preset from a shared example.
 
 **[Whole-festival findings and validation plan](FESTIVAL.md)** · [118 load experiments](out/festival-traffic.csv) · [Summaries](out/festival-summary.csv) · [Delivery by starting area](out/festival-areas.csv)
 
@@ -42,7 +48,7 @@ The following reports describe earlier models. Use the [current audit](LIVE-AUDI
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
 
-<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/relay-mobile.png" width="31%" alt="Group broadcast with overlapping Hop 2 and Hop 3 transmissions"></a>
+<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/relay-mobile.png" width="31%" alt="Guided group broadcast following a first-hop relay at quarter speed"></a>
 <a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/review-mobile.png" width="31%" alt="Group delivery times after trying Medium Turbo"></a>
 <a href="https://cuuush.github.io/sim/"><img src="charts/queues-mobile.png" width="31%" alt="Network load and local queue depth"></a>
 
@@ -63,18 +69,26 @@ GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuus
 ## Find coverage gaps
 
 1. **Tap a sender** on the Signal layer. The [map](charts/reach-mobile.png) previews the next send. The thin blue edge estimates where a backpack radio falls below direct sensitivity. Green shading means stronger signal. A radio outside the edge can still hear a forwarded copy. Tap empty ground to hide the signal.
-2. **Tap the pie chart** for reach by area. Misses come first. A red × marks one or more missed radios. Zoom in to separate them. Pick an area or use **Inspect link** and tap a receiver to see who forwarded the first copy. **Link details** shows the direct terrain, foliage, vehicle and Fresnel profile.
+2. **Tap the pie chart** for reach by area. Misses come first. A red × marks one or more missed radios. Zoom in to separate them. With one receiver selected, the map previews its route automatically. **Link details** opens the direct signal profile across terrain, foliage and vehicles. For Everyone or Group, tap **Link details** and pick a radio on the map to trace the first copy it heard.
 3. **Test modem & hop settings** from the area report. Compare deliveries and total transmission time over eight sends, then tap a row to apply the settings. Start with MediumFast and three hops. Zero tests direct only. The [draft EF27 firmware](TRAFFIC-AUDIT.md) caps forwarding at three for every modem. Values 4–7 simulate a coordinated firmware change.
-4. **Tap the audience button** to choose everyone, a group or one radio. A group of five includes the sender. Shuffle the members or place them individually. A single group broadcast can be forwarded by radios outside the group. **Propagation only** silences unrelated traffic. Turn it off to test alongside background messages.
+4. **Tap the audience button** next to the arrows. Choose **Everyone** for a public broadcast. **Group** lets you shuffle the members or tap one to replace them on the map. A group of five includes the sender. Choose **Direct** and tap a receiving radio to set up a DM in one step. **Transmit** sends it. Turn off **Propagation only** to include background traffic.
 5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
-6. **Scenarios** starts with the original transmission. **Direct** counts radios that heard it directly. **Hop 1** counts radios that first heard it after one relay, and so on. This includes camp beacons and radios that can forward an encrypted packet without reading it. Delivery counts only the intended recipients. Signals fade, forwarders stay lit and the number on each active relay shows its hop.
-7. **Review** opens after the last intended delivery. If someone missed the message, playback follows the flood to the last new reception. Short runs play at ½×. Longer runs use Auto to speed through gaps and repeated copies. The clock still shows simulated time from the request, including any wait to send. Open **•••** for the entire timeline, later acknowledgments and playback speed. **Review → Details** shows delays, radio paths and prior results.
+6. **Scenarios → Steps** groups transmissions by relay depth. **Direct** includes the sender’s attempts. **Hop 1** shows the first relays. Tap a hop to replay it or drag its slider to examine overlapping transmissions. Each radio lights up on its first decode, including beacons and radios that can forward an encrypted message without reading it. Some relays reach no new radios. The **ACK** step follows any replies and receipts.
+7. **Live** includes the initial wait, overlapping hops, retries and replies. Select 1× for real time. Forwarding can continue after delivery. Tap a hop to isolate its links. Open **•••** to step through individual transmissions. **Review** scores the complete run wherever you pause.
+
+### Who can reach this radio?
+
+Select a radio on the map. With **Everyone** or **Group** selected, tap the two arrows between the sender and audience. The selected radio becomes the receiver. Each other handheld in the audience tries one separate DM. For a handheld in the default fleet, that gives 499 tests from Everyone or four from a group of five.
+
+Green marks direct arrivals, blue marks arrivals through relays and red marks misses. Untested radios stay gray. Open **By area** or **Group** to compare deliveries and returned ACKs. Tap a sender to see its route. **Open DM** sets up a fresh test of that pair. Tap the arrows again in the incoming view to return to the original broadcast.
+
+These tests freeze the crowd and silence unrelated traffic. To test congestion, open a pair and turn off **Propagation only**, or use **Network load** for simultaneous messages. With a single receiver already selected, the arrows simply reverse the pair.
 
 ### Try automatic routing
 
-Choose **One radio → Direct message with ACK**. The radios are assumed to have exchanged keys. Automatic mode uses route evidence learned earlier in the simulation. Try [eight sends](https://cuuush.github.io/sim/?scenario=stages&series=8), **Forget between sends** or **Traceroute first**. Delivery shows the chosen next hop, relay echo and returning ACK. A DM receipt confirms the recipient’s radio replied. Only a human response confirms someone saw it.
+Choose **Direct** and tap a receiver. DMs request an acknowledgment (ACK) by default. Reopen the audience button to change routing. **Auto** uses route evidence learned earlier in the simulation. **Fresh** forgets it between sends. **Trace** first tries a traceroute. The radios are assumed to have exchanged keys. Try [eight sends](https://cuuush.github.io/sim/?scenario=stages&series=8). Delivery shows the chosen next hop, relay echo and returning ACK. An ACK confirms the recipient’s radio replied. Only a human response confirms someone saw it.
 
-Everyone and Group use broadcasts. A five-person private group has four other readers. The optional retry setting tries again after silence, up to three attempts. Hearing any relay stops retries. The site can show which members decoded a simulated packet, information a real group sender does not have.
+Everyone and Group use broadcasts. **Track one radio** scores a public broadcast at one chosen receiver. A private group sends one encrypted broadcast that other radios can relay. The optional retry setting tries again after silence, up to three attempts. Hearing a relay stops retries. The simulator can show which members decoded a packet, information a real group sender does not have.
 
 ## Check a camp beacon
 
@@ -85,7 +99,8 @@ Compare the same public broadcast from [Camp AC to Sherwood Court](https://cuuus
 Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
 
 - **Coverage** or **Crowd & radios → Camp coverage** checks both directions, battery needs and performance with the chosen radio offline. Adjust that beacon’s height independently. The 24.5 dBm default is the US kit’s stated ceiling. Confirm the antenna and hardware before deployment.
-- **Test a location** compares no change with an additional camp radio at 2.4, 3 or 5 m above local ground. From **Inspect link**, focus the same test on one receiver. Tap a height to add the beacon. The [Back 40 study](BACK40.md) shows why to check acknowledgments as well as delivery.
+- **Test a location** compares no change with an additional camp radio at 2.4, 3 or 5 m above local ground. From **Link details**, focus the same test on one receiver. Tap a height to add the beacon. The [Back 40 study](BACK40.md) shows why to check acknowledgments as well as delivery.
+- **Optimize placement** searches up to 52 camp sites at the current crowd snapshot. It keeps the same radios and heights. Check the proposed moves against two-way range, backup coverage, matched message deliveries and total airtime per send. A gain in direct coverage can make little difference to end-to-end delivery. **Apply placement** moves the beacons. **Undo placement** restores the previous layout until the next geometry change or refresh. Save a named preset to keep the original longer. See [placement assumptions](BEACONS.md).
 
 ## Test a stage change
 
@@ -125,6 +140,8 @@ The final two commands check the paired totals and rebuild the standalone result
 The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 
 After changing geometry or radio paths, run `node scripts/build_paths.mjs` followed by `node scripts/build_extensions.mjs` to regenerate the optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
+
+For focused phone checks, run `python3 scripts/check_audience.py` for receiver selection and `python3 scripts/check_incoming.py` for incoming DMs and direction changes. [Saved presets](scripts/check_settings.py) and [beacon placement](scripts/check_placement.py) have separate checks on the same server.
 
 ## Original Python simulator
 

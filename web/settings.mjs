@@ -1,0 +1,298 @@
+import { campAt } from './camping.mjs';
+import { distribution, festivalScenarios, parked, stages } from './scene.mjs';
+import { presets } from './rf.mjs';
+import { routingModes } from './audience.mjs';
+
+// Share bounds with the advanced settings form. Treat local storage as
+// untrusted input before it can reach a worker or size an allocation.
+export const ranges = {
+  attendees: [10000, 80000, 1000],
+  users: [10, 1000],
+  handheld: [0.5, 3, 0.01],
+  cardGain: [-15, 6, 0.5],
+  wear: [0, 15, 0.5],
+  crowdSlope: [0, 4, 0.05],
+  crowdCap: [1, 60, 0.5],
+  relay: [0, 100],
+  extraNoise: [0, 30],
+  shadow: [0, 15, 0.5],
+  forest: [0, 3, 0.1],
+  bodies: [0, 3, 0.1],
+  occupancy: [0, 100],
+  mast: [1, 10, 0.1],
+  beaconPower: [1, 30, 0.5],
+  beaconGain: [-10, 8, 0.5],
+  campBattery: [200, 100000, 100],
+  campIdle: [12, 500, 0.5],
+  beaconInterval: [30, 86400],
+  packetSize: [24, 240],
+  traffic: [0, 30, 0.5],
+  smartTime: [15, 1800],
+  smartDistance: [10, 1000],
+  keepalive: [900, 14400],
+  x1Share: [0, 100],
+  gpsSeconds: [0, 86400],
+  battery: [200, 50000],
+  idle: [1, 500, 0.01],
+  tx: [10, 1000, 0.01],
+  x1Battery: [200, 50000],
+  x1Idle: [1, 500, 0.01],
+  x1Tx: [10, 1000, 0.01],
+  seed: [1, 9999999],
+  beaconSeed: [1, 9999999],
+  stage: [0, 100],
+  camp: [0, 100],
+  focus: [0, 2],
+  beacons: [0, 20],
+  power: [1, 22],
+  hops: [0, 7],
+  chatSize: [0, 1000],
+  burst: [0, 100],
+  burstWindow: [0, 60],
+};
+
+const choices = {
+  scene: Object.keys(festivalScenarios),
+  preset: Object.keys(presets),
+  routing: Object.keys(routingModes),
+  positionProfile: ['full', 'flagsOff', 'compact'],
+};
+const switches = [
+  'flow',
+  'deviceTelemetry',
+  'eventMode',
+  'move',
+  'smartEnabled',
+  'positionGate',
+  'mixedTraffic',
+  'broadcastAck',
+];
+
+function inRange(n, [min, max, step = 1]) {
+  if (!Number.isFinite(n)) return false;
+  const index = (n - min) / step;
+  return n >= min && n <= max && Math.abs(index - Math.round(index)) < 1e-7;
+}
+
+// Whitelist settings only. Never persist message contents, scenario
+// overrides, packet traces, or the crowd itself.
+function settingsFrom(c) {
+  if (!c || typeof c !== 'object') return null;
+  const settings = {};
+  for (const [key, range] of Object.entries(ranges)) {
+    const n = key === 'beaconSeed' ? (c.beaconSeed ?? c.seed) : c[key];
+    if (!inRange(n, range)) return null;
+    settings[key] = n;
+  }
+  for (const [key, allowed] of Object.entries(choices)) {
+    if (!allowed.includes(c[key])) return null;
+    settings[key] = c[key];
+  }
+  for (const key of switches) {
+    if (typeof c[key] !== 'boolean') return null;
+    settings[key] = c[key];
+  }
+  if (
+    c.tx < c.idle ||
+    c.x1Tx < c.x1Idle ||
+    c.chatSize > c.users ||
+    c.chatSize === 1 ||
+    c.stage + c.camp > 100 ||
+    !Array.isArray(c.split) ||
+    c.split.length !== stages.length ||
+    !c.split.every((n) => inRange(n, [0, 1000])) ||
+    !c.split.some(Boolean)
+  )
+    return null;
+  settings.split = [...c.split];
+  // A lone-camper layout needs enough people at the selected stage to
+  // wear the radios. Invalid data must never reach generate().
+  const people = distribution(settings, false);
+  if (distribution(settings).some((n, i) => n > people[i])) return null;
+  return settings;
+}
+
+export function campLayout(base) {
+  return base?.nodes.filter((n) => n.beacon).map(({ x, y, radioHeight }) => ({ x, y, radioHeight }));
+}
+
+// Re-generate from the current model first, then apply the saved positions
+// only where they still satisfy camp boundaries and vehicle clearance.
+export function restoreCamp(base, site, layout) {
+  if (!Array.isArray(layout)) return;
+  const beacons = base.nodes.filter((n) => n.beacon);
+  if (layout.length !== beacons.length) return;
+  beacons.forEach((node, i) => {
+    const point = layout[i];
+    if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return;
+    const name = campAt(point.x, point.y);
+    if (!name || parked(site, point)) return;
+    Object.assign(node, { x: point.x, y: point.y, name });
+    if (inRange(point.radioHeight, ranges.mast)) node.radioHeight = point.radioHeight;
+  });
+}
+
+const recentKey = 'forest-mesh.current.v1';
+const savedKey = 'forest-mesh.presets.v1';
+const validName = (name) => typeof name === 'string' && name.trim() && name.length <= 48;
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// Scenario scripts set these together without a user adjustment. Preserve
+// the prior controls until someone actually edits the corresponding group.
+const scenarioGroups = [
+  ['scene', 'stage', 'camp', 'focus', 'split'],
+  ['burst', 'burstWindow', 'move'],
+  ['mixedTraffic', 'chatSize'],
+  ['traffic'],
+];
+
+export function settingsStore(params, storage = () => localStorage) {
+  const linked = ['scenario', 'source', 'inspect'].some((key) => params.has(key));
+  let error = '',
+    previous,
+    preferred;
+  function read(key) {
+    try {
+      return JSON.parse(storage().getItem(key));
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) error = 'Local storage is blocked in this browser.';
+      return null;
+    }
+  }
+  function write(key, value) {
+    try {
+      if (value == null) storage().removeItem(key);
+      else storage().setItem(key, value);
+      error = '';
+      return true;
+    } catch {
+      error = 'Couldn’t save changes. Check browser storage permissions and free space.';
+      return false;
+    }
+  }
+  function list() {
+    const data = read(savedKey);
+    if (!Array.isArray(data)) return [];
+    return data.flatMap((row) => {
+      const settings = validName(row?.name) && settingsFrom(row.settings);
+      return settings ? [{ name: row.name, settings, camp: row.camp }] : [];
+    });
+  }
+  const recent = !linked && read(recentKey);
+  const settings = settingsFrom(recent?.settings);
+  return {
+    linked,
+    current: settings && { settings, camp: recent.camp },
+    get error() {
+      return error;
+    },
+    list,
+    // Skip startup and unrelated runs. Selecting a radio in another tab
+    // shouldn't overwrite this tab's most recent edit.
+    remember(c, base, action = 'edit') {
+      if (linked) return;
+      const settings = settingsFrom(c);
+      if (!settings) return;
+      const value = { settings, camp: campLayout(base) };
+      const last = previous;
+      previous = value;
+      if (!last || action === 'reset') {
+        preferred = settings;
+        if (action === 'reset') write(recentKey, null);
+        return;
+      }
+      if (action === 'scenario') return;
+      const next = { ...settings };
+      if (action === 'edit') {
+        if (JSON.stringify(last) === JSON.stringify(value)) return;
+        for (const keys of scenarioGroups) {
+          if (keys.every((k) => JSON.stringify(last.settings[k]) === JSON.stringify(settings[k])))
+            for (const k of keys) next[k] = preferred[k];
+        }
+        next.chatSize = Math.min(next.chatSize, next.users);
+      }
+      preferred = next;
+      write(recentKey, JSON.stringify({ settings: next, camp: value.camp }));
+    },
+    save(name, c, base, replace = false) {
+      if (typeof name !== 'string') return false;
+      name = name.trim();
+      const settings = settingsFrom(c);
+      if (!validName(name) || !settings) return false;
+      const rows = list();
+      const keep = rows.filter((row) => !sameName(row.name, name));
+      if (keep.length !== rows.length && !replace) return 'duplicate';
+      return write(savedKey, JSON.stringify([{ name, settings, camp: campLayout(base) }, ...keep]));
+    },
+    remove(name) {
+      return write(savedKey, JSON.stringify(list().filter((row) => row.name !== name)));
+    },
+  };
+}
+
+export function showPresets(store, c, base, open, load) {
+  const $ = (id) => document.getElementById(id);
+  const intro = store.linked
+    ? 'This shared example opens with fixed settings. Save a preset here to keep edits.'
+    : 'This browser remembers your last settings. Name a preset to keep a separate copy.';
+  open(
+    'Saved presets',
+    `<p>${intro}</p>
+    <form id="savePreset">
+      <input id="presetName" type="text" required maxlength="48" aria-label="Preset name" placeholder="Preset name" autocomplete="off">
+      <button class="accent">Save</button>
+    </form>
+    <p id="presetNotice" role="status"></p>
+    <div id="presetList"></div>`,
+    false,
+    `<h3>What gets saved?</h3>
+    <p>A named preset includes radio, crowd and traffic settings, camp beacon positions and individual heights. Loading it starts a fresh simulation. Replay progress and individual handheld moves are temporary.</p>
+    <h3>Keeping a setup</h3>
+    <p>Use a different name to keep both versions. Saving under an existing name asks before replacing it. Reset clears current settings and keeps named presets.</p>
+    <p>Settings stay in this browser. Clearing site data removes them. A shared example starts with its own settings each time you open it.</p>`,
+  );
+  const name = $('presetName');
+  const notice = $('presetNotice');
+  function render(message = '') {
+    const list = $('presetList');
+    list.replaceChildren();
+    for (const row of store.list()) {
+      const item = document.createElement('div');
+      item.className = 'preset-item';
+      item.innerHTML = '<div><b></b><small></small></div><button>Load</button><button>Delete</button>';
+      item.querySelector('b').textContent = row.name;
+      const { preset, users, hops, beacons } = row.settings;
+      item.querySelector('small').textContent =
+        `${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'}`;
+      const [apply, remove] = item.querySelectorAll('button');
+      apply.setAttribute('aria-label', 'Load ' + row.name);
+      remove.setAttribute('aria-label', 'Delete ' + row.name);
+      apply.onclick = () => load(row);
+      remove.onclick = () => {
+        if (confirm('Delete “' + row.name + '” from this browser?')) {
+          store.remove(row.name);
+          render('Preset deleted.');
+        }
+      };
+      list.append(item);
+    }
+    notice.textContent = store.error || message;
+    $('presetHint').textContent = store.error ? 'Storage unavailable' : 'Save & load';
+  }
+  $('savePreset').onsubmit = (event) => {
+    event.preventDefault();
+    const title = name.value.trim();
+    if (!title) {
+      notice.textContent = 'Enter a name for this preset.';
+      return;
+    }
+    let result = store.save(title, c, base);
+    if (result === 'duplicate') {
+      if (!confirm('Replace “' + title + '” with the current settings?')) return;
+      result = store.save(title, c, base, true);
+    }
+    if (result) name.value = '';
+    render(result ? 'Saved “' + title + '”.' : 'Check the preset name and settings.');
+  };
+  render();
+}

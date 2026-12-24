@@ -438,7 +438,8 @@ input[type='checkbox']:checked:before {
   background: #15261b;
 }
 select,
-input[type='number'] {
+input[type='number'],
+#presetName {
   background: #1c282e;
   border: 1px solid var(--edge);
   padding: 7px 9px;
@@ -452,6 +453,62 @@ select {
 #preset,
 #hops {
   width: 141px;
+}
+#savedPresets {
+  width: 100%;
+  min-height: 42px;
+  margin: -6px 0 9px;
+  box-shadow: inset 0 -1px var(--edge);
+  border-radius: 0;
+}
+#presetHint {
+  margin-left: auto;
+  color: var(--blue);
+  font-size: 12px;
+}
+#savePreset,
+.preset-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#presetName {
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  font-size: 16px;
+}
+#body #savePreset .accent {
+  margin: 0;
+  padding: 0 16px;
+  width: auto;
+  position: static;
+}
+.preset-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+.preset-item div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.preset-item small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.preset-item button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--blue);
+}
+.preset-item button:last-child {
+  color: #ff9e94;
+}
+#body #presetNotice {
+  margin-top: 10px;
+  color: var(--lime);
+  overflow-wrap: anywhere;
 }
 #hops button {
   padding: 4px 7px;

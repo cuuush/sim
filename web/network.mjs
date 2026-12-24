@@ -117,6 +117,20 @@ export function simulate(
   monitor = false,
   isolated = false,
 ) {
+  return run(c, scans, source, friend, dmProbe, monitor, isolated);
+}
+
+// Single-request experiments on a frozen snapshot. Reuse only the RF
+// neighbourhood, never mutable protocol state. Each sender gets fresh
+// queues, collision history, timers, routing evidence and backoff stream.
+export function isolatedDMs(c, scan, target) {
+  const probeAt = c.probeAt >= 0 && c.probeAt < 240 && Number.isFinite(c.probeAt) ? c.probeAt : 10;
+  const settings = { ...c, probeAt, omitProbes: false };
+  const batch = {};
+  return (sender) => run(settings, [scan], sender, target, true, false, true, batch);
+}
+
+function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
   if (!c.omitProbes && (friend === source || (dmProbe && friend < 0)))
     throw Error('Choose a different recipient');
   const radio = modem(c),
@@ -216,17 +230,21 @@ export function simulate(
     powers[i] === -Infinity ? -Infinity : powers[frame.from] - frame.loss[frame.from * n + i];
   // An already-running fleet. Approximate HopScaling's historic direct
   // neighbour tally by viable incoming paths in the initial snapshot.
-  const neighbours = new Uint16Array(n);
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++)
-      if (i !== j && powers[j] - scans[0].loss[j * n + i] >= radio.threshold) neighbours[i]++;
+  const neighbours = batch?.neighbours ?? new Uint16Array(n);
+  if (!batch?.neighbours) {
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++)
+        if (i !== j && powers[j] - scans[0].loss[j * n + i] >= radio.threshold) neighbours[i]++;
+    if (batch) batch.neighbours = neighbours;
+  }
   const campStats = Array.from({ length: n - c.users }, () => ({ received: 0, forwarded: 0, first: 0 }));
   const capable = (frame, i) => frame.from === i || signal(frame, i) >= radio.threshold;
   // Repeated packets on one waypoint share a fixed sensitivity mask.
   // Keep exact dBm for capture. Every transmitter, including a hidden
   // interferer below sensitivity, stays in frame.others. Preserve ID
   // order because relay backoffs draw from a shared random stream.
-  const reachable = scans.map(() => []);
+  const reachable = batch?.reachable ?? scans.map(() => []);
+  if (batch) batch.reachable = reachable;
   const scratch = new Uint16Array(n);
   const creditPool = [];
   function receiversAt(scan, from, frame) {
@@ -630,7 +648,7 @@ export function simulate(
         if (!opaque) p.seen[from] = 2;
         // Diagnostics also need the strongest *inaudible* copy while
         // background frames need only the receivers above sensitivity.
-        const full = !!p.details;
+        const full = !!p.details && !batch;
         const length = full ? n : audible.length;
         const originRepeat = !wave && p.tries > 1 && p.limit > 0;
         for (let j = 0; j < length; j++) {
@@ -656,7 +674,9 @@ export function simulate(
           if (!echo && i === p.from && !onlyTimer) continue;
           if (seen && !event && !onlyTimer) continue;
           const level = signal(frame, i);
-          const status = p.details?.[i];
+          // A batch needs only the destination's decode and the ACK at
+          // the sender. Branch ancestry is recorded for every relay.
+          const status = batch && i !== p.to ? null : p.details?.[i];
           // Keep the strongest completed copy separate from the first one
           // decoded. A stronger relay can arrive after a successful decode.
           const strongest = status && (status.best === null || level > status.best);
@@ -738,7 +758,7 @@ export function simulate(
             // payload the receiver cannot read or a packet with no hops left.
             p.seen[i] = 1;
             if (p.parent) p.parent[i] = from;
-            if (event && status?.at == null) {
+            if (event && status && status.at == null) {
               event.received.push(i);
               status.receivedTx = txIndex;
               status.at = event.end;
@@ -828,6 +848,12 @@ export function simulate(
                   }
                 }
                 request.confirmed = true;
+                if (batch && p.kind === 'reply') {
+                  // At the first received ACK the DM path and reply path
+                  // are fixed. Later relays cannot change either outcome.
+                  events.items.length = 0;
+                  return;
+                }
                 if (request.message) request.message.confirmed = true;
                 if (routing && !p.once && (!wave || via >= 0))
                   send(now, i, 'receipt', ackFrame(), p.from, 0, p, true);
@@ -1074,6 +1100,19 @@ export function simulate(
   for (const t of probeTimes)
     events.add(t, (now) => send(now, source, 'probe', probeSize(c, dmProbe), dmProbe ? friend : -1));
   events.run(drainEnd); // airtime and battery remain clipped to the scoring window
+  if (batch) {
+    const [p] = probes;
+    const trial = { events: p.events, forward: p.details, backward: p.reply?.details };
+    const rx = p.details[friend];
+    // Only audible receivers were visited above. If no completed copy
+    // was strong enough, the full diagnostic loop reports a weak signal.
+    return {
+      route: receptionPath(trial, friend),
+      reply: receptionPath(trial, source, true),
+      originAttempts: p.tries,
+      reason: rx.reason === 'unsent' && p.tries ? 'weak' : rx.reason,
+    };
+  }
   // A queued relay, reply or scheduled retry leaves its parent trial open
   // even when the last observed send completed before the cutoff. A timer
   // with no retries left can only expire, so that alone does not count.

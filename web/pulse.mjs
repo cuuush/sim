@@ -274,6 +274,7 @@ function crest(ctx, tile, phase, color, x, y, zoom) {
     ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
     ctx.arc(cx, cy, r, a, j * angle);
   }
+  ctx.globalAlpha = Math.min(1, phase * 6) * (1 - phase * phase);
   ctx.strokeStyle = color + '38';
   ctx.lineWidth = 6;
   ctx.stroke();
@@ -397,7 +398,8 @@ export class PulseLayer {
       const trail = n < active.length ? null : trails[n - active.length];
       const i = trail ? trail.index : active[n];
       const e = this.trial.events[i];
-      if (this.overview?.highlight >= 0 && this.overview.highlight !== e.wave) continue;
+      if (this.overview?.highlight >= 0 && (e.reply || e.receipt || this.overview.highlight !== e.wave))
+        continue;
       const phase = trail ? 1 : clamp((time - e.t) / (e.end - e.t), 0, 1);
       const { rgb: color, hex } = this.ink(e);
       const tile = this.tile(i);
@@ -407,7 +409,8 @@ export class PulseLayer {
       // Let the moving front soften before the footprint starts to
       // fade. Keeping the same base opacity across packet end prevents
       // a sharp brightness step when several relays finish together.
-      const edge = this.overview ? Math.min(1, (1 - phase) * 5) : 1;
+      const edge = 1 - phase * phase;
+      const opacity = (trail ? trail.level : Math.min(1, phase * 5)) * (0.8 - phase * 0.14);
       for (let k = 0; k < power.length; k++) {
         const cell = indices ? indices[k] : k;
         if (
@@ -420,10 +423,8 @@ export class PulseLayer {
         if (behind < -0.01 || power[k] < 0) continue;
         const front = Math.max(0, 1 - Math.abs(behind) / 0.075);
         const level = clamp(power[k] / 30, 0, 1);
-        let intensity = Math.min(255, 49 + level * 107 + front * 148 * edge);
+        let intensity = (49 + level * 107 + front * 126 * edge) * opacity;
         if (alpha) intensity *= alpha[k] / 255;
-        if (this.overview) intensity *= 0.82;
-        if (trail) intensity *= (this.overview ? 1 : 0.75) * trail.level;
         if (intensity <= rgba[p + 3]) continue;
         const light = clamp((intensity - 115) / 420, 0, 0.35);
         rgba[p] = color[0] + (255 - color[0]) * light;
@@ -437,9 +438,9 @@ export class PulseLayer {
     ctx.save();
     ctx.setLineDash([]);
     const zoom = extent / (HIGH - LOW);
-    for (const { tile, hex, trail } of fronts)
-      if (trail) {
-        ctx.globalAlpha = 0.48 * trail.level;
+    for (const { tile, phase, hex, trail } of fronts)
+      if (trail || phase > 0.8) {
+        ctx.globalAlpha = 0.35 * (trail ? trail.level : (phase - 0.8) * 5);
         traceEdge(ctx, tile, hex, x, y, zoom);
       }
     ctx.globalAlpha = 1;

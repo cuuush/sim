@@ -153,7 +153,7 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <p>The extra site improved the direct path into camp. Under heavy load, group delivery stayed near one in four. Check traffic before adding more relays.</p></section>
 <section><span class="kicker">04 · Receipts</span><h2>What can the sender tell?</h2>
 <p>A direct message can get an acknowledgment from the recipient’s radio. A group broadcast has no individual receipts. Ask for an “OK” and follow up by DM if the meetup matters.</p>
-<p>Use <strong>One radio → Direct message with ACK</strong> to compare automatic next-hop learning with a cold start or a traceroute. In Delivery, look for the difference between a relay echo and a recipient ACK.</p></section></main>
+<p>Choose <strong>Direct</strong>, tap a receiver and reopen Direct to compare automatic next-hop learning with a cold start or a traceroute. In Delivery, look for the difference between a relay echo and a recipient ACK.</p></section></main>
 <footer><strong>Simulated estimates</strong><p>Card fit, body loss, forest, vehicles, timing and crowds still need field measurements. Use the locally agreed radio preset at the festival.</p>
 <nav><a href="./">Open simulator</a><a href="https://github.com/cuuush/sim/blob/festival-radio/FESTIVAL.md">Methods and data ↗</a></nav></footer>
 </body></html>

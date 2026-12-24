@@ -51,7 +51,7 @@ Use MediumFast with three hops as a baseline. Compare MediumTurbo at two and thr
 
 ## What moves on screen
 
-A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. Scrubbing uses those same timestamps. Auto deliberately shortens long waits. The model excludes phone processing, Bluetooth and display latency.
+A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. Scrubbing uses those same timestamps. Manual sends offer Auto to shorten long waits. Scenario Live defaults to quarter speed with a linear clock. The model excludes phone processing, Bluetooth and display latency.
 
 Each transmission uses its own radio position, output, receiver margins and movement snapshot. The outline follows directions with usable samples. The background brightens with signal margin. A radio can see a strong signal and lose the packet to interference or its own transmission. The palette cycles after 18 colors.
 

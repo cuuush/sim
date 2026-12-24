@@ -75,7 +75,7 @@ test('a scenario follows the recipient through the forwarding tail and waits for
   const options = { trial, users: 3, source: 0, audience: [1], scenario: true };
   const plan = replayPlan(options);
   const readout = (t) => scenarioProgress(plan.at(t), options, true);
-  assert.equal(plan.start, 1);
+  assert.equal(plan.start, 0);
   assert.equal(readout(1), 'Sending');
   assert.equal(readout(1.2), 'Sending');
   assert.equal(readout(1.5), 'Delivered in 1.5 s');
@@ -88,7 +88,11 @@ test('a scenario follows the recipient through the forwarding tail and waits for
   const noAck = replayPlan(options);
   assert.equal(noAck.completeAt, 1.5);
   assert.equal(scenarioProgress(noAck.at(31), options, true), 'Delivered · No confirmation');
+  const liveEnd = { ...noAck.at(31), overview: true };
+  assert.equal(scenarioProgress(liveEnd, options, true), 'Delivered · No confirmation');
   assert.equal(scenarioProgress(noAck.at(31), options, false), 'Delivered in 1.5 s');
+  trial.truncated = true;
+  assert.equal(scenarioProgress(liveEnd, options, true), 'Delivered · No ACK by cutoff');
 });
 
 test('partial groups stay open and progress counts only recipients reached by that point', () => {
@@ -153,7 +157,7 @@ test('early result fires once per player and gives priority to natural completio
   assert.deepEqual(seen, [2.1, 'finish', 'finish']);
 });
 
-test('scenarios begin on the first packet at half speed, preserving queue time, airtime and delivery', () => {
+test('scenarios begin at zero at quarter speed, preserving queue time, airtime and delivery', () => {
   const trial = {
     events: [
       { from: 0, t: 0.5, end: 1 },
@@ -164,31 +168,31 @@ test('scenarios begin on the first packet at half speed, preserving queue time, 
   };
   const replay = replayPlan({ trial, users: 2, source: 0, scenario: true });
   const timer = replayClock(replay);
-  assert.equal(replay.start, 0.5);
+  assert.equal(replay.start, 0);
   assert.equal(replay.duration, 2);
-  assert.equal(timer.speed, 0.5);
-  assert.equal(replay.at(0).time, 0.5);
-  assert.equal(replay.at(timer.time).index, 0);
-  assert.equal(replay.at(timer.time).active, true);
-  assert.equal(replay.at(timer.time).next, 1);
+  assert.equal(timer.speed, 0.25);
+  assert.equal(replay.at(timer.time).index, -1);
+  assert.equal(replay.at(timer.time).active, false);
+  assert.equal(replay.at(timer.time).next, 0);
   assert.equal(replay.at(timer.time).received, 0);
   timer.play(0);
-  assert.equal(timer.tick(500), 0.75);
-  timer.pause(750);
-  assert.equal(timer.time, 0.875);
-  timer.play(1000);
-  assert.equal(replay.at(timer.tick(1249)).received, 0);
-  assert.equal(replay.at(timer.tick(1250)).received, 1);
-  assert.equal(replay.at(timer.tick(2250)).forwarders, 1);
-  assert.equal(replay.at(timer.tick(3250)).done, true);
-  timer.play(3500);
+  assert.equal(timer.tick(1000), 0.25);
+  timer.pause(2000);
+  assert.equal(timer.time, 0.5);
+  assert.equal(replay.at(timer.time).active, true);
+  timer.play(3000);
+  assert.equal(replay.at(timer.tick(4999)).received, 0);
+  assert.equal(replay.at(timer.tick(5000)).received, 1);
+  assert.equal(replay.at(timer.tick(7000)).forwarders, 1);
+  assert.equal(replay.at(timer.tick(9000)).done, true);
+  timer.play(9500);
   assert.equal(timer.time, replay.start);
-  timer.rate(1, 3500);
-  assert.equal(timer.tick(3750), 0.75);
-  timer.rate('auto', 3750);
+  timer.rate(1, 9500);
+  assert.equal(timer.tick(10250), 0.75);
+  timer.rate('auto', 10250);
   assert.equal(replay.toView(replay.start), 0);
   assert.equal(replay.fromView(0), replay.start);
-  assert.ok(Math.abs(timer.tick(3850) - replay.fromView(replay.toView(0.75) + 0.1)) < 1e-9);
+  assert.ok(Math.abs(timer.tick(10350) - replay.fromView(replay.toView(0.75) + 0.1)) < 1e-9);
   timer.seek(0);
   assert.equal(timer.time, replay.start);
   assert.equal(timer.playing, false);
@@ -230,6 +234,7 @@ test('an unsent request remains queued over the measured observation window, inc
   assert.deepEqual(replay.missedIds, []);
   assert.equal(broadcastStatus(trial), 'No send before cutoff');
   const timer = replayClock(replay);
+  timer.rate(1, 0);
   timer.play(0);
   assert.equal(timer.tick(13000), 13);
   timer.rate('auto', 13000);
@@ -277,13 +282,15 @@ test('an in-flight send stops at cutoff and cannot credit a decode beyond the re
   assert.equal(trial.events[0].end, 6, 'original airtime remains unchanged');
 });
 
-test('manual transmissions default to 1× including quiet gaps and overlapping packets', () => {
+test('manual transmissions start at ¼×, 1× respects quiet gaps and overlapping packets', () => {
   const replay = mock([
     { t: 10, end: 10.2 },
     { t: 10.01, end: 10.21 },
     { t: 190, end: 190.2 },
   ]);
   const timer = replayClock(replay);
+  assert.equal(timer.speed, 0.25);
+  timer.rate(1, 20);
   timer.play(20);
   assert.equal(timer.speed, 1);
   assert.equal(timer.tick(9020), 9);
@@ -299,6 +306,7 @@ test('manual transmissions default to 1× including quiet gaps and overlapping p
 test('replay pause and rate changes account for time since the last frame at the previous speed', () => {
   const replay = mock([{ t: 90, end: 91 }]);
   const timer = replayClock(replay);
+  timer.rate(1, 100);
   timer.play(100);
   timer.tick(180);
   timer.rate(0.25, 500);
@@ -318,6 +326,7 @@ test('replay pause and rate changes account for time since the last frame at the
 
 test('background time is excluded whether hidden during playback, preloading or paused', () => {
   const timer = replayClock(mock([{ t: 10, end: 11 }]));
+  timer.rate(1, 0);
   timer.setHidden(true, 0);
   timer.play(100);
   assert.equal(timer.tick(50000), 0);

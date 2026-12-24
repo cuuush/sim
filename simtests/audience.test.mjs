@@ -57,6 +57,7 @@ test('Weak and collided attempts are diagnosed from the strongest completed cand
   assert.match(why, /Sender 4/);
   assert.match(why, /7.0 dB short/);
   assert.match(why, /Woodland cost 10.0/);
+  assert.match(why, /Vehicle roofs cost 1.0/);
   const collision = failure(
     { ...s, best: -110, reason: 'collision', blocker: 3, interference: -112 },
     {},
