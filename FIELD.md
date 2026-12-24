@@ -2,7 +2,13 @@
 
 These are planning estimates from synthetic traffic at Rothbury. Use the [EF Mesh settings](https://efmesh.com/docs/recommended-settings.html) for compatibility with the festival network. The simulated baseline is **MediumFast, three relay hops, CLIENT, 20 dBm handhelds**, and the [draft EF27 position policy](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41). Keep the fleet on the same modem, frequency slot and channel configuration. A different preset needs a coordinated test.
 
-## Results
+## Current simulations
+
+The [traffic report](TRAFFIC.md) covers the interactive seven-stage layout and a three-headliner stress case. For the seven-stage surge, MediumTurbo reduced the mean 95th-percentile time to start a broadcast from 58.7 to 28.4 seconds compared with MediumFast. Its mean delivery fell from 61.7% to 59.6%. Check distant routes before trading range for airtime.
+
+## Earlier preset and message-rate results
+
+The preset and load sweeps below were recorded at [revision 716d3e1](https://github.com/cuuush/sim/tree/716d3e1). They retain the original crowd and scheduler for comparison. The current simulator ages the airtime counters before simultaneous requests and limits queue eviction to higher priorities. These changes can affect individual outcomes and averages.
 
 **Try five elevated camp clients first, then test ten for the hardest edges.** In the lone-camper test the same Ranch Arena sender reached the camper in Camp AC on **0/40, 14/40, 33/40 and 40/40** MediumFast broadcasts with 0, 1, 5 and 10 clients respectively. These are eight broadcasts on each of five seeded layouts. The trials share terrain, shadowing and traffic within a run. The last result cannot guarantee coverage. Check both directions with the return-DM scenario.
 
@@ -83,7 +89,7 @@ The simulator keeps the fractional milliseconds on air. Firmware counters use wh
 
 For a 60 B MediumFast message with an idle channel, the simulator adds 0–7 slots of 16 ms, a 9.216 ms scan and a board startup allowance of 0–1 ms. From an empty queue to the end of the first transmission that gives **210.432–323.432 ms**, before any relay or ACK. Busy channels can add seconds of waiting. The scan and board costs are estimates. No card timing trace was available.
 
-The Load test chart replays simulated seconds. The channel line integrates overlapping detectable signals once per handheld over the previous minute. The traffic line counts every transmission start, including relays. Total airtime across all radios can exceed the wall clock. Whole-run busy summaries use percentiles across handhelds after integrating the four scored minutes. The rolling graph can peak much higher. The 25% and 40% lines mark local traffic rules. They are not hard capacity limits.
+Traffic replays four simulated minutes. The chart compares the selected passive receiver with the median handheld over the previous minute. At each point, overlapping detectable signals count once. The one-second counts include transmission starts across the fleet, with original texts and position updates identified separately. Total airtime across radios can exceed elapsed time. The 25% and 40% lines show where local policies start holding particular types of traffic. The fleet summary calculates each handheld’s full-run busy time before taking percentiles. A rolling peak at one stage can be much higher.
 
 First-send waits include original packets that start by the end of the extra minute allowed for the queues to drain. Always check the unsent and dropped counts too. A high number of requests still waiting can make the measured wait look deceptively short. [Model and scheduling details](SIMULATION.md) cover the queue, retransmission limits, traffic and hardware.
 
@@ -97,7 +103,9 @@ The [link model](web/rf.mjs) samples a vertical section between each pair of rad
 4. **Backpacks and people.** An assumed 5.5 dB loss per wearer varies by ±50% with facing direction. [ITU-R P.1238-12 §9](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1238-12-202308-I%21%21PDF-E.pdf#page=25) provides context for body losses near 900 MHz. The surrounding crowd contributes `24 × (1 − exp(−1.7I / 24))` dB. I integrates smoothed persons per square metre along the path, weighted fully below 1.45 m and tapered to zero at 2.05 m. Trees and people use the terrain clearance path where the direct ray would go underground. The crowd curve is a stress assumption informed by the scale of [868 MHz festival measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/). It has no local fit.
 5. **Reception.** The model adds transmitter power and both antenna gains, subtracts the losses above and applies reciprocal 5 dB standard-deviation Gaussian shadowing per pair. The map shows the median estimate at 12 m spacing for a generic receiver. Individual links use their own height, facing and shadow draw. Thermal noise is `−174 + 10 log10(BW) + 6` dBm plus the selected noise increase. The assumed minimum SNR is `−7.5 − 2.5(SF − 7)` dB. Simultaneous signals are checked separately for capture.
 
-A 1 km direct flight takes about 3.34 microseconds. The map stretches the rings to 650 m/s for visibility. It skips the initial queue wait and shows that delay numerically. Rings depict sampled margins around actual transmitters in the selected trial. The profile shows a vertical slice. These visualizations cannot reconstruct site-specific multipath or resolve individual wavelengths.
+A 1 km direct flight takes about 3.34 microseconds. During a transmission, the animated highlight sweeps through contours of estimated signal margin. The initial sender uses a 12 m median grid when available. For relays, acknowledgments, live traffic and the initial preview during grid calculation, it interpolates nearby receiver samples within 42 m. Unsampled areas stay blank. This rendering has no effect on delivery. Reception changes at the decoding event and a relay changes color only when it transmits. Playback includes the queue wait. Choose 1× for real elapsed time or Auto to make short transmissions visible.
+
+The quiet preview uses the first decoded route from one isolated broadcast at the displayed time. A direct link uses zero relays. Three relay hops permit up to four links. The preview and playback cannot resolve individual wavelengths or reconstruct site-specific multipath.
 
 ## Checks before a fleet decision
 

@@ -16,13 +16,9 @@ TIMEOUT = 180_000
 
 
 def ready(page):
-    # Recalculation disables the buttons, so this waits for a completed worker
-    # response even when two successive simulations happen to have equal reach.
-    page.wait_for_function("""() => {
-        const text = id => document.getElementById(id).textContent;
-        return !document.getElementById('pulse').disabled &&
-          ['direct', 'busy', 'reach', 'life'].every(id => Number.isFinite(parseFloat(text(id))));
-    }""")
+    # Transmit stays available while the worker runs. The report is enabled
+    # only after the current simulation result has arrived, even on mobile.
+    expect(page.locator("#metrics")).to_be_enabled(timeout=TIMEOUT)
 
 
 def check_width(page):
@@ -31,9 +27,11 @@ def check_width(page):
     problems = page.evaluate("""() => {
         const width = document.documentElement.clientWidth;
         const elements = document.querySelectorAll(
-          'header button, .map-top button, .zoom button, .dock button, #panel button, dialog[open]');
+          'header button, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
         const bad = [];
         if (document.documentElement.scrollWidth > width) bad.push('page');
+        const modal = document.querySelector('dialog[open]');
+        if (modal && modal.scrollWidth > modal.clientWidth + 1) bad.push('dialog');
         for (const el of elements) {
             const box = el.getBoundingClientRect();
             if (box.width && (box.x < -1 || box.right > width + 1))
@@ -74,20 +72,84 @@ def check_zoom(page):
     print(f"Map zoom passed. {initial} → {pinched} → fit → 5 ft → fit", flush=True)
 
 
+def replay_ready(page):
+    ready(page)
+    # The worker computes the RF overlay after the delivery result.
+    expect(page.locator(".replay-play")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#editor")).to_be_hidden()
+    check_width(page)
+
+
+def finish_replay(page):
+    # Chromium serializes a fractional slider maximum to limited precision.
+    # The last tick must count the final decode and offer Replay, even then.
+    slider = page.locator(".replay-seek")
+    # Playwright fill requires the exact string the browser would serialize.
+    maximum = slider.evaluate("""el => {
+        const probe = el.cloneNode();
+        probe.value = el.max;
+        return probe.value;
+    }""")
+    slider.fill(maximum)
+    expect(page.locator(".replay-play")).to_have_text("Replay")
+    expect(page.locator(".replay-next")).to_be_disabled()
+
+
 def check_journey(page):
     page.locator("#stories").tap()
-    page.locator('[data-story="back"]').tap()
-    ready(page)
-    expect(page.locator("#outcome")).to_be_visible()
+    page.locator('[data-story="lone"]').tap()
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("Lone camper")
+    slider = page.locator(".replay-seek")
+    slider.tap()
+    expect(page.locator(".replay-play")).to_have_text("Play")
+    assert slider.evaluate("el => el.valueAsNumber > 0 && el.valueAsNumber < Number(el.max)")
+    page.locator(".replay-speed").select_option("1")
+    slider.fill("0")
+    page.locator(".replay-next").tap()
+    expect(page.locator(".replay-event")).to_contain_text("TX 1/")
+    finish_replay(page)
+    page.locator(".replay-prev").tap()
+    expect(page.locator(".replay-play")).to_have_text("Play")
+    page.locator(".replay-details").tap()
+    expect(page.locator("#probeNode")).to_contain_text("Camp AC")
+    page.locator("#receiverFilter").select_option("all")
+    expect(page.locator("#receiverId option")).to_have_count(505)
+    page.locator("#receiverId").select_option("500")
+    expect(page.locator("#probeNode")).to_contain_text("Camp beacon")
+    page.locator("#receiverFilter").select_option("targets")
+    expect(page.locator("#probeNode")).to_contain_text("Lone camper")
     check_width(page)
-    source, recipient = page.locator("#sourceText"), page.locator("#friendText")
-    sender, friend = source.text_content(), recipient.text_content()
-    assert sender != friend
-    page.locator("#outcome").tap()
+    page.locator("#order summary").tap()
+    page.locator("#eventList button").first.tap()
+    expect(page.locator(".replay-event")).to_contain_text("TX 1/")
+    expect(page.locator(".replay-play")).to_have_text("Play")
+    page.locator(".replay-details").tap()
     trials = page.locator("#trials button")
     expect(trials).to_have_count(8)
     trials.last.tap()
     expect(trials.last).to_have_attribute("aria-pressed", "true")
+    page.locator("#repeat").tap()
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("8/8")
+    page.locator(".replay-close").tap()
+    expect(page.locator("#editor")).to_be_visible()
+    page.locator("#playAgain").tap()
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("8/8")
+    page.locator(".replay-close").tap()
+    print("Lone camper scrubbing, radio report, transmission jump, editing and repeat passed", flush=True)
+
+    page.locator("#stories").tap()
+    page.locator('[data-story="back"]').tap()
+    replay_ready(page)
+    page.locator(".replay-close").tap()
+    expect(page.locator("#modeName")).to_have_text("Direct")
+    source, recipient = page.locator("#sourceText"), page.locator("#friendText")
+    sender, friend = source.text_content(), recipient.text_content()
+    assert sender == "Lone camper" and sender != friend
+    page.locator("#outcome").tap()
+    expect(page.locator("#dialogTitle")).to_have_text("Direct message")
     page.locator("#examine").tap()
     expect(page.locator("#profile")).to_be_visible()
     expect(page.locator("#body")).to_contain_text("dBm")
@@ -100,9 +162,118 @@ def check_journey(page):
     expect(page.locator("#outcome")).to_be_visible()
     print(f"Message details, link profile and reverse passed for {sender} ↔ {friend}", flush=True)
 
+    # At 5 ft the focused radio sits just above the center of the map.
+    # Inspect it directly during playback, move it and replay the edited link.
+    page.locator("#sender").tap()
+    page.locator("#zoomTo").tap()
+    expect(page.locator("#scale")).to_have_text("5 ft")
+    page.locator("#playAgain").tap()
+    replay_ready(page)
+    canvas = page.locator("#map")
+    box = canvas.bounding_box()
+    x, y = box["width"] / 2, box["height"] / 2 - 25
+    canvas.tap(position={"x": x, "y": y})
+    expect(page.locator("#probeNode")).to_contain_text("Sender")
+    page.locator("#moveSelected").tap()
+    expect(page.locator("#mapPickPrompt")).to_contain_text(friend)
+    canvas.tap(position={"x": x + 90, "y": y})
+    ready(page)
+    expect(page.locator("#splits")).to_contain_text("Manual placements")
+    page.locator("#playAgain").tap()
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text(friend)
+    page.locator(".replay-close").tap()
+    print("Touch inspection, repositioning and replay of the edited link passed", flush=True)
+
+
+def check_group(page):
+    page.locator("#pulse").click()
+    expect(page.locator("#isolate")).to_be_checked()
+    page.locator('[data-send="group"]').click()
+    expect(page.locator("#groupSize")).to_have_value("5")
+    page.locator("#more").click()
+    expect(page.locator("#roster button")).to_have_count(5)
+    page.locator("#fewer").click()
+    page.locator("#newGroup").click()
+    expect(page.locator("#roster button")).to_have_count(4)
+    ids = page.locator("#roster button").evaluate_all("nodes => nodes.map(el => el.dataset.member)")
+    assert len(set(ids)) == 4
+    check_width(page)
+    page.locator("#sendNow").click()
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("Group of 5")
+    finish_replay(page)
+    delivery = page.locator(".replay-delivery b").inner_text()
+    assert re.fullmatch(r"[0-4] / 4", delivery), delivery
+    page.locator(".replay-play").click()
+    expect(page.locator(".replay-play")).to_have_text("Pause")
+    page.locator(".replay-details").click()
+    expect(page.locator("#dialogTitle")).to_have_text("Group broadcast")
+    expect(page.locator("#probeNode")).to_contain_text("Group member")
+    expect(page.locator(".probe-result")).to_have_text(f"{delivery[0]} of 4 received")
+    selected = page.locator("#receiverId option").evaluate_all("nodes => nodes.map(el => el.value)")
+    assert selected == ids, (selected, ids)
+    page.locator("#close").click()
+    page.locator(".replay-close").click()
+    expect(page.locator("#friendText")).to_have_text("Group of 5")
+    print("Group broadcast, selected recipients, final decode and replay passed", flush=True)
+
+
+def check_preview(page):
+    preview = page.locator("#reachPreview")
+    expect(preview).to_be_visible(timeout=TIMEOUT)
+    count = re.search(r"(\d+)/(\d+)", preview.inner_text())
+    assert count and int(count[2]) == 499
+    page.locator("#pulse").tap()
+    expect(page.locator("#isolate")).to_be_checked()
+    page.locator("#sendNow").tap()
+    replay_ready(page)
+    finish_replay(page)
+    expect(page.locator(".replay-delivery b")).to_have_text(f"{count[1]} / {count[2]}")
+    page.locator(".replay-close").tap()
+    preview.tap()
+    expect(page.locator("#mapPickPrompt")).to_contain_text("first copy")
+    page.locator("#cancelPick").tap()
+    expect(preview).to_be_visible()
+    page.locator("#pulse").tap()
+    page.locator('[data-send="one"]').tap()
+    page.locator("#toRadio").select_option("499")
+    page.locator("#sendNow").tap()
+    replay_ready(page)
+    finish_replay(page)
+    page.locator(".replay-details").tap()
+    expect(page.locator("#body")).to_contain_text("Node 500")
+    page.locator("#close").tap()
+    page.locator(".replay-close").tap()
+    page.locator("#reset").tap()
+    ready(page)
+    print("Broadcast preview matched the completed flood and direct transmission opened", flush=True)
+
 
 def check_load(page):
     page.locator("#loadTest").tap()
+    expect(page.locator(".live-play")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator(".live-speed")).to_have_value("1")
+    expect(page.locator(".live-monitor option")).to_have_count(9)
+    check_width(page)
+    page.locator('[data-profile="rush"]').tap()
+    expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
+    page.locator(".live-burst").tap()
+    expect(page.locator(".live-time")).to_have_text("2:00")
+    page.locator(".live-monitor").select_option("2")
+    page.locator(".live-seek").fill("121")
+    expect(page.locator(".live-texts")).to_have_text(re.compile(r"[1-9][0-9]*"))
+    page.locator(".live-seek").fill("240")
+    expect(page.locator(".live-play")).to_have_text("Replay")
+    page.locator(".live-settings").tap()
+    expect(page.locator("#stress-burst")).to_have_value("25")
+    expect(page.locator("#stress-burstWindow")).to_have_value("0")
+    expect(page.locator("#stress-burst-report")).to_contain_text("of 125")
+    expect(page.locator("#stress-local")).to_contain_text("GA camping")
+    page.locator("#watchTraffic").tap()
+    page.locator('[data-profile="normal"]').tap()
+    expect(page.locator(".live-burst")).to_have_text("2:00", timeout=TIMEOUT)
+    page.locator(".live-settings").tap()
     expect(page.locator("#stress-radio")).to_contain_text("201.216 ms")
     expect(page.locator("#stress-state")).to_contain_text("TX")
     check_width(page)
@@ -119,6 +290,7 @@ def check_load(page):
     ready(page)
     expect(page.locator("#stress-radio")).to_contain_text("60.544 ms")
     expect(page.locator("#stress-state")).to_contain_text("TX")
+    page.locator("#fleetTrend summary").tap()
     page.locator(".tl-play").tap()
     page.locator(".tl-tabs button").last.tap()
     expect(page.locator(".tl-note")).to_contain_text("relays")
@@ -127,6 +299,7 @@ def check_load(page):
     expect(page.locator(".tl-stats b").first).not_to_have_text("0")
     check_width(page)
     page.locator("#close").tap()
+    page.locator(".live-close").tap()
     page.locator("#reset").tap()
     ready(page)
     print("Mobile traffic sliders, airtime, surge and chart replay passed", flush=True)
@@ -135,6 +308,7 @@ def check_load(page):
 def mobile(page):
     check_width(page)
     check_zoom(page)
+    check_preview(page)
     check_load(page)
     check_journey(page)
     page.locator("#sheet").tap()
@@ -155,11 +329,17 @@ def mobile(page):
 
 
 def desktop(page):
+    page.locator("#metrics").click()
+    report = page.locator("#body")
+    for label in ("Direct RF reach", "Mean flood reach", "Channel busy", "Fleet median"):
+        expect(report.locator(".data").filter(has_text=label).locator("b")).to_have_text(re.compile(r"\d+"))
+    page.locator("#close").click()
+    check_group(page)
     presets = page.locator("#preset option").all_text_contents()
     assert {"LongFast", "LongTurbo", "MediumFast"} <= set(presets)
     page.locator("#compare").click()
     variants = page.locator("#variants tr button")
-    expect(variants).to_have_count(len(presets))
+    expect(variants).to_have_count(len(presets), timeout=TIMEOUT)
     assert sorted(variants.all_text_contents()) == sorted(presets)
     expect(page.locator("#variants")).not_to_contain_text(re.compile("NaN|Infinity|undefined"))
     variants.filter(has_text="LongFast").click()
@@ -171,7 +351,7 @@ def desktop(page):
 def exercise(browser, test, width, height):
     touch = test is mobile
     page = browser.new_page(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch)
-    page.set_default_timeout(TIMEOUT)
+    page.set_default_timeout(15_000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
@@ -189,7 +369,7 @@ def exercise(browser, test, width, height):
 
 
 if __name__ == "__main__":
-    expect.set_options(timeout=TIMEOUT)
+    expect.set_options(timeout=15_000)
     with sync_playwright() as playwright:
         chromium = shutil.which("chromium") or shutil.which("chromium-browser")
         browser = playwright.chromium.launch(executable_path=chromium, args=["--disable-dev-shm-usage"])

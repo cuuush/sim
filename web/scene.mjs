@@ -184,6 +184,7 @@ export const defaults = {
   relay: 100,
   traffic: 1,
   burst: 0,
+  burstWindow: 5,
   beaconInterval: 10800,
   move: false,
   smartTime: 300,
@@ -193,6 +194,19 @@ export const defaults = {
   packetSize: 60,
   eventMode: true,
 };
+
+// Keep the original defaults and RNG stream available for the published
+// comparisons. The interactive layout models simultaneous forest sets.
+// The 2025 timetable lists both Honeycomb and The Observatory past midnight:
+// https://plursky.com/past/electric-forest-2025/
+// These are assumed shares of stage audiences, not venue attendance figures.
+const evening = [32, 26, 24, 4, 6, 6, 2];
+export const festivalScenarios = {
+  day: { ...scenarios.day, festivalLayout: true, split: [25, 20, 19, 9, 11, 10, 6] },
+  night: { ...scenarios.night, festivalLayout: true, split: [...evening] },
+  solo: { ...scenarios.solo, festivalLayout: true, split: [...evening] },
+};
+export const festivalDefaults = { ...defaults, festivalLayout: true, split: [...evening] };
 
 // Largest remainders preserve the exact population, even in small groups.
 function divide(total, weights) {
@@ -215,10 +229,10 @@ export function distribution(c, radios = true) {
   return [...divide(stage, c.split), camp, walk];
 }
 
-function inStage(i, rng) {
+function inStage(i, rng, uniform = false) {
   const s = stages[i],
     theta = rng() * 2 * Math.PI;
-  const r = Math.pow(rng(), 0.58);
+  const r = Math.pow(rng(), uniform ? 0.5 : 0.58);
   const u = s.rx * r * Math.cos(theta),
     v = s.ry * r * Math.sin(theta);
   return {
@@ -240,6 +254,52 @@ function onPath(rng) {
   };
 }
 const sample = (i, rng) => (i < 7 ? inStage(i, rng) : i === 7 ? sampleCamp(rng) : onPath(rng));
+
+// Draw a broad floor with a modest preference toward the stage front. Keep
+// about 7.5 m around the stage itself clear. Tree crowns over the forest
+// stages shade the crowd, so filtering them out would force 2,700 people
+// into just the small gaps between trees at Honeycomb.
+function festivalPoint(i, rng, site, occupied, lone, population) {
+  const stage = stages[i];
+  const spacing = 0.4 / M; // Assumed torso separation in the starting snapshot.
+  const attempts = stage && population > 2 * Math.PI * stage.rx * stage.ry * M * M ? 24 : 192;
+  let fallback;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const p = lone ? { x: 175, y: 796, name: 'Camp AC' } : stage ? inStage(i, rng, true) : sample(i, rng);
+    p.x = Math.fround(p.x);
+    p.y = Math.fround(p.y);
+    if (parked(site, p)) continue;
+    if (stage) {
+      const [x, y] = stage.front;
+      if ((p.x - x) ** 2 + (p.y - y) ** 2 < 25) continue;
+      const dx = x - stage.x,
+        dy = y - stage.y;
+      const depth = ((p.x - stage.x) * dx + (p.y - stage.y) * dy) / (dx * dx + dy * dy);
+      if (rng() > 0.72 + 0.28 * depth) continue;
+      if (i < 3 && site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW]) continue;
+    }
+    // A grid of torso-sized cells bounds neighbor lookups independently of
+    // population. Keep custom, impossibly dense stress layouts finite.
+    fallback = p;
+    const key = Math.floor(p.x / spacing) + 8192 * Math.floor(p.y / spacing);
+    if (occupied.has(key)) continue;
+    let clear = true;
+    for (let row = -1; row <= 1 && clear; row++) {
+      for (let col = -1; col <= 1; col++) {
+        const q = occupied.get(key + row * 8192 + col);
+        if (q && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < spacing * spacing) {
+          clear = false;
+          break;
+        }
+      }
+    }
+    if (clear) {
+      occupied.set(key, p);
+      return p;
+    }
+  }
+  return fallback ?? sample(i, rng);
+}
 
 // Sample handhelds *from* the crowd. A new radio seed leaves the physical crowd unchanged.
 export function parked(site, p) {
@@ -281,6 +341,7 @@ export function generate(c, site) {
     nodes = [];
   const counts = distribution(c),
     pop = distribution(c, false);
+  const occupied = c.festivalLayout ? new Map() : null;
   const yaw = random(c.seed + 205);
   const crowd = random(c.crowdSeed),
     placements = random(c.seed),
@@ -290,10 +351,11 @@ export function generate(c, site) {
     const group = [],
       start = offset / 2;
     for (let k = 0; k < pop[i]; k++) {
-      let p = sample(i, crowd);
+      const lone = c.scene === 'solo' && i === 7 && k === 0;
+      let p = occupied ? festivalPoint(i, crowd, site, occupied, lone, pop[i]) : sample(i, crowd);
       // Outdoor dance floors predominantly occupy clearings. Other groups
       // (especially in Sherwood Forest) can legitimately be under the canopy.
-      if (site?.canopy && i < 3) {
+      if (!occupied && site?.canopy && i < 3) {
         for (let attempt = 0; attempt < 12; attempt++) {
           const cell = (Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW;
           if (!site.canopy[cell]) break;
@@ -301,7 +363,7 @@ export function generate(c, site) {
         }
       }
       if (i === 7) while (parked(site, p)) p = sampleCamp(crowd);
-      if (c.scene === 'solo' && i === 7 && k === 0) Object.assign(p, { x: 175, y: 796, name: 'Camp AC' });
+      if (lone) Object.assign(p, { x: 175, y: 796, name: 'Camp AC' });
       people[offset++] = p.x;
       people[offset++] = p.y;
       p.person = start + k;
@@ -349,6 +411,37 @@ const routes = [
     [1194, 786],
   ],
 ];
+// Follow the mapped forest junctions. Send the Observatory crowd north to
+// Sherwood Court and Honeycomb south to Ranch, avoiding a single artificial
+// bottleneck at the Grand Artique. These are modeled routes, not a GPS trace.
+const festivalRoutes = [
+  ...routes,
+  [
+    [1126, 381],
+    [1129, 437],
+    [1187, 486],
+    [1199, 394],
+  ],
+  [
+    [1240, 576],
+    [1220, 515],
+    [1210, 456],
+    [1199, 394],
+  ],
+  [
+    [1301, 660],
+    [1218, 683],
+    [1190, 734],
+    [1194, 786],
+  ],
+  [
+    [1135, 632],
+    [1116, 693],
+    [1105, 764],
+    [1088, 825],
+    [983, 985],
+  ],
+];
 export function movement(base, c, seconds) {
   if (!seconds) return base;
   const people = base.people.slice(),
@@ -364,7 +457,7 @@ export function movement(base, c, seconds) {
   let k = 0;
   for (let s = 0; s < 7; s++) {
     const stage = stages[s],
-      waypoints = routes[s] || [
+      waypoints = (c.festivalLayout ? festivalRoutes : routes)[s] || [
         [1180, 648],
         [1194, 786],
       ];

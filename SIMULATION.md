@@ -20,7 +20,7 @@ node scripts/build_paths.mjs
 
 The script downloads and caches the source tiles and overwrites derived map files. Keep the cache to reproduce the same imagery as the public mosaic changes.
 
-To shorten first load, the [path cache](web/paths.mjs) stores the handheld link losses and one median power map for the initial layout. It checks the terrain, roof heights, canopy, density, handset coordinates and radio parameters before use. A mismatch or missing file triggers fresh calculation. Changing only the beacons keeps the handheld paths. Packet events and all links involving camp radios are computed at run time.
+To shorten first load, the [path cache](web/paths.mjs) stores handheld link losses and a median power map for each of five waypoints. The browser fetches the four additional files only on demand for stage changes. It checks the terrain, roof heights, canopy, density, handset coordinates and radio parameters before use. A mismatch or missing file triggers fresh calculation. Changing only the beacons keeps the handheld paths. Packet events and all links involving camp radios are computed at run time.
 
 An [Electric Forest aerial photo](https://aegwebprod.blob.core.windows.net/content/electric-forest/2025/photo-carousels/ga-amenities/1.jpg) shows cars lining lanes with shelters behind them. The [parking model](web/vehicles.mjs) applies [2027 GA dimensions](https://electricforest.com/passes/) of approximately 12 × 35 ft to the 2025 layout. It assumes 5.5 m aisles, cross lanes and larger RV spaces. It excludes walk-in areas and mixed Lucky Lake.
 
@@ -28,14 +28,26 @@ Each district fills from its entrance outward, leaving vacancies at the perimete
 
 ## People and movement
 
-The [crowd generator](web/scene.mjs) samples 500 distinct radio carriers from 50,000 people. All contribute to smoothed density. Audience areas are ellipses favouring the centre and, at the main stages, clearings. Five additional camp radios sample [camp interiors](web/camping.mjs) uniformly by area, avoiding parked vehicles.
+The [crowd generator](web/scene.mjs) samples 500 distinct radio carriers from 50,000 people. All contribute to smoothed density. The interactive layout samples elliptical audience areas with a modest bias toward the stage front. The main stages favor clearings. At the forest stages people can stand under the tree canopy. A starting separation of 0.40 m between attendees approximates room for a torso. The retry cap keeps extreme user-defined concentrations finite, so some custom layouts can violate that spacing. Five additional camp radios sample [camp interiors](web/camping.mjs) uniformly by area, avoiding parked vehicles.
 
 | Scenario | Stages | Camp | Paths and gates |
 |---|---:|---:|---:|
 | Afternoon | 42% across seven stages | 33% | 25% |
-| Peak night | 90% split 43/30/27 among Ranch, Sherwood and Tripolee | 6% | 4% |
+| Peak night | 90% across seven stages | 6% | 4% |
 
-These are assumed distributions. Lone camper keeps the night crowd and puts 499 handhelds at one stage and one at Camp AC.
+The [2025 schedule archive](https://plursky.com/past/electric-forest-2025/) lists simultaneous late sets at The Observatory and Honeycomb. We infer the following weights for the stage audience. They are assumptions, with no individual stage counts from the festival.
+
+| Stage | Afternoon share | Night share | People at peak | Radios at peak |
+|---|---:|---:|---:|---:|
+| Ranch Arena | 25% | 32% | 14,400 | 144 |
+| Sherwood Court | 20% | 26% | 11,700 | 117 |
+| Tripolee | 19% | 24% | 10,800 | 108 |
+| Carousel Club | 9% | 4% | 1,800 | 18 |
+| The Observatory | 11% | 6% | 2,700 | 27 |
+| Honeycomb | 10% | 6% | 2,700 | 27 |
+| Grand Artique | 6% | 2% | 900 | 9 |
+
+The default night assigns the remaining 50 handhelds to camp, paths and gates. Lone camper keeps the night crowd and puts 499 handhelds at one stage and one at Camp AC. The older three-headliner studies keep their previous generator and 43/30/27 weights for comparison.
 
 During stage change, groups depart together along approximate routes. The [Weidmann speed–density curve, equation 4](https://www.mdpi.com/2226-4310/7/12/182) slows departures based on initial density in 12 m squares. Speeds recover toward 1–1.5 m/s with an assumed 120 s time constant. Disabling slowdown creates a sharper surge. Manually placed radios stay put. Links use the nearest of five one-minute snapshots. Position checks interpolate movement [every 5 s as in EF27](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L573). People do not queue or steer around one another.
 
@@ -45,9 +57,19 @@ The [draft EF27 profile](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1
 
 An assumed 65% have squads. Their coarse forest-chat copy requires a changed 66 × 91 m cell or 1,800 s keepalive, with 900 s minimum spacing. Other handhelds apply a 6 h 6 min stationary floor within a cell. Background messages follow a Poisson process averaging 0.8 per squad member-hour and 0.4 otherwise, including 0.15 direct messages per hour.
 
-After a one-minute warm-up, eight test packets enter the four-minute scoring window, 30 s apart. Local busy time counts overlapping detectable transmissions once. Positions and telemetry require less than 25% busy time over roughly a minute, node information less than 40%. Held positions can retry. The scheduler uses six 10 s buckets with whole milliseconds credited at completion. The Load test graph shows exact trailing 60 s union time at one-second intervals. This difference can shift threshold crossings. The burst slider selects a percentage of unique handhelds, each requesting one broadcast at a random time between 120 and 125 s.
+Traffic uses a one-minute warm-up and four minutes of scoring. When testing a message on the busy channel, the engine adds eight requests 30 seconds apart starting at 10 seconds. The Traffic view excludes these diagnostic packets. The 25% texting preset samples 125 distinct handhelds out of 500 and requests one broadcast from each at exactly 120 seconds. The optional spread randomly staggers requests over up to 60 seconds. Queueing and radio startup still determine when packets start transmitting.
 
-Each device has a 16-slot [priority queue](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L13-L89). This approximation prioritizes acknowledgments, texts, fixes, node information and telemetry in that order. Higher priorities can evict lower ones. The simulator defers on a busy channel and redraws the head packet’s delay after the observed transmission. A clear channel still requires a 4.5-symbol scan. We budget an additional 1 ms startup allowance on T1000-E and camp radios, zero for the X1. These are assumptions about warm oscillator timing. There is no enforced delay before queuing a reply. Allow 60 s at the end to score late arrivals. Occupancy and battery remain clipped to the original four minutes.
+The [passive receivers](web/monitors.mjs) sit at the seven stage centers, the entrance and a GA camping aisle. Each uses the handheld link model, average body orientation and a fixed independent shadowing draw per transmitter. Each receiver hears frames above its sensitivity threshold. The measured busy interval is the union of their on-air intervals, including collisions. No passive receiver occupies a radio slot or affects forwarding. The live graph uses complete one-second bins, counts a full 60-second warm-up at time zero and advances on an elapsed-time clock. Zooming and scrubbing cannot change the outcome.
+
+Position updates and telemetry require less than 25% local busy time, node information less than 40%. The scheduler ages six ten-second buckets before processing requests on a boundary. Whole milliseconds are credited at frame completion. The graph uses exact trailing 60-second intervals, so indicator changes can differ from device decisions. Held positions can retry.
+
+### Quiet broadcasts and acknowledgments
+
+Propagation only tests eight independent send times with no automatic traffic. Each probe has its own queues and contention state, so a long flood cannot delay the next probe. Radios in the flood can still interfere with each other. A group of five includes the sender. Group membership filters the delivery report. All eligible radios can forward the single broadcast. A group reply runs a new test on the same layout. A DM also records the separate return path of its acknowledgment.
+
+The preview shows the first simulated quiet broadcast for the current snapshot. The delivery report records the first completed decode, its parent and time, plus any actual relay transmission. For a miss it inspects the strongest completed copy. The explanation distinguishes weak signals, overlap without capture, half-duplex conflict, queue loss and cutoff. These are simulated mechanisms. The timing model omits microsecond flight delays. The [display model](FIELD.md#how-the-radio-budget-works) explains the signal contours and the physical limits of this approximation.
+
+Each device has a 16-slot [priority queue](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L13-L89). This approximation prioritizes acknowledgments, texts, fixes, node information and telemetry in that order. Relays may move ahead within a priority. Only a strictly higher priority can evict a queued packet. The simulator defers on a busy channel and redraws the head packet’s delay after the observed transmission. A clear channel still requires a 4.5-symbol scan. We budget an additional 1 ms startup allowance on T1000-E and camp radios, zero for the X1. These are assumptions about warm oscillator timing. There is no enforced delay before queuing a reply. Allow 60 s at the end to score late arrivals. Occupancy and battery remain clipped to the original four minutes.
 
 [Backoff](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L872-L945) favours weaker received signals for earlier relay. A decoded duplicate cancels pending forwarding. Radios cannot receive while transmitting. A concurrent signal requires a 6 dB capture advantage over each interferer. Only a decoded direct message triggers a return acknowledgment. The model omits route caches, automatic message retries and full traffic management. Broadcast reach counts RF decodes regardless of channel membership.
 

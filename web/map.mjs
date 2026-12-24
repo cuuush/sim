@@ -1,12 +1,23 @@
-import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps } from './scene.mjs';
+import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
 import { Festival } from './festival.mjs';
+import { chain } from './preview.mjs';
+import { TrafficLayer } from './traffic-layer.mjs';
 import { modem } from './rf.mjs';
+import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
 
 const $ = (id) => document.getElementById(id);
 const TAU = 2 * Math.PI,
   blue = '#78e6ff',
   gold = '#ffbf57',
-  lime = '#b6ff91';
+  lime = '#b6ff91',
+  targetPink = '#ff9bcb',
+  waiting = '#9bacb7',
+  missed = '#ff9b8f';
+const hopColors = [lime, lime, '#61dfff', '#cca0ff', gold];
+const hopColor = (depth) => (depth < 0 ? '#ff8b84' : hopColors[Math.min(4, depth)]);
+const observatory = '#85e9d6',
+  honeycomb = '#ffca6d';
+
 const areaLabels = [
   [396, 866, 'GA CAMPING'],
   [780, 556, 'HIGHER LOVE'],
@@ -83,12 +94,16 @@ function signalSurface(heat, threshold) {
     a[k + 3] = clamp(56 + 2.35 * m, 0, 150) * clamp(1 + m / 8, 0, 1);
   });
 }
-function population(people) {
+function population(people, colorAt) {
   const im = raster(2520),
     ctx = im.getContext('2d');
-  ctx.fillStyle = '#ffbd9090';
-  for (let i = 0; i < people.length; i += 2)
+  let previous;
+  for (let i = 0; i < people.length; i += 2) {
+    const color = colorAt(i);
+    if (color !== previous) ctx.fillStyle = color + '90';
+    previous = color;
     ctx.fillRect((people[i] - LOW) * M, (people[i + 1] - LOW) * M, 1.9, 1.9);
+  }
   return im;
 }
 function dot(ctx, x, y, r, color, stroke, width = 1) {
@@ -129,6 +144,7 @@ export class MapView {
   view = 'signal';
   style = 'festival';
   friend = -1;
+  audience = [];
   layers = {
     labels: true,
     users: true,
@@ -184,7 +200,14 @@ export class MapView {
     else this.redraw();
   }
   cacheScene(scene) {
-    this.people = population(scene.people);
+    // Scene generation keeps attendees in stage order, including while
+    // walking. Equal boundaries on an empty stage paint no extra audience.
+    const groups = distribution(this.c, false);
+    const first = groups.slice(0, 4).reduce((n, c) => n + 2 * c, 0);
+    const middle = first + 2 * groups[4],
+      end = middle + 2 * groups[5];
+    this.peopleColor = (i) => (i < first || i >= end ? '#ffbd90' : i < middle ? observatory : honeycomb);
+    this.people = population(scene.people, this.peopleColor);
     this.peopleTiles = new Map();
     for (let i = 0; i < scene.people.length; i += 2) {
       const key = (scene.people[i] >> 6) + 32 * (scene.people[i + 1] >> 6);
@@ -209,21 +232,39 @@ export class MapView {
     if (values) this.heat = signalSurface(values, modem(this.c).threshold);
     this.redraw();
   }
+  // Keep the playable area above both the replay deck and the phone sheet.
+  padding() {
+    if (this.live)
+      return {
+        left: this.mobile || innerHeight <= 520 ? 0 : 316,
+        top: 52,
+        bottom: Math.min(225, this.h - 128),
+      };
+    const left = this.mobile ? 0 : $('panel').getBoundingClientRect().right;
+    const short = this.h < 500;
+    const top = short ? 52 : this.mobile ? 109 : 70;
+    const bottom = Math.min(
+      this.h - top - 72,
+      Math.max(
+        this.mobile ? 248 : 184,
+        (short ? 95 : this.mobile ? 201 : 158) + (this.friend >= 0 ? 40 : 0) + (this.c.move ? 42 : 0),
+      ),
+    );
+    return { left, top, bottom };
+  }
   fit() {
     if (!this.scene || !this.w) return;
-    const left = this.mobile ? 0 : $('panel').getBoundingClientRect().right;
-    const top = this.h < 500 ? 43 : this.mobile ? 109 : 70;
-    const bottom =
-      (this.h < 500 ? 95 : this.mobile ? 201 : 158) + (this.friend >= 0 ? 40 : 0) + (this.c.move ? 42 : 0);
+    const { left, top, bottom } = this.padding();
     const margin = this.mobile ? 25 : 63;
-    const xs = this.scene.nodes.map((p) => p.x),
-      ys = this.scene.nodes.map((p) => p.y);
+    const nodes = this.live ? this.live.frames.flat() : this.scene.nodes;
+    const xs = nodes.map((p) => p.x),
+      ys = nodes.map((p) => p.y);
     let l = Math.min(...xs, 240),
       r = Math.max(...xs, 1560),
       t = Math.min(...ys, 305),
       b = Math.max(...ys, 1315);
     const w = Math.max(120, this.w - left - margin * 2),
-      h = Math.max(130, this.h - top - bottom);
+      h = Math.max(72, this.h - top - bottom);
     this.zoom = Math.min(w / (r - l), h / (b - t));
     this.cx = (l + r) / 2 - left / (2 * this.zoom);
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
@@ -231,16 +272,19 @@ export class MapView {
     this.redraw();
   }
   fitPair() {
-    const a = this.scene.nodes[this.selected],
-      b = this.scene.nodes[this.friend];
-    const left = this.mobile ? 0 : $('panel').getBoundingClientRect().right;
-    this.zoom = Math.min(
-      9,
-      (this.w - left - 95) / (Math.abs(b.x - a.x) + 1),
-      Math.max(1.3, (this.h - 475) / (Math.abs(b.y - a.y) + 1)),
-    );
-    this.cx = (a.x + b.x) / 2 - left / (2 * this.zoom);
-    this.cy = (a.y + b.y) / 2 + 50 / this.zoom;
+    const ids = [this.selected, ...(this.audience.length ? this.audience : [this.friend])];
+    const points = ids.map((i) => this.scene.nodes[i]).filter(Boolean);
+    if (points.length < 2) return this.fit();
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => p.y);
+    const l = Math.min(...xs),
+      r = Math.max(...xs),
+      t = Math.min(...ys),
+      b = Math.max(...ys);
+    const { left, top, bottom } = this.padding();
+    this.zoom = Math.min(9, (this.w - left - 95) / (r - l + 1), (this.h - top - bottom - 32) / (b - t + 1));
+    this.cx = (l + r) / 2 - left / (2 * this.zoom);
+    this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
     this.redraw();
   }
   focus(id) {
@@ -290,6 +334,13 @@ export class MapView {
   }
   draw(now) {
     if (!this.scene || !this.w || !this.cx) return;
+    const dynamic = this.animation || this.live;
+    const view = this.live ? 'traffic' : this.view;
+    const preview =
+      !dynamic && view === 'signal' && !this.drag?.preview && this.preview?.depth[this.selected] === 0
+        ? this.preview
+        : null;
+    const staticLinks = !dynamic && !preview && this.layers.links;
     const ctx = this.ctx,
       z = this.zoom,
       w = this.w,
@@ -314,7 +365,7 @@ export class MapView {
     const festival = this.style === 'festival';
     if (festival) {
       this.festival.draw(ctx, { sx, sy, w, h, z, layers: this.layers });
-      ctx.fillStyle = this.view === 'terrain' ? '#0b191eb0' : '#081d3355';
+      ctx.fillStyle = view === 'terrain' ? '#0b191eb0' : '#081d3355';
       ctx.fillRect(0, 0, w, h);
     } else {
       if (!this.aerial) {
@@ -331,12 +382,12 @@ export class MapView {
       ctx.fillStyle = z > 2 ? '#00142344' : '#04162475';
       ctx.fillRect(0, 0, w, h);
     }
-    if (this.view === 'terrain') tile((this.terrain ??= surface(this.site, 'terrain')));
+    if (view === 'terrain') tile((this.terrain ??= surface(this.site, 'terrain')));
 
-    if (this.layers.lines) tile(this.lines, this.view === 'terrain' ? 0.9 : festival ? 0.16 : 0.46);
-    if (this.view === 'signal') tile(this.heat);
-    if (this.view === 'crowd') tile(this.cloud);
-    if (this.layers.trees && (this.view === 'terrain' || !festival || z >= 1.3)) {
+    if (this.layers.lines) tile(this.lines, view === 'terrain' ? 0.9 : festival ? 0.16 : 0.46);
+    if (view === 'signal' && !dynamic) tile(this.heat, preview ? 0.56 : 1);
+    if (view === 'crowd') tile(this.cloud);
+    if (this.layers.trees && (view === 'terrain' || !festival || z >= 1.3)) {
       ctx.imageSmoothingEnabled = false;
       tile((this.outline ??= outline(this.site)), clamp(z * 0.7, 0.38, 1));
       ctx.imageSmoothingEnabled = true;
@@ -370,8 +421,8 @@ export class MapView {
       }
       parking.draw(ctx, { sx, sy, z, w, h });
     }
-    if (this.layers.people) {
-      if (z < 2.7) tile(this.people, this.view === 'crowd' ? 1 : 0.7);
+    if (this.layers.people && !this.live) {
+      if (z < 2.7) tile(this.people, view === 'crowd' ? 1 : 0.7);
       else {
         const p = this.scene.people;
         for (const [key, indices] of this.peopleTiles) {
@@ -380,13 +431,13 @@ export class MapView {
             const x = sx(p[i]),
               y = sy(p[i + 1]);
             if (!visible(x, y)) continue;
-            dot(ctx, x, y, Math.max(0.9, 0.16 * z), '#ffd2a89a', '#391c1766', 0.5);
+            dot(ctx, x, y, Math.max(0.9, 0.16 * z), this.peopleColor(i) + '9a', '#391c1766', 0.5);
           }
         }
       }
     }
     // Static links are actual successful relay parents from one representative probe.
-    if (this.trial && this.layers.links && this.view === 'signal' && this.friend < 0) {
+    if (staticLinks && this.trial && view === 'signal' && this.friend < 0 && !this.audience.length) {
       for (let i = this.c.users; i < nodes.length; i++) {
         const parent = this.trial.parent[i];
         if (parent >= 0)
@@ -397,7 +448,13 @@ export class MapView {
         path(ctx, [this.screen(nodes[f.parent]), this.screen(nodes[f.from])], '#b5fccabb', 1.3, [4, 4]);
       }
     }
-    if (this.friend >= 0 && nodes[this.friend] && this.layers.links) {
+    if (staticLinks && this.friend < 0 && this.trial) {
+      for (const id of this.audience) {
+        for (const leg of decodedPath(this.trial.forward, id, Infinity))
+          path(ctx, [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])], '#ffe1ef', 2);
+      }
+    }
+    if (staticLinks && this.friend >= 0 && nodes[this.friend]) {
       const route = this.trial?.route;
       if (!route?.length) {
         path(
@@ -407,7 +464,7 @@ export class MapView {
           1.7,
           [4, 6],
         );
-      } else if (!this.animation) {
+      } else {
         for (const leg of route) {
           const segment = [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])];
           path(ctx, segment, '#11242add', 4.6);
@@ -417,7 +474,7 @@ export class MapView {
           path(ctx, [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])], gold, 2, [6, 6]);
       }
     }
-    if (this.target >= 0 && nodes[this.target] && this.target !== this.selected)
+    if (!dynamic && !preview && this.target >= 0 && nodes[this.target] && this.target !== this.selected)
       path(ctx, [this.screen(nodes[this.selected]), this.screen(nodes[this.target])], '#fff', 1.6, [5, 5]);
     if (!festival && this.layers.labels) {
       ctx.textAlign = 'center';
@@ -440,52 +497,57 @@ export class MapView {
       }
       ctx.letterSpacing = '0px';
     }
-    for (let i = 0; i < nodes.length; i++) {
-      const p = nodes[i],
-        [x, y] = this.screen(p);
-      if (!visible(x, y)) continue;
-      if (!this.layers.users && !p.beacon && i !== this.selected) continue;
-      if (p.beacon) {
-        ctx.save();
-        ctx.translate(x, y);
-        glow(ctx, 0, 0, 18, gold);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = '#684322';
-        ctx.strokeStyle = gold;
-        ctx.lineWidth = 2;
-        ctx.fillRect(-5, -5, 10, 10);
-        ctx.strokeRect(-5, -5, 10, 10);
-        ctx.restore();
-        dot(ctx, x, y, 2, '#ffdb95');
-      } else {
-        const r = clamp(1.4 + z * 1.15, 1.8, 6);
-        if (z > 1.7 || p.group >= 7) glow(ctx, x, y, 10, blue);
-        dot(ctx, x, y, r, blue, '#072a3dc0', 0.9);
-        if (z > 9) {
-          ctx.textAlign = 'center';
-          ctx.font = '800 11px Manrope';
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#081b25';
-          ctx.strokeText('#' + (i + 1), x, y - 16);
-          ctx.fillStyle = 'white';
-          ctx.fillText('#' + (i + 1), x, y - 16);
+    if (!dynamic) {
+      for (let i = 0; i < nodes.length; i++) {
+        const p = nodes[i],
+          tone = preview ? hopColor(preview.depth[i]) : blue,
+          [x, y] = this.screen(p);
+        if (!visible(x, y)) continue;
+        if (!this.layers.users && !p.beacon && i !== this.selected) continue;
+        if (p.beacon) {
+          ctx.save();
+          ctx.translate(x, y);
+          glow(ctx, 0, 0, 18, gold);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = preview ? '#0e1723' : '#684322';
+          ctx.strokeStyle = gold;
+          ctx.lineWidth = 2;
+          ctx.fillRect(-5, -5, 10, 10);
+          ctx.strokeRect(-5, -5, 10, 10);
+          ctx.restore();
+          dot(ctx, x, y, preview ? 3.4 : 2, preview ? tone : '#ffdb95');
+        } else {
+          const r = preview ? clamp(2 + z, 2.45, 6) : clamp(1.4 + z * 1.15, 1.8, 6);
+          if (z > 1.7 || p.group >= 7) glow(ctx, x, y, 10, tone);
+          dot(ctx, x, y, r, tone, preview ? '#061622ed' : '#072a3dc0', 0.9);
+          if (z > 9) {
+            ctx.textAlign = 'center';
+            ctx.font = '800 11px Manrope';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#081b25';
+            ctx.strokeText('#' + (i + 1), x, y - 16);
+            ctx.fillStyle = 'white';
+            ctx.fillText('#' + (i + 1), x, y - 16);
+          }
         }
       }
+      const audience = this.audience.length ? this.audience : [this.friend];
+      for (const id of audience) {
+        if (!nodes[id]) continue;
+        const [x, y] = this.screen(nodes[id]);
+        glow(ctx, x, y, 33, '#ff8dc5');
+        dot(ctx, x, y, 17, '#f15fa533', '#ff9bcb', 1.5);
+        dot(ctx, x, y, 10, '#3c1f35', '#ff9bcb', 2);
+        dot(ctx, x, y, 5, preview ? hopColor(preview.depth[id]) : '#ffb9dc');
+      }
+      const [tx, ty] = this.screen(nodes[this.selected]);
+      glow(ctx, tx, ty, 36, lime);
+      dot(ctx, tx, ty, 19, '#72ed6920', '#adff91ad', 1.3);
+      dot(ctx, tx, ty, 10, '#203a2e', lime, 2);
+      dot(ctx, tx, ty, 5, lime);
+      if (!preview && this.target >= 0 && nodes[this.target])
+        dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
     }
-    if (this.friend >= 0 && nodes[this.friend]) {
-      const [x, y] = this.screen(nodes[this.friend]);
-      glow(ctx, x, y, 33, '#ff8dc5');
-      dot(ctx, x, y, 17, '#f15fa533', '#ff9bcb', 1.5);
-      dot(ctx, x, y, 10, '#3c1f35', '#ff9bcb', 2);
-      dot(ctx, x, y, 5, '#ffb9dc');
-    }
-    const [tx, ty] = this.screen(nodes[this.selected]);
-    glow(ctx, tx, ty, 36, lime);
-    dot(ctx, tx, ty, 19, '#72ed6920', '#adff91ad', 1.3);
-    dot(ctx, tx, ty, 10, '#203a2e', lime, 2);
-    dot(ctx, tx, ty, 5, lime);
-    if (this.target >= 0 && nodes[this.target])
-      dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
     if (this.layers.labels) {
       const small = z < 0.45;
       ctx.textAlign = 'center';
@@ -529,7 +591,7 @@ export class MapView {
           );
       };
       for (const [i, s] of stages.entries()) {
-        if (i > 2 && z < 1.25) continue;
+        if (i > 2 && z < (i === 4 || i === 5 ? 0.65 : 1.25)) continue;
         const [x, y] = pt(s.front);
         if (!visible(x, y, 5)) continue;
         const ox = [72, 48, 50, -50, 66, 58, -56][i],
@@ -540,8 +602,8 @@ export class MapView {
           x,
           y,
           nearRight ? -74 : small ? (i === 2 ? -45 : 40) : ox,
-          small ? Math.sign(oy) * 23 : oy,
-          '#dabaff',
+          small ? (i === 0 ? -34 : Math.sign(oy) * 23) : oy,
+          i === 4 ? observatory : i === 5 ? honeycomb : '#dabaff',
         );
       }
       if (this.c.scene === 'solo' && nodes[this.c.users - 1].name === 'Camp AC') {
@@ -550,6 +612,8 @@ export class MapView {
       }
     }
 
+    if (preview && nodes[preview.focus] && preview.focus !== this.selected)
+      this.drawHopRoute(ctx, nodes, preview);
     if (this.mobile) {
       const gradient = ctx.createLinearGradient(0, h * 0.75, 0, h);
       gradient.addColorStop(0, '#09131800');
@@ -558,84 +622,290 @@ export class MapView {
       ctx.fillRect(0, h * 0.75, w, h * 0.25);
     }
     this.scale();
+    if (this.live) this.live.draw(this);
+    else if (this.animation) this.drawReplay();
   }
-  // Render just the wave layer on each frame. The map is static while playing.
-  play(trial, fields) {
-    this.stop();
-    this.animation = { start: performance.now() - 1000 * trial.trace[0].t, trial, fields };
-    this.redraw();
-    this.raf = requestAnimationFrame((now) => this.wave(now));
+  drawHopRoute(ctx, nodes, preview) {
+    const { focus, depth } = preview,
+      source = this.selected;
+    const route = this.layers.links ? chain(preview, focus) : [];
+    const xy = (i) => this.screen(nodes[i]);
+    if (route.length) {
+      path(ctx, route.map(xy), '#06131ef0', 6);
+      for (let j = 1; j < route.length; j++) {
+        const id = route[j],
+          prev = xy(route[j - 1]),
+          here = xy(id),
+          tone = hopColor(depth[id]);
+        path(ctx, [prev, here], tone, 3);
+        const dx = here[0] - prev[0],
+          dy = here[1] - prev[1];
+        if (Math.hypot(dx, dy) > 48) {
+          ctx.save();
+          ctx.translate((here[0] + prev[0]) / 2, (here[1] + prev[1]) / 2);
+          ctx.rotate(Math.atan2(dy, dx));
+          const chevron = [
+            [-4, -5],
+            [2, 0],
+            [-4, 5],
+          ];
+          path(ctx, chevron, '#06131e', 5);
+          path(ctx, chevron, tone, 2.5);
+          ctx.restore();
+        }
+      }
+      dot(ctx, ...xy(source), 10, '#203a2e', lime, 2);
+      dot(ctx, ...xy(source), 5, lime);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 11px Manrope';
+    for (const id of route.length ? route.slice(1) : [focus]) {
+      const [x, y] = xy(id),
+        d = depth[id],
+        tone = hopColor(d),
+        end = id === focus;
+      if (nodes[id].beacon) {
+        const r = end ? 13 : 9;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#0c1724';
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 2;
+        ctx.fillRect(-r, -r, 2 * r, 2 * r);
+        ctx.strokeRect(-r, -r, 2 * r, 2 * r);
+        ctx.restore();
+      }
+      if (end) {
+        glow(ctx, x, y, 26, tone);
+        dot(ctx, x, y, 12, '#0c1724', '#fff', 1.8);
+      }
+      if (d < 0) {
+        path(
+          ctx,
+          [
+            [x - 4, y - 4],
+            [x + 4, y + 4],
+          ],
+          tone,
+          2.6,
+        );
+        path(
+          ctx,
+          [
+            [x - 4, y + 4],
+            [x + 4, y - 4],
+          ],
+          tone,
+          2.6,
+        );
+      } else {
+        dot(ctx, x, y, end ? 9 : 8, tone, '#0c1724', 1.5);
+        ctx.fillStyle = '#06131e';
+        ctx.fillText(String(d), x, y + 0.4);
+      }
+    }
   }
-  stop() {
-    this.animation = null;
-    cancelAnimationFrame(this.raf);
+  traffic(data, seconds) {
+    if (!this.live) {
+      if (this.animation) this.stop();
+      const { cx, cy, zoom, minZoom, w, h } = this;
+      this.beforeTraffic = { cx, cy, zoom, minZoom, w, h };
+      this.drag = null;
+      $('tip').hidden = true;
+    }
+    if (this.live?.load !== data.load || this.live?.frames !== data.frames) {
+      this.live = new TrafficLayer(data);
+      this.fit();
+    }
+    this.live.time = seconds;
+    if (!this.pending) this.live.draw(this);
+  }
+  stopTraffic() {
+    if (!this.live) return;
+    this.live = null;
+    this.drag = null;
+    const { cx, cy, zoom, minZoom, w, h } = this.beforeTraffic;
+    if (w === this.w && h === this.h) Object.assign(this, { cx, cy, zoom, minZoom });
+    else this.fit();
+    this.effect.resetTransform();
     this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
     this.redraw();
   }
-  wave(now) {
-    const { start, trial, fields } = this.animation,
-      elapsed = Math.max(0, now - start),
-      { trace } = trial;
-    const ctx = this.effect;
+  // The deck owns the clock. Only redraw the transparent event layer on
+  // time changes. Zoom, pan and resize repaint both layers at the same time.
+  seek(trial, fields, seconds, audience = this.audience) {
+    if (this.live) this.stopTraffic();
+    if (!this.animation || this.animation.trial !== trial || this.animation.fields !== fields) {
+      this.animation = new PulseLayer(trial, fields);
+      this.redraw();
+    }
+    this.animation.time = seconds;
+    this.animation.audience = audience;
+    if (!this.pending) this.drawReplay();
+  }
+  stop() {
+    this.animation = null;
+    this.effect.resetTransform();
+    this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    this.redraw();
+  }
+  drawReplay() {
+    const pulse = this.animation;
+    const { trial, fields, time, audience } = pulse;
+    const { events, forward, backward } = trial;
+    const state = atTime(trial, time);
+    const { nodes } = this.scene;
+    const ctx = this.effect,
+      z = this.zoom,
+      source = this.selected;
+    const sx = (x) => (x - this.cx) * z + this.w / 2;
+    const sy = (y) => (y - this.cy) * z + this.h / 2;
+    const positions = fields?.positions[state.snapshot];
+    pulse.positions = positions;
+    const screen = (i) =>
+      positions ? [sx(positions[2 * i]), sy(positions[2 * i + 1])] : this.screen(nodes[i]);
+    const targets = new Set(audience);
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
-    const tx = this.scene.nodes;
-    const speed = 650; // horizontal metres per second on screen, time stretched
-    const stop = trace[trace.length - 1].t * 1000 + 3100;
-    if (elapsed > stop) {
-      this.animation = null;
-      this.actions.done();
-      return;
-    }
-    for (const f of trace) {
-      const ms = elapsed - f.t * 1000;
-      if (ms < 0 || ms > 3100) continue;
-      const p = tx[f.from],
-        [x, y] = this.screen(p),
-        meters = (ms / 1000) * speed;
-      const radius = (meters * this.zoom) / M;
-      const color = f.reply ? gold : f.wave ? blue : lime;
-      const rays = fields[f.from];
-      // Each sector fades with that ray's median link margin, including terrain shadows.
-      ctx.lineWidth = f.wave ? 1.7 : 3;
-      ctx.strokeStyle = color;
-      for (let i = 0; i < rays.length; i++) {
-        const bins = rays[i].length;
-        const power = rays[i][Math.min(bins - 1, Math.floor((meters * bins) / 2000))];
-        ctx.globalAlpha = (1 - ms / 3200) * clamp((power + 10) / 20, 0, 1);
-        if (!ctx.globalAlpha) continue;
-        ctx.beginPath();
-        ctx.arc(x, y, radius, (i * TAU) / rays.length, ((i + 1.1) * TAU) / rays.length);
-        ctx.stroke();
+    ctx.fillStyle = '#040c1a57';
+    ctx.fillRect(0, 0, this.w, this.h);
+    pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z);
+
+    // A relay link appears only once the radio has actually started
+    // forwarding. Destination paths appear after the final hop decodes.
+    if (this.layers.links) {
+      for (const e of state.relays) {
+        const segment = [screen(e.parent), screen(e.from)];
+        const color = e.reply ? gold : blue;
+        path(ctx, segment, color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
-      ctx.globalAlpha = 1;
-      dot(ctx, x, y, 7, color, 'white', 1.5);
-    }
-    // Highlight only the path that actually decoded this trial. Leg times
-    // include contention, packet airtime and the optional return ACK.
-    if (this.layers.links)
-      for (const chain of [trial.route, trial.reply]) {
-        for (const leg of chain) {
-          const reply = chain === trial.reply;
-          const from = trace.find((f) => f.from === leg.from && f.reply === reply);
-          if (!from || elapsed < from.t * 1000) continue;
-          const f = clamp((elapsed / 1000 - from.t) / (leg.t - from.t), 0, 1);
-          const [x, y] = this.screen(tx[leg.from]),
-            [x2, y2] = this.screen(tx[leg.to]);
-          const end = [x + (x2 - x) * f, y + (y2 - y) * f],
-            color = reply ? gold : '#ffdeed';
-          path(ctx, [[x, y], end], '#172c2ba0', 5);
-          path(ctx, [[x, y], end], color, 2.7, reply ? [6, 4] : []);
-          dot(ctx, ...end, 5, color, '#201929');
+      const route = (records, id, ack = false) => {
+        for (const leg of decodedPath(records, id, time)) {
+          const segment = [screen(leg.from), screen(leg.to)];
+          path(ctx, segment, '#142331d9', 5);
+          path(ctx, segment, ack ? gold : '#ffe7f1', 2.5, ack ? [5, 4] : []);
         }
+      };
+      for (const id of targets) route(forward, id);
+      if (backward) route(backward, source, true);
+    }
+
+    const radius = clamp(1.6 + z, 2, 6);
+    const onAir = new Set(state.active.map((i) => events[i].from));
+    const recent = new Set();
+    for (const e of events) {
+      if (e.t > time) break;
+      if (e.end <= time && time - e.end < 0.12) for (const i of e.received) recent.add(i);
+    }
+    const colorAt = (i) => {
+      if (transmitted(backward?.[i], events, time) || (i === source && decoded(backward?.[i], time)))
+        return gold;
+      if (transmitted(forward[i], events, time)) return i === source ? lime : blue;
+      if (decoded(forward[i], time)) return lime;
+      return state.done ? missed : waiting;
+    };
+    for (let i = 0; i < nodes.length; i++) {
+      const [x, y] = screen(i);
+      if (x < -25 || x > this.w + 25 || y < -25 || y > this.h + 25) continue;
+      if (!this.layers.users && !nodes[i].beacon && !onAir.has(i) && !targets.has(i) && i !== source)
+        continue;
+      const color = colorAt(i);
+      // Preserve message state at festival zoom. Flash ACK receptions briefly,
+      // keeping the fine amber outline visible when inspecting single radios.
+      const ack = decoded(backward?.[i], time) && (z >= 1.25 || time - backward[i].at < 0.12);
+      const r = radius + (recent.has(i) ? 1.4 : 0);
+      if (nodes[i].beacon) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#23201c';
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-5, -5, 10, 10);
+        ctx.restore();
       }
-    this.raf = requestAnimationFrame((ts) => this.wave(ts));
+      dot(ctx, x, y, r, color, ack ? gold : '#061619d9', ack ? 1.4 : 0.95);
+      if (z > 9) {
+        ctx.textAlign = 'center';
+        ctx.font = '800 11px Manrope';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#081b25';
+        ctx.strokeText('#' + (i + 1), x, y - 17);
+        ctx.fillStyle = 'white';
+        ctx.fillText('#' + (i + 1), x, y - 17);
+      }
+    }
+    // Successful forwarders sit above the dense audience clusters.
+    if (z < 1.25 && this.layers.users) {
+      for (const e of state.relays) {
+        dot(ctx, ...screen(e.from), radius + 0.9, e.reply ? gold : blue, '#0d2330', 1);
+      }
+    }
+    for (const id of [source, ...targets]) {
+      if (!nodes[id]) continue;
+      const [x, y] = screen(id),
+        ring = id === source ? lime : targetPink;
+      const color = colorAt(id);
+      glow(ctx, x, y, 28, ring);
+      dot(ctx, x, y, 10, '#0e1723', ring, 2.2);
+      if (color === missed) {
+        path(
+          ctx,
+          [
+            [x - 4, y - 4],
+            [x + 4, y + 4],
+          ],
+          color,
+          2.4,
+        );
+        path(
+          ctx,
+          [
+            [x - 4, y + 4],
+            [x + 4, y - 4],
+          ],
+          color,
+          2.4,
+        );
+      } else dot(ctx, x, y, 5.5, color);
+    }
+    // A small progress gauge stays anchored to each transmitting radio.
+    for (const i of state.active) {
+      const e = events[i],
+        [x, y] = screen(e.from);
+      const color = e.reply ? gold : e.wave ? blue : lime;
+      const size = e.from === source || targets.has(e.from) ? 15 : 10;
+      glow(ctx, x, y, 31, color);
+      dot(ctx, x, y, size, null, '#0b171fa8', 3);
+      ctx.beginPath();
+      ctx.arc(x, y, size, -Math.PI / 2, (TAU * (time - e.t)) / (e.end - e.t) - Math.PI / 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      dot(ctx, x, y, 5, color, 'white', 1.6);
+    }
+    // Preserve the measured path while dragging. The outlined preview
+    // becomes a radio only after the drop and the new simulation.
+    if (this.drag?.preview) {
+      const { id, preview } = this.drag,
+        point = this.screen(preview);
+      const ring = id === source ? lime : targets.has(id) ? targetPink : preview.beacon ? gold : blue;
+      path(ctx, [screen(id), point], '#15202c', 3);
+      path(ctx, [screen(id), point], ring, 2, [4, 4]);
+      glow(ctx, ...point, 22, ring);
+      dot(ctx, ...point, 10, '#0e1723', ring, 2);
+      dot(ctx, ...point, 4, '#fff');
+    }
   }
   nearest(x, y, range) {
+    const positions = this.animation?.positions;
     let best = -1,
       min = range;
     this.scene?.nodes.forEach((p, i) => {
-      const [px, py] = this.screen(p),
+      const [px, py] = this.screen(positions ? { x: positions[i * 2], y: positions[i * 2 + 1] } : p),
         d = Math.hypot(x - px, y - py);
       if (d < min) {
         best = i;
@@ -647,12 +917,11 @@ export class MapView {
   bind() {
     const el = this.canvas,
       pos = (e) => [e.clientX, e.clientY - el.getBoundingClientRect().top];
-    const step = (f) =>
-      this.zoomAt(
-        f,
-        (this.w + (this.mobile ? 0 : $('panel').getBoundingClientRect().right)) / 2,
-        this.h / 2 - 28,
-      );
+    const step = (f) => {
+      if (!this.scene) return;
+      const { left, top, bottom } = this.padding();
+      this.zoomAt(f, (this.w + left) / 2, this.live ? (this.h + top - bottom) / 2 : this.h / 2 - 28);
+    };
     $('plus').onclick = () => step(1.8);
     $('minus').onclick = () => step(1 / 1.8);
     $('fit').onclick = () => this.fit();
@@ -665,6 +934,15 @@ export class MapView {
       if (e.key === '-') step(1 / 1.8);
       if (e.key === '0') this.fit();
     };
+    // Pointer events handle taps and pinch gestures. A synthesized mouse
+    // click can otherwise hit a dialog button opened under the finger.
+    el.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.cancelable) e.preventDefault();
+      },
+      { passive: false },
+    );
     el.ondblclick = (e) => this.zoomAt(2.8, ...pos(e));
     el.onpointerdown = (e) => {
       if (!this.scene || this.actions.dismiss()) return;
@@ -673,14 +951,16 @@ export class MapView {
       this.pointers.set(e.pointerId, [x, y]);
       $('tip').hidden = true;
       if (this.pointers.size === 1) {
+        // Traffic can already be open while the worker is preparing the first frame.
+        const locked = this.live || document.body.classList.contains('monitoring');
         this.drag = {
           x,
           y,
           cx: this.cx,
           cy: this.cy,
-          id: this.nearest(x, y, e.pointerType === 'touch' ? 13 : 8),
+          id: locked ? -1 : this.nearest(x, y, e.pointerType === 'touch' ? 13 : 8),
           moved: false,
-          allowed: e.pointerType !== 'touch' || this.zoom >= 1.4 || this.actions.placing(),
+          allowed: !locked && (e.pointerType !== 'touch' || this.zoom >= 1.4 || this.actions.placing()),
         };
       } else if (this.pointers.size === 2) {
         const [[x1, y1], [x2, y2]] = [...this.pointers.values()];
@@ -693,9 +973,9 @@ export class MapView {
       const [x, y] = pos(e);
       if (!this.pointers.has(e.pointerId)) {
         if (e.pointerType === 'mouse') {
-          const i = this.nearest(x, y, 9);
+          const i = this.live ? -1 : this.nearest(x, y, 9);
           el.style.cursor = i >= 0 ? 'pointer' : 'grab';
-          this.actions.tip(i, x, e.clientY);
+          if (!this.live) this.actions.tip(i, x, e.clientY);
         }
         return;
       }
@@ -726,7 +1006,7 @@ export class MapView {
     };
     el.onpointerup = (e) => {
       const g = this.drag;
-      if (g && this.pointers.size === 1) {
+      if (!this.live && g && this.pointers.size === 1) {
         if (g.moved && g.id >= 0 && g.allowed) this.actions.move(g.id, this.point(...pos(e)));
         else if (!g.moved) this.actions.choose(g.id, this.point(...pos(e)));
       }

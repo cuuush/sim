@@ -2,14 +2,15 @@
 
 **[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)**
 
-Test Meshtastic radio settings on your phone or desktop with no installation. Try **Scenarios** to send a message across the campground or **Load test** to see how the network handles a burst of traffic.
+Test Meshtastic radio settings on your phone or desktop with no installation. Tap a radio to preview its reach, then use **Transmit** to replay one message. Open **Traffic** to watch moving crowds and compare local airtime across seven stages, the entrance and GA camping.
 
 The starting scenario puts 500 backpack radios among 50,000 people and five elevated camp clients in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
+- [What happens when 125 people text together](TRAFFIC.md) · [Seven-stage runs](out/venues.csv)
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
 
-[![Open Forest Mesh at peak night with the selected radio at Ranch Arena](charts/forest-mesh.png)](https://cuuush.github.io/sim/)
+[![Open Forest Mesh during a stage change with nine local channel readings](charts/forest-mesh.png)](https://cuuush.github.io/sim/)
 
 ## Run locally
 
@@ -25,30 +26,36 @@ Open [localhost on port 3000](http://localhost:3000/) in a current browser, or u
 
 GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuush/sim/tree/gh-pages). After committing changes to `festival-radio`, publish the contents of `web/` at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions). Changes on the source branch alone do not update the live site.
 
-## Try a scenario
+## Trace a broadcast
 
-1. **Scenarios** puts the radios in place and replays one of eight messages. Try the lone camper, a return DM, opposite corners, or a stage change. Try the two 108 m camp paths to see the effect of vehicle roofs.
-2. **Tap the sender or Everyone** to choose radios, change message type or move either endpoint. Use the swap arrows to reverse direction. Tap the delivery count to inspect any hit or miss. A recipient can receive a DM even when its ACK fails.
-3. **Inspect link** shows the elevation profile, Fresnel zone, receiver margin and attenuation by cause. Pinch to zoom, drag a radio when zoomed in, or use the 5 ft shortcut. The fit button restores the overview.
-4. **[Load test](charts/load-mobile.png)** changes the traffic rate, burst size, relay share, packet length and modem. Scrub the four-minute trace to see busy time and transmissions per second. Compare presets on the same layout.
-5. **Open the bottom sheet** on a phone for the crowd split, parking, camp clients and hop limit. Advanced settings include card mix, antenna heights, body loss, position intervals and external noise. The results bar opens the battery and packet details. The model guide exports JSON.
+1. **Tap a sender** on the Signal layer. The [quiet broadcast preview](charts/reach-mobile.png) colors each radio by the number of relays needed for its first copy. Choose **Inspect hops** and tap a distant radio to see the route. One relay means two radio links. A missed packet has no successful path.
+2. **Transmit** to everyone, to one radio, or to a group. Five people means the sender and four other handhelds. Shuffle the group or tap a member to replace them on the map. A group uses one broadcast, with no individual acknowledgments. Other radios can still relay it. **Reply to group** starts a fresh test from a member who received the message.
+3. **Propagation only** silences other traffic. Turn it off to include competing broadcasts, DMs and automatic updates. A direct message can arrive even if its acknowledgment fails.
+4. **Pause or scrub the replay** to follow each send and decode. Step through transmissions, tap a radio, or open **Details** for the actual forwarding order, first decoded route and reasons for misses. The eight test times expose different contention outcomes. Auto stretches short events for visibility. Choose 1× to keep the simulation clock at real time.
+5. **Scenarios** starts a new layout. Try Lone camper or Opposite corners. Close the replay to keep editing that layout. Pinch to zoom, drag radios or use the 5 ft shortcut. **Inspect link** plots terrain, vehicles, foliage and the Fresnel zone.
 
-The simulation is for comparing settings and designing walk tests. The crowd, vehicle layout and radios are synthetic. Exact placement and propagation require field checks.
+## Test a stage change
+
+**Traffic** offers stationary activity, moving stage crowds and a 25% texting surge. By default 125 different radios request a text simultaneously at 2:00 during a stage change. The live chart compares channel occupancy over the previous minute at one site and the median across handhelds. [Settings](charts/load-mobile.png) adjusts the modem, frame size, relays, movement thresholds, text rate, burst size and spread. **Compare presets** reruns the same demand across ten modems.
+
+**Crowd & radios** controls population, stage shares, parking, camp clients and hop limit. Open the network and battery report for fleet statistics. The model guide exports JSON.
+
+All results are simulated. The map uses physical path estimates and packet events. Its animated signal contours show strength during airtime. They cannot resolve individual reflections or predict delivery without field measurements.
 
 ## Reproduce the comparisons
 
-With Node 20 or newer, run from the repository root. All three studies use the same RF code as the browser. The full sweep takes several minutes. A space-separated list of seeds after the script name restricts either festival study.
+Run from the repository root with Node 20 or later. The [current traffic study](TRAFFIC.md) compares 90 runs with and without stage changes. Supply a list of seeds after the optional flag to run a subset.
 
 ```sh
 node --test simtests/*.test.mjs
-node scripts/study.mjs > out/festival.csv
-node scripts/load_study.mjs > out/load.csv
+node scripts/local_study.mjs --festival > out/venues.csv
+node scripts/local_study.mjs > out/local.csv
 node scripts/camp_study.mjs > out/camp.csv
 ```
 
-After editing radio paths or rebuilding the terrain, run `node scripts/build_paths.mjs` to regenerate the optional starting path cache. The tests compare its values with a fresh calculation.
+The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 
-With the local web server still running, [the optional browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and the simulator.
+After changing geometry or radio paths, run `node scripts/build_paths.mjs` to regenerate the five optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls.
 
 ## Original Python simulator
 

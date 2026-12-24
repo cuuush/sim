@@ -1,7 +1,7 @@
 // Rebuild the optional starting path cache after changing the model or map.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { defaults as c, generate } from '../web/scene.mjs';
+import { festivalDefaults as c, generate, movement } from '../web/scene.mjs';
 import { readSite, densityOf, field } from '../web/rf.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, packPaths } from '../web/paths.mjs';
@@ -13,8 +13,13 @@ function read(name) {
 const site = readSite(read('site'), read('canopy'));
 site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
 site.tag = siteTag(site);
-const { people, nodes } = generate(c, site);
-const terrain = { ...site, density: densityOf(people) };
-const { tag, loss } = snapshot(terrain, c, nodes);
-const heat = field(terrain, c, nodes[0]);
-writeFileSync(asset('paths'), gzipSync(packPaths(tag, loss, c.users, heat, c.power), { level: 9 }));
+const base = generate(c, site);
+for (let minute = 0; minute <= 4; minute++) {
+  if (!minute && process.argv.includes('--walk-only')) continue;
+  const { people, nodes } = movement(base, c, minute * 60);
+  const terrain = { ...site, density: densityOf(people) };
+  const { tag, loss } = snapshot(terrain, c, nodes);
+  const heat = field(terrain, c, nodes[0]);
+  const name = minute ? 'walk-' + minute : 'paths';
+  writeFileSync(asset(name), gzipSync(packPaths(tag, loss, c.users, heat, c.power), { level: 9 }));
+}

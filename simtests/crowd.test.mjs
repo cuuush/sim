@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import {
+  defaults,
+  scenarios,
+  festivalDefaults,
+  festivalScenarios,
+  generate,
+  movement,
+  distribution,
+  stages,
+  parked,
+  distance,
+  LOW,
+  W,
+  M,
+} from '../web/scene.mjs';
+import { densityOf } from '../web/rf.mjs';
+import { vehicles } from '../web/vehicles.mjs';
+
+const site = {
+  canopy: gunzipSync(readFileSync(new URL('../web/data/canopy.bin.gz', import.meta.url))),
+  cars: vehicles(festivalDefaults.occupancy, festivalDefaults.crowdSeed, false).heights,
+};
+
+test('historical studies keep their audience weights and seeded placement', () => {
+  assert.deepEqual(scenarios.day.split, [33, 24, 21, 9, 6, 4, 3]);
+  assert.deepEqual(scenarios.night.split, [43, 30, 27, 0, 0, 0, 0]);
+  const first = generate(defaults, site).nodes[0];
+  assert.equal(first.person, 11631);
+  assert.ok(distance(first, { x: 1156.0955497, y: 807.14379 }) < 1e-5);
+});
+
+// Check the minimum separation with an independent sweep along the x axis
+// rather than relying on the placement algorithm's occupancy grid.
+function checkSpacing(xy) {
+  const order = Array.from({ length: xy.length / 2 }, (_, i) => i * 2).sort((a, b) => xy[a] - xy[b]);
+  for (let i = 0; i < order.length; i++) {
+    const a = order[i];
+    assert.ok(!parked(site, { x: xy[a], y: xy[a + 1] }));
+    for (let j = i + 1; j < order.length; j++) {
+      const b = order[j],
+        dx = (xy[b] - xy[a]) * M;
+      if (dx >= 0.4) break;
+      const dy = (xy[b + 1] - xy[a + 1]) * M;
+      if (dx * dx + dy * dy < 0.4 ** 2) assert.fail('Overlapping people at ' + a / 2 + ' and ' + b / 2);
+    }
+  }
+}
+
+for (const scene of ['day', 'night']) {
+  test(scene + ' fills both forest stages and keeps handhelds attached through turnover', () => {
+    const c = { ...festivalDefaults, ...festivalScenarios[scene], scene };
+    const crowd = distribution(c, false),
+      radios = distribution(c);
+    const base = generate(c, site);
+    assert.equal(base.people.length, 100000);
+    assert.equal(new Set(base.nodes.slice(0, c.users).map((n) => n.person)).size, 500);
+    assert.equal(
+      crowd.reduce((a, b) => a + b),
+      c.attendees,
+    );
+    if (scene === 'night') assert.ok(c.split[0] + c.split[1] + c.split[2] >= 80);
+    checkSpacing(base.people);
+    for (const group of [4, 5]) {
+      const s = stages[group];
+      const members = base.nodes.filter((node) => node.group === group);
+      assert.equal(members.length, radios[group]);
+      assert.ok(crowd[group] >= 2000 && members.length >= 20);
+      const first = crowd.slice(0, group).reduce((a, b) => a + b);
+      let shaded = 0;
+      for (let i = first; i < first + crowd[group]; i++) {
+        const x = base.people[2 * i],
+          y = base.people[2 * i + 1];
+        assert.ok(Math.hypot((x - s.x) / s.rx, (y - s.y) / s.ry) <= 1.00001);
+        assert.ok(Math.hypot(x - s.front[0], y - s.front[1]) >= 5);
+        if (site.canopy[(Math.floor(y) - LOW) * 2 * W + Math.floor(x) - LOW]) shaded++;
+      }
+      assert.ok(shaded > crowd[group] / 2 && shaded < crowd[group]);
+    }
+    let prior = base;
+    for (const t of [0, 60, 120, 180, 240]) {
+      const step = movement(base, c, t);
+      const density = densityOf(step.people);
+      assert.ok(
+        density.every((d) => d >= 0 && d < 3),
+        'Unexpected hotspot at ' + t + ' s',
+      );
+      for (const [i, node] of step.nodes.entries()) {
+        if (node.group !== 4 && node.group !== 5) continue;
+        assert.ok(distance(prior.nodes[i], node) <= 90.001);
+        assert.equal(node.x, step.people[2 * node.person]);
+        assert.equal(node.y, step.people[2 * node.person + 1]);
+        if (t === 240) {
+          const dy = node.y - base.nodes[i].y;
+          assert.ok(node.group === 4 ? dy < -100 : dy > 60);
+        }
+      }
+      prior = step;
+    }
+  });
+}

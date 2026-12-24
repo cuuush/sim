@@ -1,8 +1,14 @@
 import { campAt } from './camping.mjs';
-import { scenarios, generate } from './scene.mjs';
+import { scenarios, festivalScenarios, generate } from './scene.mjs';
 
 // Scripts always start with the current fleet, mast layout seed and radio settings.
 export const journeys = [
+  [
+    'group',
+    'people',
+    'Find your group',
+    'Broadcast from Ranch Arena to four friends picked from the night crowd. See who can reply.',
+  ],
   [
     'lone',
     'tent',
@@ -24,14 +30,14 @@ export const journeys = [
   [
     'stages',
     'moon',
-    'Two headliners',
-    'Send a direct message from Sherwood Court to a friend at Tripolee at peak night.',
+    'Sherwood to Tripolee',
+    'Send a DM between stages while the three headliners draw most of the night crowd.',
   ],
   [
     'turnover',
     'walk',
     'Stage change',
-    'Follow two friends as the crowd leaves three sets together. Check for missed messages during the position burst.',
+    'Follow two friends as the stage crowds leave together. Check for missed messages during the position burst.',
   ],
   ['lane', 'route', 'Down a camp lane', 'Try a 108 m broadcast along a clear aisle in Camp Kilowatt.'],
   [
@@ -63,7 +69,7 @@ export function relocate(base, id, point, name) {
 
 export function setup(c, id, site) {
   const scene = id === 'day' ? 'day' : id === 'lone' || id === 'back' ? 'solo' : 'night';
-  const { stage, camp, split } = scenarios[scene];
+  const { stage, camp, split } = (c.festivalLayout ? festivalScenarios : scenarios)[scene];
   const config = { ...c, scene, stage, camp, split: [...split], focus: 0, move: id === 'turnover' };
   const base = generate(config, site);
   const find = (g) => base.nodes.findIndex((p) => p.group === g);
@@ -71,6 +77,8 @@ export function setup(c, id, site) {
     friend = -1,
     dm = false;
   switch (id) {
+    case 'group':
+      break;
     case 'lone':
       friend = c.users - 1;
       break;
