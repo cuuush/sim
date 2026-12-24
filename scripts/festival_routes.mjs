@@ -2,13 +2,16 @@
 // any links. This deliberately is not a population estimate. See FESTIVAL.md.
 import assert from 'node:assert/strict';
 import { siteData, grid } from './radio_audit.mjs';
-import { generate, festivalDefaults as defaults, stages } from '../web/scene.mjs';
+import { generate, festivalDefaults, stages } from '../web/scene.mjs';
 import { setup } from '../web/journeys.mjs';
 import { densityOf } from '../web/rf.mjs';
 import { unpackPaths, siteTag, snapshot } from '../web/paths.mjs';
 import { simulate } from '../web/network.mjs';
 import { scorePlan } from '../web/planning.mjs';
 
+const defaults = process.argv.includes('--live')
+  ? { ...festivalDefaults, mixedTraffic: true, broadcastAck: true }
+  : festivalDefaults;
 const site = siteData();
 site.tag = siteTag(site);
 console.log(

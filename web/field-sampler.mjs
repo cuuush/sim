@@ -1,4 +1,5 @@
-import { field, modem } from './rf.mjs';
+import { sensitivities } from './receivers.mjs';
+import { field } from './rf.mjs';
 import { marginCode } from './pulse.mjs';
 import { LOW, HIGH } from './scene.mjs';
 
@@ -39,7 +40,7 @@ export function sampler(send, progressive = false) {
       right = Math.min(side, x + 6);
     field(scan.terrain, c, p, side, scratch, top, bottom, left, right);
     const grid = new Int8Array(side * side).fill(-127);
-    const threshold = modem(c).threshold;
+    const threshold = sensitivities(c).reference;
     for (let j = top; j < bottom; j++)
       for (let i = j * side + left; i < j * side + right; i++) {
         if (Number.isFinite(scratch[i])) grid[i] = marginCode(scratch[i] - threshold);
@@ -70,7 +71,7 @@ export function sampler(send, progressive = false) {
     } while (job.row < side && performance.now() < until);
 
     if (job.row === side) {
-      const threshold = modem(c).threshold;
+      const threshold = sensitivities(c).reference;
       const grid = new Int8Array(side * side);
       for (let i = 0; i < grid.length; i++) {
         const value = job.samples[i];

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { liveTrace, liveReading } from '../web/live.mjs';
 import { measureLoad, relayLabel } from '../web/load-controls.mjs';
 import { simulate } from '../web/network.mjs';
-import { modem, pathLoss, txPower } from '../web/rf.mjs';
+import { sensitivities } from '../web/receivers.mjs';
+import { pathLoss, txPower } from '../web/rf.mjs';
 import { defaults, generate, stages, W } from '../web/scene.mjs';
 
 test('the chart never interpolates a sample from the next second', () => {
@@ -99,7 +100,7 @@ test('every local chart matches the audible union of actual TX intervals after a
     const timeline = [...load.entering, ...load.transmissions];
     for (const [index, point] of load.monitors.entries()) {
       const audible = nodes.map(
-        (sender) => txPower(c, sender) - pathLoss(terrain, c, sender, point) >= modem(c).threshold,
+        (sender) => txPower(c, sender) - pathLoss(terrain, c, sender, point) >= sensitivities(c).reference,
       );
       // Independently clip the event log to the minute ending at each whole second.
       // Prior to 1:00, windows also contain unlogged warm-up traffic.

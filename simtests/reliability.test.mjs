@@ -88,8 +88,32 @@ test('a relayed PKI ACK confirms the message but never establishes an intermedia
   }
 });
 
-test('a corroborated traceroute selects only the first hop, and ambiguous relay bytes force flooding', () => {
-  const traced = run(chain, { routing: 'trace' });
+test('traceroute also needs a known, unambiguous direct neighbor', () => {
+  const cold = run(chain, { routing: 'trace' });
+  assert.ok(cold.trials.every((t) => t.routing.via === -1 && /direct packet/.test(t.routing.reason)));
+  function warm(beacons) {
+    const c = {
+      ...festivalDefaults,
+      seed: 42,
+      traffic: 0,
+      beaconInterval: 15,
+      users: 2,
+      beacons,
+      routing: 'trace',
+    };
+    const n = 2 + beacons,
+      nodes = Array.from({ length: n }, (_, i) => ({
+        x: 500 + i,
+        y: 990,
+        nodeNum: i === 3 ? 259 : i + 1,
+        beacon: i >= 2,
+      }));
+    const loss = new Float32Array(n * n).fill(Infinity);
+    for (const [a, b] of chain) loss[a * n + b] = 141;
+    if (beacons === 2) loss[3 * n] = 141;
+    return simulate(c, [{ nodes, loss }], 0, 1, true, true, false);
+  }
+  const traced = warm(1);
   assert.equal(traced.confirmed, traced.probes);
   for (const t of traced.trials) {
     assert.equal(t.routing.via, 2);
@@ -98,10 +122,8 @@ test('a corroborated traceroute selects only the first hop, and ambiguous relay 
     assert.ok(relay.opaque);
     assert.equal(relay.via, -1);
   }
-  // Synthetic IDs 2 and 119 share the same EF relay byte with seed 42.
-  const ambiguous = run([...chain, [3, 0]], { routing: 'trace' }, [0, 1, 2, 119]);
-  assert.equal(ambiguous.confirmed, ambiguous.probes);
-  assert.ok(ambiguous.trials.every((t) => t.routing.via === -1));
+  const ambiguous = warm(2);
+  assert.ok(ambiguous.trials.every((t) => t.routing.via === -1 && /Multiple/.test(t.routing.reason)));
 });
 
 test('an overheard opaque relay stops retries without claiming delivery or confirmation', () => {

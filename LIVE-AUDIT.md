@@ -1,5 +1,7 @@
 # Forest Mesh live simulation audit
 
+**Model update.** These measurements predate the [device-specific receiver, cumulative interference and neighbor history changes](SIMULATION.md#reading-a-route). See the [updated timing comparison](BROADCAST.md) and [matched fleet tests](out/receivers/mixed.csv) for the current engine.
+
 [Try the simulator](https://cuuush.github.io/sim/) · [One DM](https://cuuush.github.io/sim/?scenario=stages) · [Group message](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast timing](BROADCAST.md) · [Load data](out/mixed-study.csv) · [RF checks](out/live-rf-check.csv)
 
 **Keep MediumFast at three hops as the configuration to beat. Field-test MediumTurbo at two and three hops under the same traffic, especially at camp edges.** MediumTurbo cut waits in the crowded test below. Even its best run reached every intended friend for only 20 of 125 messages. A faster modem also loses about 3 dB of modeled sensitivity. More relays can improve a weak path and make a busy channel worse at the same time.
@@ -61,7 +63,7 @@ At the start of the walk, **2,378 of 8,000 directions** exceeded the MediumFast 
 
 These are deliberate perturbations with different magnitudes. They are neither confidence intervals nor fitted corrections. In the night sample, 2,344 of 4,000 paths came within 1 dB of the assumed crowd cap. Only 71 crossed enough vehicle obstruction for over 10 dB of modeled roof loss. Camp rows can be much more sensitive than this stage-heavy average. The [terrain, canopy and vehicle model](SIMULATION.md) uses a hand-aligned event layout, estimated vegetation and parked rows. It cannot establish a specific tree, car or person’s attenuation at show time.
 
-The smooth-ground term is a reference for diffraction. Real wet ground, vegetation, body orientation, metal stages and multipath are uncertain. There is no ray-by-ray bounce animation. The packet model uses half-duplex radios and a 6 dB capture test against each overlapping interferer. It lacks measured preamble lock, cumulative weak interference, off-channel devices, frequency-dependent fading, board latency, in-event hardware failures and an MQTT delivery path. Motion between minute-spaced radio snapshots is approximate. The colored fills interpolate receiver samples for display only.
+The smooth-ground term is a reference for diffraction. Real wet ground, vegetation, body orientation, metal stages and multipath are uncertain. There is no ray-by-ray bounce animation. The earlier packet model used half-duplex radios and a 6 dB capture test against each overlapping interferer. It lacked measured preamble lock, cumulative weak interference, off-channel devices, frequency-dependent fading, board latency, in-event hardware failures and an MQTT delivery path. Motion between minute-spaced radio snapshots is approximate. The colored fills interpolate receiver samples for display only.
 
 ## Playback and mobile checks
 

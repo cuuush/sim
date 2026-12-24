@@ -3,7 +3,7 @@ import { recipients, routingModes } from './audience.mjs';
 import { broadcastStatus, transmissionLabel } from './replay.mjs';
 import { transmitterColors } from './pulse.mjs';
 import { explainReason } from './network.mjs';
-import { modem } from './rf.mjs';
+import { receivers } from './receivers.mjs';
 import { firstPath } from './preview.mjs';
 import { campForwarding, relayAction } from './decisions.mjs';
 
@@ -28,7 +28,7 @@ function routingEvidence(routing, name) {
   const ackSends = ackAttempts + (ackAttempts === 1 ? ' ACK send' : ' ACK sends');
   return `<details id="routeEvidence">
     <summary>${first} · ${sends}${fallback ? ' · Flood fallback' : ''}</summary>
-    <p class="sub"><b>${routingModes[mode]}</b> · ${reason}</p>
+    <p class="sub"><b>${routingModes[mode]}</b> · ${reason}${routing.neighborAge == null ? '' : ' Neighbor last heard directly ' + seconds(routing.neighborAge) + ' before the request.'}</p>
     ${trace ? '<p class="sub">Traceroute · ' + trace + '</p>' : ''}
     <p class="sub">${sends} from the sender · ${ackSends} from the recipient. Counts include retries.</p>
     ${fallback ? '<p class="sub">A retry used flooding so other eligible relays could help.</p>' : ''}
@@ -68,6 +68,16 @@ export function failure(state, origin, threshold, name, loss) {
     }
   } else if (state.reason === 'collision' && Number.isFinite(state.interference)) {
     text += ' ' + name(state.blocker) + ' overlapped at ' + power(state.interference) + '.';
+    const x = state.conflict;
+    if (x?.count > 1)
+      text += ' Together, ' + x.count + ' competing signals reached ' + power(x.combined) + '.';
+    if (x?.aggregateOnly) text += ' No single signal was enough to block this copy.';
+    if (x)
+      text += x.afterLock
+        ? ' The overlap damaged a packet already being received.'
+        : ' The receiver could not synchronize in time.';
+  } else if (state.reason === 'locked' && state.blocker >= 0) {
+    text += ' It had already locked onto ' + name(state.blocker) + '.';
   }
   return text;
 }
@@ -101,6 +111,7 @@ export function deliveryBreakdown(trial, ids, source, nodes) {
 
 const suggestions = {
   weak: 'Try a higher camp antenna or move a camp radio closer. Test both directions.',
+  locked: 'Try sending later. The receiving radio was already listening to a packet.',
   collision: 'Try another send time or a faster preset. More relays can cause more overlaps.',
   halfDuplex: 'This radio was sending at the same time. Check another send time.',
   queued: 'Try a shorter packet or a faster preset to reduce queue delays.',
@@ -110,6 +121,7 @@ const suggestions = {
 };
 const causes = {
   weak: 'Signal too weak',
+  locked: 'Receiver already synchronized',
   collision: 'Signals overlapped',
   halfDuplex: 'Receiver was transmitting',
   queued: 'Still waiting to send',
@@ -169,7 +181,7 @@ export function deliveryReport({
   const targets = recipients(config.users, source, friend >= 0 ? [friend] : group);
   const trials = result.trials;
   const series = trials.length > 1;
-  const radio = modem(config);
+  const hardware = receivers(config);
   const headline = dm
     ? 'Direct message'
     : group.length
@@ -237,11 +249,11 @@ export function deliveryReport({
             : suggestions[cause];
       const short =
         cause === 'weak' && Number.isFinite(s.best)
-          ? ' · ' + (radio.threshold - s.best).toFixed(1) + ' dB short'
+          ? ' · ' + (hardware.levels[id] - s.best).toFixed(1) + ' dB short'
           : '';
       return `<p class="delivery-weak">${causes[cause] ?? (pending ? 'Unresolved at cutoff' : 'No delivery')}${short}</p>
         ${advice && !pending ? '<p class="advice">' + advice + '</p>' : ''}
-        <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], radio.threshold, radioName, loss)}</p></details>`;
+        <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], hardware.levels[id], radioName, loss)}</p></details>`;
     };
     const route = (id, reply = false) => {
       const states = reply ? t.backward : f;
@@ -316,6 +328,8 @@ export function deliveryReport({
        </div></div>`;
     }
     const relayIds = [...new Set(relays.map((e) => e.from))];
+    const blindRelays = relayIds.filter((id) => f[id].opaque).length;
+    const lastDelivery = hits.length ? Math.max(...hits.map((id) => f[id].at)) : null;
     const groups = [
       ['targets', group.length ? 'Group' : 'Recipients', targets],
       ['misses', missing, misses],
@@ -356,6 +370,7 @@ export function deliveryReport({
         ${pending ? '<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>' : ''}
         ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
         ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
+        ${group.length && first ? `<p class="sub">Full run from request · Wait ${seconds(first.t)}${lastDelivery == null ? '' : ' · Last delivery ' + seconds(lastDelivery)} · ${pending ? 'Cutoff ' + seconds(t.observationEnd) : 'Last packet ' + seconds(t.end)}. ${blindRelays} radios forwarded a copy without the group key. No individual ACKs.</p>` : ''}
         ${areaLinks}
         ${campForwarding(t, source, nodes, radioName)}
         <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>

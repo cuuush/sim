@@ -90,25 +90,26 @@ test('hop counts use first physical decodes, including beacons, never the ACK or
   assert.equal(new Set(Array.from({ length: 8 }, (_, h) => hopColor(h))).size, 8);
 });
 
-test('Live shows every on-air packet, even a late relay after delivery and its ACK', () => {
+test('Live starts at first TX at half speed, full inspection retains queue and late relays', () => {
   const trial = sample(),
     full = plan(trial, [4]);
   const overview = hopOverview(trial, full, 3);
   const timer = replayClock(overview);
-  assert.equal(overview.start, 0);
-  assert.equal(overview.duration, 160.2);
-  assert.equal(timer.speed, 0.25);
+  assert.equal(overview.start, 4);
+  assert.equal(overview.duration, 9.2);
+  assert.equal(overview.partial, false);
+  assert.equal(overview.excerpt, true);
+  assert.deepEqual(overview.senders, [[4], [4.3, 4.8], [4.7], []]);
+  assert.equal(timer.speed, 0.5);
   timer.play(0);
-  assert.equal(timer.tick(18000), 4.5);
-  assert.equal(timer.tick(19600), 4.9);
-  assert.equal(timer.playing, true);
+  assert.equal(timer.tick(1000), 4.5);
+  assert.equal(timer.tick(1800), 4.9);
   assert.equal(full.at(timer.time).confirmed, false);
-  assert.equal(full.at(timer.tick(36800)).confirmed, true);
-  assert.equal(timer.tick(640800), 160.2);
+  assert.equal(full.at(timer.tick(10400)).confirmed, true);
   assert.equal(timer.playing, false);
   assert.equal(full.duration, 170);
   assert.equal(full.events.length, 6);
-  assert.equal(hopOverview(trial, plan(trial, []), 3).duration, 160.2);
+  assert.equal(full.at(160.1).index, 5);
 });
 
 test('isolation, retries, in-flight packets, and unsent requests respect the cutoff', () => {
@@ -119,7 +120,8 @@ test('isolation, retries, in-flight packets, and unsent requests respect the cut
     { from: 0, wave: 0, t: 23, end: 23.2, received: [] },
   ];
   const noHit = hopOverview(trial, plan(trial, [1]), 0);
-  assert.equal(noHit.duration, 23.2);
+  assert.equal(noHit.duration, 4.2);
+  assert.ok(noHit.partial);
   assert.deepEqual(noHit.groups, [[]]);
   trial.observationEnd = 4.1;
   assert.equal(hopOverview(trial, plan(trial, [1]), 0).duration, 4.1);
@@ -129,20 +131,21 @@ test('isolation, retries, in-flight packets, and unsent requests respect the cut
   assert.equal(none.duration, 4.1);
 });
 
-test('long floods keep real order and remain at quarter speed through quiet gaps', () => {
+test('long floods keep every delivery in the full timeline without playing idle gaps by default', () => {
   const trial = sample();
   trial.events.push({ from: 4, wave: 3, t: 165, end: 165.2, received: [6] });
   trial.forward.push({ at: 165.2, receivedTx: 6 });
   const full = plan(trial, [1, 6]);
   const short = hopOverview(trial, full, 3);
-  assert.equal(short.duration, 165.2);
+  assert.equal(short.duration, 9.2);
+  assert.ok(short.partial);
   const clock = replayClock(short);
-  assert.equal(clock.speed, 0.25);
+  assert.equal(clock.speed, 0.5);
   clock.play(0);
-  assert.equal(clock.tick(1000), 0.25);
-  assert.equal(clock.tick(16000), 4);
-  assert.equal(clock.tick(212000), 53);
-  assert.equal(clock.tick(660800), 165.2);
+  assert.equal(clock.tick(1000), 4.5);
+  assert.equal(clock.tick(16000), 9.2);
+  assert.equal(full.at(clock.time).received, 1);
+  assert.equal(full.at(165.2).received, 2);
   clock.seek(4.4);
   assert.equal(full.at(clock.time).received, 1);
   assert.equal(full.at(clock.time).forwarders, 1);
@@ -179,27 +182,16 @@ test('guide includes every logged send once, without crediting ACKs or retries a
     [[0, 6], [1, 3], [2, 5], [4]],
   );
   for (const [i, s] of model.steps.entries()) {
-    for (const index of s.packets) {
-      const event = trial.events[index];
-      assert.ok(stepFrame(model, i, (event.t + event.end) / 2 - s.start, trial).active.includes(index));
-    }
+    const burst = stepFrame(model, i, 0.15, trial);
+    assert.deepEqual(burst.active, s.packets);
+    assert.equal(burst.count, 0);
+    const fading = stepFrame(model, i, 0.43, trial);
+    assert.equal(fading.count, s.heard.length);
+    assert.equal(fading.trails.length, s.packets.length);
+    assert.equal(stepFrame(model, i, s.duration, trial).done, true);
   }
-  const s = model.steps[1],
-    at = (t) => stepFrame(model, 1, t, trial);
-  assert.equal(at(0.19999).count, 0);
-  assert.equal(at(0.2).count, 1);
-  assert.equal(at(0.2).trails[0].level, 1);
-  assert.ok(at(0.51).trails[0].level < 0.5);
-  assert.deepEqual(at(0.51).active, [3]);
-  assert.equal(at(s.duration).count, 2);
-  assert.equal(at(s.duration).done, true);
-  assert.equal(at(s.duration).trails.length, 0);
-  assert.match(at(s.duration).caption.text, /hasn’t received/);
-  assert.match(model.steps[2].complete.text, /received it at 4.90 s/);
-  assert.equal(model.steps.at(-1).name, 'ACK');
-  assert.match(model.steps[0].complete.headline, /2 attempts/);
-  assert.match(stepFrame(model, 0, 158.1, trial).caption.text, /retries/);
 });
+
 test('an unsent request provides a paused explanation without a fictitious hop', () => {
   const trial = sample();
   trial.events = [];
@@ -213,11 +205,12 @@ test('overlap keeps every simultaneous relay, including those adding zero radios
     trial.events.push({ from: 2, wave: 1, t: 6 + i * 0.005, end: 6.2 + i * 0.005, received: [] });
   trial.events.sort((a, b) => a.t - b.t);
   const model = guide(trial);
-  const at = (t) => stepFrame(model, 1, t - model.steps[1].start, trial);
-  assert.equal(at(6.1).active.length, 13);
-  assert.equal(at(6.3).trails.length, 13);
-  assert.equal(at(6.3).count, 2);
-  assert.equal(at(4.32).count, 0);
+  const at = (t) => stepFrame(model, 1, t, trial);
+  assert.equal(at(0.1).active.length, 15);
+  assert.equal(model.steps[1].senders.size, 2);
+  assert.equal(at(0.46).trails.length, 15);
+  assert.equal(at(0.46).count, 2);
+  assert.equal(at(0.1).count, 0);
 });
 test('no arrival past an observation cutoff can count or create a completed trail', () => {
   const trial = sample();

@@ -26,7 +26,7 @@ test('two-way coverage uses the weaker transmitter and counts RF components thro
   at(4, 5, 21);
   assert.deepEqual(placementCoverage(c, { nodes, loss }), { covered: 2, redundant: 1, connected: 3 });
   assert.deepEqual(placementCoverage({ ...c, power: 22, beaconPower: 15 }, { nodes, loss }), {
-    covered: 2,
+    covered: 3,
     redundant: 1,
     connected: 1,
   });

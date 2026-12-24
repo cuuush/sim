@@ -59,7 +59,7 @@ test('cached movement reproduces the timestamped seven-stage simultaneous text s
     return snapshot(terrain, c, nodes, null, bundle);
   });
   scans[0].movementBase = base;
-  const rows = readFileSync(new URL('../out/festival-traffic.csv', import.meta.url), 'utf8')
+  const rows = readFileSync(new URL('../out/receivers/festival-traffic-42.csv', import.meta.url), 'utf8')
     .trim()
     .split('\n');
   const keys = rows.shift().split(',');

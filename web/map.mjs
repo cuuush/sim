@@ -1,3 +1,4 @@
+import { sensitivities } from './receivers.mjs';
 import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
@@ -7,7 +8,6 @@ import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
-import { modem } from './rf.mjs';
 import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -97,6 +97,16 @@ function population(people, colorAt, width) {
     ctx.fillRect((people[i] - LOW) * M, (people[i + 1] - LOW) * M, 1.9, 1.9);
   }
   return im;
+}
+function relayBadge(ctx, x, y, event, color) {
+  dot(ctx, x, y, 8, '#0a1822', color, 1.5);
+  ctx.save();
+  ctx.fillStyle = event.reply ? gold : waveColor(event.wave);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '850 11px Manrope';
+  ctx.fillText(String(event.wave), x, y);
+  ctx.restore();
 }
 function dot(ctx, x, y, r, color, stroke, width = 1) {
   ctx.beginPath();
@@ -296,7 +306,7 @@ export class MapView {
   }
   setHeat(values) {
     if (values) {
-      const threshold = modem(this.c).threshold;
+      const threshold = sensitivities(this.c).reference;
       this.heat = signalSurface(values, threshold);
       this.boundary = boundary(values, threshold);
     }
@@ -1027,7 +1037,6 @@ export class MapView {
       this.redraw();
     }
     const pulse = this.animation;
-    const priorGuide = pulse.overview?.guide;
     const changed =
       pulse.overview !== overview || pulse.highlight !== overview?.highlight || pulse.settle !== settle;
     pulse.overview = overview;
@@ -1040,17 +1049,6 @@ export class MapView {
       pulse.audience = audience;
       pulse.targets = new Set(audience);
     }
-    // A long gap between repeats only changes the clock. Keep processing
-    // seek and field updates, but reuse the settled links until a send starts.
-    const guide = overview?.guide;
-    if (
-      sameAudience &&
-      guide?.wait &&
-      priorGuide?.wait &&
-      guide.step === priorGuide.step &&
-      guide.started === priorGuide.started
-    )
-      return;
     // Keep the deck clock running during channel waits. No pixels change
     // between events once the short receiver flashes have expired. Map
     // edits and viewport changes still force a draw through redraw().
@@ -1121,7 +1119,7 @@ export class MapView {
       for (let j = 0; j <= h; j++) {
         for (const i of steps[j].packets) {
           const e = trial.events[i];
-          if (e.end > model.limit || (j === h && e.end > time)) continue;
+          if (e.end > model.limit || (j === h && !overview.guide.revealed)) continue;
           const a = screenAt(e.from, e.snapshot);
           for (const id of e.received) {
             const color = e.reply ? gold : waveColor(e.wave);
@@ -1191,14 +1189,8 @@ export class MapView {
       const color = step.ack ? gold : waveColor(h);
       ctx.globalAlpha = 1;
       glow(ctx, x, y, 22, color);
-      dot(ctx, x, y, 8, '#0a1822', color, 1.8);
-      ctx.save();
-      ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 11px Manrope';
-      ctx.fillText(step.ack ? '✓' : String(h), x, y);
-      ctx.restore();
+      if (event.wave) relayBadge(ctx, x, y, event, color);
+      else dot(ctx, x, y, 5, color, 'white', 1.6);
       ctx.globalAlpha = 1;
     }
     for (const id of [source, ...targets]) {
@@ -1243,8 +1235,12 @@ export class MapView {
     // including the recipient sending an ACK and a friend forwarding a copy.
     for (const i of active) {
       const event = trial.events[i];
-      if (event.from === source || targets.has(event.from))
-        dot(ctx, ...screenAt(event.from, event.snapshot), 14, null, step.ack ? gold : waveColor(h), 2.5);
+      if (event.from === source || targets.has(event.from)) {
+        const [x, y] = screenAt(event.from, event.snapshot);
+        const color = step.ack ? gold : waveColor(h);
+        if (event.wave) relayBadge(ctx, x, y, event, color);
+        else dot(ctx, x, y, 14, null, color, 2.5);
+      }
     }
     if (this.spotlight >= 0 && nodes[this.spotlight])
       dot(ctx, ...screen(this.spotlight), 15, null, '#fff', 2);
@@ -1258,7 +1254,7 @@ export class MapView {
       : atTime(trial, time);
     const { overview } = pulse;
     if (overview && !overview.guide && time >= overview.duration) {
-      state.done = true;
+      state.done = !overview.partial;
       state.active = [];
     }
     const highlight = overview?.highlight ?? -1;
@@ -1465,15 +1461,6 @@ export class MapView {
         ctx.globalAlpha = 0.4 + 0.6 * flash;
       dot(ctx, x, y, r, color, ack ? gold : '#061619d9', ack ? 1.4 : 0.95);
       ctx.globalAlpha = 1;
-      if (z > 9) {
-        ctx.textAlign = 'center';
-        ctx.font = '800 11px Manrope';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#081b25';
-        ctx.strokeText('#' + (i + 1), x, y - 17);
-        ctx.fillStyle = 'white';
-        ctx.fillText('#' + (i + 1), x, y - 17);
-      }
     }
     // Successful forwarders sit above the dense audience clusters.
     if (z < 1.25 && this.layers.users) {
@@ -1536,31 +1523,16 @@ export class MapView {
         }
       dot(ctx, ...screen(id), 15, null, '#fff', 2);
     }
-    // A small progress gauge stays anchored to each transmitting radio.
+    // Only an on-air relay carries a hop number.
     for (const i of state.active) {
       const e = events[i],
         [x, y] = screenAt(e.from, e.snapshot);
       if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
       if (!visible(e)) continue;
       const color = overview ? pulse.ink(e).hex : pulse.colors.get(e.from).hex;
-      const size = e.from === source || targets.has(e.from) ? 15 : 10;
-      glow(ctx, x, y, 31, color);
-      dot(ctx, x, y, size, null, '#0b171fa8', 3);
-      ctx.beginPath();
-      ctx.arc(x, y, size, -Math.PI / 2, (TAU * (time - e.t)) / (e.end - e.t) - Math.PI / 2);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
-      if (e.wave && !e.reply) {
-        dot(ctx, x, y, 8, '#0a1822', color, 1.4);
-        ctx.save();
-        ctx.fillStyle = waveColor(e.wave);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '850 11px Manrope';
-        ctx.fillText(String(e.wave), x, y);
-        ctx.restore();
-      } else dot(ctx, x, y, 5, color, 'white', 1.6);
+      glow(ctx, x, y, 27, color);
+      if (e.wave) relayBadge(ctx, x, y, e, color);
+      else dot(ctx, x, y, 5, color, 'white', 1.6);
     }
     if (pulse.scenario) {
       ctx.save();

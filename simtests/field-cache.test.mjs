@@ -1,7 +1,8 @@
+import { sensitivities } from '../web/receivers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, W } from '../web/scene.mjs';
-import { densityOf, field, modem, readSite } from '../web/rf.mjs';
+import { densityOf, field, readSite } from '../web/rf.mjs';
 import { marginCode } from '../web/pulse.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 
@@ -59,7 +60,7 @@ test('cached motion uses its own poses and occupancy without replacing active pa
     site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
     const terrain = { ...site, density: densityOf(frame.people) };
     return Int8Array.from(field(terrain, c, frame.nodes[0], 30), (level) =>
-      marginCode(level - modem(c).threshold),
+      marginCode(level - sensitivities(c).reference),
     );
   }
   assert.deepEqual(sent[2].grid, expected(frames[1], cacheConfig));

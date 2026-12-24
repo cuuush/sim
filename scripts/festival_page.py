@@ -1,4 +1,5 @@
 """Build the standalone phone-sized evidence page from the verified CSVs."""
+from csv import DictReader
 from html import escape
 from pathlib import Path
 from statistics import mean
@@ -6,6 +7,19 @@ from statistics import mean
 from festival_summary import load, total
 
 site = Path(__file__).resolve().parents[1] / "web"
+
+
+def private_example():
+    with (site.parent / "out/receivers/scenarios.csv").open() as data:
+        rows = [r for r in DictReader(data) if r["scenario"] == "gate" and r["activity"] == "routine"]
+    assert len(rows) == 2
+    lines = []
+    for r in rows:
+        result = f"{r['delivered']}/{r['targets']}" + ("*" if r["truncated"] == "true" else "")
+        lines.append(f"""<tr><th>{r['preset'].removeprefix("Medium")}</th><td>{result}</td>
+        <td>{float(r['wait_s']):.2f} s</td><td>{float(r['last_delivery_s']):.2f} s</td>
+        <td>{r['distinct_forwarders']}</td></tr>""")
+    return '<table><thead><tr><th>Medium</th><th>Friends</th><th>Wait</th><th>Last delivery</th><th>Relays</th></tr></thead><tbody>' + ''.join(lines) + '</tbody></table>'
 
 
 def bar(label, value, tone="good", note=""):
@@ -129,15 +143,21 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <nav><a href="./">← Forest Mesh</a><span>Electric Forest · Simulation</span></nav>
 <main><h1>Can the group get the message?</h1>
 <p>Five friends, one encrypted broadcast, four intended recipients. A relay can repeat the message without anyone else in the group receiving it.</p>
-<section><span class="kicker">01 · Stage change</span><h2>Compare airtime and delivery</h2>
+<section><span class="kicker">Current model · One send</span><h2>Texting from the gate</h2>
+<p>Four friends, three relay hops and routine traffic. This layout has 250 T1000-E cards, 250 X1s and five camp radios. Wait and last delivery are measured from the request.</p>
+{private_example()}
+<p>* The run ended with packets pending. Relays count distinct radios that forwarded this message, including encrypted copies. A late relay can send after every friend has received it.</p>
+<p><a href="./?scenario=gate">Try the same group ↗</a> · <a href="https://github.com/cuuush/sim/blob/festival-radio/out/receivers/scenarios.csv">Timing data ↗</a></p>
+<p>This single simulated send cannot establish a better preset. The studies below used an earlier receiver model with one sensitivity per modem and pairwise collision checks.</p></section>
+<section><span class="kicker">01 · Earlier stage change study</span><h2>Compare airtime and delivery</h2>
 <p>Across five simulated layouts, 125 of 500 radio users text over one minute as stage crowds move. Each layout has 50,000 people and five 3 m camp beacons. Each sender makes one attempt per channel text. Other radios can relay it.</p>
 """ + settings('spread') + """
 <p><strong>Try MediumTurbo with two and three hops.</strong> Two delivered more copies to individual friends. Three reached all four friends on more messages in this test.</p>
 <details id="timing"><summary>Does radio timing change the result?</summary>
 <p>The radio driver can restart a queued transmit timer after receiving a packet. Compare member delivery in the same five layouts with a new wait after every clean receive. This tests one possible behavior of the driver under load.</p>
 """ + timing() + """
-<p>In <strong>Traffic → Results</strong>, run the timing check for your own layout. Real radios may handle damaged frames and closely spaced notifications differently.</p>
-<p><strong>Phone app retries</strong> are a separate choice in Traffic settings. The sender can try again if it hears no relay echo. """ + phone() + """</p>
+<p>In <strong>Network load → Results</strong>, run the timing check for your own layout. Real radios may handle damaged frames and closely spaced notifications differently.</p>
+<p><strong>Phone app retries</strong> are a separate choice in Network load settings. The sender can try again if it hears no relay echo. """ + phone() + """</p>
 <a href="https://github.com/cuuush/sim/blob/festival-radio/RECEIVER.md">Receiver audit and matched tests ↗</a></details>
 <details><summary>What if all 125 press send at once?</summary>""" + settings('surge') + """
 <p>Timing changes the outcome. Simultaneous requests enter separate radio queues. A collision can suppress later relays, so a sharper burst can sometimes score better in this model.</p></details>

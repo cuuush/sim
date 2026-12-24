@@ -1,3 +1,4 @@
+import { receivers, sensitivities } from './receivers.mjs';
 import { incoming, inboundMode } from './inbound-view.mjs';
 import { load } from './site-loader.mjs';
 import { receptionPath } from './forwarding.mjs';
@@ -93,12 +94,14 @@ let replay, fields, jumpTime, jumpIndex, mapPicker, movingId;
 const audience = () => (friend >= 0 ? [friend] : group);
 // The list for a tracked public broadcast is a scoring filter. Only the
 // private group selects a different forwarding policy in the packet engine.
-let scenarioAt, previousCase, quickComparison, openingView, openingLink;
+let scenarioAt, previousCase, quickComparison, openingView, openingLink, beforeStory, manualGroupAt;
 const caseHistory = [];
 const isScenario = () => !!story && scenarioAt != null && !live;
 const packetConfig = () => ({
   ...c,
   probeGroup: friend < 0 ? group : [],
+  // One click on Transmit injects one private message into the shared channel.
+  ...(!live && !story && group.length && !isolated && { probeAt: manualGroupAt }),
   ...(isScenario() && { probeAt: scenarioAt, burstStart: scenarioAt - 10 }),
 });
 const outsideAudience = (id) =>
@@ -250,7 +253,7 @@ const map = new MapView({
     }
   },
   move,
-  done: () => stopPulse(),
+  done: () => closeReplay(),
   tip(id, x, y) {
     $('tip').hidden = id < 0 || !!live;
     if (live) return;
@@ -418,7 +421,7 @@ function focusReach(id) {
   const beacon = shown.nodes[id].beacon;
   let route = path.length ? path.map(radioName).join(' → ') : relayAction(p.trial, id, radioName);
   if (!path.length && sample.reason === 'weak' && Number.isFinite(sample.best))
-    route = 'Best copy ' + (modem(c).threshold - sample.best).toFixed(1) + ' dB below sensitivity';
+    route = 'Best copy ' + (receivers(c).levels[id] - sample.best).toFixed(1) + ' dB below sensitivity';
   if (beacon && path.length) route += ' · ' + relayAction(p.trial, id, radioName);
   else if (packet().probes > 1)
     route += ' · Heard in ' + packet().reach[id] + ' of ' + packet().probes + ' sends';
@@ -440,6 +443,7 @@ function focusReach(id) {
 }
 function legend() {
   if (map.inbound) return;
+  const spec = sensitivities(c);
   previewUI();
   if (live) {
     live.controls();
@@ -466,11 +470,11 @@ function legend() {
         )
         .join('') +
       (map.heat
-        ? '<span class="rf-edge">Median edge · ' + modem(c).threshold.toFixed(1) + ' dBm</span>'
+        ? '<span class="rf-edge">' + spec.label + ' edge · ' + spec.reference.toFixed(1) + ' dBm</span>'
         : '<span class="rf-edge pending-edge">Drawing coverage…</span>');
     return;
   }
-  const threshold = modem(c).threshold;
+  const threshold = spec.reference;
   const [lo, hi, gradient] =
     map.view === 'signal'
       ? [threshold.toFixed(1) + ' dBm', (threshold + 34).toFixed(1) + '+', '#0c90ca,#1ac093,#7ef05c']
@@ -763,6 +767,8 @@ function editorState() {
 }
 function run(reset = false, play = false, compare = null) {
   endIncoming(false);
+  // Freeze the request time even if a queue moves TX into a later waypoint.
+  manualGroupAt = c.move ? Math.min(230, 60 * frame + 10) : 130;
   // A changed ad hoc setup creates a fresh experiment. Its first trial
   // is a preview, never a message the user has already sent.
   if (!play && !story) {
@@ -789,7 +795,39 @@ function run(reset = false, play = false, compare = null) {
   if (!live) status(c.move ? 'Computing the crowd movement…' : 'Computing radio paths…');
   dispatch();
 }
+function closeReplay() {
+  if (!story) return stopPulse();
+  dismiss();
+  // Keep the visible placement and radio edits. Discard the staged message,
+  // traffic overrides, movement and comparison before returning to the map.
+  const keepPair = scenarioAt == null && friend >= 0;
+  isolated = beforeStory?.isolated ?? true;
+  if (beforeStory) Object.assign(c, beforeStory.traffic);
+  c.chatSize = Math.min(c.chatSize, c.users);
+  c.move = false;
+  leaveRanchMode();
+  clearStory();
+  frame = trial = 0;
+  map.target = -1;
+  if (!keepPair) {
+    friend = -1;
+    dm = false;
+  }
+  hasMessage = false;
+  group = [];
+  geo++;
+  run();
+}
 function clearStory() {
+  if (story) {
+    beforeStory = openingView = quickComparison = undefined;
+    const url = new URL(location.href);
+    if (url.searchParams.has('scenario')) {
+      url.searchParams.delete('scenario');
+      url.searchParams.delete('series');
+      history.replaceState(history.state, '', url);
+    }
+  }
   scenarioAt = undefined;
   story = '';
   c.probeText = '';
@@ -1110,7 +1148,11 @@ function startReplay(current, data) {
     friend,
     hops: c.hops,
     comparison,
-    title: single ? scenarioTitle(story) : title + ' · ' + (trial + 1) + '/' + packet().trials.length,
+    title: single
+      ? scenarioTitle(story)
+      : packet().trials.length === 1
+        ? title
+        : title + ' · ' + (trial + 1) + '/' + packet().trials.length,
     onReach: (count, beacons, time, paired, step) => {
       const readout = $('heardSignal');
       if (!readout) return;
@@ -1129,7 +1171,7 @@ function startReplay(current, data) {
     },
     onSeek: (time, overview, settle) => map.seek(current, fields, time, targets, !!story, overview, settle),
     onDetails: single ? review : () => details(),
-    onClose: stopPulse,
+    onClose: closeReplay,
   });
   // Don't move the camera if the user panned or zoomed during calculation.
   if (openingView?.version === version && replay.overview) {
@@ -1139,7 +1181,10 @@ function startReplay(current, data) {
   }
   if (jumpTime != null) {
     replay.seek(jumpTime, jumpIndex);
-  } else if (!story && !dialog.open && !intent) replay.play();
+  } else if (!dialog.open && !intent) {
+    if (single && !current.events.length) review();
+    else replay.play();
+  }
   jumpTime = jumpIndex = undefined;
 }
 function pulse(next = trial, at, eventIndex) {
@@ -1337,6 +1382,9 @@ function changeSettings(changes) {
 }
 function startStory(key, series = new URLSearchParams(location.search).get('series') === '8') {
   c.chatSize = Math.min(c.chatSize, c.users);
+  const { burst, burstWindow, chatSize, mixedTraffic, traffic } = c;
+  beforeStory ??= { isolated, traffic: { burst, burstWindow, chatSize, mixedTraffic, traffic } };
+  openingView = quickComparison = undefined;
   // The short Ranch exit begins at t=0. Other stories sample the same
   // request time ten seconds into the optional meetup surge.
   scenarioAt = series ? undefined : key === 'exit' ? 10 : 130;
@@ -1380,7 +1428,8 @@ function metrics() {
     return;
   }
   const r = latest.result,
-    m = modem(c);
+    m = modem(c),
+    hardware = receivers(c);
   open(
     'Network & battery report',
     (isolated
@@ -1398,7 +1447,7 @@ function metrics() {
         [
           'Direct RF reach · current snapshot',
           pct(
-            (100 * latest.direct.slice(0, c.users).filter((level) => level >= m.threshold).length) /
+            (100 * latest.direct.slice(0, c.users).filter((level, i) => level >= hardware.levels[i]).length) /
               (c.users - Number(source < c.users)),
           ),
         ],
@@ -1428,7 +1477,11 @@ function metrics() {
         ['Relays', fmt(r.relays)],
         ['Carrier-sense deferrals', fmt(r.deferrals)],
         ['Queue rejects and evictions by 5:00', fmt(r.queueDrops)],
-        ['Receiver threshold', m.threshold.toFixed(1) + ' dBm'],
+        ...(r.oldCount
+          ? [[r.oldCount + ' × T1000-E · sensitivity', hardware.t1000.toFixed(1) + ' dBm']]
+          : []),
+        ...(r.newCount ? [[r.newCount + ' × X1 · sensitivity', hardware.x1.toFixed(1) + ' dBm']] : []),
+        ...(c.beacons ? [['Camp receiver estimate', hardware.camp.toFixed(1) + ' dBm']] : []),
         ['Text airtime · ' + probeSize(c, dm) + ' B', Math.round(m.air(probeSize(c, dm)) * 1000) + ' ms'],
         [
           'Position airtime · ' + positionFrame(c.positionProfile) + ' B',
@@ -1539,8 +1592,8 @@ function details(focus = -1, selectedTest = trial) {
     locate: (id, i) => {
       dialog.close();
       const selected = packet().trials[i];
-      const end =
-        i === trial && replay?.overview ? replay.duration : (selected.observationEnd ?? selected.end);
+      // A receiver chosen from Delivery can arrive after the Live excerpt.
+      const end = selected.observationEnd ?? selected.end;
       pulse(i, end);
       map.spotlight = id;
       const minute =
@@ -1570,7 +1623,7 @@ function details(focus = -1, selectedTest = trial) {
         dm = false;
       }
       hasMessage = reply;
-      trial = reply ? (i + 1) % 8 : 0;
+      trial = reply && !Number.isFinite(packetConfig().probeAt) ? (i + 1) % 8 : 0;
       run(false, reply);
     },
   });
@@ -1584,6 +1637,7 @@ function packetEvidence(preview, legs, id) {
   const stamp = (s) => (s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(2) + ' s');
   const signal = (dbm) => (Number.isFinite(dbm) ? dbm.toFixed(1) + ' dBm' : 'Unknown');
   const sample = t.forward[id];
+  const hardware = receivers(c);
   const trace = (path) =>
     path
       .map((leg) => {
@@ -1597,6 +1651,8 @@ function packetEvidence(preview, legs, id) {
           stamp(leg.t) +
           ' · ' +
           signal(leg.dbm) +
+          ' · ' +
+          hardware.model(leg.to) +
           frame +
           '</small></li>'
         );
@@ -1625,6 +1681,13 @@ function packetEvidence(preview, legs, id) {
     mode +
     ' · ' +
     policy +
+    (t.routing
+      ? ' ' +
+        t.routing.reason +
+        (t.routing.neighborAge != null
+          ? ' Last heard directly ' + stamp(t.routing.neighborAge) + ' before this request.'
+          : '')
+      : '') +
     '</p>' +
     (legs.length
       ? '<p>First decoded copy. Times start at the send request.</p><ol>' + trace(legs) + '</ol>'
@@ -1650,8 +1713,9 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
     dest,
     samples,
   );
-  const m = modem(c),
-    margin = d.rssi - m.threshold;
+  const hardware = receivers(c),
+    threshold = id < 0 ? hardware.reference : hardware.levels[id],
+    margin = d.rssi - threshold;
   const loss = (v) => v.toFixed(1) + ' dB';
   const crowns = canopyStats(site, dest.x, dest.y);
   const steps = preview ? chain(preview, id) : [];
@@ -1704,9 +1768,15 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
       ' Heights exaggerated.</p>' +
       rows([
         ['Median RSSI', d.rssi.toFixed(1) + ' dBm'],
+        [hardware.model(id) + ' · sensitivity', threshold.toFixed(1) + ' dBm'],
         ['Direct margin vs. sensitivity', loss(margin)],
         ...(id >= 0
-          ? [['Return margin · same path', loss(margin + txPower(c, dest) - txPower(c, origin))]]
+          ? [
+              [
+                'Return margin · ' + hardware.model(from),
+                loss(d.rssi + txPower(c, dest) - txPower(c, origin) - hardware.levels[from]),
+              ],
+            ]
           : []),
         ['Free-space path loss', loss(d.fs)],
         ['Antenna gain · both ends', loss(d.gain)],
@@ -1948,7 +2018,7 @@ function advanced() {
       input('smartTime', 'Smart position minimum (s)') +
       input('smartDistance', 'Movement threshold (m)') +
       input('keepalive', 'Forest keepalive (s)') +
-      '<h3>Handheld fleet</h3><p>Set X1 share to 0% for an all T1000-E fleet. Defaults use Seeed US915 currents with separate GPS consumption. Both cards use the same assumed antenna gain.</p>' +
+      '<h3>Handheld fleet</h3><p>The default is half magnetic T1000-E and half USB-C MeshTracker X1. This split sets receiver sensitivity and battery use. Both cards share the antenna and TX settings.</p>' +
       input('x1Share', 'MeshTracker X1 share (%)') +
       input('gpsSeconds', 'GPS interval (s, 0 for off)') +
       '<h3>SenseCAP T1000-E</h3>' +
@@ -2185,16 +2255,33 @@ function notes() {
   open(
     'Help',
     `
+  <section id="faq">
+  <h3>FAQ · Why does that happen?</h3>
+  <details><summary>Why can a group of five trigger hundreds of relays?</summary>
+  <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. The EF27 draft checks a short duplicate history for these copies. Unlike public chat, hearing someone else forward a copy doesn’t cancel the encrypted copy already in its queue. Even one message can keep a large network busy.</p>
+  <p>Group starts with background traffic. Choose Propagation only for a quiet test. Open Delivery to check each friend. A relay echo can stop retries, but it cannot confirm delivery to the whole group.</p></details>
+  <details><summary>Why are radios still sending after delivery?</summary>
+  <p>Relays wait for a chance to transmit. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. Waiting in queues, backoff, other traffic and retries can add seconds. The animated wave stretches the flight so you can see it.</p>
+  <p>Live starts at the first transmission at ½×. An excerpt ends at delivery or after up to 10 seconds of activity. Review and Delivery use the full experiment, including the initial wait. Open the full timeline for every recorded transmission, with time measured from the request. Pending means the run ended before the answer was known.</p></details>
+  <details><summary>What do the hop numbers mean?</summary>
+  <p>Direct is the sender. A 1 marks the first relay on a path. A 2 marks the next relay. “52 sent” means 52 distinct radios transmitted at that depth. One tap in Steps groups those transmissions together, even if their actual times overlap other hops. The heard count also includes radios that cannot read the message.</p></details>
+  <details><summary>How can fewer hops reach more people?</summary>
+  <p>A higher limit gives distant radios more chances to hear a copy. It also gives more radios permission to transmit. Extra traffic can block or delay the only copy that would reach a friend. Compare several sends at the same locations before choosing a setting.</p></details>
+  <details><summary>Why does my DM take a different route back?</summary>
+  <p>A DM can flood when the sender has no usable next hop. An acknowledgment (ACK) needs its own return path. A weak reply, a collision or a busy receiver can lose the ACK even after delivery. The simulator knows what happened at both ends. Your phone would only know what came back.</p></details>
+  <details><summary>Why can I hear a beacon that can’t hear me?</summary>
+  <p>Height can clear cars and people in both directions. Transmit power and receiver sensitivity can differ. The map edge is a signal estimate. A radio inside it may already be receiving another packet. A beacon can also run out of hops or cancel a public relay after hearing a duplicate. Tap a radio for the evidence.</p></details>
+  </section>
   <h3>Test a connection</h3>
   <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
   <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes members have set a private key in place of the public EF27 squad placeholder. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
   <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
-  <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The thin blue line marks the modem’s sensitivity. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
+  <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The blue edge uses T1000-E sensitivity, or X1 if every handheld is an X1. Link details uses the selected receiver in each direction. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
   <p>Open Camp beacons in Reach by area or Delivery for each beacon’s decision on that send. Client mode with rebroadcast ALL lets beacons relay eligible packets. A beacon can hear another copy while it waits and cancel its own transmission. A packet with no hops left stops there.</p>
   <p>Tap the pie chart for reach by area on the next send. Replay repeats the last send. Link details traces the first copy a receiver decoded and shows terrain, trees, cars and signal strength. A relay forwards a copy. Three relay hops allow up to four radio links. A direct message also requests an acknowledgment.</p>
   <details><summary>How direct messages find a route</summary>
   <p>Choose Direct and tap the receiver. Tap Direct again to adjust routing. Both radios must already have each other’s public keys in this test. Automatic models EF27 choosing a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
-  <p>The model checks which neighbors are in range now to decide whether a learned next hop is usable. EF27 checks the radio’s own recent neighbor history. The choices can differ after people move.</p>
+  <p>Each radio starts with an empty neighbor list. It learns who is nearby from readable packets. A next hop needs a unique matching neighbor last heard directly within two hours. A person may have moved since then. A final retry can flood if a directed send fails.</p>
   <p>With Test eight send times, the eight sends form one sequence. Only evidence available before a send can guide it. Changing the setup resets route memory. Forget between sends clears that memory for each DM. Traceroute first tries one readable request and reply before the sequence. These comparisons happen in the simulator. They do not change your firmware.</p>
   <p>Direct requests an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open the radio details to see the first routing choice and what the radios learned.</p></details>
   <h3>Plan the network</h3><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
@@ -2204,8 +2291,7 @@ function notes() {
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
-  <p>Scenarios wait for Play. Steps groups every recorded transmission by hop, preserving the timing and overlap within each group. Acknowledgments have their own step. Each wave lights up its new receivers. The paused totals count radios reached for the first time at that hop, even if they lack the key to read the message. Direct uses no relay. Hop 1 uses one.</p>
-  <p>Live follows every recorded packet in time order from the request through the final transmission, including time waiting for the channel. Select 1× for real time. Tap a hop to highlight links. Open ••• to inspect individual packets. Review shows the outcome of the entire send. Use Settings and Play changes to compare the same conversation by hop or elapsed time. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
+  <p>Live shows the start of the send. Tap a hop to highlight links. Open ••• or Full to inspect every packet in order, including queue time. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
   <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for four minutes with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
   <details><summary>Map layers and assumptions</summary>
@@ -2219,7 +2305,8 @@ function notes() {
   </details><details><summary>Radio model and limitations</summary>
   <p>915 MHz smooth-ground two-ray propagation, terrain and roof diffraction, woodland attenuation and adjustable crowd and body losses. A radio wave crosses 1 km in 3.34 μs. The highlight stretches an outward sweep over packet airtime so you can follow the transmission. It cannot show physical wave travel at this timescale. Radio markers change on actual simulated decode or send events, with shadowing and packet overlaps included. Ground interference is included in the link budget.</p>
   <p>This is an experimental model of <a target="_blank" href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27</a> behavior. The app runs on your device without radio or firmware access. Verify the predictions with measurements before adopting settings.</p>
-  <p>Packet airtime follows the EF27 modem settings. All presets use 915 MHz as a reference and the same receiver sensitivity for every device on a given preset. During a collision the desired signal must beat each overlapping signal by 6 dB. The model does not add their powers together or simulate receiver lock in detail. Crowd locations, parked cars and body losses are estimates.</p>
+  <p>Packet airtime follows the EF27 modem settings. All presets use a 915 MHz reference. The two cards use boosted chip sensitivity estimates. Values between published T1000-E chip settings are interpolated. Camp sensitivity uses a noise model. These are estimates before field calibration.</p>
+  <p>A receiver needs five consecutive usable preamble symbols. Each overlapping signal adds to the interference, even below sensitivity. This model needs a 6 dB lead over their combined power. Once synchronized, the receiver stays on that packet until it ends, even if a collision spoils it. Crowd locations, parked cars and body losses are estimates.</p>
   </details><button class="outline" id="save">Download scenario and results</button>`,
   );
   $('save').onclick = () => {
@@ -2373,7 +2460,7 @@ function wire() {
       } else if (live) exitTraffic();
       else if (map.inbound) endIncoming();
       else if (intent) cancelPick();
-      else if (pulsing) stopPulse();
+      else if (pulsing || story) closeReplay();
       else dismiss();
     }
   });
@@ -2477,13 +2564,7 @@ function wire() {
     dismiss();
     pulse();
   };
-  $('leaveStory').onclick = () => {
-    dismiss();
-    clearStory();
-    hasMessage = false;
-    trial = 0;
-    run();
-  };
+  $('leaveStory').onclick = closeReplay;
   $('focus').innerHTML = stages
     .slice(0, 3)
     .map((s, i) => '<option value="' + i + '">' + s.name + '</option>')

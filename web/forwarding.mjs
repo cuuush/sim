@@ -67,6 +67,25 @@ export function channelKeys(c, n, source, enableProbe) {
       for (const id of ids) squads[id] = shared;
     }
   }
+  // In the live mix the selected friends share the same private channel
+  // for this message, routine squad chat and private position reports.
+  // Leave unrelated squads intact. A camp radio can originate a test
+  // but shouldn't become the automatic DM contact of another squad.
+  if (probe && c.mixedTraffic && source < c.users) {
+    const displaced = [];
+    for (const squad of new Set(squads)) {
+      if (squad.ids.some((id) => probe.members[id]))
+        displaced.push(...squad.ids.filter((id) => !probe.members[id]));
+    }
+    for (const id of probe.ids) squads[id] = probe;
+    const size = c.chatSize || 5;
+    for (let i = 0; i < displaced.length; i += size) {
+      const ids = displaced.slice(i, displaced.length - i === size + 1 ? undefined : i + size);
+      const channel = key(ids);
+      for (const id of ids) squads[id] = channel;
+      if (ids.length > size) break;
+    }
+  }
   return { probe, squads };
 }
 

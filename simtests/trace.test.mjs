@@ -140,8 +140,14 @@ test('equal-power overlaps identify the competitor, and a 6 dB lead permits capt
   assert.equal(s.at, null);
   assert.ok(miss.events[1].end > miss.events[2].t);
   assert.ok(miss.events.every((e) => !e.received.includes(1)));
-  const hit = run([...diamond, [1, 3, 94]]).trials[0];
-  assert.equal(hit.forward[1].parent, 3);
+  const late = run([...diamond, [1, 3, 94]]).trials[0];
+  assert.ok(late.events[2].t - late.events[1].t > 5 * modem(defaults).symbol);
+  assert.equal(late.forward[1].reason, 'locked');
+  assert.equal(late.forward[1].blocker, 2);
+  assert.equal(late.forward[1].best, -74);
+  assert.equal(late.forward[1].at, null);
+  const hit = run([...diamond, [1, 2, 94]]).trials[0];
+  assert.equal(hit.forward[1].parent, 2);
   assert.equal(hit.forward[1].dbm, -74);
   assert.equal(hit.forward[1].blocker, undefined);
   assert.equal(hit.forward[1].reason, 'hopLimit');

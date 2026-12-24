@@ -4,7 +4,9 @@ import { traceFrame } from './trace-frame.mjs';
 import { loadMonitor } from './load.mjs';
 import { queueCapacity, queueHealth } from './health.mjs';
 import { listeners } from './monitors.mjs';
-import { deviceOrder, fleet } from './energy.mjs';
+import { fleet } from './energy.mjs';
+import { receivers as receiverFleet } from './receivers.mjs';
+import { decoder, receptionFailure } from './reception.mjs';
 import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath } from './forwarding.mjs';
 import { positionFrame, ackFrame, probeSize, nodeInfoFrame, telemetryFrame } from './frames.mjs';
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
@@ -24,7 +26,8 @@ const reasons = {
   hopLimit: 'This radio decoded the packet with no relay hops left.',
   relayOff: 'This radio decoded the packet with relaying disabled.',
   weak: 'Every completed copy was below receiver sensitivity.',
-  collision: 'The strongest copy lacked the 6 dB lead needed to decode during an overlap.',
+  collision: 'The strongest copy could not overcome the combined interference.',
+  locked: 'The receiver was already synchronized to a different packet.',
   halfDuplex: 'This radio was transmitting when the strongest usable copy arrived.',
   queued: 'The packet was still in this radio’s queue at the end of the run.',
   rejected: 'The transmit queue was full and had no lower priority packet to replace.',
@@ -149,7 +152,9 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     roles = random(c.seed + 15),
     texts = random(c.seed + 301),
     lengths = random(c.seed + 41081);
-  const stations = monitor ? listeners(c, scans, radio.threshold) : null;
+  const hardware = batch?.hardware ?? receiverFleet(c, n, radio);
+  if (batch) batch.hardware = hardware;
+  const stations = monitor ? listeners(c, scans, hardware.reference) : null;
   const load = monitor ? loadMonitor(c.users, end, stations) : null;
   const health =
     load && c.omitProbes && c.collectText && !isolated
@@ -165,6 +170,8 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     : null;
   const events = new Events(),
     tail = new Float64Array(n).fill(-1000);
+  const signal = (frame, i) =>
+    powers[i] === -Infinity ? -Infinity : powers[frame.from] - frame.loss[frame.from * n + i];
   // One shared channel for ordinary traffic. In propagation tests each probe
   // and its ACK use a fresh channel so even floods longer than 30 s cannot
   // disturb the next trial. Relative motion still follows the festival clock.
@@ -173,6 +180,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     const rng = random(c.seed + 501 + channels.length * 14971);
     const state = {
       active: new Set(),
+      decoder: decoder(n, radio.symbol, signal, c.captureDb),
       pending: [],
       queues: Array.from({ length: n }, () => []),
       deadline: new Float64Array(n).fill(Infinity),
@@ -226,22 +234,20 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
   const powers = scans[0].nodes.map((node, i) =>
     node.beacon && disabled.has(i) ? -Infinity : txPower(c, node),
   );
-  const signal = (frame, i) =>
-    powers[i] === -Infinity ? -Infinity : powers[frame.from] - frame.loss[frame.from * n + i];
   // An already-running fleet. Approximate HopScaling's historic direct
   // neighbour tally by viable incoming paths in the initial snapshot.
   const neighbours = batch?.neighbours ?? new Uint16Array(n);
   if (!batch?.neighbours) {
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++)
-        if (i !== j && powers[j] - scans[0].loss[j * n + i] >= radio.threshold) neighbours[i]++;
+        if (i !== j && powers[j] - scans[0].loss[j * n + i] >= hardware.levels[i]) neighbours[i]++;
     if (batch) batch.neighbours = neighbours;
   }
   const campStats = Array.from({ length: n - c.users }, () => ({ received: 0, forwarded: 0, first: 0 }));
-  const capable = (frame, i) => frame.from === i || signal(frame, i) >= radio.threshold;
+  const capable = (frame, i) => frame.from === i || signal(frame, i) >= hardware.levels[i];
   // Repeated packets on one waypoint share a fixed sensitivity mask.
   // Keep exact dBm for capture. Every transmitter, including a hidden
-  // interferer below sensitivity, stays in frame.others. Preserve ID
+  // interferer below sensitivity, contributes to the decoder. Preserve ID
   // order because relay backoffs draw from a shared random stream.
   const reachable = batch?.reachable ?? scans.map(() => []);
   if (batch) batch.reachable = reachable;
@@ -274,15 +280,11 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
   // isolated tests share confirmed evidence but never RF interference.
   const routing = c.routing;
   const hints = routing ? nextHops(c, scans[0].nodes) : null;
-  const audibleAt = (t) => {
-    const { loss } = scans[snapshot(t)];
-    return (sender, rx) => sender !== rx && powers[sender] - loss[sender * n + rx] >= radio.threshold;
-  };
   let traceResult = '';
   const isTest = (p) => p.kind === 'probe' || p.kind === 'reply';
   function selectHop(p, now) {
     if (isTest(p) && routing === 'fresh') return { via: -1, reason: 'Route memory disabled for this test.' };
-    return hints.lookup(p.from, p.to, now, audibleAt(now));
+    return hints.lookup(p.from, p.to, now);
   }
   const retries = reliability(
     radio,
@@ -291,7 +293,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
       if (p.to >= 0) {
         if (last) {
           if (p.routeInfo && p.via >= 0) p.routeInfo.fallback = true;
-          hints.forget(p.from, p.to);
+          hints.failed(p.from, p.to);
           p.via = -1;
         } else {
           const choice = selectHop(p, now);
@@ -370,6 +372,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
             mode: routing,
             via: p.via,
             reason: choice.reason,
+            neighborAge: choice.neighborAge,
             learnedVia: -1,
             learning: 'No recipient acknowledgment heard yet.',
             attempts: 0,
@@ -424,7 +427,6 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
   // EF27's LR11x0 and LR20x0 drivers leave the oscillator running in
   // standby. Budget CAD here, with no invented per-card cold start.
   const startDelay = 4.5 * radio.symbol;
-  const captureDb = c.captureDb ?? 6; // Offline sensitivity bracket only.
   let rxRearms = 0;
   // Optional timing stress test. EF27 5741a58 uses one notification slot
   // for RX and queued TX (NotifiedWorkerThread.cpp:27–40, RadioLibInterface.cpp:
@@ -441,12 +443,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
       !state.queues[i].length
     )
       return false;
-    const level = signal(frame, i);
-    if (level < radio.threshold) return false;
-    for (const f of frame.others) {
-      if (f.from === i || level - signal(f, i) < captureDb) return false;
-    }
-    return true;
+    return signal(frame, i) >= hardware.levels[i] && !receptionFailure(frame, i);
   }
   const positionBytes = positionFrame(c.positionProfile);
   let queueDrops = 0,
@@ -546,7 +543,15 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
       if (!wave) p.tries++;
       const finish = t + air,
         scan = snapshot(t),
-        frame = { t, from, wave, end: finish, loss: scans[scan].loss, others: [], resume: [from] };
+        frame = {
+          t,
+          from,
+          wave,
+          end: finish,
+          loss: scans[scan].loss,
+          diagnostics: !!p.details && !batch,
+          resume: [from],
+        };
       if (!wave && p.born >= 0 && p.born < end && (p.kind === 'position' || p.kind === 'privateFix')) {
         // The request cohort drains to 5:00. Only the first four minutes
         // belong to the live observation window.
@@ -590,11 +595,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
             for (const status of p.details) if (status.reason === 'unsent') status.reason = 'cutoff';
         }
       }
-      for (const f of active)
-        if (f.end > t) {
-          frame.others.push(f);
-          f.others.push(frame);
-        }
+      state.decoder.advance(active, t);
       active.add(frame);
       if (t >= 0 && t < end) {
         attempts++;
@@ -621,7 +622,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
       if (from >= c.users && p.kind === 'text' && p.born >= 0 && p.born < end)
         campStats[from - c.users].forwarded++;
       txTime[from] += Math.max(0, Math.min(end, finish) - Math.max(t, 0));
-      const audible = receiversAt(scan, from, frame);
+      const audible = (frame.audible = receiversAt(scan, from, frame));
       for (let j = 0; j < audible.length; j++) {
         const i = audible[j];
         const start = Math.max(tail[i], t),
@@ -643,6 +644,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
         tail[i] = Math.max(tail[i], finish);
       }
       events.add(finish, (now) => {
+        state.decoder.advance(active, now);
         active.delete(frame);
         state.sent[from] += Math.floor(air * 1000 + 1e-7) * 0.001;
         if (!opaque) p.seen[from] = 2;
@@ -687,11 +689,11 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
             }
             if (!p.seen[i]) {
               status.snapshot = scan;
-              if (level < radio.threshold) status.reason = 'weak';
+              if (level < hardware.levels[i]) status.reason = 'weak';
             }
           }
           if (seen && !onlyTimer) continue;
-          if (level < radio.threshold) continue;
+          if (level < hardware.levels[i]) continue;
           // A prior eligible opaque decode in the FIFO makes the next copy
           // irrelevant to delivery and suppression. Its airtime still counts.
           if (
@@ -702,30 +704,16 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
           )
             continue;
           const recordMiss = strongest && !p.seen[i];
-          let collided = false,
-            blocker = -1,
-            interference = -Infinity;
-          for (const f of frame.others) {
-            if (f.from === i) {
-              collided = true;
-              blocker = i;
-              break;
-            }
-            const competing = signal(f, i);
-            if (level - competing < captureDb) {
-              collided = true;
-              if (!recordMiss) break;
-              if (competing > interference) {
-                blocker = f.from;
-                interference = competing;
-              }
-            }
-          }
-          if (collided) {
+          const failed = receptionFailure(frame, i);
+          if (failed) {
             if (recordMiss) {
-              status.reason = blocker === i ? 'halfDuplex' : 'collision';
-              status.blocker = blocker;
-              status.interference = blocker === i ? null : interference;
+              status.reason = failed;
+              const evidence = frame.rx.evidence[i];
+              if (evidence) {
+                status.blocker = evidence.blocker;
+                status.interference = evidence.interference;
+                status.conflict = evidence;
+              }
             }
             if (!onlyTimer && load && now >= 0 && now < end && i < c.users)
               load.series[Math.floor(now)].collision++;
@@ -741,6 +729,9 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
           const unreadable = opaqueAt(p, i);
           if (!unreadable && state.pending[i]?.size) retries.extend(state.pending[i], air);
           if (onlyTimer) continue;
+          // Learn about the original sender only after a successful readable
+          // decode. Forwarders of a private DM cannot inspect that message.
+          if (hints && !unreadable && (first || originRepeat)) hints.observe(i, p.from, wave, now);
           if (p.receipt) {
             if (i === p.to) retries.stop(p.answered);
             continue;
@@ -769,6 +760,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
               if (status.blocker !== undefined) {
                 delete status.blocker;
                 delete status.interference;
+                delete status.conflict;
               }
             }
             const intended = p.to >= 0 ? i === p.to : i < c.users && !unreadable;
@@ -820,9 +812,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
                   );
                 } else {
                   const match = p.limit > 0 && hints.byte(from) === hints.byte(p.trace.first);
-                  const proof = match
-                    ? hints.learn(i, p.from, p.trace.first, now, audibleAt(now), 'trace')
-                    : null;
+                  const proof = match ? hints.learn(i, p.from, p.trace.first, now, 'trace') : null;
                   traceResult =
                     proof?.via >= 0
                       ? 'Traceroute confirmed the first hop.'
@@ -837,11 +827,12 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
                 if (!request.confirmed && routing) {
                   // The sender can observe a PKI echo but cannot add it to
                   // readable PacketHistory. A direct ACK is different.
+                  hints.success(i, p.from, now);
                   const learned = !p.limit
                     ? { via: -1, reason: 'Zero-hop replies carry no relay ID.' }
                     : isTest(p) && routing === 'fresh'
                       ? { via: -1, reason: 'This test discards route evidence.' }
-                      : hints.learn(i, p.from, from, now, audibleAt(now), wave ? 'relayedAck' : 'directAck');
+                      : hints.learn(i, p.from, from, now, wave ? 'relayedAck' : 'directAck');
                   if (request.routeInfo) {
                     request.routeInfo.learning = learned.reason;
                     request.routeInfo.learnedVia = learned.via;
@@ -934,14 +925,12 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
           waiting[id] = 0;
           arm(id, now, state);
         }
-        // A long surge can keep the channel continuously occupied. Other
-        // frames still need this transmitter and its link matrix, but can
-        // release chains of completed overlaps and deferrals immediately.
+        state.decoder.release(frame);
         if (creditPool.length < 32) {
           credits.fill(0);
           creditPool.push(credits);
         }
-        frame.others.length = frame.resume.length = 0;
+        frame.resume.length = 0;
       });
     });
   }
@@ -959,9 +948,6 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
   // Neither forest-chat nor a private squad qualifies. Sender-side precision,
   // distance and interval gates still apply, as does packet-ID suppression.
   const gpsPhases = random(c.seed + 68311);
-  const x1 = new Set(
-    isolated ? [] : deviceOrder(c.users, c.seed).slice(0, Math.round((c.users * c.x1Share) / 100)),
-  );
   for (let i = 0; !isolated && i < n; i++) {
     const periodic = (interval, f) => {
       for (let t = -60 + demand() * interval; t < end; t += interval) events.add(t, f);
@@ -1049,7 +1035,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     // 30 min minimum since the last send. Assume steady prior operation
     // without ad-hoc replies. NodeInfoModule.cpp:154–175,244–254.
     periodic(10800 * Math.ceil((1800 * scale) / 10800), (t) => {
-      if (busy[i] < 24) send(t, i, 'nodeinfo', nodeInfoFrame(x1.has(i) ? 'x1' : 't1000e'));
+      if (busy[i] < 24) send(t, i, 'nodeinfo', nodeInfoFrame(hardware.isX1[i] ? 'x1' : 't1000e'));
       else if (gates && t >= 0) gates[i].nodeInfo++;
     });
     const rate = ((0.4 + (squad ? 0.4 : 0)) * c.traffic) / 3600;

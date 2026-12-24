@@ -116,11 +116,11 @@ test('a phone Review frames the delivery route above the sheet and restores the 
   assert.deepEqual([map.cx, map.cy, map.zoom], [150, 150, 1]);
 });
 
-test('moving radios keep each route leg and the transmitter gauge at its on-air position', () => {
+test('moving radios keep each route leg and the hop marker at its on-air position', () => {
   const map = view();
   const events = [
     { t: 0, end: 1, from: 0, snapshot: 0, parent: -1, parentTx: -1, received: [1] },
-    { t: 29, end: 31, from: 1, snapshot: 0, parent: 0, parentTx: 0, received: [2] },
+    { t: 29, end: 31, wave: 1, from: 1, snapshot: 0, parent: 0, parentTx: 0, received: [2] },
   ];
   const positions = [
     [40, 50, 90, 80, 170, 90],
@@ -148,7 +148,7 @@ test('moving radios keep each route leg and the transmitter gauge at its on-air 
     [40, 50],
     [90, 80],
   ]);
-  assert.ok(map.arcs.some(([x, y, r]) => x === 90 && y === 80 && r === 10));
+  assert.ok(map.arcs.some(([x, y, r]) => x === 90 && y === 80 && r === 8));
   map.segments.length = 0;
   map.animation.time = 31;
   map.spotlight = 2;

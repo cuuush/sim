@@ -2,6 +2,28 @@
 
 [Try a DM](https://cuuush.github.io/sim/?scenario=stages) · [Try a broadcast](https://cuuush.github.io/sim/?scenario=day) · [575 mixed-workload tests](out/broadcast-times.csv) · [575 control tests](out/broadcast-controlled.csv) · [Reproduction script](scripts/broadcast_times.mjs)
 
+## Current model
+
+[Reproduce the four starting scenarios](scripts/scenario_timing.mjs) · [Download all 16 runs](out/receivers/scenarios.csv)
+
+A packet crosses a kilometer in 3.34 microseconds. Sending the complete frame and waiting for other radios dominate the delay. The table shows **seconds since the request**, including the sender's queue. Each row represents one simulated message with seed 42, 500 handhelds split evenly between the T1000-E and X1, five camp clients and three relay hops. Public and group messages have different payload sizes and forwarding behavior.
+
+| Scenario | Traffic | Preset | Received | Wait | One frame | Last delivery | Last recorded TX end | Distinct forwarders |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Public, afternoon | Quiet | MediumFast | 499/499 | 0.03 s | 191 ms | 2.83 s | 3.06 s | 25 |
+| Public, afternoon | Routine | MediumFast | 290/499 | 0.79 s | 191 ms | 5.17 s | 5.17 s | 9 |
+| Group, main gate | Quiet | MediumFast | 4/4 | 0.03 s | 222 ms | 1.32 s | 34.64 s | 500 |
+| Group, main gate | Routine | MediumFast | 3/4 so far | 14.91 s | 222 ms | 37.13 s | 168.80 s | 175 |
+| Group, main gate | Routine | MediumTurbo | 4/4 | 5.87 s | 111 ms | 14.42 s | 153.57 s | 500 |
+
+The MediumFast group send still had outstanding activity at the 170 s cutoff. The fourth friend’s status was unresolved. For the quiet group test the sender transmitted only once. Every one of the 495 nonmember handhelds and five camp radios forwarded a copy. The four friends could read it. This is an extreme outcome under the [EF27 draft forwarding policy](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L89) with every radio configured as an eligible client. These encrypted relays bypass the normal duplicate cancellation used by readable broadcasts. A different firmware, a different mix of roles or a different realization of interference can change the result.
+
+The same group packet can reach every friend before most relays start transmitting. “Last delivery” counts the first successful reception at each intended radio. “Last recorded TX end” includes additional relays, retries and replies. Group broadcasts never give the sender a receipt from each member. See [receiver assumptions](SIMULATION.md#reading-a-route) for the remaining uncertainty.
+
+## Earlier timing study
+
+These aggregate measurements used the earlier receiver model. They provide historical comparisons.
+
 **In a quiet mesh, a public MediumFast text reached 95% of this festival in about 1.7 seconds when it succeeded. With mixed traffic, only 2 of 92 tests got that far.** Under load the useful question is how many friends got the message by the time it mattered. The first nearby radio can receive it while someone across the grounds waits or misses it entirely.
 
 ## A public message under mixed load
@@ -51,7 +73,7 @@ Use MediumFast with three hops as a baseline. Compare MediumTurbo at two and thr
 
 ## What moves on screen
 
-A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. Scrubbing uses those same timestamps. Manual sends offer Auto to shorten long waits. Scenario Live defaults to quarter speed with a linear clock. The model excludes phone processing, Bluetooth and display latency.
+A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. Scrubbing uses those same timestamps. Manual sends offer Auto to shorten long waits. Live starts at the first transmission at half speed and shows a short excerpt. Open Full or ••• for the entire timeline from the request. Steps groups all actual senders by hop for illustration. The model excludes phone processing, Bluetooth and display latency.
 
 Each transmission uses its own radio position, output, receiver margins and movement snapshot. The outline follows directions with usable samples. The background brightens with signal margin. A radio can see a strong signal and lose the packet to interference or its own transmission. The palette cycles after 18 colors.
 

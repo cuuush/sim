@@ -6,6 +6,7 @@ import { modem } from '../web/rf.mjs';
 import { ackFrame } from '../web/frames.mjs';
 import {
   cancelReadable,
+  channelKeys,
   claimOpaque,
   packetPriority,
   receptionPath,
@@ -116,6 +117,77 @@ test('one private broadcast preserves outsider RF evidence and relaying without 
     );
     assert.equal(air(dm.trials[k].events.find((e) => e.reply)), +modem(defaults).air(ackFrame()).toFixed(6));
   }
+});
+
+test('selected squad shares one private channel for the probe and routine traffic', () => {
+  for (const users of [6, 11, 17, 500]) {
+    const roster = [0, 1, 3, 4, 5];
+    const keys = channelKeys(
+      { ...defaults, users, mixedTraffic: true, probeGroup: roster.slice(1) },
+      users + 2,
+      0,
+      true,
+    );
+    assert.equal(keys.probe.targets, 4);
+    assert.equal(keys.probe.members[users], 0);
+    for (let i = 0; i < users; i++) {
+      assert.equal(keys.squads[i] === keys.probe, roster.includes(i));
+      assert.ok(keys.squads[i].ids.includes(i));
+      for (const id of keys.squads[i].ids) assert.equal(keys.squads[id], keys.squads[i]);
+    }
+  }
+});
+
+test('a private group is one flood with readable targets, unreadable relays and no recipient ACKs', () => {
+  // Node 1 is the only path to two group members. Member 5 is out of range.
+  const run = fixture(
+    6,
+    [
+      [0, 1, 90],
+      [0, 2, 110],
+      [1, 3, 115],
+      [1, 4, 120],
+    ],
+    {
+      ...defaults,
+      users: 6,
+      beacons: 0,
+      routing: 'trace',
+      hops: 2,
+      mixedTraffic: true,
+      traffic: 0,
+      broadcastAck: true,
+      probeAt: 130,
+      probeGroup: [2, 3, 4, 5],
+    },
+  );
+  for (const isolated of [false, true]) {
+    const r = run({}, -1, false, isolated);
+    assert.equal(r.trials.length, 1);
+    const t = r.trials[0];
+    // Hidden relays overlap at the sender. Their first echo is lost,
+    // triggering an origin retry. Friends must still be counted once.
+    assert.equal(t.originAttempts, 2);
+    assert.equal(t.messageTargets, 4);
+    assert.equal(t.messageHits, 3);
+    assert.equal(t.forward[1].opaque, true);
+    assert.equal(t.forward[5].at, null);
+    assert.deepEqual(
+      t.forward.slice(2).map((f) => f.opaque),
+      [false, false, false, false],
+    );
+    assert.deepEqual(
+      [2, 3, 4, 5].map((id) => receptionPath(t, id).map((l) => l.from)),
+      [[0], [0, 1], [0, 1], []],
+    );
+    assert.equal(t.backward, null);
+    assert.equal(t.events.filter((e) => e.from === 1 && e.opaque).length, 2);
+    assert.ok(t.events.every((e) => e.via < 0 && !e.reply && !e.receipt));
+    assert.equal(t.routing, undefined);
+  }
+  const muted = run({ relay: 0 });
+  assert.equal(muted.trials[0].messageHits, 1);
+  assert.equal(muted.trials[0].forward[1].reason, 'relayOff');
 });
 
 test('a readable ACK cancels a queued opaque request and retains both directions of RF evidence', () => {

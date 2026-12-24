@@ -1,3 +1,4 @@
+import { receivers } from './receivers.mjs';
 import { summarizeAreas } from './traffic-results.mjs';
 import { measureLoad } from './load-controls.mjs';
 import { campStudy } from './beacons.mjs';
@@ -8,7 +9,7 @@ import { inboundStudy } from './inbound.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
 import { pulseFields, pulsePositions, marginCode } from './pulse.mjs';
-import { readSite, densityOf, field, modem, txPower } from './rf.mjs';
+import { readSite, densityOf, field, txPower } from './rf.mjs';
 import { simulate } from './network.mjs';
 import { sampler } from './field-sampler.mjs';
 
@@ -194,12 +195,15 @@ self.onmessage = ({ data }) => {
       traffic = simulate(liveOptions, scans, source, -1, false, true);
       summarizeAreas(traffic.load, scans[0].nodes, c.users);
       // Compact dB display samples, separate from the full-precision receiver tests.
-      const threshold = modem(c).threshold;
+      const { levels: thresholds } = receivers(c, n);
       traffic.load.margins = scans.map(({ nodes, loss }) => {
         const levels = new Int8Array(loss.length);
         for (let i = 0; i < n; i++) {
-          const budget = txPower(c, nodes[i]) - threshold;
-          for (let k = i * n; k < (i + 1) * n; k++) levels[k] = marginCode(budget - loss[k]);
+          const power = txPower(c, nodes[i]);
+          for (let j = 0; j < n; j++) {
+            const k = i * n + j;
+            levels[k] = marginCode(power - loss[k] - thresholds[j]);
+          }
         }
         return levels;
       });

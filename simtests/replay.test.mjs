@@ -157,7 +157,7 @@ test('early result fires once per player and gives priority to natural completio
   assert.deepEqual(seen, [2.1, 'finish', 'finish']);
 });
 
-test('scenarios begin at zero at quarter speed, preserving queue time, airtime and delivery', () => {
+test('full scenarios begin at zero at half speed, preserving queue time, airtime and delivery', () => {
   const trial = {
     events: [
       { from: 0, t: 0.5, end: 1 },
@@ -170,19 +170,19 @@ test('scenarios begin at zero at quarter speed, preserving queue time, airtime a
   const timer = replayClock(replay);
   assert.equal(replay.start, 0);
   assert.equal(replay.duration, 2);
-  assert.equal(timer.speed, 0.25);
+  assert.equal(timer.speed, 0.5);
   assert.equal(replay.at(timer.time).index, -1);
   assert.equal(replay.at(timer.time).active, false);
   assert.equal(replay.at(timer.time).next, 0);
   assert.equal(replay.at(timer.time).received, 0);
   timer.play(0);
-  assert.equal(timer.tick(1000), 0.25);
-  timer.pause(2000);
+  assert.equal(timer.tick(500), 0.25);
+  timer.pause(1000);
   assert.equal(timer.time, 0.5);
   assert.equal(replay.at(timer.time).active, true);
   timer.play(3000);
-  assert.equal(replay.at(timer.tick(4999)).received, 0);
-  assert.equal(replay.at(timer.tick(5000)).received, 1);
+  assert.equal(replay.at(timer.tick(3999)).received, 0);
+  assert.equal(replay.at(timer.tick(4000)).received, 1);
   assert.equal(replay.at(timer.tick(7000)).forwarders, 1);
   assert.equal(replay.at(timer.tick(9000)).done, true);
   timer.play(9500);
@@ -282,14 +282,14 @@ test('an in-flight send stops at cutoff and cannot credit a decode beyond the re
   assert.equal(trial.events[0].end, 6, 'original airtime remains unchanged');
 });
 
-test('manual transmissions start at ¼×, 1× respects quiet gaps and overlapping packets', () => {
+test('manual transmissions start at ½×, 1× respects quiet gaps and overlapping packets', () => {
   const replay = mock([
     { t: 10, end: 10.2 },
     { t: 10.01, end: 10.21 },
     { t: 190, end: 190.2 },
   ]);
   const timer = replayClock(replay);
-  assert.equal(timer.speed, 0.25);
+  assert.equal(timer.speed, 0.5);
   timer.rate(1, 20);
   timer.play(20);
   assert.equal(timer.speed, 1);

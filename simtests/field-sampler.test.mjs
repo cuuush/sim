@@ -1,8 +1,9 @@
+import { sensitivities } from '../web/receivers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sampler } from '../web/field-sampler.mjs';
 import { defaults, W } from '../web/scene.mjs';
-import { field, modem } from '../web/rf.mjs';
+import { field } from '../web/rf.mjs';
 import { marginCode } from '../web/pulse.mjs';
 
 const ground = new Float32Array(W * W);
@@ -97,7 +98,7 @@ test('sampling follows priority, resumes saved rows and matches the canonical fi
   advance(30);
   assert.equal(timers.size, 0);
   assert.equal(sent[0].grid[0], -127);
-  const threshold = modem(defaults).threshold;
+  const threshold = sensitivities(defaults).reference;
   for (const [i, { from, snapshot }] of [b, a, mast].entries()) {
     const { terrain, nodes } = scans[snapshot];
     const power = field(terrain, defaults, nodes[from], 30);

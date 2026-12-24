@@ -1,8 +1,9 @@
-import { hopName, through } from './hops.mjs';
+import { hopName } from './hops.mjs';
 
-// Each on-air record belongs to exactly one page. Inside a page, use the
-// original start times and overlap. Live interleaves the pages chronologically.
-const tail = 0.42;
+// Steps groups actual transmissions by depth, irrespective of wall time.
+// Each tap animates all sends together, then reveals first decodes.
+const sweep = 0.34;
+const tail = 0.26;
 const amount = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 const elapsed = (t) => (t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s');
 function page(name, ack = false) {
@@ -11,7 +12,6 @@ function page(name, ack = false) {
     ack,
     packets: [],
     heard: [],
-    times: [],
     senders: new Set(),
     extended: new Set(),
     start: Infinity,
@@ -36,7 +36,6 @@ export function buildSteps({ trial, source, audience = [], users, nodes, dm, sto
     if (e.received.length) s.extended.add(e.from);
     for (const id of e.received) {
       s.heard.push(id);
-      s.times.push(e.end);
       depth[id] = h;
       at[id] = e.end;
     }
@@ -60,8 +59,7 @@ export function buildSteps({ trial, source, audience = [], users, nodes, dm, sto
           : 'Your message never got on air. Open Review for the reason.',
       };
   for (const [h, s] of steps.entries()) {
-    s.duration = s.end - s.start + tail;
-    s.times.sort((a, b) => a - b);
+    s.duration = sweep + tail;
     if (s.ack) {
       const time = trial.backward?.[source]?.at;
       s.sending = 'Follow the reply back to your radio.';
@@ -115,16 +113,14 @@ export function buildSteps({ trial, source, audience = [], users, nodes, dm, sto
               amount(next.senders.size, 'relay') +
               ' will reach new radios.'
             : '';
-    const directAttempts = !h && s.packets.length > 1 ? ' · ' + amount(s.packets.length, 'attempt') : '';
+    const sent = h ? amount(s.senders.size, 'sender') : amount(s.packets.length, 'send');
     s.complete = {
-      headline: s.name + directAttempts + ' · ' + amount(s.heard.length, h ? 'new radio' : 'radio'),
+      headline: s.name + ' · ' + sent + ' · ' + s.heard.length + ' newly heard',
       text: result + (extra ? ' ' + extra : ''),
     };
-    s.sending = !h
-      ? 'Your radio waited ' + elapsed(s.start) + ' to send. Watch which radios hear it.'
-      : h === 1
-        ? 'Weaker signals usually get a shorter random wait.'
-        : 'Each relay sends a copy of the same message.';
+    s.sending = h
+      ? 'All transmitters at this hop, grouped across the full run.'
+      : 'Watch for the radios that heard your signal. Each tap shows one hop.';
   }
   return { steps, depth, at, intro, lastHop, limit };
 }
@@ -135,59 +131,36 @@ export function stepFrame(model, index, seconds, trial) {
     trails = [];
   if (!step) return { model, index: -1, done: true, time: 0, count: 0, active, trails, caption: model.intro };
   const done = seconds >= step.duration;
-  const now = step.start + seconds,
-    time = done ? step.end : Math.min(step.end, now);
-  let started = 0,
-    snapshot = trial.snapshot,
-    next;
+  const phase = Math.min(1, seconds / sweep);
+  const revealed = phase === 1;
+  const time = step.end;
+  const x = (seconds - sweep) / tail;
+  const level = 1 - x * x * (3 - 2 * x);
   for (const i of step.packets) {
-    const e = trial.events[i];
-    if (e.t > time) {
-      next = e.t;
-      break;
-    }
-    snapshot = e.snapshot;
-    started++;
-    const age = (e.end > model.limit ? time : now) - e.end;
-    if (done) continue;
-    if (age < 0) active.push(i);
-    else if (age < tail) {
-      const x = age / tail;
-      trails.push({ index: i, level: 1 - x * x * (3 - 2 * x) });
-    }
+    if (!revealed) active.push(i);
+    else if (!done && trial.events[i].end <= model.limit) trails.push({ index: i, level });
   }
-  const count = through(step.times, time);
-  const wait = !active.length && !trails.length && next > time ? Math.ceil(next - time) : 0;
-  const headline =
-    index === 0 && step.packets.length === 1
-      ? 'You transmit'
-      : step.name + ' · ' + started + ' of ' + amount(step.packets.length, 'send');
-  const text = wait
-    ? 'Next transmission in ' + wait + ' s.'
-    : index === 0 && started > 1
-      ? 'Your radio retries the same message.'
-      : step.sending;
-  const receipt = step.ack && active.some((i) => trial.events[i].receipt);
   return {
     model,
     index,
     step,
     time,
-    snapshot,
+    phase,
+    revealed,
+    snapshot: trial.events[step.packets[0]].snapshot,
     active,
     trails,
-    started,
     done,
-    count,
-    wait,
-    caption: done
+    count: revealed ? step.heard.length : 0,
+    caption: revealed
       ? step.complete
-      : receipt
-        ? { headline: 'ACK receipt', text: 'The sender confirms it heard the reply.' }
-        : { headline, text },
+      : {
+          headline: index ? step.name + ' · ' + amount(step.senders.size, 'sender') : 'You transmit',
+          text: step.sending,
+        },
   };
 }
-export function heardInStep({ model, index, time }, id) {
+export function heardInStep({ model, index, revealed }, id) {
   const h = model.depth[id];
-  return h >= 0 && (h < index || (h === index && model.at[id] <= time));
+  return h >= 0 && (h < index || (h === index && revealed));
 }

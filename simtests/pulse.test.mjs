@@ -1,8 +1,9 @@
+import { receivers } from '../web/receivers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { atTime, decoded, decodedPath, groupReach, pulseFields, transmitted } from '../web/pulse.mjs';
 import { defaults, W } from '../web/scene.mjs';
-import { field, modem } from '../web/rf.mjs';
+import { field } from '../web/rf.mjs';
 
 const events = [
   { from: 0, parent: -1, parentTx: -1, wave: 0, reply: false, t: 0.1, end: 0.3, snapshot: 0, received: [1] },
@@ -79,14 +80,14 @@ test('playback fields use the exact event snapshot, actual sender power and mode
     ],
     loss: Float32Array.from([Infinity, 100, 140, 100, Infinity, 120 + 5 * i, 140, 120 + 5 * i, Infinity]),
   }));
-  const threshold = modem(c).threshold;
+  const { reference: threshold, levels } = receivers(c, 3);
   const heat = Float32Array.from([threshold + 5, threshold - 3]);
   const fields = pulseFields(c, scans, trial, heat, 0, 0);
   assert.deepEqual([...fields.raster], [5, -3]);
   assert.equal(fields.margins[0][0], -127);
-  assert.equal(fields.margins[0][1], Math.round(17 - 100 - threshold));
-  assert.equal(fields.margins[1][2], Math.round(30 - 125 - threshold));
-  assert.equal(fields.margins[2][1], Math.round(17 - 125 - threshold));
+  assert.equal(fields.margins[0][1], Math.round(17 - 100 - levels[1]));
+  assert.equal(fields.margins[1][2], Math.round(30 - 125 - levels[2]));
+  assert.equal(fields.margins[2][1], Math.round(17 - 125 - levels[1]));
   assert.deepEqual([...fields.positions[0]], [180, 450, 900, 800, 650, 1000]);
   assert.deepEqual([...fields.positions[1]], [181, 450, 900, 800, 650, 1001]);
   assert.equal(pulseFields(c, scans, trial, heat, 1, 0).raster, null);

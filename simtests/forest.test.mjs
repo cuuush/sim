@@ -280,7 +280,12 @@ test('a hidden beacon disrupts overlapping packets until the receiver captures t
   assert.equal(blocked.deferrals, 0);
   assert.equal(blocked.reach[1], 0);
   assert.equal(run(75.9).reach[1], 0);
-  assert.equal(run(76).reach[1], 8);
+  const captured = run(76);
+  // On the fifth attempt the beacon has already acquired the decoder.
+  assert.equal(captured.reach[1], 7);
+  const missed = captured.trials[4].forward[1];
+  assert.equal(missed.reason, 'locked');
+  assert.equal(missed.blocker, 2);
 });
 
 test('quiet channel occupancy and battery projection match eight known on-air durations', () => {

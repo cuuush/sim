@@ -74,6 +74,7 @@ export function compose({
   const $ = (id) => document.getElementById(id);
   const max = users + Number(source >= users);
   let mode = group.length ? 'group' : friend >= 0 ? 'one' : 'all';
+  let trafficChosen = !!group.length;
   let to = friend,
     ack = friend < 0 || dm,
     retry = broadcastAck,
@@ -112,10 +113,15 @@ export function compose({
       b.onclick = () => {
         if (b.dataset.send === 'one') return pickReceiver(true);
         mode = b.dataset.send;
+        if (mode === 'group' && !trafficChosen) {
+          isolated = false;
+          $('isolate').checked = false;
+        }
         if (mode === 'all') commit();
         else render();
       };
     $('isolate').onchange = (e) => {
+      trafficChosen = true;
       isolated = e.target.checked;
     };
     $('broadcastAck').onchange = (e) => {

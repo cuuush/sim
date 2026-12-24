@@ -27,9 +27,19 @@ For a DM to a known, keyed peer, EF27 automatically checks for a usable next hop
 
 The engine models the sender's packet ID, queue timer, direct retry, first decode, actual forwarding ancestry, relay echo, return ACK and zero-hop ACK of that ACK. It allows up to five origin attempts for reliable unicast and three for a requested reliable broadcast. A request still in the radio queue defers the retry timer. A final unicast retry clears the hint and floods. Ordinary public and private broadcasts always use flooding.
 
-An encrypted DM overheard by its origin cannot populate readable relay history. A relayed ACK can confirm delivery without teaching the sender a new intermediate relay. A direct ACK with a usable byte can teach the recipient itself. An opaque forwarder honors the selected next-hop byte, then clears the preference downstream. Receivers with ambiguous nearby relay bytes fall back to flooding. The simulation uses reproducible synthetic ID bytes, a 32-entry per-sender history, a 30-minute expiry and current direct audibility as a proxy for firmware neighbor history.
+An encrypted DM overheard by its origin cannot populate readable relay history. A relayed ACK can confirm delivery without teaching the sender a new intermediate relay. A direct ACK with a usable byte can teach the recipient itself. An opaque forwarder honors the selected next-hop byte, then clears the preference downstream. Receivers with ambiguous nearby relay bytes fall back to flooding. The earlier study used current direct audibility as a proxy for neighbor history. The [updated model](SIMULATION.md#reading-a-route) records readable packets heard by each radio and checks for a unique known neighbor. See the [repeated DM runs](out/receivers/routes.csv).
 
-[The route experiment](out/festival-routes.csv) chose three destinations for the first handheld at each of seven stages in seed 42. It used the next person there, the first person at the next stage, and the first camper. All 168 isolated DMs in each mode arrived and only 92 ACKs returned. Automatic routing used 35 directed starts and 48,757 radio transmissions across these tests. Cold starts used 53,062 transmissions. With a preliminary traceroute, 48 starts were directed and the subsequent DMs used 47,946 transmissions. These totals include replies and relays, excluding the discovery traffic. The sample deliberately repeats the same paths. It cannot establish an optimal traceroute policy. The loaded Back 40 fixture separately reached zero of eight in all three modes.
+The [updated route experiment](out/receivers/routes.csv) tests 21 pairs across the seven stages and camp in layout 42. Each pair sends eight DMs. Surrounding traffic is off in these night tests. The same calls can still cause collisions among their own relays.
+
+| Mode | Delivered | ACK returned | Started with next hop | Frame transmissions |
+|---|---:|---:|---:|---:|
+| Automatic | 168/168 | 100 | 56 | 45,423 |
+| Forget between sends | 168/168 | 100 | 0 | 53,582 |
+| Traceroute first | 168/168 | 97 | 64 | 44,718 |
+
+Automatic saved about 15% of transmissions in this sample. Traceroute traffic itself is excluded. The separate loaded Back 40 pair saw no deliveries in eight requests per mode. A radio that hears a relay can stop retrying while the intended receiver is still missing the packet. These repeated pairs cannot estimate the arrival rate for all attendees. Run `node scripts/festival_routes.mjs --live` to reproduce.
+
+[The earlier route experiment](out/festival-routes.csv) chose three destinations for the first handheld at each of seven stages in seed 42. It used the next person there, the first person at the next stage, and the first camper. All 168 isolated DMs in each mode arrived and only 92 ACKs returned. Automatic routing used 35 directed starts and 48,757 radio transmissions across these tests. Cold starts used 53,062 transmissions. With a preliminary traceroute, 48 starts were directed and the subsequent DMs used 47,946 transmissions. These totals include replies and relays, excluding the discovery traffic. The sample deliberately repeats the same paths. It cannot establish an optimal traceroute policy. The loaded Back 40 fixture separately reached zero of eight in all three modes.
 
 ## Private chat under contention
 

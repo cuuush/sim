@@ -10,11 +10,6 @@ function relayByte(seed, node, index) {
 }
 
 const flood = (reason) => ({ via: -1, reason });
-const valid = (via, evidence) => ({
-  via,
-  reason: evidence === 'directAck' ? 'Direct acknowledgment from the recipient.' : 'Confirmed by traceroute.',
-});
-
 // Per-run route hints, with times in simulated seconds. Model the 32 health
 // records and 30-minute expiry (NextHopRouter.h:117–120) as the entire cache.
 // No persisted NodeDB, overflow cache or pre-run history is assumed.
@@ -24,49 +19,105 @@ export function nextHops(c, nodes) {
   const candidates = Array.from({ length: 256 }, () => []);
   bytes.forEach((b, i) => candidates[b].push(i));
   const routes = [];
-  const forget = (sender, dest) => {
-    routes[sender]?.delete(dest);
-  };
+  // NodeDB.cpp:4275–4353, 4523–4577. The full origin ID in a readable
+  // packet identifies a neighbor. The last relay's byte is not an ID.
+  // Allocate a column only when that origin has actually been heard.
+  const direct = [];
+  function observe(listener, origin, hops, now) {
+    if (listener === origin) return;
+    if (hops === 0) {
+      const column = (direct[origin] ??= new Float64Array(nodes.length).fill(-Infinity));
+      column[listener] = now;
+    } else if (hops > 0 && direct[origin]) direct[origin][listener] = -Infinity;
+  }
 
-  // NodeDB.cpp:4523–4577, NextHopRouter.cpp:323–359. Approximate the
-  // historical direct-neighbor list with current links heard by this sender.
-  // A moving namesake cannot silently replace the original next hop.
-  function check(sender, dest, via, audible) {
-    if (!byte(sender) || !byte(dest) || !byte(via)) return 'Unknown radio.';
-    if (sender === dest || byte(sender) === byte(via)) return 'The next hop matches the sender.';
-    if (!audible(via, sender)) return 'The next hop is no longer heard directly.';
-    for (const other of candidates[byte(via)]) {
-      if (other !== via && audible(other, sender)) return 'Multiple nearby radios share this relay ID.';
+  // All simulated radios are clients, without favorites. At learn time
+  // NodeDB considers all direct records. At use time they must be <2h old.
+  function resolve(sender, relay, now, fresh) {
+    let found = -1;
+    for (const id of candidates[relay]) {
+      if (id === sender) continue;
+      const at = direct[id]?.[sender];
+      if (!Number.isFinite(at) || now < at || (fresh && now - at >= 7200)) continue;
+      if (found !== -1) return -2;
+      found = id;
+    }
+    return found;
+  }
+  const issue = (id) =>
+    id === -2
+      ? 'Multiple known neighbors share this relay ID.'
+      : 'No recent direct packet identifies this relay.';
+  function forget(sender, dest) {
+    routes[sender]?.delete(dest);
+  }
+  function failed(sender, dest) {
+    const entry = routes[sender]?.get(dest);
+    if (!entry) return;
+    entry.failures++;
+    entry.active = false; // Last retry clears the stored hint, not its health record.
+  }
+  function success(sender, dest, now) {
+    const entry = routes[sender]?.get(dest);
+    if (entry) {
+      entry.failures = 0;
+      entry.at = now;
     }
   }
 
-  // A PKI echo never enters PacketHistory. A relayed ACK can confirm
-  // delivery without proving that its last relay forwarded the request.
-  // For a trace the caller must first verify the response's relay byte.
-  // Router.cpp:1981–1994, NextHopRouter.cpp:193–230, TraceRouteModule.cpp:309–326.
-  function learn(sender, dest, via, now, audible, evidence) {
+  // ACKs need readable history of the request. An opaque PKI relay echo
+  // cannot prove it. TraceRouteModule.cpp:309–346 stores a corroborated
+  // byte, but NextHopRouter still validates the neighbor before using it.
+  function learn(sender, dest, via, now, evidence) {
     if (evidence === 'relayedAck')
       return flood('The relayed acknowledgment does not establish a route back.');
     if (evidence === 'directAck' && via !== dest) return flood('The acknowledgment was not direct.');
     if (evidence !== 'directAck' && evidence !== 'trace') return flood('No confirmed route.');
-    const issue = check(sender, dest, via, audible);
-    if (issue) return flood(issue);
-    const table = (routes[sender] ??= new Map());
-    // Refresh on new evidence only. Looking up a route never extends its life.
-    table.delete(dest);
-    if (table.size >= 32) table.delete(table.keys().next().value);
-    table.set(dest, { via, evidence, at: now });
-    return valid(via, evidence);
-  }
-  function lookup(sender, dest, now, audible) {
-    const entry = routes[sender]?.get(dest);
-    if (!entry) return flood('No confirmed route.');
-    if (now - entry.at >= 1800) {
-      forget(sender, dest);
-      return flood('The route expired after 30 minutes.');
+    if (!byte(sender) || !byte(dest) || !byte(via) || sender === dest) return flood('Unknown radio.');
+    const relay = byte(via);
+    if (relay === byte(sender)) return flood('The next hop matches the sender.');
+    if (evidence !== 'trace') {
+      const match = resolve(sender, relay, now, false);
+      if (match !== via) return flood(issue(match));
     }
-    const issue = check(sender, dest, entry.via, audible);
-    return issue ? flood(issue) : valid(entry.via, entry.evidence);
+    const table = (routes[sender] ??= new Map());
+    const previous = table.get(dest);
+    table.delete(dest);
+    if (table.size >= 32) {
+      let oldest = Infinity,
+        victim;
+      for (const [key, item] of table)
+        if (item.at < oldest) {
+          oldest = item.at;
+          victim = key;
+        }
+      table.delete(victim);
+    }
+    const failures = previous?.relay === relay ? previous.failures : 0;
+    table.set(dest, { relay, via, evidence, at: now, failures, active: true });
+    return lookup(sender, dest, now);
   }
-  return { byte, learn, lookup, forget };
+  function lookup(sender, dest, now) {
+    const entry = routes[sender]?.get(dest);
+    if (!entry?.active || entry.at > now) return flood('No confirmed route.');
+    if (now - entry.at >= 1800 || entry.failures >= 3) {
+      forget(sender, dest);
+      return flood(
+        entry.failures >= 3 ? 'Three directed sends failed.' : 'The route expired after 30 minutes.',
+      );
+    }
+    const id = resolve(sender, entry.relay, now, true);
+    if (id < 0) return flood(issue(id));
+    return {
+      via: id,
+      reason:
+        id !== entry.via
+          ? 'The stored relay byte now identifies a different neighbor.'
+          : entry.evidence === 'directAck'
+            ? 'Direct acknowledgment from the recipient.'
+            : 'Confirmed by traceroute.',
+      neighborAge: now - direct[id][sender],
+    };
+  }
+  return { byte, observe, learn, lookup, forget, failed, success };
 }
