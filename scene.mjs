@@ -190,13 +190,15 @@ export const defaults = {
   relay: 100,
   traffic: 1,
   deviceTelemetry: false,
-  chatSize: 0, // Zero selects the public channel for background texts.
+  chatSize: 0, // With mixed traffic off, zero selects public background texts.
   burst: 0,
   burstWindow: 5,
   beaconInterval: 10800,
   move: false,
   smartTime: 300,
   smartDistance: 200,
+  smartEnabled: true,
+  positionGate: true,
   keepalive: 1800,
   ...energyDefaults,
   packetSize: 60,
@@ -543,7 +545,8 @@ export function movement(base, c, seconds) {
     const vx = part ? part.dx : destination ? destination.front[0] - x : 0;
     const vy = part ? part.dy : destination ? destination.front[1] - y : 0;
     const len = part ? part.d : Math.hypot(vx, vy) || 1;
-    return { ...p, x, y, fx: Math.fround(vx / len), fy: Math.fround(vy / len), name: 'Stage change' };
+    const name = part ? 'Walking to ' + destination.name : destination.name;
+    return { ...p, x, y, fx: Math.fround(vx / len), fy: Math.fround(vy / len), name };
   });
   return { nodes, people };
 }

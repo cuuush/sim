@@ -1,6 +1,8 @@
-import { profiles, profileFor, loadControls } from './load-controls.mjs';
+import { profiles, profileFor, loadControls, audienceValue, audiencePatch } from './load-controls.mjs';
 import { createLive, liveTrace } from './live.mjs';
 import { stress } from './stress.mjs';
+import { heatLegend } from './health-map.mjs';
+import { meanQueue, queueValue, queueTrace, queueReport } from './queue-view.mjs';
 
 const $ = (id) => document.getElementById(id);
 const key = (hex, label) =>
@@ -14,9 +16,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
   let player,
     initial = 0,
     preset = c.preset,
-    channel = c.chatSize,
+    channel = audienceValue(c),
     selected = 0,
     speed = 1,
+    heatmap = false,
     resume = true,
     closed = false,
     trace;
@@ -27,8 +30,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     checkTiming,
     open,
     track,
-    showPeak(index, end) {
+    showPeak(index, end, queues = false) {
       resume = false;
+      player.mode(queues);
       player.select(index);
       player.seek(end);
       $('dialog').close();
@@ -38,13 +42,20 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
   // Keep the selected graph live on phones without preparing nine hidden
   // SVG paths each second. Restore the same timestamp on resize, even paused.
   const compact = matchMedia('(max-width: 760px), (max-height: 520px)');
+  const legend = () => {
+    $('legend').innerHTML = heatmap
+      ? heatLegend.map(([hex, label]) => key(hex, label)).join('')
+      : key('#b6ff91', 'Text') +
+        key('#78e6ff', 'Position') +
+        key('#ffbf57', 'Relay') +
+        key('#d7b5ff', 'Other');
+  };
   const controls = () => {
     lab.controls();
     const profile = profileFor(c);
     for (const b of $('trafficProfiles').children)
       b.setAttribute('aria-pressed', b.dataset.profile === profile);
-    $('legend').innerHTML =
-      key('#b6ff91', 'Text') + key('#78e6ff', 'Position') + key('#ffbf57', 'Relay') + key('#d7b5ff', 'Other');
+    legend();
   };
   document.body.classList.add('monitoring');
   document.body.classList.remove('playing');
@@ -57,15 +68,16 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     initial = player.time;
     selected = player.selected;
     speed = player.speed;
+    if (!$('dialog').open) resume = player.playing;
     player.destroy();
     player = null;
   }
   function wait() {
     suspend();
     // The same clock time is useful for matched settings, except when
-    // switching modems. A new modem starts a new run from the warm-up reading.
-    if (preset !== c.preset || channel !== c.chatSize) initial = 0;
-    channel = c.chatSize;
+    // switching modems or audiences. Mixed and Public share chatSize=0.
+    if (preset !== c.preset || channel !== audienceValue(c)) initial = 0;
+    channel = audienceValue(c);
     preset = c.preset;
     trace = undefined;
     lab.wait();
@@ -88,7 +100,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
         move,
         burst,
         burstWindow,
-        ...(b.dataset.profile === 'chat' && !c.chatSize ? { chatSize: 5 } : {}),
+        ...(b.dataset.profile === 'chat' && (c.mixedTraffic || !c.chatSize) ? audiencePatch('5') : {}),
       });
     };
   function settings() {
@@ -119,11 +131,11 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     lab.ready(result);
     const load = result.load;
     const snaps = [base, ...motion];
-    const data = { frames: snaps.map((s) => s.nodes), people: snaps.map((s) => s.people), load };
+    const data = { frames: snaps.map((s) => s.nodes), people: snaps.map((s) => s.people), load, heatmap };
     $('liveWait').hidden = true;
     $('live').hidden = $('stations').hidden = false;
     $('stations').innerHTML =
-      '<h3>Local airtime</h3><p>Detectable RF airtime over the last 60 seconds</p>' +
+      '<h3></h3><p></p>' +
       load.monitors
         .map(
           (point, i) => `<button data-listener="${i}"><span>${point.name}</span><b></b>
@@ -162,10 +174,18 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     function updateStations() {
       if (compact.matches) return;
       rows.forEach(({ button, reading, line }, i) => {
+        button.setAttribute('aria-pressed', last === i);
+        if (heatmap) {
+          const samples = load.health.areas[i],
+            sample = samples[previous + 1];
+          reading.textContent = queueValue(meanQueue(sample));
+          button.dataset.load = sample.full ? 'high' : sample.pending ? 'medium' : 'low';
+          line.setAttribute('d', queueTrace(samples, previous + 1));
+          return;
+        }
         const initial = load.initial.monitors[i];
         const values = load.monitors[i].busy;
         const value = previous < 0 ? initial : values[previous];
-        button.setAttribute('aria-pressed', last === i);
         reading.textContent = value.toFixed(1) + '%';
         button.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
         line.setAttribute('d', liveTrace(values, initial, previous + 1));
@@ -177,17 +197,36 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       c,
       initTime: initial,
       speed,
+      heatmap,
+      onMode(queues) {
+        heatmap = data.heatmap = queues;
+        if (map.live?.load === load) {
+          map.live.heatmap = queues;
+          map.redraw();
+        }
+        legend();
+        last = -1;
+        $('stations').querySelector('h3').textContent = queues ? 'Average queue' : 'Local airtime';
+        $('stations').querySelector('p').textContent = queues
+          ? 'Packets waiting per radio within ' + load.health.radius + ' m of each listener'
+          : 'Detectable RF airtime over the last 60 seconds';
+        const end = load.series.length;
+        for (const { button } of rows)
+          button
+            .querySelector('path')
+            .setAttribute('d', queues ? `M0 50H${end}` : `M0 75H${end} M0 60H${end}`);
+      },
+      onInspect(index, second) {
+        open(load.monitors[index].name + ' · Network load', queueReport(load.health, index, second, heatmap));
+      },
       selected,
       playing: resume && !$('dialog').open,
       onSettings: settings,
       onClose: exit,
       onSeek(t, id) {
-        map.traffic(data, t, id);
         const j = Math.min(load.series.length, Math.floor(t)) - 1;
-        if (previous === j && last === id) return;
-        previous = j;
-        last = id;
-        if (surge.length)
+        const changed = previous !== j || last !== id;
+        if (changed && surge.length)
           note.textContent =
             t < 120
               ? surge.length + ' text requests from 2:00'
@@ -195,6 +234,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
                 ' / ' +
                 surge.length +
                 ' surge texts started';
+        map.traffic(data, t, id);
+        if (!changed) return;
+        previous = j;
+        last = id;
         updateStations();
       },
     });

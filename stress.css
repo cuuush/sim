@@ -96,7 +96,8 @@
   cursor: pointer;
   gap: 4px;
 }
-#body #stress-preset {
+#body #stress-preset,
+#body #stress-positionProfile {
   min-width: 0;
   width: 100%;
   padding-inline: 6px;
@@ -197,8 +198,13 @@
   .stress-options {
     column-gap: 13px;
   }
-  #body #stress-preset {
+  #body #stress-preset,
+  #body #stress-positionProfile {
+    grid-column: 1 / -1;
     font-size: 12px;
+  }
+  .stress-options .stress-range:has(input[type='checkbox']) {
+    grid-column: 1 / -1;
   }
   #stress-summary {
     font-size: 10px;

@@ -61,6 +61,7 @@ export function showChecks({
 }) {
   const target = friend >= 0 ? friend : selected;
   const single = friend >= 0;
+  const oneSend = Number.isFinite(c.probeAt);
   const aim = single ? radioName(friend) : group.length ? 'Group' : 'Everyone';
   open(
     'Height & assumptions',
@@ -75,15 +76,15 @@ export function showChecks({
         ? (!single ? '<p class="sub">Sample link to ' + radioName(target) + ' at ' + at + ' s</p>' : '') +
           heightTable(site, c, nodes[source], nodes[target])
         : '') +
-      '<h3>Eight sends over the mesh</h3>' +
+      (oneSend ? '<h3>One request at ' + at + ' s</h3>' : '<h3>Eight sends over the mesh</h3>') +
       table('checks', ['Change', single ? 'Received' : 'Receipts', dm ? 'ACKs' : 'All reached']) +
       '<p role="status" id="checkStatus">Replaying the same layout…</p>' +
       '<button id="backToTest" class="outline">Back to delivery</button>' +
-      '<p class="sub">One change per run. Same people, link shadow samples, message times and random seeds. Contention, relay paths and automatic update times can change. ' +
-      (single
+      '<p class="sub">One change per run. Same people, link shadow samples, request timing and random seeds. Contention, relay paths and automatic update times can change. ' +
+      (dm
         ? 'An ACK needs a successful return trip.'
-        : 'Receipts count every intended recipient on every send. All reached counts sends that got to everyone.') +
-      ' Eight related tests cannot establish a delivery probability.</p>' +
+        : 'All reached counts messages that got to every intended recipient.') +
+      ' Only deliveries observed before cutoff count. These results cannot establish a delivery probability.</p>' +
       '<details><summary>Which numbers are guesses?</summary>' +
       '<p class="sub">We assume ' +
       c.wear +

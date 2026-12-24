@@ -32,7 +32,7 @@ export function reachCard(preview, users, audience, replayAvailable = false) {
     '</b><small class="' +
     (counts[4] ? 'gap' : '') +
     '">' +
-    (counts[4] ? counts[4] + ' missed' : counts[0] + ' direct') +
+    (counts[4] ? counts[4] + (preview.trial?.truncated ? ' unresolved' : ' missed') : counts[0] + ' direct') +
     ' · By area ›</small></span>'
   );
 }
@@ -65,18 +65,22 @@ export function areaReport({
 }) {
   const areas = areasFor(preview, c.users, audience, nodes);
   const { counts, total, hits } = coverageCounts(preview, c.users, audience);
+  const pending = preview.trial.truncated;
+  const request = Number.isFinite(c.probeAt)
+    ? 'Request at ' + c.probeAt + ' s'
+    : 'Next send · test ' + (preview.testIndex + 1) + ' of 8';
   open(
     'Reach by area',
     `
     <p>${radioName(preview.source)} · ${c.preset} · ${c.hops} hops · ${isolated ? 'Propagation only' : 'With traffic'}</p>
-    <div class="power-readout"><div><b>${counts[0]}</b>Direct</div><div><b>${hits - counts[0]}</b>Via another radio</div><div><b class="gap">${total - hits}</b>Missed</div></div>
-    <p class="sub">Next send · test ${preview.testIndex + 1} of 8 to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. A relay is a radio that forwards a copy. Select an area to trace a missed receiver or an example route.</p>
+    <div class="power-readout"><div><b>${counts[0]}</b>Direct</div><div><b>${hits - counts[0]}</b>Via another radio</div><div><b class="gap">${total - hits}</b>${pending ? 'Unresolved' : 'Missed'}</div></div>
+    <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}A relay is a radio that forwards a copy. Select an area to inspect a receiver or trace an example route.</p>
     <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
     <div class="district-list">${areas
       .map(
         ({ name, ids, misses }, i) => `
       <button data-area="${i}"><span>${name}</span><b>${ids.length - misses.length} / ${ids.length}</b>
-      <small class="${misses.length ? 'gap' : ''}">${misses.length ? misses.length + ' missed' : 'All reached'} ›</small></button>`,
+      <small class="${misses.length ? 'gap' : ''}">${misses.length ? misses.length + (pending ? ' unresolved' : ' missed') : 'All reached'} ›</small></button>`,
       )
       .join('')}</div>
     <p class="sub">Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
@@ -110,13 +114,15 @@ export function experiment({
   const target =
     ids.length === 1 ? radioName(ids[0]) : ids.length ? 'Group of ' + (ids.length + 1) : 'Everyone';
   const location = ids.length === 1 ? nodes[source].name + ' → ' + nodes[ids[0]].name : nodes[source].name;
+  const oneSend = Number.isFinite(c.probeAt);
+  const timing = oneSend ? 'one request at ' + c.probeAt + ' s' : 'the same eight send times';
   open(
     title,
     `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'}</p>
-    <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : 'Try other settings with the same radios. The draft EF27 limit is 3. Higher values require different firmware.'} Each row runs the same eight send times. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
+    <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : 'Try other settings with the same radios. The draft EF27 limit is 3. Higher values require different firmware.'} Each row runs ${timing}. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
     <table class="checks plan"><thead><tr><th>${candidate ? 'Height' : 'Preset · hops'}</th><th>Received</th>${dm ? '<th>ACK</th>' : ''}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
     <p id="checkStatus" role="status">Running test…</p>
-    <p class="sub">Received counts successful recipient deliveries across eight sends. ${dm ? 'ACK counts confirmations that made it back to the sender. ' : ''} Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. The eight trials share radio paths, so small differences can be timing effects.</p>`,
+    <p class="sub">Received counts deliveries observed before cutoff. ${dm ? 'ACK counts confirmations that made it back to the sender. ' : ''}Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. ${oneSend ? 'One send cannot establish reliability.' : 'The eight trials share radio paths, so small differences can be timing effects.'}</p>`,
   );
   request({ plan: true, candidate, scope }, (r) => {
     const row = $('planRows').insertRow();

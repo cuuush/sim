@@ -2,6 +2,7 @@ import { reliability } from './reliability.mjs';
 import { nextHops } from './next-hop.mjs';
 import { traceFrame } from './trace-frame.mjs';
 import { loadMonitor } from './load.mjs';
+import { queueCapacity, queueHealth } from './health.mjs';
 import { listeners } from './monitors.mjs';
 import { deviceOrder, fleet } from './energy.mjs';
 import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath } from './forwarding.mjs';
@@ -9,7 +10,8 @@ import { positionFrame, ackFrame, probeSize, nodeInfoFrame, telemetryFrame } fro
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
 import { modem, txPower } from './rf.mjs';
 import { positionClock } from './position.mjs';
-import { random, clamp } from './scene.mjs';
+import { routineMessage, peer } from './traffic-mix.mjs';
+import { random, clamp, distance } from './scene.mjs';
 
 const reasons = {
   source: 'This radio sent the original packet.',
@@ -120,11 +122,26 @@ export function simulate(
   const radio = modem(c),
     n = scans[0].nodes.length,
     end = 240;
+  const probeTimes = c.omitProbes
+    ? []
+    : Number.isFinite(c.probeAt) && c.probeAt >= 0 && c.probeAt < end
+      ? [c.probeAt]
+      : Array.from({ length: 8 }, (_, i) => 10 + 30 * i);
+  // One exact trailing-minute measurement per request, including fractional
+  // starts, beacon senders and the warm-up. The graph need not be enabled.
+  const senderAir = isolated ? null : new Float64Array(probeTimes.length);
   const keys = channelKeys(c, n, source, !c.omitProbes && !dmProbe && friend < 0);
   const demand = random(c.seed + 803),
     roles = random(c.seed + 15),
-    texts = random(c.seed + 301);
-  const load = monitor ? loadMonitor(c.users, end, listeners(c, scans, radio.threshold)) : null;
+    texts = random(c.seed + 301),
+    lengths = random(c.seed + 41081);
+  const stations = monitor ? listeners(c, scans, radio.threshold) : null;
+  const load = monitor ? loadMonitor(c.users, end, stations) : null;
+  const health =
+    load && c.omitProbes && c.collectText && !isolated
+      ? queueHealth(scans, stations?.points ?? [], end)
+      : null;
+  const ambient = load && !isolated && probeTimes.length === 1 ? [] : null;
   const messages = monitor ? [] : null;
   // The automatic traffic gate never applies to user messages or their ACKs.
   const gates = monitor
@@ -157,6 +174,12 @@ export function simulate(
   }
   const shared = createChannel(),
     busy = shared.busy;
+  // Observe before other events at exactly t. Explicit order preserves the
+  // relative ordering and random draws of all existing radio events.
+  if (health) {
+    const observe = (t) => health.sample(t, shared.queues, messages);
+    for (let t = 0; t <= end; t++) events.add(t, observe, true, -1);
+  }
   const txTime = new Float64Array(n),
     channel = new Float64Array(n);
   let bucket = 0;
@@ -173,6 +196,7 @@ export function simulate(
     campFixes = new Set();
   let onAirPos = 0,
     positionStartsInWindow = 0,
+    stalePositions = 0,
     textHits = 0,
     textPairs = 0,
     uplink = 0,
@@ -259,15 +283,18 @@ export function simulate(
     },
     (p, i) => cancel(p, i, 'source'),
   );
+  // EF27 Router.cpp:631–650 limits adaptive hops to routine announcements,
+  // never chat. Use the configured cap here: HopScalingModule.cpp:411–467
+  // needs hourly history to lower it, beyond this five-minute experiment.
   function send(t, from, kind, size, to = -1, limit = c.hops, answered = null, once = false, trace = null) {
+    // A private channel message is one broadcast with a different key.
+    // Only unicast uses the PKI/recipient-ACK path.
+    const privateChat = kind === 'group' || (kind === 'text' && !c.mixedTraffic && c.chatSize);
+    if (kind === 'group') kind = 'text';
     const text = kind === 'probe' || kind === 'text' || kind === 'dm';
     const pki = text && to >= 0;
     const group =
-      kind === 'probe'
-        ? keys.probe
-        : kind === 'privateFix' || (kind === 'text' && c.chatSize)
-          ? keys.squads[from]
-          : null;
+      kind === 'probe' ? keys.probe : kind === 'privateFix' || privateChat ? keys.squads[from] : null;
     const tracing = kind === 'trace' || kind === 'traceReply';
     const receipt = kind === 'receipt';
     const p = {
@@ -303,6 +330,7 @@ export function simulate(
     if (kind === 'probe') {
       p.trace = [];
       p.events = [];
+      p.busyDeferrals = 0;
       probes.push(p);
     }
     // Retain the first decoded parent for each hop, separate from duplicate suppression.
@@ -339,6 +367,7 @@ export function simulate(
       if (messages && (kind === 'text' || kind === 'dm')) {
         p.message = {
           kind,
+          bytes: size,
           from,
           to,
           born: t,
@@ -353,7 +382,7 @@ export function simulate(
           p.message.recipientIds = group ? group.ids.filter((id) => id !== from) : null;
           p.message.decoded = p.seen;
         }
-        if (kind === 'dm') p.message.delivered = false;
+        if (kind === 'dm') p.message.delivered = p.message.confirmed = false;
         messages.push(p.message);
       }
       counts[kind] = (counts[kind] || 0) + 1;
@@ -408,11 +437,15 @@ export function simulate(
       priority = packetPriority(p.kind, wave > 0, opaque, p.pki),
       rank = 2 * priority + Number(wave > 0);
     const head = q[0];
-    if (q.length === 16) {
+    if (q.length === queueCapacity) {
       // The relay tie-breaker affects ordering only. MeshPacketQueue
       // permits replacing a normal packet only at strictly higher priority.
-      const evict = priority > q[15].priority;
-      const dropped = evict ? q.pop().p : p;
+      const evict = priority > q[queueCapacity - 1].priority;
+      const removed = evict ? q.pop() : null;
+      const dropped = removed?.p ?? p;
+      // Count the queue event at its actual time and radio. The
+      // older totals below use the parent request's birth window instead.
+      health?.drop(now, from, evict, removed?.wave ?? wave);
       if (dropped.details && dropped.details[from].tx < 0)
         dropped.details[from].reason = evict ? 'evicted' : 'rejected';
       if (dropped.born >= 0 && dropped.born < end) {
@@ -426,7 +459,7 @@ export function simulate(
     }
     let at = q.length;
     while (at > 0 && rank > q[at - 1].rank) at--;
-    q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0 });
+    q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now });
     if (replaceHead || q[0] !== head) arm(from, now, p.channel);
     return true;
   }
@@ -462,6 +495,9 @@ export function simulate(
           wait = f;
       }
       if (wait) {
+        // Count only actual busy checks by this originating request.
+        // Unrelated queue delays, relays and ACKs have their own clocks.
+        if (!q[0].wave && q[0].p.kind === 'probe') q[0].p.busyDeferrals++;
         if (t >= 0 && t < end) {
           deferrals++;
           if (load) load.series[Math.floor(t)].deferred++;
@@ -526,9 +562,13 @@ export function simulate(
         }
         root.trace.push(tx);
         root.events.push(event);
-        // A frame may start before the drain deadline and finish after it.
-        if (sender && !wave && finish > drainEnd)
-          for (const status of p.details) if (status.reason === 'unsent') status.reason = 'cutoff';
+        // Keep the complete on-air duration, but no decode is observed past
+        // the drain deadline. A relay or an ACK can cross it too.
+        if (finish > drainEnd) {
+          root.truncated = true;
+          if (sender && !wave)
+            for (const status of p.details) if (status.reason === 'unsent') status.reason = 'cutoff';
+        }
       }
       for (const f of active)
         if (f.end > t) {
@@ -540,7 +580,23 @@ export function simulate(
         attempts++;
         relays += Number(wave > 0);
       }
-      load?.start(t, finish, wave, !wave && p.tries > 1 ? -Infinity : p.born, from, p.kind, scan);
+      const observed = load?.start(
+        t,
+        finish,
+        wave,
+        !wave && p.tries > 1 ? -Infinity : p.born,
+        from,
+        p.kind,
+        scan,
+      );
+      // Root identity excludes this probe, all its relays and both kinds of
+      // ACK. Keep unrelated receipts, even during warm-up and drain when the
+      // four-minute chart may have no entry. Times here are still absolute.
+      if (ambient && !p.root && finish > probeTimes[0] - 3) {
+        const tx = observed ?? { from, t, end: finish, kind: p.kind, wave };
+        tx.snapshot = scan;
+        ambient.push(tx);
+      }
       if (!wave && p.message) p.message.start ??= t;
       if (from >= c.users && p.kind === 'text' && p.born >= 0 && p.born < end)
         campStats[from - c.users].forwarded++;
@@ -551,6 +607,15 @@ export function simulate(
         const start = Math.max(tail[i], t),
           add = Math.max(0, finish - start);
         if (load && add > 0) load.occupancy(i, start, finish);
+        // The same disjoint audible intervals as load.occupancy, clipped to
+        // each request. Frames already on air count only up to the request.
+        if (i === source && senderAir && add > 0) {
+          for (let k = 0; k < probeTimes.length; k++) {
+            const at = probeTimes[k];
+            if (at > start && at - 60 < finish)
+              senderAir[k] += Math.min(finish, at) - Math.max(start, at - 60);
+          }
+        }
         const local = isolated ? Math.max(0, finish - Math.max(t, state.tail[i])) : add;
         credits[i] = Math.floor(local * 1000 + 1e-7);
         if (isolated) state.tail[i] = Math.max(state.tail[i], finish);
@@ -647,7 +712,7 @@ export function simulate(
           if (echo) {
             if (p.routeInfo) p.routeInfo.echo = now - p.born;
             p.echo = now - p.born;
-            retries.stop(p);
+            retries.overheard(p, air, !opaqueAt(p, i));
             continue;
           }
           const first = p.seen[i] === 0;
@@ -761,6 +826,7 @@ export function simulate(
                   }
                 }
                 request.confirmed = true;
+                if (request.message) request.message.confirmed = true;
                 if (routing && !p.once && (!wave || via >= 0))
                   send(now, i, 'receipt', ackFrame(), p.from, 0, p, true);
               }
@@ -857,6 +923,10 @@ export function simulate(
       if (change > 0) gates[id].positions++;
     }
   }
+  // EF27 TrafficManagementModule.cpp:1160 applies its six-hour duplicate
+  // position filter only to well-known preset channels (Channels.cpp:527).
+  // Neither forest-chat nor a private squad qualifies. Sender-side precision,
+  // distance and interval gates still apply, as does packet-ID suppression.
   const gpsPhases = random(c.seed + 68311);
   const x1 = new Set(
     isolated ? [] : deviceOrder(c.users, c.seed).slice(0, Math.round((c.users * c.x1Share) / 100)),
@@ -894,7 +964,19 @@ export function simulate(
         primaryPhase,
         copyPhase,
         initial: scans[0].nodes[i],
-        send: (t, kind) => send(t, i, kind, positionBytes) !== false,
+        send: (t, kind) => {
+          // EF27 PositionModule.cpp:439–465,498–500. A fresh primary
+          // supersedes its own unsent predecessor. A coarse secondary
+          // saves and restores the primary ID. Relays remain independent.
+          if (!squad || kind === 'privateFix') {
+            const stale = shared.queues[i].find((e) => !e.wave && e.p.from === i && e.p.kind === kind);
+            if (stale) {
+              cancel(stale.p, i);
+              if (t >= 0 && t < end) stalePositions++;
+            }
+          }
+          return send(t, i, kind, positionBytes) !== false;
+        },
         gate: (change) => positionGate(i, change),
       });
       // No stage movement before t=0. The independent GPS clock samples
@@ -942,11 +1024,9 @@ export function simulate(
     const rate = ((0.4 + (squad ? 0.4 : 0)) * c.traffic) / 3600;
     if (rate === 0) continue;
     for (let t = -60 - Math.log(1 - texts()) / rate; t < end; t -= Math.log(1 - texts()) / rate) {
-      const isDM = texts() < 0.15 / (squad ? 0.8 : 0.4);
-      const to = (i + 1 + Math.floor(texts() * (c.users - 1))) % c.users;
-      events.add(t, (now) =>
-        send(now, i, isDM ? 'dm' : 'text', c.packetSize + (isDM ? 12 : 0), isDM ? to : -1),
-      );
+      const { kind, size } = routineMessage(c, squad, texts(), lengths);
+      const to = peer(c.users, i, texts(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
+      events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
     }
   }
   // One set ends while the other audiences stay. Keep these extra messages
@@ -958,21 +1038,26 @@ export function simulate(
     for (let i = 0; i < count; i++) {
       const j = i + Math.floor(randomize() * (leaving.length - i));
       [leaving[i], leaving[j]] = [leaving[j], leaving[i]];
-      events.add(randomize() * 60, (now) => send(now, leaving[i], 'text', c.packetSize));
+      events.add(randomize() * 60, (now) =>
+        send(now, leaving[i], c.mixedTraffic ? 'group' : 'text', c.packetSize),
+      );
     }
   }
   // A synchronized post-set meetup. Keep this demand independent of the
-  // background text process, contention RNG and radio preset.
+  // background text process, contention RNG and radio preset. A single
+  // departure story can place it at the start of the walk instead of 2:00.
   if (!isolated && c.burst) {
     const spread = random(c.seed + 9973),
+      burstStart = c.burstStart ?? 120,
       ids = Array.from({ length: c.users }, (_, i) => i);
     for (let j = 0; j < Math.round((c.users * c.burst) / 100); j++) {
       const k = j + Math.floor(spread() * (ids.length - j));
       [ids[k], ids[j]] = [ids[j], ids[k]];
-      events.add(120 + spread() * (c.burstWindow ?? 5), (now) => {
-        if (now >= end) return;
+      const at = burstStart + spread() * (c.burstWindow ?? 5);
+      if (!(at >= 0 && at < end)) continue;
+      events.add(at, (now) => {
         if (load) load.series[Math.floor(now)].burst++;
-        const message = send(now, ids[j], 'text', c.packetSize);
+        const message = send(now, ids[j], c.mixedTraffic ? 'group' : 'text', c.packetSize);
         if (message) message.burst = true;
       });
     }
@@ -981,24 +1066,41 @@ export function simulate(
     traceResult = 'No verified traceroute response before this send.';
     events.add(-50, (t) => send(t, source, 'trace', traceFrame(false, 0), friend));
   }
-  for (let t = 10; !c.omitProbes && t < end; t += 30)
+  for (const t of probeTimes)
     events.add(t, (now) => send(now, source, 'probe', probeSize(c, dmProbe), dmProbe ? friend : -1));
   events.run(drainEnd); // airtime and battery remain clipped to the scoring window
-  // Count original requests still queued across all radios at cutoff.
-  // A pending relay is not an additional unsent user message.
+  // A queued relay, reply or scheduled retry leaves its parent trial open
+  // even when the last observed send completed before the cutoff. A timer
+  // with no retries left can only expire, so that alone does not count.
+  // Continue to count unsent origin requests independently of relay copies.
   let unsent = 0;
-  for (const { queues } of channels)
+  for (const { queues, pending } of channels) {
     for (const q of queues)
       for (const { wave, p } of q) {
+        if (p.root) p.root.truncated = true;
         if (!wave && p.born >= 0 && p.born < end) unsent++;
       }
+    for (const entries of pending) {
+      if (!entries?.size) continue;
+      for (const p of entries) if (p.root && p.remaining > 0) p.root.truncated = true;
+    }
+  }
 
   const receivers = c.users - Number(source < c.users);
   const reach = new Uint8Array(n);
   for (const p of probes) for (let i = 0; i < n; i++) if (i !== source && p.seen[i]) reach[i]++;
   const mean = probes.length ? probes.reduce((s, p) => s + p.reached, 0) / probes.length : 0;
-  const trials = probes.map((p) => ({
+  // A queued message can cross several walking waypoints before it goes
+  // on air. Use the same coordinates that supplied that first link budget.
+  function distanceAtSend(first) {
+    if (!first || friend < 0) return undefined;
+    const { nodes } = scans[first.snapshot];
+    return distance(nodes[source], nodes[friend]);
+  }
+  const trials = probes.map((p, i) => ({
     at: p.born,
+    senderBusy: senderAir ? clamp((senderAir[i] * 100) / 60, 0, 100) : null,
+    busyDeferrals: p.busyDeferrals,
     routing: p.routeInfo,
     echo: p.echo ?? null,
     originAttempts: p.tries,
@@ -1006,14 +1108,26 @@ export function simulate(
     trace: p.trace,
     events: p.events,
     end: p.events.reduce((last, e) => Math.max(last, e.end), 0),
+    truncated: !!p.truncated,
+    // Last observed TX end can precede the cutoff (queued) or exceed it
+    // (in flight). Report the actual observation limit on the same clock.
+    observationEnd: p.truncated ? drainEnd - p.born : undefined,
+    distanceAtSend: distanceAtSend(p.events[0]),
     forward: p.details,
     backward: p.reply?.details ?? null,
     parent: p.parent,
     heard: p.reached,
     messageHits: p.hits,
     messageTargets: p.targets,
-    snapshot: snapshot(p.born + (p.trace[0]?.t ?? 0)),
+    snapshot: p.events[0]?.snapshot ?? snapshot(p.born),
   }));
+  if (ambient) {
+    const trial = trials[0];
+    // A queued request can spend the entire observation waiting without
+    // ever getting on air. Other radios keep using the channel meanwhile.
+    const until = trial.at + (trial.observationEnd ?? trial.end);
+    while (ambient.length && ambient.at(-1).t >= until) ambient.pop();
+  }
   for (const trial of trials) {
     trial.route = receptionPath(trial, friend);
     trial.reply = receptionPath(trial, source, true);
@@ -1035,7 +1149,15 @@ export function simulate(
   const pct = (a, b) => (b ? (100 * a) / b : null);
   const utilization = Array.from(channel.slice(0, c.users), (v) => (v * 100) / end).sort((a, b) => a - b);
   return {
-    load: load ? { ...load.finish(), gates, messages } : undefined,
+    load: load
+      ? {
+          ...load.finish(),
+          gates,
+          messages,
+          ...(ambient && { ambient }),
+          ...(health && { health: health.data }),
+        }
+      : undefined,
     ...(c.rxRearm && { rxRearms }),
     ...(isolated && {
       isolatedOverlap: trials.some((p, i) => i + 1 < trials.length && p.at + p.end > trials[i + 1].at),
@@ -1058,6 +1180,7 @@ export function simulate(
     positions: pct(uplinkHits, uplink),
     onAirPos,
     positionStartsInWindow,
+    stalePositions,
     publicQueued: uplink,
     publicOrigins: fixes.size,
     heardOrigins: campFixes.size,

@@ -74,7 +74,8 @@ export function channelKeys(c, n, source, enableProbe) {
 // relay an intact frame in CLIENT/ALL without reading it. Only eligible copies
 // claim a slot. Equivalent to a 32-entry FIFO keyed by (sender,packet ID):
 // each simulated packet has a unique object and remembers its insertion number
-// at this radio. A duplicate never refreshes the slot. No originator retries.
+// at this radio. A duplicate never refreshes the slot. The caller makes a separate
+// forwarding exception for repeated origin transmissions.
 export function claimOpaque(writes, stamps, i) {
   const previous = stamps[i];
   if (previous && writes[i] - previous < 32) return false;

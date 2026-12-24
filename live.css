@@ -2,6 +2,17 @@
   min-width: 0;
   width: 100%;
 }
+#body #seekQueues {
+  width: 100%;
+  min-height: 40px;
+}
+#body .load-verdict {
+  padding: 9px 12px;
+  border-left: 3px solid var(--blue);
+  background: #192c34;
+  color: #def3fb;
+  font-weight: 700;
+}
 .live-bar {
   --local: #b6ff91;
   --fleet: #78e6ff;
@@ -88,6 +99,64 @@
 .live-bar .live-key span + span::before {
   background: var(--fleet);
 }
+.live-bar .live-fleet-key {
+  font-style: normal;
+}
+.live-bar .live-view,
+.live-bar .live-view > [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.live-bar .live-view {
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.live-bar .live-view button {
+  height: 33px;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+.live-bar .live-view [aria-pressed='true'] {
+  color: #081f22;
+  background: var(--fleet);
+}
+.live-bar .live-health {
+  color: #b9cbd3;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.live-bar .live-health b {
+  color: var(--local);
+}
+.live-bar .live-health[data-level='high'] b {
+  color: var(--coral);
+}
+.live-bar .live-health[data-level='some'] b {
+  color: var(--amber);
+}
+.live-bar .live-queue-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 7px 0 4px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 11px;
+  color: #bdcbd1;
+  text-align: center;
+  white-space: nowrap;
+}
+.live-bar .live-queue-stats span + span {
+  border-left: 1px solid var(--edge);
+}
+.live-bar .live-queue-stats b {
+  display: block;
+  color: white;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
 .live-bar .live-median {
   color: var(--fleet);
 }
@@ -135,6 +204,19 @@
   bottom: 40%;
   color: var(--coral);
   padding-bottom: 3px;
+}
+.live-bar.is-queues .live-40 {
+  bottom: 100%;
+  padding: 0;
+  color: #d4e2e7;
+}
+.live-bar.is-queues .live-25 {
+  bottom: 50%;
+  padding: 0;
+  color: #d4e2e7;
+}
+.live-bar .no-sample .live-cursor::before {
+  display: none;
 }
 .live-bar .live-graph svg {
   position: absolute;
@@ -305,5 +387,105 @@
   .live-bar .live-counts {
     font-size: 9.5px;
     gap: 3px;
+  }
+}
+@container (max-width: 360px) {
+  .live-bar .live-view button {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+  .live-bar .live-queue-stats {
+    font-size: 10px;
+  }
+  .live-bar .live-queue-stats b {
+    font-size: 12px;
+  }
+}
+@container (max-width: 305px) {
+  .live-bar .live-view button {
+    font-size: 10.5px;
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .live-bar .live-health {
+    padding-inline: 1px;
+  }
+  .live-bar .live-queue-stats {
+    font-size: 9.5px;
+  }
+}
+@media (max-height: 670px) {
+  .monitoring .live-bar {
+    --chartHeight: 41px;
+    padding-block: 3px;
+  }
+  .live-bar .live-view button,
+  .live-bar button,
+  .live-bar select {
+    height: 31px;
+  }
+  .live-bar .live-counts {
+    height: 19px;
+  }
+}
+@media (max-height: 520px) and (min-width: 580px) {
+  .monitoring .dock {
+    width: 100%;
+  }
+  .monitoring .live-bar {
+    display: grid;
+    grid-template-columns: minmax(265px, 1fr) minmax(250px, 1fr);
+    gap: 2px 16px;
+    font-size: 11px;
+  }
+  .live-bar .live-view,
+  .live-bar .live-head,
+  .live-bar .live-controls,
+  .live-bar .live-counts,
+  .live-bar .live-key {
+    gap: 4px;
+    font-size: 10px;
+    margin: 0;
+  }
+  .live-bar .live-view button,
+  .live-bar .live-controls button,
+  .live-bar .live-controls select,
+  .live-bar .live-head button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .live-bar .live-monitor {
+    flex: 1;
+  }
+  .live-bar .live-key,
+  .live-bar .live-graph,
+  .live-bar .live-counts {
+    grid-column: 2;
+  }
+  .live-bar .live-key {
+    grid-row: 1;
+  }
+  .live-bar .live-graph {
+    grid-row: 2 / span 2;
+    height: 64px;
+  }
+  .live-bar .live-counts {
+    grid-row: 4;
+  }
+  .live-bar .live-queue-stats {
+    font-size: 9px;
+    padding-top: 2px;
+  }
+  .live-bar .live-queue-stats b {
+    font-size: 12px;
+  }
+  .live-bar .live-burst svg {
+    display: none;
+  }
+  .live-bar .live-play {
+    width: 68px;
+  }
+  .live-bar .live-speed {
+    width: 55px;
   }
 }

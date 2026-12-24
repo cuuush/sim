@@ -1,7 +1,8 @@
 // Movement is interpolated for display. Reception still uses the discrete
 // snapshot chosen by the radio engine when each frame went on air.
 import { LOW, HIGH, clamp } from './scene.mjs';
-import { PulseLayer, footprint } from './pulse.mjs';
+import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
+import { PulseLayer } from './pulse.mjs';
 
 const turn = 2 * Math.PI,
   size = 420,
@@ -22,10 +23,10 @@ export function trafficKind(event) {
 
 // Include every second touched by each frame, then test the actual [t,end)
 // interval. Seeking both ways preserves exact concurrency and air duration.
-export function airtimeIndex(events) {
+export function airtimeIndex(events, earliest = 0) {
   const bins = [];
   for (const [i, event] of events.entries()) {
-    for (let s = Math.max(0, Math.floor(event.t)); s < event.end; s++) (bins[s] ??= []).push(i);
+    for (let s = Math.max(earliest, Math.floor(event.t)); s < event.end; s++) (bins[s] ??= []).push(i);
   }
   return (t) => (bins[Math.floor(t)] || []).filter((i) => events[i].t <= t && t < events[i].end);
 }
@@ -82,7 +83,7 @@ function dot(ctx, x, y, r, fill, outline, width = 1) {
 }
 
 // Center badges are tied to active frames only. The arc tracks elapsed airtime.
-function emitter(ctx, x, y, event, t) {
+function emitter(ctx, x, y, event, t, wave, dropping) {
   const kind = trafficKind(event),
     rgb = colors[kind],
     color = 'rgb(' + rgb.join(',') + ')';
@@ -91,10 +92,13 @@ function emitter(ctx, x, y, event, t) {
   glow.addColorStop(0, color);
   glow.addColorStop(1, 'rgba(' + rgb.join(',') + ',0)');
   dot(ctx, x, y, r * 2.5, glow);
+  // An active badge covers the radio dot. Carry any recent drop ring
+  // around the badge so starting a transmission cannot hide that loss.
+  if (dropping) dot(ctx, x, y, r + 4, '#310f28', heatLegend[4][0], 2.5);
   dot(ctx, x, y, r, '#04111c', '#f4f8ff75', 1.4);
   ctx.beginPath();
   ctx.arc(x, y, r, -Math.PI / 2, (turn * (t - event.t)) / (event.end - event.t) - Math.PI / 2);
-  ctx.strokeStyle = color;
+  ctx.strokeStyle = wave;
   ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.fillStyle = color;
@@ -106,6 +110,7 @@ function emitter(ctx, x, y, event, t) {
     ctx.lineTo(x + 1, y + 2);
     ctx.fill();
   } else if (kind === 'relay') {
+    ctx.strokeStyle = color;
     ctx.beginPath();
     for (const dx of [-4, 0]) {
       ctx.moveTo(x + dx, y - 4);
@@ -126,34 +131,32 @@ function emitter(ctx, x, y, event, t) {
 }
 
 export class TrafficLayer extends PulseLayer {
-  constructor({ frames, load, people }) {
+  constructor({ frames, load, people, heatmap = false }) {
     super({ events: load.transmissions }, load.margins);
     this.frames = frames;
     this.load = load;
     this.people = people;
+    this.heatmap = heatmap;
     this.air = airtimeIndex(load.transmissions);
     this.xy = radioPositions(frames, 0);
     // A frame's start positions are sampled separately from the current
     // playhead. The footprint copies its output before the next start.
     if (frames.length > 1) this.startXY = new Float32Array(this.xy.length);
   }
-  ink(e) {
-    return colors[trafficKind(e)];
-  }
   dispose() {
     super.dispose();
     if (this.grid) this.grid.canvas.width = 0;
+    if (this.glow) this.glow.canvas.width = 0;
   }
   tile(i) {
     const e = this.load.transmissions[i],
       n = this.frames[0].length;
     const key = this.startXY ? i : e.from;
-    if (!this.tiles.has(key)) {
-      const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
-      const xy = this.startXY ? radioPositions(this.frames, e.t, this.startXY) : this.xy;
-      return this.storeTile(key, footprint(xy, margins, this.scratch, -7));
-    }
-    return this.tiles.get(key);
+    const cached = this.tiles.get(key);
+    if (cached && cached.grid === this.grids?.get(e)) return cached;
+    const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
+    const xy = this.startXY ? radioPositions(this.frames, e.t, this.startXY) : this.xy;
+    return this.sampledTile(e, key, xy, margins);
   }
 
   crowd(ctx, sx, sy, z, w, h) {
@@ -202,14 +205,35 @@ export class TrafficLayer extends PulseLayer {
     }
     ctx.drawImage(this.grid.canvas, sx(LOW), sy(LOW), (HIGH - LOW) * z, (HIGH - LOW) * z);
   }
+  queueField(ctx, sample, x, y, extent) {
+    if (!this.glow) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = this.image.width;
+      this.glow = canvas.getContext('2d');
+    }
+    if (this.glowSecond !== sample.second) {
+      // Sample walkers at the measurement instant. Never depend on the
+      // first animation frame that happened to land in this second.
+      const xy = this.startXY ? radioPositions(this.frames, sample.second, this.startXY) : this.xy;
+      queueGlow(this.image.data, xy, sample.depth, this.scratch);
+      this.glow.putImageData(this.image, 0, 0);
+      this.glowSecond = sample.second;
+    }
+    ctx.drawImage(this.glow.canvas, x, y, extent, extent);
+  }
   draw({ effect: ctx, w, h, zoom: z, cx, cy, ratio, layers }, force = false) {
     const t = this.time,
       active = this.air(t);
-    // A static, silent map has no evolving pixels. Render the first quiet
-    // frame to erase any previous emitter and always honor map invalidation.
+    // A silent, stationary map changes only at queue sample boundaries.
+    // Erase the previous emitter and always honor map invalidation.
     const idle = this.frames.length === 1 && !active.length;
-    if (!force && idle && this.idle) return;
+    const health = this.heatmap && this.load.health;
+    const second = health ? clamp(Math.floor(t), 0, health.duration) : -1;
+    if (!force && idle && this.idle && this.healthSecond === second) return;
     this.idle = idle;
+    this.healthSecond = second;
+    if (health && this.sample?.second !== second) this.sample = queueSample(health, second);
+    const sample = health && this.sample;
     const sx = (x) => (x - cx) * z + w / 2,
       sy = (y) => (y - cy) * z + h / 2;
     const xy = this.startXY ? radioPositions(this.frames, t, this.xy) : this.xy;
@@ -218,23 +242,31 @@ export class TrafficLayer extends PulseLayer {
     ctx.fillStyle = '#050b1a52';
     ctx.fillRect(0, 0, w, h);
     if (this.people?.length && layers.people) this.crowd(ctx, sx, sy, z, w, h);
+    if (sample && z <= 2) this.queueField(ctx, sample, sx(LOW), sy(LOW), (HIGH - LOW) * z);
     this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z, w, h);
     const radius = clamp(1.5 + z, 1.8, 6),
       radios = this.frames[0];
-    ctx.beginPath();
-    for (let i = 0; i < radios.length; i++) {
-      if (radios[i].beacon || !layers.users) continue;
-      const x = sx(xy[2 * i]),
-        y = sy(xy[2 * i + 1]);
-      if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
-      ctx.moveTo(x + radius, y);
-      ctx.arc(x, y, radius, 0, turn);
+    // Draw the busiest queues last, keeping them visible in dense crowds.
+    for (let b = 0; layers.users && b < (sample ? sample.bands.length : 1); b++) {
+      const ids = sample && sample.bands[b];
+      if (ids && !ids.length) continue;
+      const r = sample && b ? radius + 0.8 : radius;
+      ctx.beginPath();
+      for (let j = 0; j < (ids ? ids.length : radios.length); j++) {
+        const i = ids ? ids[j] : j;
+        if (radios[i].beacon) continue;
+        const x = sx(xy[2 * i]),
+          y = sy(xy[2 * i + 1]);
+        if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, turn);
+      }
+      ctx.fillStyle = sample ? heatLegend[b][0] : '#c8e0ea';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#0c2233ee';
+      ctx.stroke();
     }
-    ctx.fillStyle = '#c8e0ea';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#0c2233ee';
-    ctx.stroke();
     for (let i = 0; i < radios.length; i++) {
       if (!radios[i].beacon) continue;
       const x = sx(xy[2 * i]),
@@ -242,18 +274,30 @@ export class TrafficLayer extends PulseLayer {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = '#322b25';
+      ctx.fillStyle = sample ? heatLegend[queueBand(sample.depth[i])][0] : '#322b25';
       ctx.strokeStyle = '#ffbf57';
       ctx.lineWidth = 1.7;
       ctx.fillRect(-4, -4, 8, 8);
       ctx.strokeRect(-4, -4, 8, 8);
       ctx.restore();
     }
+    if (sample) dropRings(ctx, sample.lost, xy, sx, sy, radius, w, h, radios, layers.users);
     for (const i of active) {
       const e = this.load.transmissions[i],
         x = sx(xy[2 * e.from]),
         y = sy(xy[2 * e.from + 1]);
-      if (x >= -28 && x <= w + 28 && y >= -28 && y <= h + 28) emitter(ctx, x, y, e, t);
+      if (x < -28 || x > w + 28 || y < -28 || y > h + 28) continue;
+      const wave = this.colors.get(e.from).hex;
+      const dropping = sample && health.drops[second * health.n + e.from];
+      // Leave the queue colors visible in crowds at festival zoom.
+      if (sample && z < 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        const scale = clamp(0.65 + z * 0.35, 0.7, 1);
+        ctx.scale(scale, scale);
+        emitter(ctx, 0, 0, e, t, wave, dropping);
+        ctx.restore();
+      } else emitter(ctx, x, y, e, t, wave, dropping);
     }
   }
 }

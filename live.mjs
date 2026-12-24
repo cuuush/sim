@@ -1,6 +1,9 @@
+import { healthAt, queueCapacity } from './health.mjs';
+import { meanQueue, queueValue, waiting, queueStatus, queueScale, queueTrace } from './queue-view.mjs';
+
 // The map and monitor use the same second index. At the end of the run
 // (4:00), keep showing the last observation instead of wrapping to zero.
-const clamp = (x, max) => Math.max(0, Math.min(max, x || 0));
+const clamp = (x, max, min = 0) => Math.max(min, Math.min(max, x || 0));
 const rates = [1, 4, 12, 24];
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const pct = (x) => (x == null ? '—' : x.toFixed(1) + '%');
@@ -21,15 +24,30 @@ export function liveReading(load, seconds, selected) {
   };
 }
 
-// Anchor the simulation to wall time, so dropped animation frames don't
-// slow down 1× and changing speed never rescales the elapsed part of a run.
-export function liveClock(duration, initTime = 0, speed = 1) {
-  let time = clamp(initTime, duration),
+// Both players anchor to the same monotonic clock. Re-anchor only on a
+// control change so dropped frames never accumulate drift. The packet
+// player can explicitly opt into a nonlinear viewing clock with Auto.
+export function liveClock(duration, initTime = 0, speed = 1, replay = null) {
+  const allowed = replay ? [0.25, 0.5, 1, 2, 4, 'auto'] : rates;
+  const origin = replay?.start ?? 0;
+  let time = clamp(initTime, duration, origin),
     anchor = time,
-    start = null;
-  if (!rates.includes(speed)) speed = 1;
+    start = null,
+    hidden = false;
+  if (!allowed.includes(speed)) speed = 1;
+  function reanchor(now) {
+    anchor = speed === 'auto' ? replay.toView(time) : time;
+    start = now;
+  }
   function tick(now) {
-    if (start !== null) time = clamp(anchor + (Math.max(0, now - start) * speed) / 1000, duration);
+    if (start !== null && !hidden) {
+      const ms = Math.max(0, now - start);
+      time = clamp(
+        speed === 'auto' ? replay.fromView(anchor + ms / 1000) : anchor + (ms * speed) / 1000,
+        duration,
+        origin,
+      );
+    }
     if (time >= duration) start = null;
     return time;
   }
@@ -37,9 +55,8 @@ export function liveClock(duration, initTime = 0, speed = 1) {
     tick,
     play(now) {
       if (start !== null) return;
-      if (time >= duration) time = 0;
-      anchor = time;
-      start = now;
+      if (time >= duration) time = origin;
+      reanchor(now);
     },
     pause(now) {
       tick(now);
@@ -47,14 +64,21 @@ export function liveClock(duration, initTime = 0, speed = 1) {
     },
     seek(seconds) {
       start = null;
-      time = clamp(seconds, duration);
+      time = clamp(seconds, duration, origin);
     },
     rate(value, now) {
-      if (!rates.includes(value)) return;
+      if (!allowed.includes(value)) return;
       tick(now);
-      anchor = time;
-      if (start !== null) start = now;
       speed = value;
+      if (start !== null) reanchor(now);
+    },
+    // Preserve the user's play/pause choice even if the worker returns
+    // while the tab is in the background or the phone is locked.
+    setHidden(value, now) {
+      if (hidden === value) return;
+      if (value) tick(now);
+      else if (start !== null) reanchor(now);
+      hidden = value;
     },
     get time() {
       return time;
@@ -66,6 +90,13 @@ export function liveClock(duration, initTime = 0, speed = 1) {
       return start !== null;
     },
   };
+}
+
+export function followVisibility(timer) {
+  const sync = () => timer.setHidden(document.hidden, performance.now());
+  sync();
+  document.addEventListener('visibilitychange', sync);
+  return () => document.removeEventListener('visibilitychange', sync);
 }
 
 // Redraw only on whole seconds or monitor changes. Keep future values out
@@ -88,32 +119,55 @@ const buttons = {
 
 export function createLive(
   element,
-  { load, c, onSeek, onSettings, onClose, initTime = 0, selected = 0, speed = 1, playing = true },
+  {
+    load,
+    c,
+    onSeek,
+    onSettings,
+    onClose,
+    onMode,
+    onInspect,
+    heatmap = false,
+    initTime = 0,
+    selected = 0,
+    speed = 1,
+    playing = true,
+  },
 ) {
-  const { series, monitors } = load;
+  const { series, monitors, health } = load;
   const duration = series.length;
   const timer = liveClock(duration, initTime, speed);
+  const unwatch = followVisibility(timer);
   const bar = document.createElement('section');
   bar.className = 'live-bar glass';
-  bar.setAttribute('aria-label', 'Live channel traffic');
+  bar.setAttribute('aria-label', 'Network load');
   bar.innerHTML = `
     <div class="live-head">
-      <select class="live-monitor" aria-label="Traffic monitor"></select>
+      <select class="live-monitor" aria-label="Listening area"></select>
       <b class="live-busy"></b>
       <button type="button" class="live-settings">Settings</button>
       <button type="button" class="live-close" aria-label="Close live traffic" title="Close live traffic">
         ${symbol('M5 6.5 6.5 5 12 10.5 17.5 5 19 6.5 13.5 12 19 17.5 17.5 19 12 13.5 6.5 19 5 17.5 10.5 12z')}
       </button>
     </div>
+    <div class="live-view" ${health ? '' : 'hidden'}>
+      <div role="group" aria-label="Map and chart">
+        <button type="button" class="live-airtime">Airtime</button>
+        <button type="button" class="live-queues" title="Show waiting packets per radio. Pink rings indicate queue drops in the last second.">Queue map</button>
+      </div>
+      <button type="button" class="live-health" title="Inspect queues and learn how to read the chart" aria-haspopup="dialog">
+        ${health?.radius ?? ''} m · <b></b> ›
+      </button>
+    </div>
     <div class="live-key">
-      <span>Busy · 60 s</span>
-      <span>Fleet median <b class="live-median"></b></span>
+      <span class="live-local-key"></span>
+      <span><em class="live-fleet-key"></em> <b class="live-median"></b></span>
       <strong class="live-gate"></strong>
     </div>
     <div class="live-graph">
       <div class="live-band" style="width:${(100 * (c.burstWindow ?? 5)) / duration}%" ${c.burst ? '' : 'hidden'}></div>
-      <div class="live-guide live-40">40%</div>
-      <div class="live-guide live-25">25%</div>
+      <div class="live-guide live-40"></div>
+      <div class="live-guide live-25"></div>
       <svg class="live-history" viewBox="0 0 ${duration} 100" preserveAspectRatio="none" role="img"
         aria-label="Channel occupancy over the trailing minute at the selected monitor and across handhelds">
         <path class="live-fleet" vector-effect="non-scaling-stroke"/>
@@ -122,8 +176,14 @@ export function createLive(
       <div class="live-cursor"></div>
       <input class="live-seek" type="range" min="0" max="${duration}" step="0.1" aria-label="Traffic time">
     </div>
+    <div class="live-queue-stats" ${health ? '' : 'hidden'}>
+      <span><b class="live-average"></b>Avg queue</span>
+      <span><b class="live-oldest"></b>Oldest wait</span>
+      <span><b class="live-full"></b>Full radios</span>
+      <span><b class="live-drops"></b>Origin drops</span>
+    </div>
     <div class="live-counts" title="Network transmissions in the last completed second. Position and text counts exclude relays.">
-      <span>Last 1 s</span>
+      <span>Fleet · last 1 s</span>
       <span>TX <b class="live-tx"></b></span>
       <span>Positions <b class="live-positions"></b></span>
       <span>Texts <b class="live-texts"></b></span>
@@ -149,6 +209,19 @@ export function createLive(
     median = find('median'),
     elapsed = find('time');
   const counters = ['tx', 'positions', 'texts'].map((key) => [key, find(key)]);
+  const stats = ['average', 'oldest', 'full', 'drops'].map(find);
+  const upperGuide = find('40'),
+    lowerGuide = find('25');
+  const localStatus = find('health');
+  const updateHealth = (sample, previous) => {
+    const { text, level } = queueStatus(sample, previous);
+    localStatus.dataset.level = level;
+    localStatus.querySelector('b').textContent = text;
+    stats[0].textContent = queueValue(meanQueue(sample));
+    stats[1].textContent = waiting(sample.pending ? sample.oldest : null);
+    stats[2].textContent = sample.radios ? sample.full + ' / ' + sample.radios : '—';
+    stats[3].textContent = sample.originDrops;
+  };
   for (const [i, m] of monitors.entries()) monitor.add(new Option(m.name, i));
   for (const x of rates) rate.add(new Option(x + '×', x));
   rate.value = timer.speed;
@@ -180,22 +253,46 @@ export function createLive(
     if (last !== Math.floor(t)) {
       last = Math.floor(t);
       const value = liveReading(load, t, selected);
-      fleetLine.setAttribute('d', liveTrace(medians, load.initial?.busy, last, true));
-      localLine.setAttribute(
-        'd',
-        liveTrace(monitors[selected].busy, load.initial?.monitors[selected], last, true),
-      );
+      const area = healthAt(load, t, selected);
+      if (area) updateHealth(area, healthAt(load, last - 1, selected));
       elapsed.textContent = clock(t);
-      busy.textContent = pct(value.busy);
-      median.textContent = pct(value.median);
-      bar.dataset.gate = value.gate;
-      graph.style.setProperty('--busy', (value.busy ?? 0) + '%');
-      gate.textContent =
-        value.busy == null ? 'Sampling…' : value.gate ? '≥' + value.gate + '% busy' : 'Below 25%';
+      if (heatmap) {
+        const average = meanQueue(area),
+          local = health.areas[selected];
+        const scale = queueScale(local, health.network, last);
+        fleetLine.setAttribute('d', queueTrace(health.network, last, true, scale));
+        localLine.setAttribute('d', queueTrace(local, last, true, scale));
+        upperGuide.textContent = scale;
+        lowerGuide.textContent = scale / 2;
+        busy.textContent = queueValue(average);
+        median.textContent = queueValue(meanQueue(healthAt(load, t)));
+        gate.textContent = 'Limit ' + queueCapacity;
+        bar.dataset.gate = 0;
+        graph.style.setProperty('--busy', ((average ?? 0) * 100) / scale + '%');
+        graph.classList.toggle('no-sample', average == null);
+      } else {
+        fleetLine.setAttribute('d', liveTrace(medians, load.initial?.busy, last, true));
+        localLine.setAttribute(
+          'd',
+          liveTrace(monitors[selected].busy, load.initial?.monitors[selected], last, true),
+        );
+        busy.textContent = pct(value.busy);
+        median.textContent = pct(value.median);
+        bar.dataset.gate = value.gate;
+        graph.style.setProperty('--busy', (value.busy ?? 0) + '%');
+        graph.classList.toggle('no-sample', value.busy == null);
+        gate.textContent =
+          value.busy == null ? 'Sampling…' : value.gate ? '≥' + value.gate + '% busy' : 'Below 25%';
+      }
       for (const [key, el] of counters) el.textContent = value[key];
       seekBar.setAttribute(
         'aria-valuetext',
-        clock(t) + ' · ' + monitor.selectedOptions[0].text + ' ' + pct(value.busy) + ' busy',
+        clock(t) +
+          ' · ' +
+          monitor.selectedOptions[0].text +
+          ' ' +
+          busy.textContent +
+          (heatmap ? ' average packets waiting' : ' busy'),
       );
     }
     onSeek(t, selected);
@@ -230,9 +327,32 @@ export function createLive(
     last = -1;
     render();
   }
+  function mode(queues) {
+    if (destroyed) return;
+    heatmap = !!health && queues;
+    bar.classList.toggle('is-queues', heatmap);
+    find('airtime').setAttribute('aria-pressed', String(!heatmap));
+    find('queues').setAttribute('aria-pressed', String(heatmap));
+    find('local-key').textContent = heatmap ? 'Local mean' : 'Local · 60 s';
+    find('fleet-key').textContent = heatmap ? 'Fleet mean' : 'Fleet median';
+    busy.title = heatmap ? 'Average packets waiting per radio' : 'Airtime over the last 60 seconds';
+    if (!heatmap) {
+      upperGuide.textContent = '40%';
+      lowerGuide.textContent = '25%';
+    }
+    find('history').setAttribute(
+      'aria-label',
+      heatmap
+        ? 'Mean packets waiting per radio in this area and across the fleet'
+        : 'Channel occupancy over the trailing minute at this listener and the median handheld',
+    );
+    onMode?.(heatmap);
+    select(selected);
+  }
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    unwatch();
     cancelAnimationFrame(frame);
     timer.pause(performance.now());
     bar.remove();
@@ -243,6 +363,9 @@ export function createLive(
   seekBar.onpointerdown = pause;
   seekBar.oninput = () => seek(seekBar.valueAsNumber);
   monitor.onchange = () => select(Number(monitor.value));
+  find('airtime').onclick = () => mode(false);
+  find('queues').onclick = () => mode(true);
+  localStatus.onclick = () => onInspect(selected, Math.floor(timer.time));
   rate.onchange = () => {
     timer.rate(Number(rate.value), performance.now());
     render();
@@ -260,12 +383,13 @@ export function createLive(
     timer.play(performance.now());
     frame = requestAnimationFrame(tick);
   }
-  select(selected);
+  mode(heatmap);
   return {
     play,
     pause,
     seek,
     select,
+    mode,
     destroy,
     get time() {
       return timer.time;

@@ -52,7 +52,7 @@ export const journeys = [
     'exit',
     'walk',
     'Ranch lets out',
-    'Only Ranch moves. One in five departing radios texts over the first minute. Reach a friend staying at Tripolee.',
+    'Only Ranch heads toward Sherwood. One in five departing radios texts over the first minute. Reach a friend staying at Tripolee.',
   ],
   [
     'group',
@@ -87,8 +87,8 @@ export const journeys = [
   [
     'turnover',
     'walk',
-    'Stage change',
-    'Follow two friends as the stage crowds leave together. Check for missed messages during the position burst.',
+    'Walk between stages',
+    'All stage crowds leave together. Two minutes in, a friend leaving Sherwood broadcasts to one leaving Tripolee.',
   ],
   ['lane', 'route', 'Down a camp lane', 'Try a 108 m broadcast along a clear aisle in Camp Kilowatt.'],
   [

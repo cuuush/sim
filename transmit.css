@@ -120,14 +120,6 @@
   padding: 10px;
   color: white;
 }
-#panel #motion {
-  padding: 0;
-  gap: 10px;
-  width: 100%;
-}
-#motion label {
-  font-size: 12px;
-}
 #metrics {
   color: var(--blue);
   font-size: 12px;

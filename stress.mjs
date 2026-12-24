@@ -1,7 +1,7 @@
 import { ackFrame, positionFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { timeline } from './timeline.mjs';
-import { measureLoad, relayLabel } from './load-controls.mjs';
+import { measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
 
 const count = (n) => n.toLocaleString('en-US');
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
@@ -23,7 +23,7 @@ const sliders = [
           ? 'Above EF27 · test only'
           : n === 3
             ? 'EF27 default'
-            : 'Maximum forwards',
+            : 'Relays per path',
   },
   {
     key: 'power',
@@ -52,7 +52,14 @@ const sliders = [
       count(Math.round((c.users * n) / 100)) +
       (c.burstWindow ? ' in ' + c.burstWindow + ' seconds' : ' at once'),
   },
-  { key: 'packetSize', label: 'Text frame', min: 24, max: 240, unit: ' B', hint: () => 'Including headers' },
+  {
+    key: 'packetSize',
+    label: 'Text frame',
+    min: 24,
+    max: 240,
+    unit: ' B',
+    hint: (n, c) => (c.mixedTraffic ? 'Surge only · includes headers' : 'Including headers'),
+  },
   {
     key: 'burstWindow',
     label: 'Surge spread',
@@ -83,8 +90,8 @@ const sliders = [
 function radioInfo(c) {
   const m = modem(c);
   const packets = [
-    ['Text', c.packetSize],
-    ['DM', c.packetSize + 12],
+    [c.mixedTraffic ? 'Surge' : 'Text', c.packetSize],
+    [c.mixedTraffic ? 'DM example' : 'DM', c.packetSize + 12],
     ['Position', positionFrame(c.positionProfile)],
     ['Proof ACK', ackFrame()],
   ];
@@ -104,7 +111,7 @@ export function stress({ c, open, track, apply, result }) {
     .map(
       ({ key, label, min, max, step = 1 }) =>
         `<div class="stress-range">
-      <label for="stress-${key}">${label}<output for="stress-${key}"></output></label>
+      <label for="stress-${key}">${key === 'packetSize' && c.mixedTraffic ? 'Surge frame' : label}<output for="stress-${key}"></output></label>
       <input type="range" id="stress-${key}" name="${key}" min="${min}" max="${max}" step="${step}" value="${c[key]}">
       <small></small>
     </div>`,
@@ -130,16 +137,30 @@ export function stress({ c, open, track, apply, result }) {
         <option value="full" ${c.positionProfile === 'full' ? 'selected' : ''}>GPS 59 B · Full</option>
         <option value="flagsOff" ${c.positionProfile === 'flagsOff' ? 'selected' : ''}>GPS 42 B · No flags</option>
         <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
-        <label for="stress-move">Stage change<input type="checkbox" id="stress-move" name="move" ${c.move ? 'checked' : ''}></label>
-        <label for="stress-retry">Phone app retries<input type="checkbox" id="stress-retry" name="broadcastAck" aria-describedby="retryHelp" ${c.broadcastAck ? 'checked' : ''}></label>
-        <small id="retryHelp">Android and Apple clients can request up to three attempts per channel text. Hearing a relay stops retries, even if group members missed it. Leave off for the single-attempt study.</small>
+        <div class="stress-range">
+          <label for="stress-move">Walk between stages<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp" ${c.move ? 'checked' : ''}></label>
+          <small id="stressWalkHelp"></small>
+        </div>
+        <div class="stress-range">
+          <label for="stress-smart">Smart position checks<input type="checkbox" id="stress-smart" name="smartEnabled" aria-describedby="smartHelp" ${c.smartEnabled !== false ? 'checked' : ''}></label>
+          <small id="smartHelp">Check movement every 5 s. A fresh GPS fix can still trigger an update with this off in the EF27 build.</small>
+        </div>
+        <div class="stress-range">
+          <label for="stress-gate">Hold GPS on busy channels<input type="checkbox" id="stress-gate" name="positionGate" aria-describedby="gateHelp" ${c.positionGate !== false ? 'checked' : ''}></label>
+          <small id="gateHelp">Hold scheduled updates at 25% local airtime. Turning this off tests a firmware change. Fresh fixes and texts follow separate rules.</small>
+        </div>
+        <div class="stress-range">
+          <label for="stress-retry">Phone app retries<input type="checkbox" id="stress-retry" name="broadcastAck" aria-describedby="retryHelp" ${c.broadcastAck ? 'checked' : ''}></label>
+          <small id="retryHelp">Android and Apple clients can request up to three attempts per channel text. Hearing a relay stops retries, even if group members missed it. Leave off for the single-attempt study.</small>
+        </div>
         ${ranges}
       </div>
     </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
-    <p class="stress-help">A relay forwards a received packet. The draft EF27 firmware allows up to three forwards per packet on every preset. Higher values model a coordinated firmware change. Switching modems restarts the clock at 0:00.</p>
+    <p class="stress-help">A relay forwards a received packet. The draft EF27 firmware allows up to three relays along each path on every preset. Many radios can forward in parallel. Higher limits model a coordinated firmware change. Switching modems restarts the clock at 0:00.</p>
     <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
-    <p class="stress-help">Stage change moves stage crowds along paths. Smart updates require enough distance and time. EF27 event mode enforces a 300 s minimum. Each radio checks its own channel before sending. The chart excludes artificial test messages.</p>
+    ${c.mixedTraffic ? `<p class="stress-help">${mixedAssumptions} At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of five.</p>` : ''}
+    <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
     <details id="fleetTrend"><summary>Fleet traffic over four minutes</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
     <div id="stress-detail" class="stress-result"></div>
@@ -192,6 +213,10 @@ export function stress({ c, open, track, apply, result }) {
 export function updateStress(c, r) {
   const root = document.getElementById('stressContainer');
   if (!root?.closest('dialog')?.open) return;
+  root.querySelector('#stressWalkHelp').textContent =
+    c.move && c.departureShare
+      ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
+      : 'Stage crowds walk toward other sets for 4 min. Campers stay put.';
   const load = r?.load;
   const chart = root.querySelector('#timeline');
   root.classList.toggle('pending', !load);
@@ -204,7 +229,13 @@ export function updateStress(c, r) {
     readout('Busy median', pct(r?.busy), level(r?.busy)) +
     readout('Busy P95', pct(r?.busy95), level(r?.busy95)) +
     readout(
-      c.chatSize ? 'Member delivery' : scored?.burst ? 'Surge reach' : 'Text reach',
+      c.chatSize
+        ? 'Member delivery'
+        : scored?.burst
+          ? 'Surge reach'
+          : c.mixedTraffic
+            ? 'Copy delivery'
+            : 'Text reach',
       pct(scored?.reach),
       'good',
     ) +
@@ -229,10 +260,11 @@ export function updateStress(c, r) {
   root.querySelector('#stress-local').innerHTML =
     '<div><strong>Location</strong><span>Peak</span><span>When</span><span>≥25%</span></div>' + monitors;
   const surge = load.messages.filter((p) => p.burst);
+  const surgeGroup = c.mixedTraffic ? 5 : c.chatSize;
   const started = surge.filter((m) => m.start != null);
   const early = started.filter((m) => m.start - m.born < 5);
   root.querySelector('#stress-burst-report').innerHTML = surge.length
-    ? `<h3>2:00 texting surge · ${c.chatSize ? 'groups of ' + c.chatSize : 'public'}</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by 5:00, including a minute to drain the queues. <b>${pct(scored.reach)}</b> of the intended ${c.chatSize ? 'group' : 'public'} deliveries succeeded. ${scored.allReceived} texts reached every addressee.</p>`
+    ? `<h3>2:00 texting surge · ${surgeGroup ? 'groups of ' + surgeGroup : 'public'}</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by 5:00, including a minute to drain the queues. <b>${pct(scored.reach)}</b> of the intended ${surgeGroup ? 'group' : 'public'} deliveries succeeded. ${scored.allReceived} texts reached every addressee.</p>`
     : '';
   const plot = () => {
     if (fleet.open) timeline(chart, load.series);
@@ -259,7 +291,7 @@ export function updateStress(c, r) {
     <div class="stress-line"><strong>Time above each threshold</strong>
       <span><b class="warn">≥25% · ${load.over25} s</b> &nbsp; <b class="high">≥40% · ${load.over40} s</b></span>
     </div>
-    <p class="stress-help">Each radio checks its own load. At 25% busy it holds positions and skips telemetry. At 40% it also skips node info. Times above use the rolling one-minute median across handhelds.</p>
+    <p class="stress-help">Each radio checks its own load. At 25% busy it ${c.positionGate === false ? 'still permits scheduled positions but skips telemetry' : 'holds scheduled positions and skips telemetry'}. At 40% it also skips node info. Times above use the rolling one-minute median across handhelds.</p>
     <div class="stress-grid">${data.map((pair) => row(...pair)).join('')}</div>
     <p class="stress-help">Busy time counts overlapping signals once per handheld. Total TX airtime sums all radios, including simultaneous sends and relays. Wait covers original requests that started sending by 5:00, including a minute to drain the queues. Originals still queued or dropped have no wait sample. Total drops include relays.</p>`;
 }

@@ -100,11 +100,14 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     // period postpones evaluation. Recheck the latest sample instead of
     // forcing a stale send if the wearer has since returned to their cell.
     tick(t, busySeconds) {
-      const blocked = busySeconds >= 15;
+      // A bypass is an explicit simulator stress test, not an EF27 setting.
+      const blocked = c.positionGate !== false && busySeconds >= 15;
       const secondaryDue = copyDue(t);
       if (secondaryDue && !blocked) secondary(t);
       const due = !squad && cell(current) === cell(last) ? stationary : interval;
-      const primaryDue = t - lastPrimary >= due || smart(t);
+      // The firmware checks position_broadcast_smart_enabled only in
+      // runOnce(). The fresh-fix callback above bypasses that check.
+      const primaryDue = t - lastPrimary >= due || (c.smartEnabled !== false && smart(t));
       held(t, blocked && primaryDue, blocked && secondaryDue);
       if (primaryDue && !blocked) primary(t);
     },

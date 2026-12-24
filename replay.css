@@ -35,11 +35,21 @@
   fill: currentColor;
 }
 .replay-bar .replay-header,
+.replay-bar .replay-stats,
 .replay-bar .replay-status {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.replay-bar .replay-stats {
+  margin-top: 3px;
+  color: #c8e6da;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.replay-bar .replay-stats span:last-child {
+  text-align: right;
 }
 .replay-bar .replay-header strong,
 .replay-bar .replay-event,
@@ -114,6 +124,14 @@
   opacity: 0.9;
   transform: translateX(-50%);
 }
+.replay-bar .replay-ticks em {
+  position: absolute;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: #fff;
+  transform: translateX(-50%);
+}
 .replay-bar .replay-seek {
   position: relative;
   height: 34px;
@@ -161,6 +179,7 @@
 }
 .replay-bar .replay-clock {
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
 }

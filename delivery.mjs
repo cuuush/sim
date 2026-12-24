@@ -1,6 +1,7 @@
 import { probeSize } from './frames.mjs';
 import { recipients, routingModes } from './audience.mjs';
 import { broadcastStatus, transmissionLabel } from './replay.mjs';
+import { transmitterColors } from './pulse.mjs';
 import { explainReason } from './network.mjs';
 import { modem } from './rf.mjs';
 import { firstPath } from './preview.mjs';
@@ -130,15 +131,16 @@ const receipt = {
   queued: 'Its copy was still waiting to be forwarded.',
 };
 
-function chart(desc, breakdown) {
+function chart(desc, breakdown, pending) {
   const { hits, direct, forwarded, misses } = breakdown;
   const total = hits.length + misses.length;
-  if (total === 1) return '<div class="probe-result ' + (hits.length ? '' : 'bad') + '">' + desc + '</div>';
+  const result = `<div class="probe-result ${hits.length || pending ? '' : 'bad'}">${desc}</div>`;
+  if (total === 1) return result;
   const slice = (n) => (100 * n) / total + '%';
   return `<div class="delivery-head">
      <div class="delivery-pie" aria-hidden="true" style="--direct:${slice(direct.length)}; --received:${slice(hits.length)}"></div>
-     <div><div class="probe-result ${hits.length ? '' : 'bad'}">${desc}</div>
-     <div class="delivery-key"><span>${direct.length} direct</span><span>${forwarded.length} via relay</span><span>${misses.length} missed</span></div></div>
+     <div>${result}
+     <div class="delivery-key"><span>${direct.length} direct</span><span>${forwarded.length} via relay</span><span>${misses.length} ${pending ? 'unresolved' : 'missed'}</span></div></div>
   </div>`;
 }
 
@@ -169,6 +171,7 @@ export function deliveryReport({
   const $ = (id) => document.getElementById(id);
   const targets = recipients(config.users, source, friend >= 0 ? [friend] : group);
   const trials = result.trials;
+  const series = trials.length > 1;
   const radio = modem(config);
   const headline = dm
     ? 'Direct message'
@@ -178,25 +181,8 @@ export function deliveryReport({
         ? 'Tracked broadcast'
         : 'Channel broadcast';
   const trialsFor = (id) => trials.filter((t) => decoded(t.forward[id])).length;
-  function show(selected = focus) {
-    const t = trials[index],
-      f = t.forward;
-    const nodes = nodesAt?.(t.snapshot) ?? displayed;
-    const breakdown = deliveryBreakdown(t, targets, source, nodes);
-    const { hits, misses, viaCamp, relays, replies, gaps } = breakdown;
-    const chosen = selected >= 0 ? selected : friend >= 0 ? friend : (misses[0] ?? hits[0]);
-    const first = t.events[0];
-    const received = hits.length;
-    const acked = t.reply.length > 0;
-    const desc =
-      friend >= 0
-        ? (received ? 'Received' : 'Missed') +
-          (dm && received ? (acked ? ' · ACK returned' : ' · ACK missed') : '')
-        : received + ' of ' + targets.length + ' received';
-    const summary =
-      radioName(source) +
-      ' → ' +
-      (friend >= 0 ? radioName(friend) : group.length ? 'Group of ' + (group.length + 1) : 'Everyone');
+  function comparison() {
+    if (!series) return '';
     const tally =
       friend >= 0
         ? result.delivered +
@@ -211,10 +197,37 @@ export function deliveryReport({
     const tests = trials
       .map((p, i) => {
         const n = targets.reduce((total, id) => total + Number(decoded(p.forward[id])), 0);
-        const cls = !n ? 'missed' : n < targets.length || (dm && !p.reply.length) ? 'partial' : '';
-        return `<button class="${cls}" aria-pressed="${index === i}" aria-label="Test ${i + 1}, ${n} of ${targets.length} received${dm ? (p.reply.length ? ', ACK returned' : ', no ACK') : ''}">${i + 1}</button>`;
+        const incomplete = n < targets.length || (dm && !p.reply.length);
+        const cls = !n && !p.truncated ? 'missed' : incomplete ? 'partial' : '';
+        return `<button class="${cls}" aria-pressed="${index === i}" aria-label="Test ${i + 1}, ${n} of ${targets.length} received${dm ? (p.reply.length ? ', ACK returned' : ', no ACK') : ''}${p.truncated ? ', pending at cutoff' : ''}">${i + 1}</button>`;
       })
       .join('');
+    return `<h3>Compare send times</h3>
+        <p class="sub">${tally}. ${dm ? 'Only earlier evidence can guide each send. ' : ''}${isolated ? 'Unrelated traffic is silent.' : 'Tests start 30 seconds apart alongside other traffic.'}</p>
+        <div id="trials">${tests}</div>
+        <p class="sub">Green means complete. Amber means partial delivery, an unresolved result or a missing acknowledgment. Red means no intended recipient heard the packet.</p>`;
+  }
+  function show(selected = focus) {
+    const t = trials[index],
+      f = t.forward;
+    const nodes = nodesAt?.(t.snapshot) ?? displayed;
+    const breakdown = deliveryBreakdown(t, targets, source, nodes);
+    const { hits, misses, viaCamp, relays, replies, gaps } = breakdown;
+    const chosen = selected >= 0 ? selected : friend >= 0 ? friend : (misses[0] ?? hits[0]);
+    const first = t.events[0];
+    const received = hits.length;
+    const acked = t.reply.length > 0;
+    const pending = !!t.truncated;
+    const missing = pending ? 'Unresolved' : 'Missed';
+    const ack = acked ? 'ACK returned' : pending ? 'Unconfirmed at cutoff' : 'ACK missed';
+    const desc =
+      friend >= 0
+        ? (received ? 'Received' : missing) + (dm && received ? ' · ' + ack : '')
+        : received + ' of ' + targets.length + ' received';
+    const summary =
+      radioName(source) +
+      ' → ' +
+      (friend >= 0 ? radioName(friend) : group.length ? 'Group of ' + (group.length + 1) : 'Everyone');
     const renderMiss = (states, id, origin) => {
       const s = states[id];
       const cause = s.reason === 'unsent' ? states[origin].reason : s.reason;
@@ -229,8 +242,8 @@ export function deliveryReport({
         cause === 'weak' && Number.isFinite(s.best)
           ? ' · ' + (radio.threshold - s.best).toFixed(1) + ' dB short'
           : '';
-      return `<p class="delivery-weak">${causes[cause] ?? 'No delivery'}${short}</p>
-        ${advice ? '<p class="advice">' + advice + '</p>' : ''}
+      return `<p class="delivery-weak">${causes[cause] ?? (pending ? 'Unresolved at cutoff' : 'No delivery')}${short}</p>
+        ${advice && !pending ? '<p class="advice">' + advice + '</p>' : ''}
         <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], radio.threshold, radioName, loss)}</p></details>`;
     };
     const route = (id, reply = false) => {
@@ -286,11 +299,13 @@ export function deliveryReport({
                 : group.length
                   ? 'Outside group'
                   : 'Handheld';
+      const time = playhead?.index === index ? playhead.time : null;
+      const when = time == null ? '' : time < 0 ? seconds(-time) + ' before request' : 'At ' + seconds(time);
       return `<div class="probe-node">
        <div class="probe-line"><b>${radioName(id)} · ${nodes[id].name}</b><span>${role}</span></div>
-       ${playhead?.index === index ? '<p class="sub">At ' + seconds(playhead.time) + ' · ' + playhead.status(id) + '</p><h4>Final result</h4>' : ''}
+       ${when ? '<p class="sub">' + when + ' · ' + playhead.status(id) + '</p><h4>' + (pending ? 'At cutoff' : 'Final result') + '</h4>' : ''}
        ${text}
-       ${isReceiver ? '<p class="sub">' + (s.opaque ? 'Heard the encrypted packet in ' : 'Received in ') + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
+       ${series && isReceiver ? '<p class="sub">' + (s.opaque ? 'Heard the encrypted packet in ' : 'Received in ') + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
        <div class="probe-actions">
          ${locate ? '<button id="locateReceiver">Show on map</button>' : ''}
          ${isReceiver ? '<button id="examine">Inspect link</button>' : ''}
@@ -304,7 +319,7 @@ export function deliveryReport({
     const relayIds = [...new Set(relays.map((e) => e.from))];
     const groups = [
       ['targets', group.length ? 'Group' : 'Recipients', targets],
-      ['misses', 'Missed', misses],
+      ['misses', missing, misses],
       ['relays', 'Forwarded', relayIds],
       ['all', 'All radios', [source, ...f.map((_, id) => id).filter((id) => id !== source)]],
       ...(misses.length > 1 && first ? gaps.slice(0, 3).map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
@@ -317,28 +332,30 @@ export function deliveryReport({
         : 'targets';
     const areaLinks =
       misses.length > 1 && first
-        ? `<div class="delivery-areas" aria-label="Areas with most missed recipients">${gaps
+        ? `<div class="delivery-areas" aria-label="Areas with most ${missing.toLowerCase()} recipients">${gaps
             .slice(0, 3)
             .map(
               (g, i) =>
-                `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} missed ›</b></button>`,
+                `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} ${missing.toLowerCase()} ›</b></button>`,
             )
             .join('')}</div>`
         : '';
     const receipts = replies.filter((e) => e.receipt).length;
+    const colors = transmitterColors(t.events);
     const log = t.events
       .map(
         (ev, k) => `<button data-event="${k}">
-        <span>${k + 1}</span><span>${radioName(ev.from)}<small>${transmissionLabel(ev, dm)}${ev.receipt ? ' · zero hops' : (ev.via >= 0 ? ' · via ' + radioName(ev.via) : dm && !ev.wave ? ' · flood' : '') + ' · ' + ev.received.length + ' new receivers'}</small></span>
+        <span style="color:${colors.get(ev.from).hex}">${k + 1}</span><span>${radioName(ev.from)}<small>${transmissionLabel(ev, dm)}${ev.receipt ? ' · zero hops' : (ev.via >= 0 ? ' · via ' + radioName(ev.via) : dm && !ev.wave ? ' · flood' : '') + ' · ' + ev.received.length + ' new receivers'}</small></span>
         <b>${seconds(ev.t)}</b></button>`,
       )
       .join('');
     open(
       headline,
       `<div class="probe-report">
-        <div class="probe-line"><b>${summary}</b><span>Test ${index + 1} · ${t.at} s</span></div>
+        <div class="probe-line"><b>${summary}</b><span>${series ? 'Test ' + (index + 1) : 'Request'} · ${t.at} s</span></div>
         ${config.probeText ? '<p class="story-message">“' + config.probeText + '” · ' + probeSize(config, dm) + ' B</p>' : ''}
-        ${chart(desc, breakdown)}
+        ${chart(desc, breakdown, pending)}
+        ${pending ? '<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>' : ''}
         ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
         ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
         ${areaLinks}
@@ -346,7 +363,7 @@ export function deliveryReport({
         <select id="receiverId" aria-label="Inspect radio"></select></div>
         <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
         <div id="probeNode"></div>
-        <button id="repeat" class="accent">${first ? 'Replay test ' + (index + 1) : 'Show test ' + (index + 1)}</button>
+        <button id="repeat" class="accent">${series ? (first ? 'Replay test ' : 'Show test ') + (index + 1) : 'Replay'}</button>
         ${relayIds.length ? `<p class="sub">${relayIds.length} ${relayIds.length === 1 ? 'radio' : 'radios'} forwarded the packet.${viaCamp.length ? ' The first copy passed through camp for ' + viaCamp.length + (viaCamp.length === 1 ? ' recipient.' : ' recipients.') : ''}</p>` : ''}
         ${
           log
@@ -354,10 +371,7 @@ export function deliveryReport({
           <p class="sub">Tap a send to jump to it. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
             : ''
         }
-        <h3>Compare send times</h3>
-        <p class="sub">${tally}. ${dm ? 'Eight DMs run in order. Only earlier evidence can guide each send. ' : ''}${isolated ? 'Unrelated traffic is silent.' : 'Tests start 30 seconds apart alongside other traffic.'}</p>
-        <div id="trials">${tests}</div>
-        <p class="sub">Green means complete. Amber means partial delivery or a missing acknowledgment. Red means no intended recipient heard the packet.</p>
+        ${comparison()}
         ${friend >= 0 ? '<button class="outline" id="changeMode">' + (dm ? 'Try a tracked broadcast' : 'Try a direct message') + '</button>' : ''}
         <button id="testPhysics" class="outline">Test height &amp; assumptions</button>
       </div>`,
@@ -395,7 +409,7 @@ export function deliveryReport({
       list.innerHTML = matches
         .map(
           (i) =>
-            `<option value="${i}">${radioName(i)} · ${i === source ? 'Sender' : decoded(f[i]) ? 'Heard' : 'Missed'} · ${nodes[i].name}</option>`,
+            `<option value="${i}">${radioName(i)} · ${i === source ? 'Sender' : decoded(f[i]) ? 'Heard' : missing} · ${nodes[i].name}</option>`,
         )
         .join('');
       list.disabled = !matches.length;
@@ -431,7 +445,7 @@ export function deliveryReport({
         if (item) play(index, t.events[+item.dataset.event].t, +item.dataset.event);
       };
     if ($('changeMode')) $('changeMode').onclick = () => inspect(index);
-    for (const [i, b] of [...$('trials').children].entries())
+    for (const [i, b] of $('body').querySelectorAll('#trials button').entries())
       b.onclick = () => {
         index = i;
         show(focus < 0 && !group.length && friend < 0 ? -1 : current);

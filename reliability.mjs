@@ -54,5 +54,12 @@ export function reliability(radio, events, repeat, cancel) {
     const ms = Math.floor(1000 * air) * 0.001;
     for (const p of bucket) p.deadline += ms;
   }
-  return { start, stop, extend };
+  // ReliableRouter.cpp:96–109. The implicit ACK first clears its own
+  // request. A readable LoRa echo still delays every other pending timer
+  // at that radio. A PKI echo is recognized from the header only.
+  function overheard(p, air, readable) {
+    stop(p);
+    if (readable) extend(p.channel.pending[p.from], air);
+  }
+  return { start, stop, extend, overheard };
 }
