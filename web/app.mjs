@@ -1,4 +1,8 @@
 import { incoming, inboundMode } from './inbound-view.mjs';
+import { load } from './site-loader.mjs';
+// The browser regression checks inspect the same renderer that the app uses,
+// including when the production build has bundled the individual modules.
+export { PulseLayer } from './pulse.mjs';
 import { heardInStep } from './steps.mjs';
 import {
   picker,
@@ -56,7 +60,8 @@ const fmt = (n) => n.toLocaleString('en-US'),
 // model phone requests and a mixture of channel texts and direct messages.
 const defaults = { ...festivalDefaults, mixedTraffic: true, broadcastAck: true };
 const saved = settingsStore(new URLSearchParams(location.search));
-const c = { ...structuredClone(defaults), ...saved.current?.settings };
+const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
+const c = { ...freshDefaults(), ...saved.current?.settings };
 let friend = -1,
   dm = false,
   trial = 0,
@@ -109,8 +114,15 @@ const status = (message = '', duration = 0) => {
   clearTimeout(timer);
   $('status').textContent = message;
   $('status').hidden = !message;
+  if ($('feedback')) $('feedback').hidden = !message;
+  if (!message && $('retryLoad')) $('retryLoad').hidden = true;
   if (duration) timer = setTimeout(() => status(), duration);
 };
+function loadFailure(message, error) {
+  if (error) console.error(message, error);
+  status(message);
+  if ($('retryLoad')) $('retryLoad').hidden = false;
+}
 function track(el) {
   el.style.setProperty('--value', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
 }
@@ -538,11 +550,11 @@ function optionalPath(name) {
     );
   return downloads.get(name);
 }
-let paths, onTiming;
+let paths, pathRequest, onTiming;
 function startWorker() {
   const instance = new Worker('./engine.mjs', { type: 'module' });
   worker = instance;
-  instance.onerror = () => {
+  instance.onmessageerror = instance.onerror = (error) => {
     if (instance !== worker) return;
     worker.terminate();
     worker = null;
@@ -552,7 +564,7 @@ function startWorker() {
       onTiming = null;
       return;
     }
-    status('Calculation failed. Try resetting the model.');
+    loadFailure('The radio simulator couldn’t start.', error);
   };
   instance.onmessage = (event) => {
     if (instance !== worker) return;
@@ -567,8 +579,19 @@ function startWorker() {
   };
 }
 const previousTraffic = trafficHistory();
-async function dispatch(timing = false) {
+function dispatch(timing = false) {
   const id = version;
+  calculate(id, timing).catch((error) => {
+    if (id === version) loadFailure('Couldn’t start the radio calculation.', error);
+  });
+}
+async function calculate(id, timing) {
+  // An optional download accelerates the RF matrix. Never block the map
+  // behind it or post a job from an earlier edit after the await.
+  if (pathRequest) {
+    await pathRequest;
+    if (id !== version) return;
+  }
   if (live && !timing) {
     const prior = previousTraffic.get(c, base, source, frame);
     if (prior) {
@@ -936,6 +959,7 @@ function receive({ data: d, versionId, cached }) {
     if (dialog.open && $('reportWait')) $('reportWait').textContent = d.error;
     stopPulse();
     if (live) live.progress(d.error);
+    else if (!latest) loadFailure('Couldn’t calculate radio paths.', d.error);
     else status(d.error);
     return;
   }
@@ -974,6 +998,7 @@ function receive({ data: d, versionId, cached }) {
   }
   updateStress(c, d.traffic ?? d.result);
   $('metrics').disabled = false;
+  document.dispatchEvent(new Event('forest-ready'));
   editorState();
   if (!intent && !pulsing) status();
   if (openingLink?.version === version && map.preview && !dialog.open && !intent) {
@@ -2311,7 +2336,7 @@ function wire() {
       dialog.close();
       exitTraffic();
       caseHistory.length = 0;
-      Object.assign(c, structuredClone(defaults));
+      Object.assign(c, freshDefaults());
       delete c.beaconSeed;
       updateParking();
       Object.keys(map.layers).forEach((k) => {
@@ -2484,30 +2509,35 @@ function updateParking() {
     site.occupancy = c.occupancy;
   }
 }
-async function load(name) {
-  const file = await fetch('./data/' + name + '.gz');
-  if (!file.ok) throw Error('Site data unavailable');
-  const bytes = await file.arrayBuffer();
-  if (new Uint8Array(bytes)[0] !== 31) return bytes;
-  const decoded = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
-  return new Response(decoded).arrayBuffer();
-}
-
 async function init() {
-  // Compile the radio worker while maps and styles are in flight.
-  startWorker();
+  status('Loading terrain and trees…');
+  // A blocked worker must not prevent viewing the map or retrying startup.
+  try {
+    startWorker();
+  } catch (error) {
+    console.error('Could not start radio worker', error);
+  }
+  const grids = Promise.all([
+    load('site.bin', { onRetry: () => status('Retrying terrain download…') }),
+    load('canopy.bin', { onRetry: () => status('Retrying tree data…') }),
+  ]);
+  // Decode concurrently with the mandatory grids, and prepare the worker
+  // as soon as its inputs are available. A missing cache triggers full RF.
+  pathRequest = Promise.all([grids, load('paths.bin')]).then(([[ground, canopy], cache]) => {
+    paths = cache;
+    pathRequest = null;
+    worker?.postMessage({ id: version, prepare: true, buffer: ground, fine: canopy, paths, c });
+  }).catch((error) => {
+    pathRequest = null;
+    worker?.terminate();
+    worker = null;
+    console.error('Could not prepare radio worker', error);
+  });
   wire();
   controls();
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = true;
   $('pulse').disabled = $('metrics').disabled = true;
-  [buffer, fine, paths] = await Promise.all([
-    load('site.bin'),
-    load('canopy.bin'),
-    load('paths.bin').catch(() => null),
-  ]);
-  // Start site decompression and RF preparation in parallel with map
-  // construction. Messages to this worker retain their enqueue order.
-  worker.postMessage({ id: version, prepare: true, buffer, fine, paths, c });
+  [buffer, fine] = await grids;
   site = readSite(buffer, fine);
   updateParking();
   map.setSite(site);
@@ -2528,4 +2558,4 @@ async function init() {
   }
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = false;
 }
-init().catch((e) => status('Unable to load the site · ' + e.message));
+init().catch((error) => loadFailure('Couldn’t open the festival map.', error));

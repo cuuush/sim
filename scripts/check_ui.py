@@ -7,6 +7,7 @@ Run 'python3 scripts/check_ui.py'. No remote services or screenshots are used.
 """
 from decimal import Decimal, ROUND_HALF_UP
 import csv
+import os
 from pathlib import Path
 import re
 import shutil
@@ -14,7 +15,7 @@ import shutil
 from playwright.sync_api import expect, sync_playwright
 
 
-URL = "http://localhost:3000/"
+URL = os.getenv("FOREST_MESH_URL", "http://localhost:3000/").rstrip("/") + "/"
 TIMEOUT = 180_000
 
 
@@ -674,7 +675,7 @@ def check_scenario_link(page):
 def watch_wave_paints(page):
     # Watch actual field paints, including the first frame, before tapping play.
     page.evaluate("""async () => {
-        const {PulseLayer} = await import('./pulse.mjs');
+        const {PulseLayer} = await import('./app.mjs');
         const paint = PulseLayer.prototype.paint;
         window.packets = {indices: [], unrelated: 0};
         PulseLayer.prototype.paint = function(ctx, active, t, ...args) {

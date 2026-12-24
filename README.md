@@ -64,7 +64,17 @@ Open [localhost on port 3000](http://localhost:3000/) in a current browser, or u
 
 ## Publishing updates to GitHub Pages
 
-GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuush/sim/tree/gh-pages). After committing changes to `festival-radio`, publish the contents of `web/` at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions). Changes on the source branch alone do not update the live site.
+GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuush/sim/tree/gh-pages). Build the release from `festival-radio` with Node 24 and npm. This combines the browser modules into two independent files at the existing `app.mjs` and `engine.mjs` URLs and puts the styles in the page. A stale individual module can no longer break a new release.
+
+```sh
+npm ci
+npm run build
+python3 -m http.server 3002 --directory out/raw/pages
+```
+
+In another terminal, run `python3 scripts/check_startup.py` and `FOREST_MESH_URL=http://localhost:3002/ python3 scripts/check_ui.py` with Playwright and Chromium installed. Publish the contents of **`out/raw/pages/`**, including `.nojekyll`, at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions).
+
+**Try again** reloads the same link and keeps saved presets. The map needs the terrain and canopy grids. If the optional radio path cache fails, the worker computes those paths from the grids. Older browsers without native gzip support use the local [Pako inflater](web/vendor/pako-inflate.mjs).
 
 ## Find coverage gaps
 

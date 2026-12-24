@@ -3,6 +3,7 @@
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
 import { PulseLayer } from './pulse.mjs';
+import { roundedRect } from './canvas.mjs';
 
 const turn = 2 * Math.PI,
   size = 420,
@@ -104,7 +105,7 @@ function emitter(ctx, x, y, event, t, wave, dropping) {
   ctx.fillStyle = color;
   if (kind === 'text') {
     ctx.beginPath();
-    ctx.roundRect(x - 6, y - 5, 12, 8, 2);
+    roundedRect(ctx, x - 6, y - 5, 12, 8, 2);
     ctx.moveTo(x - 4, y + 2);
     ctx.lineTo(x - 4, y + 6);
     ctx.lineTo(x + 1, y + 2);

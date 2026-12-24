@@ -264,8 +264,9 @@ export function timeline(element, series) {
   });
   all('.tl-tabs button').forEach((b, i) => bind(b, 'click', () => select(i)));
 
-  const resize = new ResizeObserver(plot);
-  resize.observe(canvas);
+  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(plot) : null;
+  if (resize) resize.observe(canvas);
+  else bind(window, 'resize', plot);
   // Stop on dialog dismissal and on replacement of an ancestor, even when
   // paused. Avoid observing our own frequently changing text nodes.
   const removal = new MutationObserver(() => {
@@ -280,7 +281,7 @@ export function timeline(element, series) {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
-    resize.disconnect();
+    resize?.disconnect();
     removal.disconnect();
     lifecycle.abort();
     cleanups.delete(element);

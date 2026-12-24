@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 out/raw/
 out/*.log
+/node_modules/

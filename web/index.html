@@ -9,7 +9,7 @@
     <link rel="modulepreload" href="./network.mjs" />
     <link rel="preload" as="fetch" href="./data/site.bin.gz" crossorigin />
     <link rel="preload" as="fetch" href="./data/canopy.bin.gz" crossorigin />
-    <link rel="preload" as="fetch" href="./data/paths.bin.gz" crossorigin />
+    <link rel="preload" as="fetch" href="./data/paths.bin.gz" crossorigin fetchpriority="low" />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./timeline.css" />
@@ -133,7 +133,10 @@
           <div id="surgeNote" class="glass" hidden></div>
           <div id="scale"></div>
         </div>
-        <div class="feedback" role="status" id="status">Loading site data…</div>
+        <div class="feedback" id="feedback">
+          <span role="status" id="status">Opening Forest Mesh…</span>
+          <button type="button" id="retryLoad" class="accent" hidden>Try again</button>
+        </div>
         <div class="dock">
           <div id="live" hidden></div>
           <div id="liveWait" class="glass" hidden>
@@ -158,7 +161,7 @@
                 ><span><small id="modeName">Broadcast</small><b id="friendText">Everyone</b></span
                 ><i data-icon="down"></i>
               </button>
-              <button id="pulse" class="accent"><i data-icon="play"></i>Transmit</button>
+              <button id="pulse" class="accent" disabled><i data-icon="play"></i>Transmit</button>
               <button id="incomingOpen" class="accent">By area</button>
             </div>
             <div class="incoming-foot">
@@ -204,7 +207,7 @@
             <p id="hopHint"></p>
             <label for="power">Handheld TX <output id="powerVal"></output></label>
             <input id="power" type="range" min="1" max="22" />
-            <button id="metrics" class="outline">
+            <button id="metrics" class="outline" disabled>
               <i data-icon="activity"></i>Network &amp; battery report<i data-icon="right"></i>
             </button>
           </div>
@@ -277,6 +280,41 @@
         <div id="guideText"></div>
       </div>
     </dialog>
-    <script type="module" src="./app.mjs"></script>
+    <script>
+      // This guard must run even when the application module cannot be evaluated.
+      (() => {
+        const message = document.getElementById('status');
+        const retry = document.getElementById('retryLoad');
+        const panel = document.getElementById('feedback');
+        const offerRetry = () => {
+          panel.hidden = message.hidden = retry.hidden = false;
+        };
+        // A cached, pre-bundle app may finish without the new ready event.
+        const slow = setTimeout(() => {
+          if (!message.hidden && document.getElementById('metrics').disabled) offerRetry();
+        }, 12000);
+        document.addEventListener('forest-ready', () => {
+          clearTimeout(slow);
+          retry.hidden = true;
+        }, { once: true });
+        retry.onclick = async () => {
+          retry.disabled = true;
+          message.textContent = 'Reconnecting…';
+          // Refresh just the code at its existing address. Leave local
+          // preferences, saved layouts and the original link untouched.
+          const refresh = name => fetch(name, {cache: 'reload'}).then(r => r.arrayBuffer());
+          await Promise.race([
+            Promise.allSettled([refresh('./app.mjs'), refresh('./engine.mjs')]),
+            new Promise(resolve => setTimeout(resolve, 3000)),
+          ]);
+          location.reload();
+        };
+        import('./app.mjs').catch(error => {
+          console.error('Forest Mesh could not start', error);
+          message.textContent = 'Couldn’t load the simulator.';
+          offerRetry();
+        });
+      })();
+    </script>
   </body>
 </html>

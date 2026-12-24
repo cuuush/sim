@@ -66,6 +66,31 @@ test('the registered display grid distinguishes Sherwood from open water', () =>
   assert.deepEqual(canopyStats(site, 1310, 950), { cover: 0, height: 0 });
 });
 
+test('the small display buffer preserves crown shading across every strip boundary', async () => {
+  const side = 143;
+  const site = { canopy: new Uint8Array(side * side) };
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      if (x < side - y || x > side - 32) site.canopy[y * side + x] = (13 * y + x) % 30;
+    }
+  }
+  const expected = new Uint8ClampedArray(side * side * 4);
+  await shadeCanopy(site, expected);
+  const result = new Uint8ClampedArray(expected.length);
+  const strip = new Uint8ClampedArray(64 * side * 4);
+  const writes = [];
+  await shadeCanopy(site, strip, (first, rows) => {
+    writes.push([first, rows]);
+    result.set(strip.subarray(0, rows * side * 4), first * side * 4);
+  });
+  assert.deepEqual(writes, [
+    [0, 64],
+    [64, 64],
+    [128, 15],
+  ]);
+  assert.deepEqual(result, expected);
+});
+
 test('a 915 MHz path integrates gaps and clears low crowns without a stand-wide penalty', () => {
   const site = { ...empty(), ground: new Float32Array(W * W), density: new Float32Array(W * W) };
   const a = { x: LOW + 10, y: LOW + 20.5, beacon: true },

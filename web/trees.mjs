@@ -42,8 +42,9 @@ export function canopyStats(site, x, y) {
 // of prefix sums give the local 15 m cover fraction in linear time. Weight
 // outer half-cells so it agrees with canopyStats at cell centres. This is
 // purely cartographic, with no smoothing or multipliers on the RF path.
-export async function shadeCanopy(site, pixels) {
+export async function shadeCanopy(site, pixels, flush) {
   const { crowns, n, radius } = source(site);
+  const rows = pixels.length / (4 * n);
   const r = Math.floor(radius),
     trim = r + 0.5 - radius;
   const columns = new Uint16Array(n);
@@ -64,7 +65,7 @@ export async function shadeCanopy(site, pixels) {
       prefix[x + 1] = prefix[x] + columns[x] - trim * partial;
     }
   }
-  function shadeRow(y) {
+  function shadeRow(y, row) {
     for (let x = 0; x < n; x++) {
       const i = y * n + x;
       const h = crowns[i];
@@ -88,7 +89,7 @@ export async function shadeCanopy(site, pixels) {
           north = crowns[i - n] || h;
         light = clamp((east - west + south - north) * 2.6, -22, 22);
       }
-      const p = 4 * i;
+      const p = 4 * (row * n + x);
       pixels[p] = 64 - 50 * cover + 33 * tall + light;
       pixels[p + 1] = 123 - 56 * cover + 52 * tall + light;
       pixels[p + 2] = 60 - 8 * cover + 18 * tall + light * 0.5;
@@ -98,9 +99,16 @@ export async function shadeCanopy(site, pixels) {
   // Keep touch and map events responsive on slower phones while the
   // off-screen layer is prepared. Only a completed layer is ever displayed.
   let until = performance.now() + 7;
-  for (let y = 0; y < n; y++) {
+  for (let y = 0, first = 0; y < n; y++) {
     updateCounts(y);
-    shadeRow(y);
+    shadeRow(y, y - first);
+    // Keep the rolling density window across strips. Open cells in the
+    // next strip must not inherit any pixels from the previous one.
+    if (flush && (y + 1 === first + rows || y + 1 === n)) {
+      flush(first, y + 1 - first);
+      first = y + 1;
+      if (first < n) pixels.fill(0);
+    }
     if (y % 8 === 7 && performance.now() >= until) {
       await new Promise((resolve) => setTimeout(resolve, 0));
       until = performance.now() + 7;
@@ -113,8 +121,11 @@ export async function canopyLayer(site) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = n;
   const ctx = canvas.getContext('2d');
-  const frame = ctx.createImageData(n, n);
-  await shadeCanopy(site, frame.data);
-  ctx.putImageData(frame, 0, 0);
+  // Keep a single full-resolution canvas. A 64-row staging strip uses
+  // 420 KiB at 1,680 px wide, where a second full frame took 10.8 MiB.
+  const frame = ctx.createImageData(n, Math.min(64, n));
+  await shadeCanopy(site, frame.data, (first, rows) => {
+    ctx.putImageData(frame, 0, first, 0, 0, n, rows);
+  });
   return canvas;
 }

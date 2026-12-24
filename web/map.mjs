@@ -2,6 +2,7 @@ import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
 import { Festival } from './festival.mjs';
+import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
@@ -54,10 +55,10 @@ function pixels(width, fn) {
 function surface(site, kind) {
   const { ground: g } = site;
   return pixels(W, (a, k, i) => {
-    const z = g[i],
-      x = clamp((z - 208) / 30, 0, 1),
-      shade = clamp((g[i - 1] - g[i + 1] + (g[i - W] - g[i + W])) * 22, -60, 60);
+    const z = g[i];
     if (kind === 'terrain') {
+      const x = clamp((z - 208) / 30, 0, 1),
+        shade = clamp((g[i - 1] - g[i + 1] + (g[i - W] - g[i + W])) * 22, -60, 60);
       a[k] = 25 + x * 167 + shade;
       a[k + 1] = 79 + x * 85 + shade;
       a[k + 2] = 110 - 50 * x + shade;
@@ -188,27 +189,45 @@ export class MapView {
     this.actions = actions;
 
     this.bind();
-    new ResizeObserver(() => this.size()).observe(this.canvas);
-    document.fonts.ready.then(() => this.redraw());
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.size()).observe(this.canvas);
+    else {
+      this.size();
+      window.addEventListener('resize', () => this.size());
+    }
+    document.fonts?.ready?.then(() => this.redraw());
   }
   setSite(site) {
     this.site = site;
-    this.canopy = this.terrain = null;
-    canopyLayer(site).then((layer) => {
-      if (site !== this.site) return;
-      this.canopy = layer;
-      this.redraw();
-    });
+    this.canopy = this.terrain = this.lines = null;
     this.festival = new Festival(site);
-
-    this.lines = surface(site, 'lines');
+    this.redraw();
+    // Let the festival map paint before creating the two display rasters.
+    // The radio worker already has the complete LiDAR and terrain samples.
+    requestAnimationFrame(() => setTimeout(() => this.prepareLayers(site), 0));
+  }
+  async prepareLayers(site) {
+    if (site !== this.site) return;
+    try {
+      this.lines = surface(site, 'lines');
+      const canopy = await canopyLayer(site);
+      if (site !== this.site) return;
+      this.canopy = canopy;
+    } catch (error) {
+      // A browser can refuse an extra canvas under memory pressure. Keep
+      // the base map usable and any contours that finished rendering.
+      console.warn('Unable to draw terrain or canopy overlay', error);
+    }
     this.redraw();
   }
   size() {
     const cvs = this.canvas;
-    this.ratio = Math.min(window.devicePixelRatio || 1, 2);
-    this.w = cvs.clientWidth;
-    this.h = cvs.clientHeight;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = cvs.clientWidth,
+      h = cvs.clientHeight;
+    if (this.ratio === ratio && this.w === w && this.h === h) return;
+    this.ratio = ratio;
+    this.w = w;
+    this.h = h;
     cvs.width = Math.round(this.w * this.ratio);
     cvs.height = Math.round(this.h * this.ratio);
     this.overlay.width = cvs.width;
@@ -794,7 +813,7 @@ export class MapView {
         );
         dot(ctx, x, y, 3.2, color, '#181725', 1.1);
         ctx.beginPath();
-        ctx.roundRect(l - bw / 2, t - bh / 2, bw, bh, 6);
+        roundedRect(ctx, l - bw / 2, t - bh / 2, bw, bh, 6);
         ctx.fillStyle = '#121827ef';
         ctx.fill();
         ctx.lineWidth = 1;
@@ -896,7 +915,7 @@ export class MapView {
       );
       dot(ctx, x, y, 9, '#111c25', color, 2);
       ctx.beginPath();
-      ctx.roundRect(cx - width / 2, cy - 15, width, 30, 9);
+      roundedRect(ctx, cx - width / 2, cy - 15, width, 30, 9);
       ctx.fillStyle = '#111c25';
       ctx.fill();
       ctx.fillStyle = color;
@@ -1250,7 +1269,7 @@ export class MapView {
         ctx.save();
         ctx.fillStyle = '#0a1620ed';
         ctx.beginPath();
-        ctx.roundRect(left, top, w, 20, 6);
+        roundedRect(ctx, left, top, w, 20, 6);
         ctx.fill();
         ctx.font = '800 11px Manrope';
         ctx.textAlign = 'center';
@@ -1595,7 +1614,7 @@ export class MapView {
         const width = you ? 38 : 53;
         const left = clamp(x - width / 2, 3, this.w - width - 3);
         ctx.beginPath();
-        ctx.roundRect(left, y + dy - 10, width, 20, 7);
+        roundedRect(ctx, left, y + dy - 10, width, 20, 7);
         ctx.fillStyle = '#07141cf2';
         ctx.fill();
         ctx.fillStyle = you ? lime : targetPink;
