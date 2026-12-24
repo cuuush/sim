@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { crossings } from '../web/contour.mjs';
-import { coverageCounts, areasFor } from '../web/decisions.mjs';
+import { coverageCounts, areasFor, relayAction, campForwarding } from '../web/decisions.mjs';
 import { setup } from '../web/journeys.mjs';
 import { simulate } from '../web/network.mjs';
 import { rasterKey, siteTag, snapshot } from '../web/paths.mjs';
@@ -39,6 +39,39 @@ test('outward highlight follows distance to usable samples without assigning an 
   const origin = LOW + step / 2;
   const values = sweepTimes({ indices: [0, 1, 420, 10], power: [8, 3, 0, -10] }, origin, origin);
   assert.deepEqual([...values], [0, 0.5, 1, 5]);
+});
+
+test('beacon results identify the cancelling copy and count data transmissions independently of the route', () => {
+  const nodes = ['A', 'B', 'Higher Love', 'Camp AC', 'Good Life', 'Maplewoods'].map((name, i) => ({
+    name,
+    beacon: i >= 2,
+  }));
+  const name = (i) => 'Radio ' + i;
+  const trial = {
+    forward: [
+      { tx: 0 },
+      { tx: 1 },
+      { tx: -1, reason: 'suppressed', cancelledByTx: 1, parent: 0, via: 3 },
+      { tx: 2 },
+      { tx: -1, reason: 'hopLimit' },
+      { tx: -1, reason: 'collision' },
+    ],
+    events: [
+      { from: 0, wave: 0, t: 0, end: 0.2 },
+      { from: 1, wave: 1, t: 0.35, end: 0.55 },
+      { from: 3, wave: 2, t: 0.7, end: 0.9, received: [] },
+      { from: 5, wave: 1, t: 1.1, end: 1.3, reply: true },
+    ],
+  };
+  assert.equal(relayAction(trial, 2, name), 'Cancelled after hearing Radio 1 at 0.55 s');
+  assert.equal(relayAction(trial, 3, name), 'Forwarded at 0.70 s · Hop 2');
+  const report = campForwarding(trial, 0, nodes, name);
+  assert.match(report, /1 of 4 forwarded/);
+  assert.match(report, /no hops left/);
+  assert.match(report, /Overlapping signals/);
+  assert.doesNotMatch(campForwarding(trial, 2, nodes, name), /Higher Love/);
+  assert.equal(campForwarding(trial, 0, nodes.slice(0, 2), name), '');
+  assert.equal(campForwarding({ ...trial, events: [] }, 0, nodes, name), '');
 });
 
 test('area summary filters to the intended recipients and distinguishes long routes from misses', () => {

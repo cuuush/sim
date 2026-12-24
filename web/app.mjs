@@ -16,7 +16,7 @@ import { grow } from './growth.mjs';
 import { showCamp, showChecks, heightTable } from './checks.mjs';
 import { groupReach } from './pulse.mjs';
 import { positionFrame, probeSize } from './frames.mjs';
-import { areaReport, experiment, reachCard } from './decisions.mjs';
+import { areaReport, experiment, reachCard, relayAction } from './decisions.mjs';
 import { siteCandidate } from './planning.mjs';
 import { canopyStats } from './trees.mjs';
 import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './preview.mjs';
@@ -82,7 +82,7 @@ let replay, fields, jumpTime, jumpIndex, mapPicker, movingId;
 const audience = () => (friend >= 0 ? [friend] : group);
 // The list for a tracked public broadcast is a scoring filter. Only the
 // private group selects a different forwarding policy in the packet engine.
-let scenarioAt, previousCase, quickComparison, openingView;
+let scenarioAt, previousCase, quickComparison, openingView, openingLink;
 const caseHistory = [];
 const isScenario = () => !!story && scenarioAt != null && !live;
 const packetConfig = () => ({
@@ -326,9 +326,17 @@ function focusReach(id) {
   if (!p || id === source || id < 0) return status('Tap another radio to trace a route', 1500);
   const path = chain(p, id);
   p.focus = id;
-  const route = path.length ? path.map(radioName).join(' → ') : 'No copy decoded on this test.';
+  const sample = p.trial.forward[id];
+  const beacon = shown.nodes[id].beacon;
+  let route = path.length ? path.map(radioName).join(' → ') : relayAction(p.trial, id, radioName);
+  if (!path.length && sample.reason === 'weak' && Number.isFinite(sample.best))
+    route = 'Best copy ' + (modem(c).threshold - sample.best).toFixed(1) + ' dB below sensitivity';
+  if (beacon && path.length) route += ' · ' + relayAction(p.trial, id, radioName);
+  else if (packet().probes > 1)
+    route += ' · Heard in ' + packet().reach[id] + ' of ' + packet().probes + ' sends';
+  const title = (path.length ? '' : radioName(source) + ' → ') + radioName(id) + ' · ' + reachLabel(p, id);
   $('mapPickPrompt').innerHTML =
-    '<b>' + radioName(id) + ' · ' + reachLabel(p, id) + '</b><small>' + route + '</small>';
+    `<b class="${!path.length && !p.trial.truncated ? 'gap' : ''}">${title}</b><small>${route}</small>`;
   $('tryReceiver').hidden = $('showProfile').hidden = false;
   $('showProfile').onclick = () => link(id, null, { preview: p });
   $('tryReceiver').onclick = () => {
@@ -678,11 +686,11 @@ function leaveRanchMode() {
   if (story === 'exit') clearStory();
   geo++;
 }
-function populate(reset = false, groupSize = 0) {
+function populate(reset = false, groupSize = 0, initialSource = 0) {
   map.signalVisible = true;
   c.departureShare = 0;
   isolated = true;
-  source = 0;
+  source = initialSource;
   friend = c.scene === 'solo' && !groupSize ? c.users - 1 : -1;
   groupSeed = c.seed;
   group = groupSize ? groupMembers(c.users, source, groupSize, groupSeed) : [];
@@ -829,6 +837,11 @@ function receive({ data: d, versionId, cached }) {
   $('metrics').disabled = false;
   editorState();
   if (!intent && !pulsing) status();
+  if (openingLink?.version === version && map.preview && !dialog.open && !intent) {
+    const id = openingLink.id;
+    openingLink = undefined;
+    inspectRadio(id);
+  }
   if (quickComparison?.version === version && dialog.open && $('caseCompare') && isScenario()) {
     currentReview().comparedBeacons = quickComparison.addedBeacons;
     quickComparison = undefined;
@@ -1399,6 +1412,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
       reachLabel(preview, id) +
       '</strong><p>' +
       (steps.length ? steps.map(radioName).join(' → ') : explainReason(sample)) +
+      (steps.length && dest.beacon ? '<br>' + relayAction(preview.trial, id, radioName) : '') +
       '</p><p class="sub">' +
       (outsideAudience(id) ? 'Encrypted packet only. Radio reception in ' : 'Received ') +
       packet().reach[id] +
@@ -1870,7 +1884,8 @@ function notes() {
     `
   <h3>Test a connection</h3>
   <p>Tap a radio to choose the sender. Use the recipient button to choose everyone, a group or one radio. Transmit sends immediately. Private group messages travel as one encrypted broadcast. Only group members read it. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
-  <p>The thin blue line marks estimated direct reception at the modem’s sensitivity for a typical backpack radio. Green shading is stronger. A real receiver can miss inside this boundary or hear outside it. Dots show simulated delivery, including other radios forwarding the packet. A red × marks a miss. A red number groups nearby misses.</p>
+  <p>The thin blue line marks estimated direct reception at the modem’s sensitivity for a typical backpack radio. Green shading is stronger. A real receiver can miss inside this boundary or hear outside it. Dots show simulated delivery, including other radios forwarding the packet. A red × marks one or more nearby misses. Zoom in to separate them.</p>
+  <p>Open Camp beacons in Reach by area or Delivery for each beacon’s decision on that send. Client mode with rebroadcast ALL lets beacons relay eligible packets. A beacon can hear another copy while it waits and cancel its own transmission. A packet with no hops left stops there.</p>
   <p>Tap the pie chart for reach by area on the next send. Replay repeats the last send. Inspect link traces the first copy a receiver decoded and shows terrain, trees, cars and signal strength. A relay forwards a copy. Three relay hops allow up to four radio links. A direct message also requests an acknowledgment.</p>
   <details><summary>How direct messages find a route</summary>
   <p>Choose One radio and enable Direct message with ACK. Both radios must already have each other’s public keys in this test. Automatic models EF27 choosing a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
@@ -2254,9 +2269,21 @@ async function init() {
   site = readSite(buffer, fine);
   updateParking();
   map.setSite(site);
-  const entry = new URLSearchParams(location.search).get('scenario');
+  const params = new URLSearchParams(location.search);
+  const entry = params.get('scenario');
   if (journeys.some(([id]) => id === entry)) startStory(entry);
-  else populate(true);
+  else {
+    // Optional one-based handheld numbers open a reproducible broadcast
+    // preview. Inspecting the other end doesn't turn it into a DM.
+    const handheld = (key) => {
+      const number = Number(params.get(key));
+      return Number.isInteger(number) && number > 0 && number <= c.users ? number - 1 : null;
+    };
+    const from = handheld('source') ?? 0;
+    const to = handheld('inspect');
+    populate(true, 0, from);
+    if (to != null && to !== from) openingLink = { version, id: to };
+  }
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = false;
 }
 init().catch((e) => status('Unable to load the site · ' + e.message));

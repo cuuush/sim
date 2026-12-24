@@ -291,6 +291,30 @@ test('hop highlights preserve first-reception links, fade before idle and clear 
   assert.deepEqual(trails, []);
 });
 
+test('overlapping misses have a steady, text-free marker while panning and still select a missed radio', () => {
+  const map = view();
+  map.zoom = 0.5;
+  map.audience = [];
+  map.friend = -1;
+  map.scene.nodes[2] = { x: 94, y: 82 };
+  map.preview = { source: 0, focus: -1, depth: [0, -1, -1], trial: { truncated: false } };
+  for (const cx of [150, 131, 122, 110]) {
+    map.cx = cx;
+    map.draw();
+    assert.deepEqual(map.labels, []);
+    assert.equal(map.missedMarkers.length, 1);
+    const { id, x, y } = map.missedMarkers[0];
+    assert.equal(id, 1);
+    assert.equal(map.nearest(x, y, 14, true), 1);
+  }
+  map.zoom = 4;
+  map.cx = 90;
+  map.cy = 80;
+  map.draw();
+  assert.equal(map.missedMarkers.length, 2);
+  assert.deepEqual(map.labels, []);
+});
+
 test('a cutoff leaves unobserved receivers unresolved, without a miss badge or cross', () => {
   const map = view();
   map.preview = { source: 0, focus: 2, depth: [0, 1, -1], trial: { truncated: true } };

@@ -5,6 +5,7 @@ import { transmitterColors } from './pulse.mjs';
 import { explainReason } from './network.mjs';
 import { modem } from './rf.mjs';
 import { firstPath } from './preview.mjs';
+import { campForwarding, relayAction } from './decisions.mjs';
 
 const seconds = (t) => (t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s');
 const power = (db) => db.toFixed(1) + ' dBm';
@@ -122,7 +123,6 @@ const causes = {
 
 const receipt = {
   directed: explainReason('directed'),
-  suppressed: 'It heard another copy and cancelled its own resend.',
   answered: 'A matching ACK arrived before this queued copy went on air.',
   hopLimit: 'The packet reached its hop limit here.',
   relayOff: 'Forwarding is off on this radio.',
@@ -270,7 +270,9 @@ export function deliveryReport({
             ' at ' +
             seconds(tx.t) +
             '.'
-          : receipt[s.reason];
+          : s.reason === 'suppressed'
+            ? relayAction(t, id, radioName) + '.'
+            : receipt[s.reason];
         text =
           route(id) +
           (s.opaque
@@ -359,6 +361,7 @@ export function deliveryReport({
         ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
         ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
         ${areaLinks}
+        ${campForwarding(t, source, nodes, radioName)}
         <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
         <select id="receiverId" aria-label="Inspect radio"></select></div>
         <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
@@ -429,6 +432,13 @@ export function deliveryReport({
     };
     search.oninput = () => picker(current);
     list.onchange = () => choose(+list.value);
+    for (const b of $('body').querySelectorAll('[data-camp-relay]'))
+      b.onclick = () => {
+        search.value = '';
+        filter.value = 'all';
+        picker(+b.dataset.campRelay);
+        $('probeNode').scrollIntoView({ block: 'nearest' });
+      };
     for (const b of $('body').querySelectorAll('[data-gap]'))
       b.onclick = () => {
         const gap = gaps[+b.dataset.gap];

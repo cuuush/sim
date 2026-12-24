@@ -63,7 +63,7 @@ GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuus
 ## Find coverage gaps
 
 1. **Tap a sender** on the Signal layer. The [map](charts/reach-mobile.png) previews the next send. The thin blue edge estimates where a backpack radio falls below direct sensitivity. Green shading means stronger signal. A radio outside the edge can still hear a forwarded copy. Tap empty ground to hide the signal.
-2. **Tap the pie chart** for reach by area. Misses come first. A red × marks a missed radio and a red number groups nearby misses. Pick an area or use **Inspect link** and tap a receiver to see who forwarded the first copy. **Link details** shows the direct terrain, foliage, vehicle and Fresnel profile.
+2. **Tap the pie chart** for reach by area. Misses come first. A red × marks one or more missed radios. Zoom in to separate them. Pick an area or use **Inspect link** and tap a receiver to see who forwarded the first copy. **Link details** shows the direct terrain, foliage, vehicle and Fresnel profile.
 3. **Test modem & hop settings** from the area report. Compare deliveries and total transmission time over eight sends, then tap a row to apply the settings. Start with MediumFast and three hops. Zero tests direct only. The [draft EF27 firmware](TRAFFIC-AUDIT.md) caps forwarding at three for every modem. Values 4–7 simulate a coordinated firmware change.
 4. **Tap the audience button** to choose everyone, a group or one radio. A group of five includes the sender. Shuffle the members or place them individually. A single group broadcast can be forwarded by radios outside the group. **Propagation only** silences unrelated traffic. Turn it off to test alongside background messages.
 5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
@@ -77,6 +77,10 @@ Choose **One radio → Direct message with ACK**. The radios are assumed to have
 Everyone and Group use broadcasts. A five-person private group has four other readers. The optional retry setting tries again after silence, up to three attempts. Hearing any relay stops retries. The site can show which members decoded a simulated packet, information a real group sender does not have.
 
 ## Check a camp beacon
+
+Expand **Camp beacons** in **Reach by area** or **Delivery**. Each row shows whether that beacon forwarded the message and what happened if it didn't. Tap a row for its route. A first-delivery route can omit a beacon that also transmitted.
+
+Compare the same public broadcast from [Camp AC to Sherwood Court](https://cuuush.github.io/sim/?source=461&inspect=145) and [in reverse](https://cuuush.github.io/sim/?source=145&inspect=461). These links select one sender and highlight a receiver on the default Peak night map. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
 
 Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
 

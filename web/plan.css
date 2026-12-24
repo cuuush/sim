@@ -161,6 +161,28 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+#body .camp-relays summary {
+  min-height: 44px;
+  font-size: 13px;
+}
+#body .camp-relays button {
+  display: grid;
+  width: 100%;
+  justify-content: start;
+  gap: 3px;
+  margin: 0;
+  padding: 9px 2px;
+  min-height: 46px;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+  font-size: 12px;
+  color: var(--blue);
+}
+#body .camp-relays button span {
+  color: #d4e0e1;
+}
 #body .district-list button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 58px 85px;

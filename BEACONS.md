@@ -33,6 +33,14 @@ Higher transmit power helps the outbound direction. Height and antenna gain affe
 
 The ground row is a sensitivity check. A smooth-ground reflection may be much weaker among tents, vehicles and people. Adjusting that term alone changes predicted direct uplinks by 92 cards here. The number of cards that can actually reach a particular site needs field measurements.
 
+## Why a beacon can stay silent
+
+The simulated camp radios use **Client** with rebroadcast **ALL**. An eligible radio waits before transmitting. A weaker decoded signal generally gives it a shorter random wait. If another copy arrives while the radio waits, [the EF27 flooding code](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/FloodingRouter.cpp#L129-L167) can cancel that queued transmission. [Repeat scaling](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/RepeatScalingModule.cpp#L18-L83) tolerates an extra duplicate for readable chat on a quiet, sparse mesh. The simulation estimates active neighbors from viable direct links. Actual radios maintain local histories.
+
+In the default Peak night layout, the first [public send from Camp AC](https://cuuush.github.io/sim/?source=461&inspect=145) reached all five beacons. Higher Love decoded Node 461 at 0.23 s and cancelled after hearing Node 479 at 0.69 s. None of the five forwarded. None of the 117 Sherwood Court radios heard a copy. [In reverse](https://cuuush.github.io/sim/?source=145&inspect=461), Node 145 reached Node 461 through Node 400 at The Observatory and Beacon 2 in Maplewoods. The direct signal was 18.6 dB below sensitivity in both directions.
+
+With unrelated traffic off, Node 145 heard five of eight sends from Node 461. Node 461 heard six of eight in reverse. These counts describe one layout and one set of relay timers. They cannot establish a permanent coverage hole. In **Reach by area** or **Delivery**, open **Camp beacons** to check the actual decision for each radio on a particular send.
+
 ## Removing the radio under load
 
 The [paired study](out/beacons.csv) fixes the five poles at seed 42. Ten seeds, 42 through 51, vary handheld placement, shadowing and traffic. Each seed has four camp configurations and two demand levels. We keep 50,000 attendees stationary, with a minute of warm-up, four scored minutes and a minute to drain queues. The surge adds 125 simultaneous broadcast requests at two minutes. The separate [stage-change experiment](TRAFFIC.md) includes movement.

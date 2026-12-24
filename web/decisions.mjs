@@ -4,6 +4,56 @@ import { recipients } from './audience.mjs';
 const $ = (id) => document.getElementById(id);
 export const tones = ['#b6ff91', '#61dfff', '#cca0ff', '#ffbf57', '#ff8b84'];
 
+// A first-reception route omits other transmitters. Count the original
+// message's actual relays, including those with no new receivers.
+function messageRelay(trial, id) {
+  const sent = trial.events[trial.forward[id].tx];
+  return sent?.wave && !sent.reply && !sent.receipt && sent.from === id ? sent : null;
+}
+export function relayAction(trial, id, radioName) {
+  const s = trial.forward[id];
+  const sent = messageRelay(trial, id);
+  if (sent) return 'Forwarded at ' + sent.t.toFixed(2) + ' s · Hop ' + sent.wave;
+  const dupe = trial.events[s.cancelledByTx];
+  if (s.reason === 'suppressed' && dupe)
+    return 'Cancelled after hearing ' + radioName(dupe.from) + ' at ' + dupe.end.toFixed(2) + ' s';
+  return (
+    {
+      suppressed: 'Cancelled after hearing a duplicate',
+      hopLimit: 'Received with no hops left',
+      weak: 'Signal too weak',
+      halfDuplex: 'Busy transmitting during reception',
+      collision: 'Overlapping signals blocked reception',
+      directed: 'A different next hop was requested',
+      answered: 'Cancelled when the acknowledgment arrived',
+      destination: 'This radio was the destination',
+      relayOff: 'Forwarding disabled',
+      rejected: 'Transmit queue full',
+      evicted: 'Replaced by a higher priority packet',
+      queued: 'Still queued at cutoff',
+      cutoff: 'Transmission incomplete at cutoff',
+      unsent: 'No transmission',
+    }[s.reason] ?? 'No forward recorded'
+  );
+}
+
+export function campForwarding(trial, source, nodes, radioName) {
+  if (!trial.events.length) return '';
+  let forwarded = 0;
+  const rows = [];
+  for (const [id, node] of nodes.entries()) {
+    if (!node.beacon || id === source) continue;
+    if (messageRelay(trial, id)) forwarded++;
+    rows.push(`<button type="button" data-camp-relay="${id}"><b>${radioName(id)} · ${node.name}</b>
+      <span>${relayAction(trial, id, radioName)}</span></button>`);
+  }
+  if (!rows.length) return '';
+  return `<details class="camp-relays">
+    <summary>Camp beacons · ${forwarded} of ${rows.length} forwarded</summary>
+    <p class="sub">Camp beacons use Client mode. ALL means eligible to relay. Hearing a duplicate can cancel a queued copy of a public text. Times start at the request.</p>
+    ${rows.join('')}</details>`;
+}
+
 export function coverageCounts(preview, users, audience) {
   const ids = recipients(users, preview.source, audience);
   const counts = [0, 0, 0, 0, 0];
@@ -76,6 +126,7 @@ export function areaReport({
     <div class="power-readout"><div><b>${counts[0]}</b>Direct</div><div><b>${hits - counts[0]}</b>Via another radio</div><div><b class="gap">${total - hits}</b>${pending ? 'Unresolved' : 'Missed'}</div></div>
     <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}A relay is a radio that forwards a copy. Select an area to inspect a receiver or trace an example route.</p>
     <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
+    ${campForwarding(preview.trial, preview.source, nodes, radioName)}
     <div class="district-list">${areas
       .map(
         ({ name, ids, misses }, i) => `
@@ -88,6 +139,8 @@ export function areaReport({
   );
   $('trySettings').onclick = () => study();
   if ($('tryCamp')) $('tryCamp').onclick = () => place();
+  for (const btn of $('body').querySelectorAll('[data-camp-relay]'))
+    btn.onclick = () => inspect(+btn.dataset.campRelay);
   for (const btn of $('body').querySelectorAll('[data-area]'))
     btn.onclick = () => {
       const area = areas[+btn.dataset.area];

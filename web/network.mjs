@@ -872,6 +872,9 @@ export function simulate(
             const queued = q[at];
             if (wave + 1 >= queued.wave) {
               if (cancelReadable(p.text, queued.dupes++, busy[i], state.sent[i], neighbours[i])) {
+                // The duplicate that cancels a relay need not be its first
+                // or strongest copy. Keep the exact event for inspection.
+                if (status) status.cancelledByTx = txIndex;
                 p.seen[i] = 2;
                 cancel(p, i);
               }

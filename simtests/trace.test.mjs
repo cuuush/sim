@@ -158,6 +158,7 @@ test('a busy CLIENT hearing a stronger duplicate cancels forwarding and preserve
   assert.equal(suppressed.dbm, -125);
   assert.equal(suppressed.best, -70);
   assert.equal(suppressed.via, trial.events[1].from);
+  assert.equal(suppressed.cancelledByTx, 1);
   assert.equal(suppressed.tx, -1);
   assert.equal(trial.events.length, 2);
   assert.deepEqual(trial.events[1].received, [1]);

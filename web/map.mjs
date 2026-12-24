@@ -126,50 +126,33 @@ function glow(ctx, x, y, r, color) {
   ctx.fillStyle = gradient;
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-// Draw missed radios last, so that a crowd of successful receivers cannot
-// obscure the few failures. At festival zoom merge overlapping badges only.
-function markMisses(ctx, ids, screen, zoom) {
+// Keep the red marks above successful receivers. Anchor grouping to the
+// map, so panning can't change which overlapping radio owns the tap.
+function markMisses(ctx, ids, screen, { zoom, w, h, cx, cy }) {
   const cells = new Map();
   const size = zoom < 1.2 ? 20 : 11;
+  const originX = w / 2 - cx * zoom,
+    originY = h / 2 - cy * zoom;
   for (const id of ids) {
     const [x, y] = screen(id);
-    if (x < -24 || y < -24 || x > ctx.canvas.width + 24 || y > ctx.canvas.height + 24) continue;
-    const key = Math.floor(x / size) + ',' + Math.floor(y / size);
-    const mark = cells.get(key);
-    if (mark) mark.count++;
-    else cells.set(key, { x, y, count: 1, id });
+    if (x < -24 || y < -24 || x > w + 24 || y > h + 24) continue;
+    const key = Math.floor((x - originX) / size) + ',' + Math.floor((y - originY) / size);
+    if (!cells.has(key)) cells.set(key, { x, y, id });
   }
   ctx.save();
-  for (const { x, y, count } of cells.values()) {
-    const r = count > 1 ? 9 : 6.4;
-    dot(ctx, x, y, r + 1.1, '#341926', '#260f19', 1);
-    dot(ctx, x, y, r, '#782942', '#ff958a', 1.6);
-    if (count > 1) {
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 ' + (count > 99 ? 8 : 10) + 'px Manrope';
-      ctx.fillStyle = 'white';
-      ctx.fillText(count, x, y + 0.5);
-    } else {
+  for (const { x, y } of cells.values()) {
+    dot(ctx, x, y, 7.5, '#341926', '#260f19', 1);
+    dot(ctx, x, y, 6.4, '#782942', '#ff958a', 1.6);
+    for (const dy of [-2.4, 2.4])
       path(
         ctx,
         [
-          [x - 2.4, y - 2.4],
-          [x + 2.4, y + 2.4],
+          [x - 2.4, y - dy],
+          [x + 2.4, y + dy],
         ],
         '#fff',
         1.6,
       );
-      path(
-        ctx,
-        [
-          [x - 2.4, y + 2.4],
-          [x + 2.4, y - 2.4],
-        ],
-        '#fff',
-        1.6,
-      );
-    }
   }
   ctx.restore();
   return [...cells.values()];
@@ -842,7 +825,7 @@ export class MapView {
         ctx,
         ids.filter((id) => preview.depth[id] < 0),
         (id) => this.screen(nodes[id]),
-        z,
+        this,
       );
     }
     if (preview && nodes[preview.focus] && preview.focus !== this.selected)
@@ -1333,7 +1316,7 @@ export class MapView {
       // At festival scale, hundreds of red badges can cover the tree.
       // Keep individual red dots and restore badges on zoom or inspection.
       if (!overview || targets.size || lost.length <= 12 || z > 1.2)
-        this.missedMarkers = markMisses(ctx, lost, screen, z);
+        this.missedMarkers = markMisses(ctx, lost, screen, this);
     }
     if (this.spotlight >= 0 && nodes[this.spotlight]) {
       const id = this.spotlight;
@@ -1414,7 +1397,7 @@ export class MapView {
       distance = Infinity;
     for (const mark of this.missedMarkers ?? []) {
       const d = Math.hypot(x - mark.x, y - mark.y);
-      if (d <= (mark.count > 1 ? 10 : 8) && d < distance) {
+      if (d <= (touch ? 10 : 8) && d < distance) {
         badge = mark.id;
         distance = d;
       }
