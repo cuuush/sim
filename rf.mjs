@@ -248,11 +248,19 @@ export function matrix(site, c, nodes, handhelds) {
 }
 
 // The layer shows median received power at handheld height, without random shadow.
-export function field(site, c, source, size = 210) {
-  const values = new Float32Array(size * size);
+// The worker can fill [start, end) rows of an existing raster between messages.
+export function field(
+  site,
+  c,
+  source,
+  size = 210,
+  values = new Float32Array(size * size),
+  start = 0,
+  end = size,
+) {
   const delta = (HIGH - LOW) / size;
   const p = { x: 0, y: 0 };
-  for (let j = 0; j < size; j++) {
+  for (let j = start; j < end; j++) {
     p.y = LOW + (j + 0.5) * delta;
     for (let i = 0; i < size; i++) {
       p.x = LOW + (i + 0.5) * delta;

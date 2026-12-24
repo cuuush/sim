@@ -210,3 +210,38 @@
     padding-left: 5px;
   }
 }
+#stress-local > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px 48px 52px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 12px;
+  color: #daebf4;
+  font-variant-numeric: tabular-nums;
+}
+#stress-local > div :not(:first-child) {
+  text-align: right;
+}
+#stress-local > div:first-child {
+  color: var(--muted);
+}
+#stress-burst-report {
+  font-size: 13px;
+}
+#stress-burst-report h3 {
+  margin: 16px 0 6px;
+}
+#stress-burst-report b {
+  color: var(--lime);
+}
+#stressContainer .stress-chart:has(#timeline:empty) {
+  min-height: 0;
+}
+#fleetTrend {
+  margin-top: 7px;
+}
+@media (max-width: 699px) {
+  .stress-options {
+    grid-row: 1;
+  }
+}

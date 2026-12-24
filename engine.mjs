@@ -1,49 +1,56 @@
 import { vehicles } from './vehicles.mjs';
-import { movement, LOW, HIGH, M } from './scene.mjs';
-import { readSite, densityOf, field, modem, txPower, presets, pathLoss } from './rf.mjs';
+import { movement } from './scene.mjs';
+import { groupReach, pulseFields } from './pulse.mjs';
+import { readSite, densityOf, field, modem, txPower, presets } from './rf.mjs';
 import { simulate } from './network.mjs';
+import { broadcastPreview } from './preview.mjs';
 
 import { siteTag, unpackPaths, snapshot, rasterKey } from './paths.mjs';
 
 let site, bundle, scans, geometryKey, result, resultKey, fieldKey, heat;
+let painting,
+  quiet,
+  traffic,
+  walk = [];
+
+function sendPulse({ id, trial: index, frame, source, c, isolated }) {
+  const trial = (isolated ? quiet : result).trials[index];
+  const raster = scans[frame] && fieldKey === rasterKey(scans[frame], c, source) ? heat : null;
+  const fields = pulseFields(c, scans, trial, raster, source, frame);
+  self.postMessage({ id, fields, trial: index });
+}
+
+// A full 44,100-ray field can take seconds. Yield while computing it so the
+// worker can replay measured links immediately and cancel outdated rasters.
+function paint(job) {
+  if (painting !== job) return;
+  try {
+    const until = performance.now() + 22;
+    do {
+      field(job.terrain, job.c, job.sender, 210, job.data, job.row, job.row + 1);
+      job.row++;
+    } while (job.row < 210 && performance.now() < until);
+    if (job.row < 210) return setTimeout(() => paint(job), 0);
+    painting = null;
+    heat = job.data;
+    fieldKey = job.key;
+    self.postMessage({ id: job.id, heatReady: heat });
+    if (job.pulse) sendPulse(job.pulse);
+  } catch (e) {
+    painting = null;
+    self.postMessage({ id: job.id, error: e.message });
+  }
+}
+
 self.onmessage = ({ data }) => {
   try {
     const { c, source, friend, dm, base, frame, id, key, compare } = data;
     if (data.pulse) {
-      const trial = result.trials[data.trial];
-      const m = modem(c),
-        scan = scans[trial.snapshot];
-      const fields = {};
-      for (const { from } of trial.trace) {
-        if (fields[from]) continue;
-        const a = scan.nodes[from];
-        // Reuse the median raster for the original sender. Bound the
-        // decorative sampling work even during a large relay flood.
-        const raster = from === source && trial.snapshot === frame;
-        const width = Math.sqrt(heat.length);
-        const sectors = raster ? 96 : trial.trace.length > 30 ? 18 : 32;
-        const bins = raster ? 128 : sectors;
-        fields[from] = Array.from({ length: sectors }, (_, j) => {
-          const angle = (2 * Math.PI * (j + 0.5)) / sectors,
-            dx = Math.cos(angle) / M,
-            dy = Math.sin(angle) / M;
-          const row = new Float32Array(bins).fill(-200);
-          for (let k = 0; k < bins; k++) {
-            const d = ((k + 0.5) * 2000) / bins,
-              b = { x: a.x + dx * d, y: a.y + dy * d };
-            if (b.x < LOW || b.x >= HIGH || b.y < LOW || b.y >= HIGH) break;
-            const cell = (x) => Math.floor(((x - LOW) * width) / (HIGH - LOW));
-            const dbm = raster
-              ? heat[cell(b.y) * width + cell(b.x)]
-              : txPower(c, a) - pathLoss(scan.terrain, c, a, b);
-            row[k] = dbm - m.threshold;
-          }
-          return row;
-        });
-      }
-      self.postMessage({ id, fields, trial: data.trial });
+      if (painting?.id === id) painting.pulse = data;
+      sendPulse(data);
       return;
     }
+    if (data.walkCache) walk = data.walkCache.map(unpackPaths);
     if (data.buffer) {
       site = readSite(data.buffer, data.fine);
       bundle = unpackPaths(data.paths);
@@ -59,7 +66,7 @@ self.onmessage = ({ data }) => {
       for (let i = 0; i <= (c.move ? 4 : 0); i++) {
         const { nodes, people } = movement(base, c, i * 60);
         const terrain = { ...site, density: densityOf(people) };
-        frames.push(snapshot(terrain, c, nodes, scans?.[i], bundle));
+        frames.push(snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : bundle));
         if (c.move) self.postMessage({ id, step: i + 1 });
       }
       scans = frames;
@@ -71,38 +78,107 @@ self.onmessage = ({ data }) => {
     if (resultKey !== k) {
       result = simulate(c, scans, source, friend, dm, true);
       resultKey = k;
+      quiet = traffic = null;
+    }
+    // Background probes are useful for link reports, but should not inject
+    // synthetic test traffic into the passive monitoring run.
+    if (data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
+    const liveOptions = data.live ? { ...c, omitProbes: true } : null;
+    if (data.live && !traffic) {
+      traffic = simulate(liveOptions, scans, source, -1, false, true);
+      // Compact dB display samples, separate from the full-precision receiver tests.
+      const threshold = modem(c).threshold;
+      traffic.load.margins = scans.map(({ nodes, loss }) => {
+        const levels = new Int8Array(loss.length);
+        for (let i = 0; i < n; i++) {
+          const budget = txPower(c, nodes[i]) - threshold;
+          for (let k = i * n; k < (i + 1) * n; k++)
+            levels[k] = Math.min(127, Math.max(-127, Math.round(budget - loss[k])));
+        }
+        return levels;
+      });
+      // Airborne warm-up frames remain visible until their actual end.
+      traffic.load.transmissions.unshift(...traffic.load.entering);
+      for (const event of traffic.load.transmissions)
+        event.snapshot = Math.max(0, Math.min(scans.length - 1, Math.round(event.t / 60)));
     }
     const power = txPower(c, current.nodes[source]);
     const fk = rasterKey(current, c, source);
-    if (source === 0 && bundle?.tag === current.tag && bundle.power === power) {
+    const cached = frame ? walk[frame - 1] : bundle;
+    if (source === 0 && cached?.tag === current.tag && cached.power === power) {
       fieldKey = fk;
-      heat = bundle.heat;
+      heat = cached.heat;
+    }
+    // The pin colors describe a single quiet channel broadcast using the
+    // selected snapshot, even when the last test was an addressed DM.
+    let preview = null;
+    if (!data.live) {
+      const broadcast = !dm && quiet ? quiet : simulate(c, scans, source, -1, false, false, true);
+      const testIndex = Math.max(
+        0,
+        broadcast.trials.findIndex((t) => t.snapshot === frame),
+      );
+      preview = { ...broadcastPreview(broadcast.trials[testIndex], source, c.users), testIndex };
     }
     // The median display raster is independent of packet delivery. Return
     // usable results as soon as the actual link and traffic models finish.
     const direct = Float32Array.from(current.loss.subarray(source * n, (source + 1) * n), (l) => power - l);
-    self.postMessage({ id, heat: fieldKey === fk ? heat : null, direct, result });
-    if (fieldKey !== fk) {
-      heat = field(current.terrain, c, current.nodes[source]);
-      fieldKey = fk;
-      self.postMessage({ id, heatReady: heat });
+    self.postMessage({
+      id,
+      preview,
+      heat: fieldKey === fk ? heat : null,
+      direct,
+      result,
+      quiet: data.isolated ? quiet : null,
+      traffic: data.live ? traffic : null,
+    });
+    if (fieldKey === fk) painting = null;
+    else if (painting?.key !== fk) {
+      const job = {
+        id,
+        key: fk,
+        terrain: current.terrain,
+        c,
+        sender: current.nodes[source],
+        row: 0,
+        data: new Float32Array(210 * 210),
+      };
+      painting = job;
+      setTimeout(() => paint(job), 0);
+    } else if (id !== painting.id) {
+      painting.id = id;
+      painting.pulse = null;
     }
     if (compare) {
       for (const preset of Object.keys(presets)) {
-        const options = { ...c, preset };
-        const r = preset === c.preset ? result : simulate(options, scans, source, friend, dm);
+        const options = { ...(liveOptions || c), preset };
+        const r =
+          preset === c.preset
+            ? liveOptions
+              ? traffic
+              : result
+            : simulate(
+                options,
+                scans,
+                source,
+                liveOptions ? -1 : friend,
+                liveOptions ? false : dm,
+                !!liveOptions,
+              );
         const m = modem(options);
         self.postMessage({
           id,
           comparison: {
             preset,
             mesh: r.mesh,
+            localPeak: liveOptions ? Math.max(...r.load.monitors[data.station].busy) : null,
+            groupReach: groupReach(r, data.audience, friend),
             text: r.text,
             busy: r.busy,
             life: r.life10,
             gate: r.gated,
             sent: r.sentPos,
-            air: m.air(c.packetSize + (dm ? 12 : 0)),
+            air: m.air(c.packetSize + (dm && !liveOptions ? 12 : 0)),
             delivered: r.delivered,
             confirmed: r.confirmed,
             trials: r.probes,

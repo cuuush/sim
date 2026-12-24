@@ -23,9 +23,35 @@ const sliders = [
     min: 0,
     max: 100,
     unit: '%',
-    hint: (n, c) => count(Math.round((c.users * n) / 100)) + ' in 5 seconds',
+    hint: (n, c) =>
+      count(Math.round((c.users * n) / 100)) +
+      (c.burstWindow ? ' in ' + c.burstWindow + ' seconds' : ' at once'),
   },
   { key: 'packetSize', label: 'Text frame', min: 24, max: 240, unit: ' B', hint: () => 'Including headers' },
+  {
+    key: 'burstWindow',
+    label: 'Surge spread',
+    min: 0,
+    max: 60,
+    unit: ' s',
+    hint: (n) => (n ? 'Random offsets' : 'All at once'),
+  },
+  {
+    key: 'smartTime',
+    label: 'Fix interval',
+    min: 15,
+    max: 1800,
+    unit: ' s',
+    hint: () => 'Minimum for motion',
+  },
+  {
+    key: 'smartDistance',
+    label: 'Move threshold',
+    min: 10,
+    max: 1000,
+    unit: ' m',
+    hint: () => 'From last fix',
+  },
   { key: 'relay', label: 'Relays', min: 0, max: 100, unit: '%', hint: () => 'Handheld share' },
 ];
 
@@ -60,7 +86,7 @@ export function stress({ c, open, track, apply, result }) {
     )
     .join('');
   open(
-    'Channel load test',
+    'Traffic settings',
     `<div id="stressContainer">
     <div class="stress-line">
       <span>4 min · ${count(c.users)} handhelds · ${count(c.beacons)} beacon${c.beacons === 1 ? '' : 's'}</span>
@@ -68,20 +94,29 @@ export function stress({ c, open, track, apply, result }) {
     </div>
     <div id="stress-summary" class="stress-result"></div>
     <div class="stress-split">
-      <div class="stress-chart"><div id="timeline"></div></div>
+      <div class="stress-chart">
+        <div id="stress-local" class="stress-result"></div>
+        <p class="stress-help">Each point samples a handheld at a fixed location. A minute at 25% busy contains 15 seconds of detectable radio traffic. Two simultaneous signals count once.</p>
+        <div id="stress-burst-report" class="stress-result"></div>
+      </div>
       <div class="stress-options">
         <select name="preset" id="stress-preset" aria-label="Modem preset">${options}</select>
         <label for="stress-move">Stage change<input type="checkbox" id="stress-move" name="move" ${c.move ? 'checked' : ''}></label>
         ${ranges}
       </div>
     </div>
+    <button class="accent" id="watchTraffic">Watch traffic</button>
+    <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
+    <p class="stress-help">Stage change moves stage crowds along paths. Distance and minimum time limit movement updates. Each radio checks its own channel before sending. The chart excludes artificial test messages.</p>
+    <details id="fleetTrend"><summary>Fleet traffic over four minutes</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
     <div id="stress-detail" class="stress-result"></div>
-    <p class="stress-help">At 1×, each handheld averages 0.66 texts per hour including DMs. The surge adds one broadcast per selected handheld over five seconds. Even at 0×, the eight tests and automatic packets still run.</p>
+
   </div>`,
     true,
   );
   const root = document.getElementById('stressContainer');
+  root.querySelector('#watchTraffic').onclick = () => root.closest('dialog').close('watch');
   const optionsPanel = root.querySelector('.stress-options');
   const preview = () => {
     const { value: preset } = root.querySelector('#stress-preset');
@@ -92,12 +127,13 @@ export function stress({ c, open, track, apply, result }) {
     const el = root.querySelector('#stress-' + key);
     el.oninput = () => {
       const n = el.valueAsNumber,
-        description = hint(n, c);
+        description = hint(n, { ...c, burstWindow: root.querySelector('#stress-burstWindow').valueAsNumber });
       track(el);
       el.parentElement.querySelector('output').value = n + unit;
       el.parentElement.querySelector('small').textContent = description;
       el.setAttribute('aria-valuetext', n + unit + ' · ' + description);
       if (key === 'packetSize') preview();
+      if (key === 'burstWindow') root.querySelector('#stress-burst').oninput();
     };
     el.oninput();
   }
@@ -128,7 +164,27 @@ export function updateStress(c, r) {
       readout('Text reach', pct(r?.text), 'good') +
       readout('Wait P95', wait(load?.wait95));
   if (!load) return;
-  timeline(chart, load.series);
+  const monitors = load.monitors
+    .map(({ name, busy }) => {
+      const peak = Math.max(...busy);
+      const t = busy.indexOf(peak) + 1;
+      return `<div><span>${name}</span><b class="${level(peak)}">${pct(peak)}</b><span>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span><span>${busy.filter((v) => v >= 25).length} s</span></div>`;
+    })
+    .join('');
+  root.querySelector('#stress-local').innerHTML =
+    '<div><strong>Location</strong><span>Peak</span><span>When</span><span>≥25%</span></div>' + monitors;
+  const surge = load.messages.filter((p) => p.burst);
+  const started = surge.filter((m) => m.start != null);
+  const early = started.filter((m) => m.start - m.born < 5);
+  root.querySelector('#stress-burst-report').innerHTML = surge.length
+    ? `<h3>2:00 texting surge</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by 5:00, including a minute to drain the queues. An average of <b>${pct((100 * surge.reduce((sum, m) => sum + m.reached, 0)) / (surge.length * (c.users - 1)))}</b> of other handhelds received each requested text.</p>`
+    : '';
+  const fleet = root.querySelector('#fleetTrend');
+  const plot = () => {
+    if (fleet.open) timeline(chart, load.series);
+  };
+  fleet.ontoggle = plot;
+  plot();
   const row = (label, value) => `<div class="data">${label}<b>${value}</b></div>`;
   const data = [
     ['Positions sent / due', count(r.onAirPos) + ' / ' + count(r.offeredPos)],

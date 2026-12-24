@@ -9,6 +9,9 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./timeline.css" />
     <link rel="stylesheet" href="./stress.css" />
+    <link rel="stylesheet" href="./transmit.css" />
+    <link rel="stylesheet" href="./replay.css" />
+    <link rel="stylesheet" href="./live.css" />
   </head>
   <body>
     <header>
@@ -16,8 +19,14 @@
       <span class="venue"><i data-icon="pin"></i>Electric Forest 2025 <span>Rothbury, MI</span></span>
       <nav>
         <button id="stories" class="outline" title="Play scenarios"><i data-icon="play"></i>Scenarios</button>
-        <button id="loadTest" class="outline" aria-label="Load test" title="View traffic and airtime">
-          <i data-icon="activity"></i>Load<span class="long"> test</span>
+        <button
+          id="loadTest"
+          class="outline"
+          aria-label="Traffic"
+          aria-pressed="false"
+          title="Simulate traffic, airtime and congestion"
+        >
+          <i data-icon="activity"></i>Traffic
         </button>
         <button id="compare" aria-label="Compare presets" class="outline" title="Compare presets">
           <i data-icon="compare"></i><span>Compare</span><span class="long"> presets</span>
@@ -38,6 +47,13 @@
       ></canvas>
       <canvas id="waves" aria-hidden="true"></canvas>
       <div class="map-ui">
+        <div id="trafficProfiles" class="segments glass" role="group" aria-label="Traffic presets" hidden>
+          <button data-profile="normal" title="Stationary crowd with routine traffic">Baseline</button>
+          <button data-profile="walk" title="Stage audiences walk with position updates">Stage change</button>
+          <button data-profile="rush" title="During the stage change a quarter of handhelds text at once">
+            25% texting
+          </button>
+        </div>
         <div class="map-top">
           <div id="views" class="segments glass">
             <button data-v="signal" aria-pressed="true"><i data-icon="radio"></i>Signal</button>
@@ -77,60 +93,70 @@
         </div>
         <div class="map-info">
           <div class="legend glass" id="legend"></div>
+          <button
+            class="glass"
+            id="reachPreview"
+            hidden
+            aria-label="Inspect broadcast reach and relay counts"
+          ></button>
+          <div id="surgeNote" class="glass" hidden></div>
           <div id="scale"></div>
         </div>
         <div class="feedback" role="status" id="status">Loading site data…</div>
         <div class="dock">
-          <button id="outcome" class="glass" hidden>
-            <b id="delivery"></b><span id="return"></span><i data-icon="right"></i>
-          </button>
-          <div id="motion" class="glass" hidden>
-            <i data-icon="walk"></i><label for="minute">Stage change</label
-            ><input id="minute" type="range" min="0" max="4" value="0" /><output id="minuteOut">0 min</output>
+          <div id="live" hidden></div>
+          <div id="liveWait" class="glass" hidden>
+            <span>Simulating traffic…</span><button id="leaveTraffic">Exit traffic</button>
           </div>
-          <div class="txline">
-            <button class="glass" id="sender" title="Choose transmitter">
-              <i data-icon="radio"></i><span id="sourceText">Node 001</span><i data-icon="down"></i>
-            </button>
-            <button id="swap" class="glass" title="Reverse direction" aria-label="Reverse direction">
-              <i data-icon="swap"></i>
-            </button>
-            <button class="glass" id="recipient" title="Choose a friend or broadcast">
-              <i data-icon="people"></i><span id="friendText">Everyone</span><i data-icon="down"></i>
-            </button>
-            <button class="glass" id="path" aria-label="Inspect link" title="Inspect link">
-              <i data-icon="route"></i><span>Inspect link</span>
-            </button>
-            <button id="pulse" class="accent"><i data-icon="play"></i><span>Send packet</span></button>
+          <div id="replay" hidden></div>
+          <div class="glass" id="mapPick" hidden>
+            <span id="mapPickPrompt"></span><button id="tryReceiver" hidden>Transmit</button
+            ><button id="cancelPick">Cancel</button>
           </div>
-          <button class="glass metrics" id="metrics" title="Open packet and battery details">
-            <div><span>Direct reach</span><b id="direct">—</b></div>
-            <div><span id="metricName">Mesh reach</span><b id="reach">—</b></div>
-            <div><span>Channel busy</span><b id="busy">—</b></div>
-            <div>
-              <span>Battery<span class="long"> life</span></span
-              ><b id="life">—</b>
+          <div class="glass" id="editor">
+            <div class="txline">
+              <button id="sender" title="Choose or move sender">
+                <i data-icon="radio"></i><span><small>From</small><b id="sourceText">Node 001</b></span
+                ><i data-icon="down"></i>
+              </button>
+              <button id="swap" title="Reverse direction" aria-label="Reverse direction">
+                <i data-icon="swap"></i>
+              </button>
+              <button id="recipient" title="Choose who to send to">
+                <i data-icon="people"></i
+                ><span><small id="modeName">Broadcast</small><b id="friendText">Everyone</b></span
+                ><i data-icon="down"></i>
+              </button>
+              <button id="pulse" class="accent"><i data-icon="play"></i>Transmit</button>
             </div>
-            <i data-icon="right"></i>
-          </button>
+            <div class="editor-foot">
+              <span id="senderHint">Choose a sender on the map</span>
+              <button id="playAgain" hidden><i data-icon="reset"></i><span>Replay scenario</span></button>
+              <button id="outcome" hidden><i data-icon="nodes"></i>Delivery</button>
+              <button id="path" aria-label="Inspect link" title="Inspect link">
+                <i data-icon="route"></i><span>Inspect link</span>
+              </button>
+            </div>
+          </div>
         </div>
         <div id="tip" hidden></div>
       </div>
+      <section id="stations" class="glass" aria-label="Local traffic readings" hidden></section>
       <aside class="glass" id="panel">
         <button id="sheet" aria-expanded="false">
-          <span class="handle"></span><i data-icon="adjust"></i><b id="sceneName">Peak night</b
+          <span class="handle"></span><i data-icon="adjust"></i><b id="sceneName">Crowd &amp; radios</b
           ><span id="summary">500 nodes · 5 beacons</span><i data-icon="up"></i>
         </button>
         <div id="controls">
           <div class="block">
             <div class="heading">
-              <h2>Scenario</h2>
+              <h2>Crowd layout</h2>
               <span class="time" id="time"></span>
             </div>
             <div id="scenes" class="segments">
               <button data-scene="day"><i data-icon="sun"></i>Afternoon</button>
               <button data-scene="night" aria-pressed="true"><i data-icon="moon"></i>Peak night</button>
-              <button data-scene="solo"><i data-icon="tent"></i>Lone camper</button>
+              <button data-scene="solo"><i data-icon="tent"></i>One stage</button>
             </div>
             <div class="populations">
               <button id="people">
@@ -155,6 +181,12 @@
             <div class="row">
               <label for="move"><i data-icon="walk"></i>Stage change</label
               ><input type="checkbox" id="move" role="switch" />
+            </div>
+            <div id="motion" hidden>
+              <label for="minute">Map time</label
+              ><input id="minute" type="range" min="0" max="4" value="0" /><output id="minuteOut"
+                >0 min</output
+              >
             </div>
           </div>
           <div class="block">
@@ -189,6 +221,9 @@
             </div>
             <label for="power">Handheld TX <output id="powerVal"></output></label>
             <input id="power" type="range" min="1" max="22" />
+            <button id="metrics" class="outline">
+              <i data-icon="activity"></i>Network &amp; battery report<i data-icon="right"></i>
+            </button>
           </div>
         </div>
         <div class="panel-foot">
