@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="./transmit.css" />
     <link rel="stylesheet" href="./replay.css" />
     <link rel="stylesheet" href="./live.css" />
+    <link rel="stylesheet" href="./plan.css" />
+    <link rel="stylesheet" href="./delivery.css" />
   </head>
   <body>
     <header>
@@ -28,12 +30,7 @@
         >
           <i data-icon="activity"></i>Traffic
         </button>
-        <button id="compare" aria-label="Compare presets" class="outline" title="Compare presets">
-          <i data-icon="compare"></i><span>Compare</span><span class="long"> presets</span>
-        </button>
-        <button id="notes" aria-label="Model guide" title="Model guide">
-          <i data-icon="info"></i><span>Model guide</span>
-        </button>
+        <button id="notes" aria-label="Help" title="Help"><i data-icon="help"></i></button>
         <button id="reset" aria-label="Reset simulation" title="Reset simulation">
           <i data-icon="reset"></i>
         </button>
@@ -42,7 +39,7 @@
     <main>
       <canvas
         id="map"
-        aria-label="Interactive map of Electric Forest. Tap a radio to transmit from it. Drag a radio to reposition it. Pinch or scroll to zoom."
+        aria-label="Interactive map of Electric Forest. Tap a radio to transmit from it. Select a camp beacon before dragging it. Pinch or scroll to zoom."
         tabindex="0"
       ></canvas>
       <canvas id="waves" aria-hidden="true"></canvas>
@@ -74,23 +71,25 @@
               <button data-mast="3">10 ft</button>
               <button data-mast="5">Pole · 16 ft</button>
             </div>
-            <p>All camp antennas move up or down relative to local terrain. Height is an estimate. Check your actual mounting point.</p>
+            <p>Sets every beacon to this height above local ground, replacing individual heights.</p>
             <button id="heightDone" class="accent">Watch traffic</button>
           </div>
         </section>
         <div class="map-top">
-          <div id="views" class="segments glass">
-            <button data-v="signal" aria-pressed="true"><i data-icon="radio"></i>Signal</button>
-            <button data-v="crowd"><i data-icon="people"></i>Crowd</button>
-            <button data-v="terrain"><i data-icon="mountain"></i>Terrain</button>
-          </div>
           <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers">
             <i data-icon="layers"></i>
           </button>
           <button id="basemap" class="glass" title="Switch map style" aria-label="Switch map style">
             <i data-icon="map"></i><span>Aerial</span>
           </button>
-          <div id="layerbox" class="glass pop" hidden></div>
+          <button id="reachCard" class="glass" aria-label="Reach by area" hidden></button>
+          <div id="layerbox" class="glass pop" hidden>
+            <div id="views" class="segments">
+              <button data-v="signal" aria-pressed="true"><i data-icon="radio"></i>Signal</button>
+              <button data-v="crowd"><i data-icon="people"></i>Crowd</button>
+              <button data-v="terrain"><i data-icon="mountain"></i>Terrain</button>
+            </div>
+          </div>
         </div>
         <div class="zoom">
           <div class="compass" title="Grid north">
@@ -117,12 +116,6 @@
         </div>
         <div class="map-info">
           <div class="legend glass" id="legend"></div>
-          <button
-            class="glass"
-            id="reachPreview"
-            hidden
-            aria-label="Inspect broadcast reach and relay counts"
-          ></button>
           <div id="surgeNote" class="glass" hidden></div>
           <div id="scale"></div>
         </div>
@@ -134,7 +127,7 @@
           </div>
           <div id="replay" hidden></div>
           <div class="glass" id="mapPick" hidden>
-            <span id="mapPickPrompt"></span><button id="tryReceiver" hidden>Transmit</button
+            <span id="mapPickPrompt"></span><button id="showProfile" hidden>Link details</button><button id="tryReceiver" hidden>Send here</button
             ><button id="cancelPick">Cancel</button>
           </div>
           <div class="glass" id="editor">
@@ -176,6 +169,25 @@
         <div id="controls">
           <div class="block">
             <div class="heading">
+              <h2>Radio settings</h2>
+              <button id="advanced">Advanced<i data-icon="adjust"></i></button>
+            </div>
+            <div class="row">
+              <label for="preset">Modem preset</label
+              ><select id="preset"></select>
+            </div>
+            <label for="hops">Hop limit <output id="hopVal"></output></label>
+            <input id="hops" type="range" min="0" max="7" step="1" />
+            <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+            <p id="hopHint"></p>
+            <label for="power">Handheld TX <output id="powerVal"></output></label>
+            <input id="power" type="range" min="1" max="22" />
+            <button id="metrics" class="outline">
+              <i data-icon="activity"></i>Network &amp; battery report<i data-icon="right"></i>
+            </button>
+          </div>
+          <div class="block">
+            <div class="heading">
               <h2>Crowd layout</h2>
               <span class="time" id="time"></span>
             </div>
@@ -215,42 +227,13 @@
               >
             </div>
           </div>
-          <div class="block">
+          <div class="block" id="campBlock">
             <label for="beacons"
               ><span><i data-icon="beacon"></i>Camp beacons</span><output id="beaconVal"></output
             ></label>
             <input id="beacons" type="range" min="0" max="20" />
             <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
-            <button id="campReport" class="outline"><i data-icon="beacon"></i>Beacon coverage &amp; power<i data-icon="right"></i></button>
-            <label for="parking" class="parking">Parking from venue out<output id="parkVal"></output></label>
-            <input
-              id="parking"
-              type="range"
-              min="0"
-              max="100"
-              title="Fill camping plots from the venue to the outer edge"
-            />
-          </div>
-          <div class="block">
-            <div class="heading">
-              <h2>Radio settings</h2>
-              <button id="advanced">Advanced<i data-icon="adjust"></i></button>
-            </div>
-            <div class="row">
-              <label for="preset">Modem preset</label
-              ><select id="preset"></select>
-            </div>
-            <div class="row">
-              <span>Hop limit</span>
-              <div class="segments" id="hops">
-                <button>0</button><button>1</button><button>2</button><button aria-pressed="true">3</button>
-              </div>
-            </div>
-            <label for="power">Handheld TX <output id="powerVal"></output></label>
-            <input id="power" type="range" min="1" max="22" />
-            <button id="metrics" class="outline">
-              <i data-icon="activity"></i>Network &amp; battery report<i data-icon="right"></i>
-            </button>
+            <div class="camp-tools"><button id="campReport" class="outline"><i data-icon="beacon"></i>Camp coverage</button><button id="placeCamp" class="outline"><i data-icon="plus"></i>Test a location</button></div>
           </div>
         </div>
         <div class="panel-foot">

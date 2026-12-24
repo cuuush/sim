@@ -120,6 +120,7 @@ export function showCamp({
   send,
   request,
   settings,
+  adjustHeight,
 }) {
   const choices = nodes
     .slice(c.users)
@@ -147,7 +148,7 @@ export function showCamp({
       '<p class="check-lead">' +
       c.preset +
       ' · ' +
-      c.mast +
+      (nodes[beacon].radioHeight ?? c.mast) +
       ' m pole · ' +
       c.beaconPower +
       ' dBm (' +
@@ -156,13 +157,14 @@ export function showCamp({
       c.beaconGain +
       ' dBi net</p>' +
       (elevated ? '<p class="warn">Hypothetical output above the RAK kit’s stated US limit.</p>' : '') +
+      '<label for="localMast">This beacon’s height <output id="localHeight"></output></label><input id="localMast" type="range" min="1" max="10" step="0.1">' +
       '<h3>Direct links · ' +
       c.users +
       ' handhelds</h3>' +
       table('coverage', ['One change', 'Camp →', '→ Camp', 'Both']) +
       '<p class="sub" id="directNote"></p>' +
       '<details><summary>How terrain affects these numbers</summary><p class="sub">Every link starts at local ground elevation plus antenna height. The model traces ridges, trees and parked roofs. It uses a smooth-ground reference even where the direct ray is obstructed. The weaker ground loss row halves positive ground loss on blocked links as a sensitivity test. Neither ground assumption has been measured on site.</p></details>' +
-      '<button class="accent" id="campSend">Replay a quiet broadcast</button>' +
+      '<button class="accent" id="campSend">Broadcast without background traffic</button>' +
       '<h3>Four minutes with traffic</h3>' +
       table('outages', ['Beacons', 'Text reach', 'Busy', 'At camp']) +
       '<p role="status" id="checkStatus">Testing beacon outages…</p>' +
@@ -173,6 +175,15 @@ export function showCamp({
       '<p class="sub"><a href="https://efmesh.com/docs/camp-nodes.html" target="_blank">EF Mesh</a> recommends an elevated PeakMesh RAK High Power camp client. The <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401" target="_blank">US kit</a> lists about 24.5 dBm conducted. The 30 dBm row is a hardware limit test. Actual output, antenna and permitted settings depend on your specific radio and configuration.</p>' +
       '<p class="sub">The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank">community guide</a> specifies US, MediumFast, 3 hops, slot 0, Client and rebroadcast ALL. Coordinate any special role. Check the installed antenna, feed loss and approved configuration before use.</p></details>',
   );
+  const height = $('localMast');
+  height.value = nodes[beacon].radioHeight ?? c.mast;
+  height.oninput = () => {
+    $('localHeight').textContent =
+      height.value + ' m · ' + (height.valueAsNumber / 0.3048).toFixed(1) + ' ft';
+    height.style.setProperty('--value', ((height.valueAsNumber - 1) * 100) / 9 + '%');
+  };
+  height.oninput();
+  height.onchange = () => adjustHeight(beacon, height.valueAsNumber);
   $('campChoice').onchange = (e) => select(+e.target.value);
   $('campMove').onclick = () => move(beacon);
   $('campSend').onclick = () => send(beacon);

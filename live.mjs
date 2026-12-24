@@ -70,11 +70,13 @@ export function liveClock(duration, initTime = 0, speed = 1) {
 
 // Redraw only on whole seconds or monitor changes. Keep future values out
 // of the path entirely, including the stroke around its leading edge.
-function trace(values, initial, completed) {
+export function liveTrace(values, initial, completed, followCursor = false) {
   if (initial == null && !completed) return '';
   let path = initial == null ? 'M1 ' + (100 - values[0]) : 'M0 ' + (100 - initial);
   for (let i = 0; i < completed; i++) path += 'H' + (i + 1) + 'V' + (100 - values[i]);
-  return path + 'H' + (completed + 1);
+  // The main graph clips the flat part of the current second at its cursor.
+  // Static station charts stop exactly at the last completed sample.
+  return followCursor ? path + 'h1' : path;
 }
 
 const symbol = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -167,8 +169,11 @@ export function createLive(
     if (last !== Math.floor(t)) {
       last = Math.floor(t);
       const value = liveReading(load, t, selected);
-      fleetLine.setAttribute('d', trace(medians, load.initial?.busy, last));
-      localLine.setAttribute('d', trace(monitors[selected].busy, load.initial?.monitors[selected], last));
+      fleetLine.setAttribute('d', liveTrace(medians, load.initial?.busy, last, true));
+      localLine.setAttribute(
+        'd',
+        liveTrace(monitors[selected].busy, load.initial?.monitors[selected], last, true),
+      );
       elapsed.textContent = clock(t);
       busy.textContent = pct(value.busy);
       median.textContent = pct(value.median);

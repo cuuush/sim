@@ -80,7 +80,7 @@ export function crowdLoss(c, people) {
   const cap = c.crowdCap ?? 24;
   return cap * (1 - Math.exp((-c.crowdSlope * people) / cap)) * c.bodies;
 }
-export const antennaHeight = (c, p) => (p.beacon ? c.mast : (p.radioHeight ?? c.handheld));
+export const antennaHeight = (c, p) => p.radioHeight ?? (p.beacon ? c.mast : c.handheld);
 const C = 299792458;
 export const wavelength = C / 915e6;
 export function knife(v) {

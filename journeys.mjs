@@ -3,6 +3,7 @@ import { scenarios, festivalScenarios, generate, distribution, distance, stages,
 
 // Scripts always start with the current fleet, mast layout seed and radio settings.
 export const messages = {
+  back40: 'Just got to Back 40. Are you still in GA?',
   cars: 'Which row are you in? I’m by the blue flag.',
   gate: 'Made it through the gate. Meet at Tripolee in 15?',
   woods: 'Still at Honeycomb. Where did you go?',
@@ -11,6 +12,12 @@ export const messages = {
   exit: 'Leaving Ranch now. Are you still at Tripolee?',
 };
 export const journeys = [
+  [
+    'back40',
+    'route',
+    'Back 40 to GA',
+    'Send a DM from Back 40 to a friend in Kilowatt in the afternoon. Test a camp beacon and check the reply path.',
+  ],
   [
     'cars',
     'tent',
@@ -179,7 +186,7 @@ function casting(base, c, site) {
 
 export function setup(c, id, site) {
   if (messages[id]) c = { ...c, festivalLayout: true };
-  const scene = ['gate', 'day', 'cars'].includes(id)
+  const scene = ['gate', 'day', 'cars', 'back40'].includes(id)
     ? 'day'
     : id === 'lone' || id === 'back'
       ? 'solo'
@@ -205,6 +212,11 @@ export function setup(c, id, site) {
   const pick = casting(base, config, site);
   const campFriend = (y = 1146) => pick(7, { x: 765, y }, 'Kilowatt');
   switch (id) {
+    case 'back40':
+      source = pick(7, { x: 1434, y: 1233 }, 'Back 40');
+      friend = campFriend();
+      dm = true;
+      break;
     case 'cars':
       source = campFriend(1074);
       friend = campFriend();
