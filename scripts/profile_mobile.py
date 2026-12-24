@@ -15,7 +15,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def measure(browser, url, scale):
+def measure(browser, url, scale, stress=False, stationary_only=False):
     page = browser.new_page(viewport={"width": 393, "height": 852}, is_mobile=True,
                             device_scale_factor=2, has_touch=True)
     errors = []
@@ -26,6 +26,13 @@ def measure(browser, url, scale):
     page.add_init_script("""window.longTasks = [];
         new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)))
           .observe({type:"longtask",buffered:true});""")
+    if stress:
+        page.add_init_script("""window.jobs = [];
+            const send = Worker.prototype.postMessage;
+            Worker.prototype.postMessage = function(data, ...args) {
+                if (data.live && !data.timing) jobs.push([data.id, data.c.burst]);
+                return send.call(this, data, ...args);
+            };""")
     start = perf_counter()
     page.goto(url)
     page.wait_for_selector("#metrics:enabled", state="attached")
@@ -65,12 +72,45 @@ def measure(browser, url, scale):
     page.select_option("#nodeChoice","215")
     action("#use", "#metrics:enabled", "select_500")
     action("#loadTest", "#runHistory:enabled", "stationary_500")
+    if stationary_only:
+        assert not errors, errors
+        page.close()
+        return readings
     action('[data-profile="chat"]', "#runHistory:enabled", "chat_500")
     readings["score500"] = page.locator("#runHistory").inner_text()
     frames('traffic_frame')
     page.locator('#campToggle').tap()
     action('[data-fleet="800"]', "#runHistory:enabled", "chat_800")
     readings["score800"] = page.locator("#runHistory").inner_text()
+    if stress:
+        # CDP describes the page isolate, excluding worker, native and GPU allocations.
+        def sample():
+            cdp.send("HeapProfiler.collectGarbage")
+            return cdp.send("Runtime.getHeapUsage")
+        readings["page800"] = sample()
+        action('[data-fleet="1000"]', "#runHistory:enabled", "chat_1000")
+        readings["score1000"] = page.locator("#runHistory").inner_text()
+        readings["page1000"] = sample()
+        page.locator("#heightDone").tap()
+        # All four changes happen before a response is possible. At most the
+        # active request and last edit should be sent to the worker.
+        page.evaluate("""() => {
+            jobs.length = 0;
+            for (const name of ['rush','walk','rush','all'])
+                document.querySelector('[data-profile="'+name+'"]').click();
+        }""")
+        page.wait_for_selector("#runHistory:enabled", state="attached")
+        readings["rapid_edits"] = page.evaluate("jobs")
+        assert [edit[1] for edit in readings["rapid_edits"]] == [25, 100], readings
+        assert page.locator('[data-profile="all"]').get_attribute('aria-pressed') == 'true'
+        readings["all1000"] = page.locator("#runHistory").inner_text()
+        readings["page_all1000"] = sample()
+        page.locator('.live-burst').tap()
+        frames('burst_frame')
+        page.locator('[data-profile="chat"]').tap()
+        page.wait_for_selector("#runHistory:enabled", state="attached")
+        assert readings["score1000"] == page.locator("#runHistory").inner_text()
+        page.locator("#campToggle").tap()
     action('[data-fleet="500"]', "#runHistory:enabled", "back_500")
     assert readings["score500"] == page.locator("#runHistory").inner_text()
     readings["main_longest_ms"] = round(page.evaluate("Math.max(0,...window.longTasks)"))
@@ -85,6 +125,9 @@ if __name__ == "__main__":
     parser.add_argument("--root",default="web")
     parser.add_argument("--runs",type=int,default=1)
     parser.add_argument("--slowdown",type=float,default=1)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stress", action="store_true", help="Also run 1,000 radios and four rapid edits")
+    mode.add_argument("--stationary-only", action="store_true", help="Stop after stationary traffic")
     args = parser.parse_args()
     handler=functools.partial(QuietHandler,directory=args.root)
     with http.server.ThreadingHTTPServer(("127.0.0.1",0),handler) as server, sync_playwright() as pw:
@@ -93,7 +136,8 @@ if __name__ == "__main__":
         browser=pw.chromium.launch(executable_path=chromium,args=["--disable-dev-shm-usage"])
         try:
             for _ in range(args.runs):
-                record=measure(browser,"http://127.0.0.1:%d/" % server.server_port,args.slowdown)
+                record = measure(browser, "http://127.0.0.1:%d/" % server.server_port,
+                                 args.slowdown, args.stress, args.stationary_only)
                 print(json.dumps({"chromium":browser.version,"slowdown":args.slowdown,**record}),flush=True)
         finally:
             browser.close()

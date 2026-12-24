@@ -13,8 +13,16 @@ export function marginCode(db) {
 export function pulseFields(c, scans, trial, heat, source, frame) {
   const threshold = modem(c).threshold,
     positions = {},
+    bySender = [],
     margins = [];
   for (const { from, snapshot } of trial.events) {
+    // A retry or receipt from the same radio on the same waypoint has
+    // exactly the same link budgets. Structured clone preserves this alias.
+    const rows = (bySender[snapshot] ??= []);
+    if (rows[from]) {
+      margins.push(rows[from]);
+      continue;
+    }
     const { nodes, loss } = scans[snapshot],
       n = nodes.length;
     if (!positions[snapshot]) {
@@ -28,6 +36,7 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
     const budget = txPower(c, nodes[from]) - threshold;
     const values = new Int8Array(n);
     for (let i = 0; i < n; i++) values[i] = marginCode(budget - loss[from * n + i]);
+    rows[from] = values;
     margins.push(values);
   }
   // A full-grid estimate describes a virtual handheld at the first sender's
@@ -91,7 +100,7 @@ function scratchGrid() {
   return { weights: new Float32Array(cells), sums: new Float32Array(cells), touched: new Uint16Array(cells) };
 }
 
-export function footprint(points, margin, scratch = scratchGrid()) {
+export function footprint(points, margin, scratch = scratchGrid(), minimum = -127) {
   const { weights, sums, touched } = scratch;
   let count = 0;
   for (let i = 0; i < margin.length; i++) {
@@ -109,16 +118,24 @@ export function footprint(points, margin, scratch = scratchGrid()) {
         sums[k] += w * margin[i];
       }
   }
-  const power = new Int8Array(count),
-    alpha = new Uint8Array(count);
+  // For replay, cells below sensitivity can never light up. For traffic
+  // the palette fades to zero at −8 dB. Filter *after* interpolation so
+  // weak receivers influence the result exactly as before.
+  const power = (scratch.power ??= new Int8Array(cells)),
+    alpha = (scratch.alpha ??= new Uint8Array(cells));
+  let used = 0;
   for (let i = 0; i < count; i++) {
     const k = touched[i],
       weight = weights[k];
-    power[i] = marginCode(sums[k] / weight);
-    alpha[i] = Math.min(255, weight * 600);
+    const level = marginCode(sums[k] / weight);
+    if (level >= minimum) {
+      touched[used] = k;
+      power[used] = level;
+      alpha[used++] = Math.min(255, weight * 600);
+    }
     weights[k] = sums[k] = 0;
   }
-  return { power, alpha, indices: touched.slice(0, count) };
+  return { power: power.slice(0, used), alpha: alpha.slice(0, used), indices: touched.slice(0, used) };
 }
 
 // A distance sweep of the available RF samples, stretched to fit a
@@ -146,33 +163,71 @@ export class PulseLayer {
     this.trial = trial;
     this.fields = fields;
     this.tiles = new Map();
+    this.tileBytes = 0;
+    this.pass = 0;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SIZE;
     this.ctx = canvas.getContext('2d');
     this.image = this.ctx.createImageData(SIZE, SIZE);
     this.palette = new Uint8Array(256);
-    this.scratch = scratchGrid();
+  }
+
+  get scratch() {
+    return (this.gridScratch ??= scratchGrid());
+  }
+  dispose() {
+    this.ctx.canvas.width = 0;
+    this.tiles.clear();
+  }
+
+  // Large, spread-out crowds touch more cells. Bound by actual storage,
+  // not only event count. During a burst, keep the already-visible tiles
+  // and stream any overflow instead of evicting every tile every frame.
+  storeTile(key, tile) {
+    tile.bytes =
+      tile.power.byteLength + tile.indices.byteLength + tile.alpha.byteLength + (tile.times?.byteLength ?? 0);
+    while (this.tiles.size && (this.tiles.size >= 96 || this.tileBytes + tile.bytes > 2 * 1024 * 1024)) {
+      const first = this.tiles.keys().next().value;
+      const previous = this.tiles.get(first);
+      if (previous.painted === this.pass) return tile;
+      this.tileBytes -= previous.bytes;
+      this.tiles.delete(first);
+    }
+    this.tiles.set(key, tile);
+    this.tileBytes += tile.bytes;
+    return tile;
   }
 
   tile(i) {
     if (i === 0 && this.fields.raster) return (this.initial ??= { power: this.fields.raster });
-    if (!this.tiles.has(i)) {
+    const key = this.fields.margins[i];
+    if (!this.tiles.has(key)) {
       const e = this.trial.events[i];
-      const tile = footprint(this.fields.positions[e.snapshot], this.fields.margins[i], this.scratch);
-      // Keep long private floods bounded on phones. A backward seek can
-      // rebuild an evicted visual tile from the original RF observations.
-      if (this.tiles.size >= 96) this.tiles.delete(this.tiles.keys().next().value);
-      this.tiles.set(i, tile);
+      const xy = this.fields.positions[e.snapshot];
+      const tile = footprint(xy, key, this.scratch, 0);
+      tile.times = sweepTimes(tile, xy[e.from * 2], xy[e.from * 2 + 1]);
+      return this.storeTile(key, tile);
     }
-    return this.tiles.get(i);
+    return this.tiles.get(key);
   }
 
   ink(e) {
     return inks[e.reply ? 2 : e.wave ? 1 : 0];
   }
 
-  paint(ctx, active, time, x, y, extent) {
+  paint(ctx, active, time, x, y, extent, width = Infinity, height = Infinity) {
     if (!active.length || !this.fields) return;
+    // At walking zoom only a handful of raster samples can be visible.
+    // Keep two source pixels of padding for bilinear filtering. The sweep
+    // still uses the full set of observations, including offscreen radios.
+    const scale = SIZE / extent;
+    const left = Math.max(0, Math.floor(-x * scale) - 2);
+    const top = Math.max(0, Math.floor(-y * scale) - 2);
+    const right = Math.min(SIZE, Math.ceil((width - x) * scale) + 2);
+    const bottom = Math.min(SIZE, Math.ceil((height - y) * scale) + 2);
+    if (left >= right || top >= bottom) return;
+    const clip = left > 0 || top > 0 || right < SIZE || bottom < SIZE;
+    this.pass++;
     const rgba = this.image.data;
     rgba.fill(0);
     // Strongest opacity wins where transmissions overlap. This keeps a
@@ -182,6 +237,7 @@ export class PulseLayer {
         phase = clamp((time - e.t) / (e.end - e.t), 0, 1);
       const color = this.ink(e);
       const tile = this.tile(i);
+      tile.painted = this.pass;
       const { power, alpha, indices } = tile;
       const xy = this.fields.positions?.[e.snapshot];
       if (xy && !tile.times) tile.times = sweepTimes(tile, xy[e.from * 2], xy[e.from * 2 + 1]);
@@ -197,7 +253,13 @@ export class PulseLayer {
         }
       }
       for (let k = 0; k < power.length; k++) {
-        const p = (indices ? indices[k] : k) * 4;
+        const cell = indices ? indices[k] : k;
+        if (
+          clip &&
+          (cell < top * SIZE || cell >= bottom * SIZE || cell % SIZE < left || cell % SIZE >= right)
+        )
+          continue;
+        const p = cell * 4;
         let intensity;
         if (tile.times) {
           const behind = phase * 1.08 - tile.times[k];
@@ -215,7 +277,7 @@ export class PulseLayer {
         rgba[p + 3] = intensity;
       }
     }
-    this.ctx.putImageData(this.image, 0, 0);
+    this.ctx.putImageData(this.image, 0, 0, left, top, right - left, bottom - top);
     ctx.drawImage(this.ctx.canvas, x, y, extent, extent);
   }
 }

@@ -1,4 +1,5 @@
 import { summarizeAreas } from './traffic-results.mjs';
+import { measureLoad } from './load-controls.mjs';
 import { campStudy } from './beacons.mjs';
 import { sensitivity } from './sensitivity.mjs';
 import { planStudy } from './planning.mjs';
@@ -115,7 +116,9 @@ self.onmessage = ({ data }) => {
         // A second 50,000-person simulation would block the UI thread.
         if (c.move && i) motion.push({ nodes, people });
         const terrain = { ...site, density: densityOf(people) };
-        frames.push(snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting));
+        frames.push(
+          snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting, null, data.extensions?.[i]),
+        );
         if (c.move) self.postMessage({ id, step: i + 1 });
       }
       if (c.move) frames[0].movementBase = base;
@@ -124,6 +127,15 @@ self.onmessage = ({ data }) => {
     }
     const current = scans[frame],
       n = current.nodes.length;
+    if (data.timing) {
+      // A matched run of the same offered messages, independent of the
+      // current playback. No new display matrices, timeline or probe traffic.
+      const alt = simulate({ ...c, omitProbes: true, rxRearm: true }, scans, source, -1, false, true);
+      const timing = measureLoad(c, alt);
+      timing.rxRearms = alt.rxRearms;
+      self.postMessage({ id, timing });
+      return;
+    }
     const k = JSON.stringify([key, c, source, friend, dm]);
     if (resultKey !== k) {
       result = null;
@@ -163,17 +175,23 @@ self.onmessage = ({ data }) => {
     // The median display raster is independent of packet delivery. Return
     // usable results as soon as the actual link and traffic models finish.
     const direct = Float32Array.from(current.loss.subarray(source * n, (source + 1) * n), (l) => power - l);
+    // A cached heat map shares storage with the complete path triangle.
+    // A structured clone of that subarray would copy the entire file.
+    const display = !data.live && fieldKey === fk ? heat.slice() : null;
     self.postMessage(
       {
         id,
-        heat: !data.live && fieldKey === fk ? heat : null,
+        heat: display,
         direct,
         result: data.live ? null : result,
         quiet: !data.live && data.isolated ? quiet : null,
         traffic: data.live ? traffic : null,
         motion: data.live ? motion : null,
       },
-      data.live ? [direct.buffer, ...traffic.load.margins.map((m) => m.buffer)] : [direct.buffer],
+      [
+        direct.buffer,
+        ...(data.live ? traffic.load.margins.map((m) => m.buffer) : display ? [display.buffer] : []),
+      ],
     );
     // Ownership moved to the UI's bounded comparison history.
     if (data.live) traffic = null;

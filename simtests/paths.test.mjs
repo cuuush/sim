@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { festivalDefaults as defaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
-import { matrix, densityOf, field, readSite } from '../web/rf.mjs';
+import { matrix, densityOf, field, readSite, pathLoss, shadowSlots, shadowNormal } from '../web/rf.mjs';
 import { siteTag, snapshot, unpackPaths, geometryTag } from '../web/paths.mjs';
 import { simulate } from '../web/network.mjs';
 import { setup } from '../web/journeys.mjs';
@@ -114,6 +114,41 @@ test('the 500 to 800 slider shortcut has a matching full path cache for every mi
     const { nodes, people } = movement(base, c, 60 * i);
     const terrain = { ...site, density: densityOf(people) };
     assert.equal(geometryTag(terrain, c, nodes), unpackPaths(read('growth-' + i)).tag);
+  }
+});
+
+test('both 1,000-card growth histories match the correct owners at all five waypoints', () => {
+  const site = readSite(read('site'), read('canopy'));
+  site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
+  site.tag = siteTag(site);
+  for (const from of [500, 800]) {
+    const prior = { ...defaults, users: from, beacons: 0 };
+    const start = generate({ ...defaults, beacons: 0 }, site);
+    const before = from === 500 ? start : grow(start, defaults, site, from);
+    const c = { ...prior, users: 1000 };
+    const after = grow(before, prior, site, c.users);
+    for (let t = 0; t <= 4; t++) {
+      const { nodes, people } = movement(after, c, t * 60);
+      const terrain = { ...site, density: densityOf(people) };
+      const cache = unpackPaths(read(from === 800 ? 'growth-' + t : t ? 'walk-' + t : 'paths'));
+      const old = snapshot(terrain, prior, movement(before, prior, t * 60).nodes, null, cache);
+      assert.equal(old.tag, cache.tag);
+      const extra = read('extend-' + from + '-' + t);
+      assert.equal(unpackPaths(extra), null, 'a suffix cannot be used as a full matrix');
+      const length = new DataView(extra).getUint32(0, true);
+      const header = JSON.parse(new TextDecoder().decode(new Uint8Array(extra, 4, length)));
+      assert.deepEqual(header, { tag: geometryTag(terrain, c, nodes), from, users: 1000 });
+      const scan = snapshot(terrain, c, nodes, old, null, null, extra);
+      const slots = shadowSlots(nodes);
+      for (let i = from; i < c.users; i++) {
+        // Independently retrace across old and new receivers and verify both directions.
+        const j = i === from ? 0 : (i * 7919 + t * 1303) % (i - 1);
+        const loss =
+          pathLoss(terrain, c, nodes[i], nodes[j]) + c.shadow * shadowNormal(c.seed, slots[i], slots[j]);
+        assert.equal(scan.loss[i * 1000 + j], Math.fround(loss));
+        assert.equal(scan.loss[i * 1000 + j], scan.loss[j * 1000 + i]);
+      }
+    }
   }
 });
 

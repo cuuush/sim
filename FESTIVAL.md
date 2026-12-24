@@ -2,6 +2,8 @@
 
 [Use the simulator](https://cuuush.github.io/sim/) · [Read the phone-sized results](https://cuuush.github.io/sim/study.html) · [Download the 30 scenario summaries](out/festival-summary.csv)
 
+**The channel-text studies below assume one origin attempt.** Relays remain active. Android and Apple clients can request a retry if the sender hears no relay echo. See the [receiver audit](RECEIVER.md) for a separate phone-client comparison, timing and capture tests. The **Traffic → Results** timing check reruns your current layout on demand.
+
 **Test MediumTurbo at two and three hops against the shared MediumFast configuration before choosing a festival-wide preset.** In the moving-crowd trial, two hops on MediumTurbo delivered the most private copies. Three hops reached every other member on slightly more messages. Even the best setting left many people out. Everyone on the same mesh needs compatible settings. Changing one person's preset can disconnect them.
 
 **Test the east side of camp for uplink coverage.** An extra 3 m site near Sherwood Tent Only raised direct camp access in all 20 new night layouts. It did little for Ranch Arena. In the separate high-load test, the same site recovered 121 intended copies and lost 126. Adding a transmitter is a poor substitute for dealing with airtime.

@@ -57,7 +57,7 @@ export function measureLoad(c, r) {
     description: describe(c),
     channel:
       (c.chatSize ? 'Private groups of ' + c.chatSize : 'Public channel') +
-      (c.broadcastAck ? ' · retry on silence' : ''),
+      (c.broadcastAck ? ' · phone retries' : ' · single attempt'),
     chatSize: c.chatSize || 0,
     areas: r.load.areas ?? [],
     attempted: messages.length,
@@ -112,7 +112,47 @@ function areaTable(list) {
     '</tbody></table></details>'
   );
 }
-export function loadControls({ c, base, apply, open, track, showPeak }) {
+// This is an experiment with driver timing. It is not a device setting.
+// Run only on request, without keeping a second event log on the phone.
+function timingPanel(r, checkTiming) {
+  const panel = $('timingResult');
+  if (!panel) return;
+  const alt = r.timing;
+  if (alt) {
+    const row = (label, run) =>
+      `<tr><td>${label}</td><td>${pct(run.reach)}</td><td>${wait(run.p95)}</td><td>${pct(run.busy)}</td></tr>`;
+    const complete = r.attempted
+      ? `All intended recipients got ${r.allReceived} of ${r.attempted} messages with the current timer and ${alt.allReceived} with restarts. `
+      : '';
+    panel.innerHTML =
+      '<table class="checks"><thead><tr><th>Timer</th><th>Delivery</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
+      row('Current', r) +
+      row('Restart', alt) +
+      '</tbody></table><p class="sub">' +
+      complete +
+      'Busy is median handheld airtime. Across all radios, the test simulated ' +
+      alt.rxRearms.toLocaleString('en-US') +
+      ' timer resets in four minutes. Actual delivery may fall outside these estimates.</p>';
+    return;
+  }
+  panel.innerHTML = r.checking
+    ? '<p class="sub">Replaying the same text requests…</p>'
+    : '<button id="checkTiming">' + (r.checkFailed ? 'Retry timing check' : 'Run timing check') + '</button>';
+  if (r.checking) return;
+  $('checkTiming').onclick = () => {
+    r.checking = true;
+    timingPanel(r, checkTiming);
+    checkTiming((result) => {
+      r.checking = false;
+      // Do not compare unmatched populations or a different surge.
+      if (result && result.targets === r.targets && result.attempted === r.attempted) r.timing = result;
+      else r.checkFailed = true;
+      timingPanel(r, checkTiming);
+    });
+  };
+}
+
+export function loadControls({ c, base, apply, open, track, showPeak, checkTiming }) {
   const history = [];
   const customHeight = () =>
     base.nodes.slice(c.users).some((p) => p.radioHeight != null && p.radioHeight !== c.mast);
@@ -264,7 +304,7 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
           ? ' Camp heard ' + r.heard + ' of ' + r.origins + ' distinct senders with queued public fixes.'
           : ' No camp receivers were present.') +
         '</p>' +
-        '<h3>Recent runs</h3><table class="checks"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
+        '<h3>Recent runs</h3><table class="checks recent"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
         history
           .map(
             (h, i) =>
@@ -301,9 +341,13 @@ export function loadControls({ c, base, apply, open, track, showPeak }) {
           )
           .join('') +
         '</tbody></table><p class="sub">Change one setting between runs. More radios can create routes and add traffic. These are simulated four-minute outcomes, sensitive to timing and radio placement.</p>' +
+        '<details id="timingCheck"><summary>How much does radio timing matter?</summary>' +
+        '<p class="sub">A received packet can restart a radio’s wait to transmit. Keep the same crowd, radios and text requests. Compare the current timer with a fresh random wait after a clean reception while queued. We cannot tell which damaged packets or overlapping notifications would reset a real radio.</p>' +
+        '<div id="timingResult" role="status"></div></details>' +
         '<details><summary>What these scenarios assume</summary><p class="sub">Walking moves the stage audiences along paths. Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum. Start times assume an already running fleet. Chat starts with private groups of five and spreads requests from 25% of handhelds over one minute at 2:00. Rush requests them at once. Use the audience menu to compare with public broadcasts under the same demand. All send is an extreme test. These fractions are adjustable assumptions.</p></details>',
     );
     $('seekPeak').onclick = () => showPeak(r.index, r.end);
+    timingPanel(r, checkTiming);
   };
   return {
     controls,

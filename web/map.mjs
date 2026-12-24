@@ -82,9 +82,10 @@ function signalSurface(heat, threshold) {
     a[k + 3] = (78 + 66 * f) * clamp(1 + m / 3, 0, 1);
   });
 }
-function population(people, colorAt) {
-  const im = raster(2520),
+function population(people, colorAt, width) {
+  const im = raster(width),
     ctx = im.getContext('2d');
+  ctx.scale(width / 2520, width / 2520);
   let previous;
   for (let i = 0; i < people.length; i += 2) {
     const color = colorAt(i);
@@ -262,6 +263,7 @@ export class MapView {
     this.personCoords = scene.people.slice();
     this.colorKey = colorKey;
     this.peopleColor = (i) => (i < first || i >= end ? '#ffbd90' : i < middle ? observatory : honeycomb);
+    if (this.people) this.people.width = 0;
     this.people = null;
     this.peopleTiles = null;
     this.cloud = null;
@@ -398,6 +400,8 @@ export class MapView {
       });
   }
   scale() {
+    if (this.scaleZoom === this.zoom) return;
+    this.scaleZoom = this.zoom;
     const len = Math.max(0.3048, (85 * M) / this.zoom);
     const m =
       [0.3048, 0.6096, 1.524, 3.048, 6.096, 15.24, 30.48, 60.96, 152.4, 304.8, 609.6, 1524]
@@ -422,7 +426,7 @@ export class MapView {
     const sx = (x) => (x - this.cx) * z + w / 2,
       sy = (y) => (y - this.cy) * z + h / 2;
     const pt = (p) => [sx(p[0]), sy(p[1])],
-      nodes = this.scene.nodes.slice();
+      nodes = this.drag?.preview ? this.scene.nodes.slice() : this.scene.nodes;
     if (this.drag?.preview) nodes[this.drag.id] = this.drag.preview;
     const visible = (x, y, r = 50) => x >= -r && x <= w + r && y >= -r && y <= h + r;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
@@ -487,13 +491,21 @@ export class MapView {
       for (const line of roads) path(ctx, line.map(pt), '#f8e6b455', clamp(2.5 * z, 1, 5));
       for (const line of paths) path(ctx, line.map(pt), '#f4dfbd95', clamp(z * 2.7, 1.2, 5), [4, 4]);
     }
+    // At phone overview scale the site occupies about 850 device pixels.
+    // Keep only one backing per layer. Before closer inspection switch to
+    // the original full-resolution map, then individual cars and people.
+    const overview = this.mobile && z * this.ratio <= 0.6;
     if (this.layers.cars) {
       const parking = this.site.parking;
       if (z < 1.4) {
-        if (this.parking !== parking) {
+        const width = overview ? W : 2 * W;
+        if (this.parking !== parking || this.mini?.width !== width) {
           this.parking = parking;
-          this.mini = raster(2 * W);
-          parking.draw(this.mini.getContext('2d'), {
+          if (this.mini) this.mini.width = 0;
+          this.mini = raster(width);
+          const mini = this.mini.getContext('2d');
+          mini.scale(width / (2 * W), width / (2 * W));
+          parking.draw(mini, {
             sx: (x) => x - LOW,
             sy: (y) => y - LOW,
             z: 1,
@@ -505,10 +517,23 @@ export class MapView {
       }
       parking.draw(ctx, { sx, sy, z, w, h });
     }
+    if (this.mini && (z >= 1.4 || !this.layers.cars)) {
+      this.mini.width = 0;
+      this.mini = null;
+    }
+    if (this.people && (z >= 2.7 || !this.layers.people)) {
+      this.people.width = 0;
+      this.people = null;
+    }
     if (this.layers.people && !this.live) {
-      if (z < 2.7)
-        tile((this.people ??= population(this.scene.people, this.peopleColor)), view === 'crowd' ? 1 : 0.7);
-      else {
+      if (z < 2.7) {
+        const width = overview ? 1260 : 2520;
+        if (this.people?.width !== width) {
+          if (this.people) this.people.width = 0;
+          this.people = population(this.scene.people, this.peopleColor, width);
+        }
+        tile(this.people, view === 'crowd' ? 1 : 0.7);
+      } else {
         const p = this.scene.people;
         if (!this.peopleTiles) this.indexPeople(this.scene);
         for (const [key, indices] of this.peopleTiles) {
@@ -785,7 +810,7 @@ export class MapView {
       ctx.restore();
     }
     this.scale();
-    if (this.live) this.live.draw(this);
+    if (this.live) this.live.draw(this, true);
     else if (this.animation) this.drawReplay();
   }
   drawHopRoute(ctx, nodes, preview) {
@@ -879,6 +904,7 @@ export class MapView {
       $('tip').hidden = true;
     }
     if (this.live?.load !== data.load || this.live?.frames !== data.frames) {
+      this.live?.dispose();
       this.live = new TrafficLayer(data);
       this.fit();
     }
@@ -887,6 +913,7 @@ export class MapView {
   }
   stopTraffic() {
     if (!this.live) return;
+    this.live.dispose();
     this.live = null;
     this.drag = null;
     const { cx, cy, zoom, minZoom, w, h } = this.beforeTraffic;
@@ -901,6 +928,7 @@ export class MapView {
   seek(trial, fields, seconds, audience = this.audience) {
     if (this.live) this.stopTraffic();
     if (!this.animation || this.animation.trial !== trial || this.animation.fields !== fields) {
+      this.animation?.dispose();
       this.animation = new PulseLayer(trial, fields);
       this.redraw();
     }
@@ -919,6 +947,7 @@ export class MapView {
   }
   stop() {
     this.spotlight = -1;
+    this.animation?.dispose();
     this.animation = null;
     this.effect.resetTransform();
     this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
@@ -959,15 +988,25 @@ export class MapView {
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
-    pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z);
+    pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
 
     // A relay link appears only once the radio has actually started
     // forwarding. Destination paths appear after the final hop decodes.
     if (this.layers.links) {
       for (const e of state.relays) {
-        const segment = [screen(e.parent), screen(e.from)];
+        const a = screen(e.parent),
+          b = screen(e.from);
+        // Reject lines lying entirely outside the viewport, retaining
+        // crossings with both endpoints offscreen.
+        if (
+          (a[0] < -2 && b[0] < -2) ||
+          (a[0] > this.w + 2 && b[0] > this.w + 2) ||
+          (a[1] < -2 && b[1] < -2) ||
+          (a[1] > this.h + 2 && b[1] > this.h + 2)
+        )
+          continue;
         const color = e.reply ? gold : blue;
-        path(ctx, segment, color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
+        path(ctx, [a, b], color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
       const route = (id, ack = false) => {
         for (const leg of decodedPath(trial, id, time, ack)) {
@@ -1101,6 +1140,7 @@ export class MapView {
     for (const i of state.active) {
       const e = events[i],
         [x, y] = screen(e.from);
+      if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
       const color = e.reply ? gold : e.wave ? blue : lime;
       const size = e.from === source || targets.has(e.from) ? 15 : 10;
       glow(ctx, x, y, 31, color);
@@ -1143,9 +1183,19 @@ export class MapView {
       beacon = -1,
       beaconDistance = 22,
       min = range;
-    this.scene?.nodes.forEach((p, i) => {
-      const [px, py] = this.screen(positions ? { x: positions[i * 2], y: positions[i * 2 + 1] } : p),
-        d = Math.hypot(x - px, y - py);
+    // Touch hit-testing can run while a replay is active. Avoid creating
+    // hundreds of transient points, and reject distant radios before hypot.
+    const nodes = this.scene?.nodes;
+    for (let i = 0; i < nodes?.length; i++) {
+      const p = nodes[i];
+      const radius = touch && p.beacon ? Math.max(min, beaconDistance) : min;
+      const px = positions ? positions[i * 2] : p.x;
+      const dx = x - ((px - this.cx) * this.zoom + this.w / 2);
+      if (Math.abs(dx) >= radius) continue;
+      const py = positions ? positions[i * 2 + 1] : p.y;
+      const dy = y - ((py - this.cy) * this.zoom + this.h / 2);
+      if (Math.abs(dy) >= radius) continue;
+      const d = Math.hypot(dx, dy);
       if (touch && p.beacon && d < beaconDistance) {
         beaconDistance = d;
         beacon = i;
@@ -1154,7 +1204,7 @@ export class MapView {
         best = i;
         min = d;
       }
-    });
+    }
     // A 44 px target for poles. Preserve precise taps on nearby handhelds.
     if (beacon >= 0 && (best < 0 || min > 7 || beaconDistance < min + 3)) return beacon;
     return best;

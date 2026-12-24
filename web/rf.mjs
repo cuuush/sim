@@ -30,7 +30,9 @@ export function modem(c) {
 export function readSite(buffer, fine) {
   const size = W * W;
   if (buffer.byteLength !== 3 * size) throw Error('Invalid site grid');
-  const ground = Float32Array.from(new Int16Array(buffer, 0, size), (z) => z / 10);
+  const ground = new Float32Array(size);
+  const decimetres = new Int16Array(buffer, 0, size);
+  for (let i = 0; i < size; i++) ground[i] = decimetres[i] / 10;
   const trees = new Uint8Array(buffer, size * 2, size);
   if (!fine) return { ground, trees };
   if (fine.byteLength !== 4 * size) throw Error('Invalid canopy grid');
@@ -42,19 +44,30 @@ export const index = (x, y) =>
 
 // A normalized 5x5 binomial kernel on the 3 m grid. Integral = number of people.
 const k = [1, 4, 6, 4, 1];
+const weights = k.map((y) => k.map((x) => (x * y) / (9 * 256)));
 export function densityOf(people) {
   const d = new Float32Array(W * W);
   for (let n = 0; n < people.length; n += 2) {
     const at = index(people[n], people[n + 1]);
     const dx = at % W,
       dy = Math.floor(at / W);
+    // Most kernels are wholly inside the site. Keep addition order and
+    // round to Float32 after each person, including crowded dance floors.
+    if (dx >= 2 && dx < W - 2 && dy >= 2 && dy < W - 2) {
+      for (let y = 0, row = at - 2 * W; y < 5; y++, row += W) {
+        const w = weights[y];
+        d[row - 2] += w[0];
+        d[row - 1] += w[1];
+        d[row] += w[2];
+        d[row + 1] += w[3];
+        d[row + 2] += w[4];
+      }
+      continue;
+    }
     for (let y = -2; y <= 2; y++)
       for (let x = -2; x <= 2; x++) {
-        const cell =
-          dx >= 2 && dx < W - 2 && dy >= 2 && dy < W - 2
-            ? at + x + W * y
-            : clamp(dx + x, 0, W - 1) + W * clamp(dy + y, 0, W - 1);
-        d[cell] += (k[x + 2] * k[y + 2]) / (9 * 256);
+        const cell = clamp(dx + x, 0, W - 1) + W * clamp(dy + y, 0, W - 1);
+        d[cell] += weights[y + 2][x + 2];
       }
   }
   return d;
@@ -330,18 +343,32 @@ export function shadowNormal(seed, a, b) {
 }
 
 // Reciprocal links. A single shadow realization per pair remains fixed during each snapshot.
-export function matrix(site, c, nodes, handhelds, record, reuse = c.users, retainedMasts = null) {
+export function matrix(
+  site,
+  c,
+  nodes,
+  handhelds,
+  record,
+  reuse = c.users,
+  retainedMasts = null,
+  lookup = null,
+) {
   const terms = record ? {} : null;
-  const width = handhelds ? Math.sqrt(handhelds.length) : 0;
+  const triangle = handhelds?.triangle;
+  const width = triangle ? handhelds.users : handhelds ? Math.sqrt(handhelds.length) : 0;
   const cached = Math.min(width, reuse, c.users);
   const n = nodes.length,
     loss = new Float32Array(n * n),
     slots = shadowSlots(nodes);
   for (let i = 0; i < n; i++) {
     loss[i * n + i] = Infinity;
+    if (i < cached && triangle) {
+      const start = (i * (i - 1)) / 2;
+      for (let j = 0; j < i; j++) loss[i * n + j] = loss[j * n + i] = triangle[start + j];
+      continue;
+    }
     if (i < cached && handhelds.subarray) {
-      // Both symmetric halves are available. Packed bundles store 0 on
-      // the diagonal, which is always infinite in a live loss matrix.
+      // A previous live snapshot already has both halves.
       loss.set(handhelds.subarray(i * width, i * width + cached), i * n);
       loss[i * n + i] = Infinity;
       continue;
@@ -351,6 +378,13 @@ export function matrix(site, c, nodes, handhelds, record, reuse = c.users, retai
       if (i < cached || (reuseMast && (j < cached || retainedMasts[j - c.users]))) {
         loss[i * n + j] = loss[j * n + i] = handhelds[i * width + j];
         continue;
+      }
+      if (lookup) {
+        const value = lookup(i, j);
+        if (value !== undefined) {
+          loss[i * n + j] = loss[j * n + i] = value;
+          continue;
+        }
       }
       const normal = shadowNormal(c.seed, slots[i], slots[j]);
       // Keep the trace direction stable too, especially on raster boundaries.

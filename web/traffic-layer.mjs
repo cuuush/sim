@@ -45,6 +45,30 @@ export function radioPositions(frames, t, out = new Float32Array(frames[0].lengt
   return out;
 }
 
+// Ordered groups of attendees tend to walk together. Bound small batches
+// at both endpoints. Their interpolated bounds contain every intermediate
+// point, so we can reject offscreen batches without moving any dot or
+// changing the original compositing order.
+const block = 128 * 2;
+function crowdBounds(a, b) {
+  const bounds = new Float64Array(Math.ceil(a.length / block) * 8);
+  for (let i = 0, j = 0; i < a.length; i += block, j += 8) {
+    const last = Math.min(i + block, a.length);
+    for (let k = 0; k < 4; k++) {
+      const p = k < 2 ? a : b;
+      let lo = Infinity,
+        hi = -Infinity;
+      for (let m = i + (k % 2); m < last; m += 2) {
+        lo = Math.min(lo, p[m]);
+        hi = Math.max(hi, p[m]);
+      }
+      bounds[j + k * 2] = lo;
+      bounds[j + k * 2 + 1] = hi;
+    }
+  }
+  return { a, b, bounds };
+}
+
 function dot(ctx, x, y, r, fill, outline, width = 1) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, turn);
@@ -108,24 +132,28 @@ export class TrafficLayer extends PulseLayer {
     this.load = load;
     this.people = people;
     this.air = airtimeIndex(load.transmissions);
-    this.xy = new Float32Array(frames[0].length * 2);
+    this.xy = radioPositions(frames, 0);
     // A frame's start positions are sampled separately from the current
     // playhead. The footprint copies its output before the next start.
-    this.startXY = new Float32Array(this.xy.length);
+    if (frames.length > 1) this.startXY = new Float32Array(this.xy.length);
   }
   ink(e) {
     return colors[trafficKind(e)];
   }
+  dispose() {
+    super.dispose();
+    if (this.grid) this.grid.canvas.width = 0;
+  }
   tile(i) {
-    if (!this.tiles.has(i)) {
-      const e = this.load.transmissions[i],
-        n = this.frames[0].length;
+    const e = this.load.transmissions[i],
+      n = this.frames[0].length;
+    const key = this.startXY ? i : e.from;
+    if (!this.tiles.has(key)) {
       const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
-      const xy = radioPositions(this.frames, e.t, this.startXY);
-      if (this.tiles.size >= 96) this.tiles.delete(this.tiles.keys().next().value);
-      this.tiles.set(i, footprint(xy, margins, this.scratch));
+      const xy = this.startXY ? radioPositions(this.frames, e.t, this.startXY) : this.xy;
+      return this.storeTile(key, footprint(xy, margins, this.scratch, -7));
     }
-    return this.tiles.get(i);
+    return this.tiles.get(key);
   }
 
   crowd(ctx, sx, sy, z, w, h) {
@@ -135,11 +163,18 @@ export class TrafficLayer extends PulseLayer {
     if (z > 2) {
       const r = Math.max(0.65, 0.14 * z);
       ctx.fillStyle = '#ffd3a262';
-      for (let i = 0; i < a.length; i += 2) {
-        const x = sx(a[i] + (b[i] - a[i]) * f);
-        if (x < 0 || x > w) continue;
-        const y = sy(a[i + 1] + (b[i + 1] - a[i + 1]) * f);
-        if (y >= 0 && y < h) ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
+      const { bounds } = this.blocks;
+      const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
+      for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
+        if (sx(at(j)) > w || sx(at(j + 1)) < 0 || sy(at(j + 2)) >= h || sy(at(j + 3)) < 0) continue;
+        const last = Math.min(start + block, a.length);
+        for (let i = start; i < last; i += 2) {
+          const x = sx(a[i] + (b[i] - a[i]) * f);
+          if (x < 0 || x > w) continue;
+          const y = sy(a[i + 1] + (b[i + 1] - a[i + 1]) * f);
+          if (y >= 0 && y < h) ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
       }
       return;
     }
@@ -167,18 +202,23 @@ export class TrafficLayer extends PulseLayer {
     }
     ctx.drawImage(this.grid.canvas, sx(LOW), sy(LOW), (HIGH - LOW) * z, (HIGH - LOW) * z);
   }
-  draw({ effect: ctx, w, h, zoom: z, cx, cy, ratio, layers }) {
+  draw({ effect: ctx, w, h, zoom: z, cx, cy, ratio, layers }, force = false) {
+    const t = this.time,
+      active = this.air(t);
+    // A static, silent map has no evolving pixels. Render the first quiet
+    // frame to erase any previous emitter and always honor map invalidation.
+    const idle = this.frames.length === 1 && !active.length;
+    if (!force && idle && this.idle) return;
+    this.idle = idle;
     const sx = (x) => (x - cx) * z + w / 2,
       sy = (y) => (y - cy) * z + h / 2;
-    const t = this.time,
-      xy = radioPositions(this.frames, t, this.xy);
+    const xy = this.startXY ? radioPositions(this.frames, t, this.xy) : this.xy;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#050b1a52';
     ctx.fillRect(0, 0, w, h);
     if (this.people?.length && layers.people) this.crowd(ctx, sx, sy, z, w, h);
-    const active = this.air(t);
-    this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z);
+    this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z, w, h);
     const radius = clamp(1.5 + z, 1.8, 6),
       radios = this.frames[0];
     ctx.beginPath();

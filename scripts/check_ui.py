@@ -328,6 +328,21 @@ def check_load(page):
     page.locator("#heightDone").tap()
     expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
     print("500 and 800 radio chat, canopy height and history matched the study", flush=True)
+    # A cached return may leave the worker on a different fleet. The paired
+    # timing test must reconstruct this exact layout without changing playback.
+    results.tap()
+    page.locator("#timingCheck summary").tap()
+    page.locator("#checkTiming").tap()
+    timing = page.locator("#timingResult tbody tr")
+    expect(timing).to_have_count(2, timeout=TIMEOUT)
+    expect(timing.nth(0)).to_contain_text(shown_pct(small))
+    expect(timing.nth(1)).to_contain_text("27.8%")
+    expect(timing.nth(1)).to_contain_text("71.8%")
+    expect(page.locator("#timingResult")).to_contain_text("timer resets")
+    check_width(page)
+    page.locator("#close").tap()
+    expect(results).to_contain_text(shown_pct(small))
+    print("Paired receive-timer test preserved the current run", flush=True)
     page.locator('[data-profile="rush"]').tap()
     expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
     # A fresh traffic profile starts at zero, even after viewing a peak.

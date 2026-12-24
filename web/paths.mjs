@@ -2,6 +2,7 @@
 // Use a version tag and checksums of the actual numerical model inputs so a
 // changed map, moved wearer or different radio budget invalidates the bundle.
 import { matrix, shadowSlots, txPower } from './rf.mjs';
+import { W, LOW, HIGH } from './scene.mjs';
 
 function checksum(grid) {
   const words = new Uint32Array(grid.buffer, grid.byteOffset, grid.byteLength / 4);
@@ -13,22 +14,12 @@ export function siteTag(site) {
   return [checksum(site.ground), checksum(site.canopy), checksum(site.cars)];
 }
 
-export function geometryTag(terrain, c, nodes) {
-  const settings = [
-    3,
-    ...terrain.tag,
-    checksum(terrain.density),
-    c.users,
-    c.seed,
-    c.shadow,
-    c.handheld,
-    c.cardGain,
-    c.wear,
-    c.crowdSlope,
-    c.crowdCap,
-    c.bodies,
-    c.forest,
-  ];
+function pathSettings(c) {
+  return [c.seed, c.shadow, c.handheld, c.cardGain, c.wear, c.crowdSlope, c.crowdCap, c.bodies, c.forest];
+}
+
+export function geometryTag(terrain, c, nodes, density = checksum(terrain.density)) {
+  const settings = [3, ...terrain.tag, density, c.users, ...pathSettings(c)];
   const slots = shadowSlots(nodes);
   const placements = new Float64Array(c.users * 7);
   for (let i = 0; i < c.users; i++) {
@@ -61,37 +52,102 @@ export function packPaths(tag, loss, users, heat, power, heatSource) {
   return bytes;
 }
 
-export function unpackPaths(buffer) {
+function readAsset(buffer) {
   if (!buffer) return null;
   try {
     const len = new DataView(buffer).getUint32(0, true);
-    const {
-      tag,
-      users,
-      power,
-      heatSource = 0,
-    } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
+    const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
     const data = new Float32Array(buffer, 4 + Math.ceil(len / 4) * 4);
-    const count = (users * (users - 1)) / 2;
-    if (!Number.isInteger(users) || users < 1 || users > 1000 || data.length !== count + 210 * 210)
-      return null;
-    const loss = new Float32Array(users * users);
-    for (let i = 1; i < users; i++) {
-      for (let j = 0; j < i; j++) loss[i * users + j] = loss[j * users + i] = data[(i * (i - 1)) / 2 + j];
-    }
-    return { tag, loss, power, heatSource, heat: data.slice(count) };
+    if (!Number.isInteger(header.users) || header.users < 1 || header.users > 1000) return null;
+    return { ...header, data };
   } catch {
     return null;
   }
 }
 
+export function unpackPaths(buffer) {
+  const asset = readAsset(buffer);
+  if (!asset || asset.from != null) return null;
+  const { tag, users, power, heatSource = 0, data } = asset;
+  const count = (users * (users - 1)) / 2;
+  if (data.length !== count + 210 * 210) return null;
+  // Keep a view into the file. Expanding all five minutes here would
+  // retain a second square matrix per minute even after tracing the poles.
+  const loss = { users, triangle: data.subarray(0, count) };
+  return { tag, loss, power, heatSource, heat: data.subarray(count) };
+}
+
+// Growth files contain only new handheld rows, omitting both the field
+// and the prefix already present on the phone. The full-scene signature
+// validates the actual owners, shadow IDs, geometry and density at this time.
+function growthRows(buffer, tag, first, size) {
+  const asset = readAsset(buffer);
+  if (!asset || asset.tag !== tag || asset.from !== first || asset.users !== size) return;
+  const offset = (first * (first - 1)) / 2;
+  if (asset.data.length !== (size * (size - 1)) / 2 - offset) return;
+  return (i, j) => (i < size && i >= first ? asset.data[(i * (i - 1)) / 2 - offset + j] : undefined);
+}
+
 // Keep mast signatures outside the transferable snapshot. A planner often
 // tests one additional pole at several heights. Capture numbers at trace
 // time, since dragging a beacon can mutate its original object in place.
-const mastKeys = new WeakMap();
+const signatures = new WeakMap();
 
-export function snapshot(terrain, c, nodes, previous, bundle, collect) {
-  const tag = geometryTag(terrain, c, nodes);
+// A moved wearer changes the density grid near both endpoints of the move.
+// Other radios may cross those cells even if neither endpoint has moved.
+// Cover the exact changed cells with a few conservative discs. Each cell
+// spans 2 map units. A centre within 8 units on each axis puts its farthest
+// corner at most 9*sqrt(2) units away. Large edits fall back to a full trace.
+function affectedCells(before, after) {
+  const discs = [];
+  for (let i = 0; i < after.length; i++) {
+    if (before[i] === after[i]) continue;
+    const x = LOW + 2 * (i % W) + 1,
+      y = LOW + 2 * Math.floor(i / W) + 1;
+    if (discs.some((d) => Math.abs(x - d.x) <= 8 && Math.abs(y - d.y) <= 8)) continue;
+    if (discs.length >= 4) return null;
+    discs.push({ x, y });
+  }
+  return discs;
+}
+
+function crosses(a, b, discs) {
+  for (const p of discs) {
+    if (
+      p.x < Math.min(a.x, b.x) - 13 ||
+      p.x > Math.max(a.x, b.x) + 13 ||
+      p.y < Math.min(a.y, b.y) - 13 ||
+      p.y > Math.max(a.y, b.y) + 13
+    )
+      continue;
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const cross = (p.x - a.x) * dy - (p.y - a.y) * dx;
+    if (cross * cross <= 169 * (dx * dx + dy * dy)) return true;
+  }
+  return false;
+}
+
+// Reuse exact stored loss, including the original pair's shadow draw,
+// when shrinking/reordering a fleet or moving a person. Pose keys capture
+// primitive values at trace time, even if a caller edits nodes in place.
+function linkLookup(previous, state, nodes) {
+  const old = signatures.get(previous);
+  if (!old || old.model !== state.model || old.hash !== checksum(old.density)) return;
+  const discs = affectedCells(old.density, state.density);
+  if (!discs || nodes.some((p) => p.x < LOW || p.y < LOW || p.x >= HIGH || p.y >= HIGH)) return;
+  const ids = new Map(old.poses.map((key, i) => [key, i]));
+  const rows = state.poses.map((key) => ids.get(key));
+  const width = old.poses.length;
+  return (i, j) => {
+    if (rows[i] == null || rows[j] == null || (discs.length && crosses(nodes[i], nodes[j], discs))) return;
+    return previous.loss[rows[i] * width + rows[j]];
+  };
+}
+
+export function snapshot(terrain, c, nodes, previous, bundle, collect, extension) {
+  const hash = checksum(terrain.density);
+  const tag = geometryTag(terrain, c, nodes, hash);
   let cached = previous?.tag === tag ? previous : bundle?.tag === tag ? bundle : null;
   // A fleet increase appends owners. The old square of links still has the
   // same IDs and shadow draws when its own signature is unchanged. Never
@@ -104,28 +160,64 @@ export function snapshot(terrain, c, nodes, previous, bundle, collect) {
     cached = previous;
   }
   const slots = shadowSlots(nodes);
-  const keys = nodes
-    .slice(c.users)
-    .map((p, i) => JSON.stringify([slots[i + c.users], p.x, p.y, p.radioHeight ?? c.mast, c.beaconGain]));
+  const state = {
+    hash,
+    density: terrain.density,
+    model: JSON.stringify([...terrain.tag, ...pathSettings(c)]),
+    poses: nodes.map((p, i) =>
+      JSON.stringify([
+        slots[i],
+        p.x,
+        p.y,
+        p.fx,
+        p.fy,
+        p.person,
+        p.beacon ? (p.radioHeight ?? c.mast) : p.radioHeight,
+        p.beacon ? c.beaconGain : null,
+      ]),
+    ),
+  };
   // A matched geometry tag covers all handhelds and the entire terrain.
   // Reuse a mast link only when both endpoints also retain their slots.
-  const old = cached?.tag === tag ? mastKeys.get(cached) : null;
-  const retained = old ? keys.map((key, i) => key === old[i]) : null;
+  const old = cached?.tag === tag ? signatures.get(cached) : null;
+  const retained = old ? state.poses.slice(c.users).map((key, i) => key === old.poses[i + c.users]) : null;
   // Optional attribution for interactive sensitivity checks. Preserve the fast
   // path on a cache hit. Missing terms can be computed on demand.
   const terms = !cached && collect ? collect(nodes.length) : undefined;
-  const loss = matrix(terrain, c, nodes, cached?.loss, terms?.record, cached?.users, retained);
+  const lookup =
+    !cached && !terms && previous
+      ? linkLookup(previous, state, nodes)
+      : extension && cached === previous && previous
+        ? growthRows(extension, tag, previous.users, c.users)
+        : null;
+  const loss = matrix(terrain, c, nodes, cached?.loss, terms?.record, cached?.users, retained, lookup);
   const scan = { tag, nodes, terrain, loss, terms, users: c.users };
-  mastKeys.set(scan, keys);
+  signatures.set(scan, state);
   return scan;
 }
 
 export function rasterKey(scan, c, source) {
   const node = scan.nodes[source];
+  // The illustrated median field uses a generic receiver and no random
+  // shadow. Resizing the fleet, reordering owners or changing the shadow
+  // seed cannot alter it when this sender and the physical scene are fixed.
   return JSON.stringify([
-    scan.tag,
-    source,
+    ...scan.terrain.tag,
+    signatures.get(scan)?.hash ?? checksum(scan.terrain.density),
+    c.handheld,
+    c.cardGain,
+    c.wear,
+    c.crowdSlope,
+    c.crowdCap,
+    c.bodies,
+    c.forest,
+    node.x,
+    node.y,
+    node.fx,
+    node.fy,
+    node.person,
+    node.radioHeight,
     txPower(c, node),
-    ...(node.beacon ? [node.x, node.y, node.radioHeight ?? c.mast, c.beaconGain] : []),
+    ...(node.beacon ? [node.radioHeight ?? c.mast, c.beaconGain] : []),
   ]);
 }

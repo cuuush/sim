@@ -31,6 +31,35 @@ def rows_for_plans():
     return [r for r in load("holdout") if r["scene"] == "night"]
 
 
+def timing():
+    """Separate matched timer comparisons from the one-layout client trial."""
+    checks = [r for r in load("receiver") if r["scenario"] == "spread"]
+    cells = []
+    for mode in ("MediumFast", "MediumTurbo"):
+        for hops in ("2", "3"):
+            sample = [r for r in checks if r["preset"] == mode and r["hops"] == hops]
+            rates = []
+            for policy in ("stock", "restart"):
+                rows = [r for r in sample if r["policy"] == policy]
+                assert sorted(int(r["seed"]) for r in rows) == list(range(42, 47))
+                rates.append(100 * total(rows, "delivered") / (500 * len(rows)))
+            cells.append(f'<tr><th>{mode.removeprefix("Medium")} · {hops}</th>'
+                         f'<td>{rates[0]:.1f}%</td><td>{rates[1]:.1f}%</td></tr>')
+    return ('<table><thead><tr><th>Modem · hops</th><th>Current</th>'
+            '<th>Restart wait</th></tr></thead><tbody>' + ''.join(cells) + '</tbody></table>')
+
+
+def phone():
+    checks = [r for r in load("phone") if r["scenario"] == "spread" and r["chat_size"] == "5"
+              and r["hops"] == "2" and r["preset"] == "MediumTurbo" and r["seed"] == "42"]
+    baseline, retry = (next(r for r in checks if r["policy"] == policy)
+                       for policy in ("stock", "retry"))
+    return (f'With MediumTurbo at two hops in one layout, phone retries changed delivery from '
+            f'{baseline["delivered"]} to {retry["delivered"]} of 500 intended copies. '
+            f'Originating text transmissions, including background channel texts, rose from '
+            f'{baseline["text_origins"]} to {retry["text_origins"]}. Other layouts can differ.')
+
+
 def placement():
     result = []
     for plan, label in [('canopy','5 at 2.4 m'), ('stock','5 at 3 m'), ('random','6 random, 3 m'),
@@ -101,9 +130,15 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <main><h1>Can the group get the message?</h1>
 <p>Five friends, one encrypted broadcast, four intended recipients. A relay can repeat the message without anyone else in the group receiving it.</p>
 <section><span class="kicker">01 · Stage change</span><h2>Compare airtime and delivery</h2>
-<p>Across five simulated layouts, 125 of 500 people text over one minute as stage crowds move. Each layout has 50,000 people and five 3 m camp beacons.</p>
+<p>Across five simulated layouts, 125 of 500 radio users text over one minute as stage crowds move. Each layout has 50,000 people and five 3 m camp beacons. Each sender makes one attempt per channel text. Other radios can relay it.</p>
 """ + settings('spread') + """
 <p><strong>Try MediumTurbo with two and three hops.</strong> Two delivered more copies to individual friends. Three reached all four friends on more messages in this test.</p>
+<details id="timing"><summary>Does radio timing change the result?</summary>
+<p>The radio driver can restart a queued transmit timer after receiving a packet. Compare member delivery in the same five layouts with a new wait after every clean receive. This tests one possible behavior of the driver under load.</p>
+""" + timing() + """
+<p>In <strong>Traffic → Results</strong>, run the timing check for your own layout. Real radios may handle damaged frames and closely spaced notifications differently.</p>
+<p><strong>Phone app retries</strong> are a separate choice in Traffic settings. The sender can try again if it hears no relay echo. """ + phone() + """</p>
+<a href="https://github.com/cuuush/sim/blob/festival-radio/RECEIVER.md">Receiver audit and matched tests ↗</a></details>
 <details><summary>What if all 125 press send at once?</summary>""" + settings('surge') + """
 <p>Timing changes the outcome. Simultaneous requests enter separate radio queues. A collision can suppress later relays, so a sharper burst can sometimes score better in this model.</p></details>
 <small>Fast and Turbo mean MediumFast and MediumTurbo. All 4 counts complete messages out of 625. P95 shows the median across runs of the 95th percentile wait to start for requests that transmitted. Busy is mean handheld median RF occupancy.</small></section>

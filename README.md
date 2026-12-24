@@ -12,6 +12,9 @@ The starting scenario puts 500 backpack radios among 50,000 people and five camp
 - [Direct path estimates](out/festival-paths.csv) · [Camp coverage by stage](out/festival-uplinks.csv) · [Heights and locations](out/festival-deployment.csv)
 - [20 additional layouts](out/festival-holdout.csv) · [Effect of one more camp beacon under load](out/festival-delivery.csv)
 - [Mobile performance checks](PERFORMANCE.md) · [Field measurement sheet](out/radio-field-log.csv)
+- [Receiver timing and phone app retries](RECEIVER.md) · [Timing and capture experiments](out/festival-receiver.csv) · [Phone client trials](out/festival-phone.csv)
+
+To test congestion, open **Traffic → Chat**. Use **Traffic settings → Phone app retries** to model the relay echo requested by the phone clients. The baseline uses a single origin attempt per channel text. In **Results**, open **How much does radio timing matter?** to replay the same requests with a different assumption about queued transmissions. The original result stays on the map.
 
 ### Earlier studies
 
@@ -87,6 +90,8 @@ node scripts/festival_deployment.mjs --holdout > out/festival-holdout.csv
 node scripts/festival_study.mjs
 node scripts/festival_delivery.mjs
 node scripts/festival_routes.mjs > out/festival-routes.csv
+node --single-threaded scripts/festival_receiver.mjs > out/festival-receiver.csv
+node --single-threaded scripts/festival_receiver.mjs --phone > out/festival-phone.csv
 python3 scripts/festival_summary.py
 python3 scripts/festival_page.py
 ```
@@ -95,7 +100,7 @@ The final two commands check the paired totals and rebuild the standalone result
 
 The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 
-After changing geometry or radio paths, run `node scripts/build_paths.mjs` to regenerate the optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls.
+After changing geometry or radio paths, run `node scripts/build_paths.mjs` followed by `node scripts/build_extensions.mjs` to regenerate the optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
 
 ## Original Python simulator
 

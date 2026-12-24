@@ -1,0 +1,15 @@
+build,operation,thread_cpu_ms
+reference,preview,2282
+reference,chat500,8543
+reference,chat800,12832
+reference,all800,5619
+reference,turbo800,5600
+reference,drag500,5122
+reference,shrink400,4704
+updated,preview,1812
+updated,chat500,10628
+updated,chat800,12605
+updated,all800,3764
+updated,turbo800,4295
+updated,drag500,1566
+updated,shrink400,241

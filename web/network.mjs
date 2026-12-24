@@ -71,9 +71,9 @@ const earlier = (a, b) =>
 class Events {
   items = [];
   order = 0;
-  add(t, f, rollover = false) {
+  add(t, f, rollover = false, order = this.order++) {
     const a = this.items,
-      event = { t, f, rollover, order: this.order++ };
+      event = { t, f, rollover, order };
     let i = a.length;
     while (i > 0) {
       const parent = (i - 1) >> 1;
@@ -293,7 +293,9 @@ export function simulate(
       limit,
       air: radio.air(size),
       seen: new Uint8Array(n),
-      parent: new Int32Array(n).fill(-1),
+      // Only replay probes expose a parent tree. Background traffic,
+      // replies and retries route using the packet and the current branch.
+      parent: kind === 'probe' ? new Int32Array(n).fill(-1) : null,
       reached: 0,
       atBeacon: false,
     };
@@ -373,6 +375,30 @@ export function simulate(
   // EF27's LR11x0 and LR20x0 drivers leave the oscillator running in
   // standby. Budget CAD here, with no invented per-card cold start.
   const startDelay = 4.5 * radio.symbol;
+  const captureDb = c.captureDb ?? 6; // Offline sensitivity bracket only.
+  let rxRearms = 0;
+  // Optional timing stress test. EF27 5741a58 uses one notification slot
+  // for RX and queued TX (NotifiedWorkerThread.cpp:27–40, RadioLibInterface.cpp:
+  // 613–645,1476). Assume one interrupt per successful PHY decode. Include
+  // duplicates and unreadable payloads. Exclude damaged frames, coalescing,
+  // ongoing CAD and radios already waiting for this channel to clear.
+  function receivedDuringBackoff(state, i, frame, now) {
+    const due = state.deadline[i];
+    if (
+      i === frame.from ||
+      !Number.isFinite(due) ||
+      due <= now + startDelay ||
+      state.waiting[i] ||
+      !state.queues[i].length
+    )
+      return false;
+    const level = signal(frame, i);
+    if (level < radio.threshold) return false;
+    for (const f of frame.others) {
+      if (f.from === i || level - signal(f, i) < captureDb) return false;
+    }
+    return true;
+  }
   const positionBytes = positionFrame(c.positionProfile);
   let queueDrops = 0,
     sourceDrops = 0;
@@ -545,6 +571,13 @@ export function simulate(
           const credit = credits[i] * 0.001;
           busy[i] += credit;
           buckets[bucket][i] += credit;
+          if (c.rxRearm && receivedDuringBackoff(state, i, frame, now)) {
+            if (now >= 0 && now < end) rxRearms++;
+            // Invalidate the old timer before drawing the new delay. The
+            // receive interrupt precedes application-level filtering.
+            state.deadline[i] = Infinity;
+            arm(i, now, state);
+          }
           // A retransmission is the same application request. The intended
           // receiver can answer it again without a second app delivery.
           const echo = i === p.from && p.pending;
@@ -592,7 +625,7 @@ export function simulate(
               break;
             }
             const competing = signal(f, i);
-            if (level - competing < 6) {
+            if (level - competing < captureDb) {
               collided = true;
               if (!recordMiss) break;
               if (competing > interference) {
@@ -637,7 +670,7 @@ export function simulate(
             // Keep the first successful physical decode, even for an encrypted
             // payload the receiver cannot read or a packet with no hops left.
             p.seen[i] = 1;
-            p.parent[i] = from;
+            if (p.parent) p.parent[i] = from;
             if (event && status?.at == null) {
               event.received.push(i);
               status.receivedTx = txIndex;
@@ -878,7 +911,15 @@ export function simulate(
         if (t + gpsSeconds < end) events.add(t + gpsSeconds, fix);
       };
       if (scans.length > 1 && firstFix < end) events.add(firstFix, fix);
-      for (let t = -60 + tickPhase; t < end; t += 5) events.add(t, (now) => clock.tick(now, busy[i]));
+      // Keep just the next poll in the heap. All polls of this clock
+      // originally occupied one contiguous block in the insertion order.
+      // Preserve its place on exact ties, even with a packet at that time.
+      const order = events.order++;
+      const poll = (now) => {
+        clock.tick(now, busy[i]);
+        if (now + 5 < end) events.add(now + 5, poll, false, order);
+      };
+      events.add(-60 + tickPhase, poll, false, order);
     }
     // EF27 configures an interval but mesh telemetry is opt-in. A blocked
     // report stays due at the next 60 s DeviceTelemetry::runOnce() poll.
@@ -995,6 +1036,7 @@ export function simulate(
   const utilization = Array.from(channel.slice(0, c.users), (v) => (v * 100) / end).sort((a, b) => a - b);
   return {
     load: load ? { ...load.finish(), gates, messages } : undefined,
+    ...(c.rxRearm && { rxRearms }),
     ...(isolated && {
       isolatedOverlap: trials.some((p, i) => i + 1 < trials.length && p.at + p.end > trials[i + 1].at),
     }),
