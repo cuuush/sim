@@ -1,4 +1,14 @@
-# efmesh-sim (local only)
+# Forest Mesh
+
+**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)**
+
+Simulate 500 backpack radios among 50,000 festivalgoers on your phone or desktop. No installation required. Try **Scenarios** to send a message across the campground or **Load test** to compare airtime and channel congestion across ten Meshtastic presets.
+
+[Web simulator and instructions](https://github.com/cuuush/sim/tree/festival-radio) · [Simulation results](https://github.com/cuuush/sim/blob/festival-radio/FIELD.md) · [Model and assumptions](https://github.com/cuuush/sim/blob/festival-radio/SIMULATION.md)
+
+[![Open the simulator with the map centered on Electric Forest at peak night](https://raw.githubusercontent.com/cuuush/sim/festival-radio/charts/forest-mesh.png)](https://cuuush.github.io/sim/)
+
+## Original Python simulator
 
 Synthetic Electric Forest simulation for EF Mesh 2027. Results and recommendations: **REPORT.md**.
 It is the evidence behind the firmware position settings and the broker's per-IP limits. GPL-3.0-or-later, Copyright (C) 2026 EF Mesh contributors (`LICENSE`;
