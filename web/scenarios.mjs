@@ -1,10 +1,8 @@
-import { journeys } from './journeys.mjs';
 import { probeSize } from './frames.mjs';
 import { modem } from './rf.mjs';
 import { deliveryTiming } from './replay.mjs';
 import { recipients } from './audience.mjs';
 import { receptionPath } from './forwarding.mjs';
-import { explainReason } from './network.mjs';
 import { grow } from './growth.mjs';
 import { generate } from './scene.mjs';
 
@@ -13,11 +11,32 @@ const nameOf = (preset) => preset.replace(/([a-z])([A-Z])/g, '$1 $2');
 const duration = (t) => (t == null ? '—' : t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s');
 const percent = (n) => (n == null ? '—' : n.toFixed(1) + '%');
 const primary = [
-  ['stages', 'DM a friend', 'Sherwood Court → Tripolee · Night'],
-  ['jacket', 'DM someone at camp', 'Sherwood Court → Kilowatt · Night'],
-  ['gate', 'Text my group', 'Main gate → Four friends · Afternoon'],
-  ['day', 'Broadcast to everyone', 'Main gate → All handhelds · Afternoon'],
+  ['stages', 'DM a friend', 'Sherwood Court → Tripolee'],
+  ['gate', 'Text my group', 'Main gate → 4 friends'],
+  ['day', 'Broadcast to everyone', 'Main gate · Afternoon'],
+  ['lone', 'Reach a lone camper', 'Ranch Arena → Camp AC'],
 ];
+const more = {
+  'At the stages': [
+    ['woods', 'DM through the trees'],
+    ['group', 'Find 4 friends after dark'],
+    ['exit', 'DM as Ranch lets out'],
+    ['turnover', 'All stages let out together'],
+  ],
+  'Between camp and the venue': [
+    ['jacket', 'Sherwood Court → Kilowatt'],
+    ['return', 'Kilowatt → Sherwood Court'],
+    ['back', 'Lone camper replies to Ranch'],
+  ],
+  'In the campgrounds': [
+    ['back40', 'Back 40 to GA'],
+    ['across', 'Camp AC → Good Life'],
+    ['cars', 'Find the car in Kilowatt'],
+    ['lane', 'Along a clear camp lane'],
+    ['rows', 'Across parked rows'],
+  ],
+};
+const titles = new Map([...primary, ...Object.values(more).flat()]);
 // Keep the original blank-payload, fixed-size experiments reproducible.
 // Single sends size each example from its actual UTF-8 message.
 const examples = {
@@ -32,26 +51,30 @@ const examples = {
   rows: 'Where did we park?',
 };
 export const scenarioMessage = (key, c) => c.probeText || examples[key] || '';
-export const scenarioTitle = (key) =>
-  primary.find(([id]) => id === key)?.[1] ?? journeys.find(([id]) => id === key)?.[2];
+export const scenarioTitle = (key) => titles.get(key);
 
 const activityName = (burst, window) =>
   !burst ? 'Routine' : window ? `${burst}% in ${window} s` : `${burst}% at once`;
-export function picker({ open, icons, start, history }) {
-  const card = ([key, title, description]) => {
-    const [, icon, name, note] = journeys.find(([id]) => id === key);
-    return `<button class="scenario" data-story="${key}"><i data-icon="${icon}"></i><span>${title || name}<small>${description || note}</small></span><i data-icon="play"></i></button>`;
-  };
-  const extra = (title, keys) =>
-    `<details><summary>${title}</summary>${keys.map((id) => card([id])).join('')}</details>`;
+
+// A stress test from Network load shouldn't keep injecting a surge ten
+// seconds before every new one-message story. The fleet and radio settings
+// are shared. Normal background chat, GPS and the story's own rush remain.
+export function storyConfig(c) {
+  return { ...c, burst: 0, burstWindow: 5, chatSize: 0, mixedTraffic: true, traffic: 1 };
+}
+export function picker({ open, icons, start }) {
+  const card = ([key, title, route]) =>
+    `<button class="scenario" data-story="${key}"><span>${title}${route ? `<small>${route}</small>` : ''}</span><i data-icon="play"></i></button>`;
+  const section = ([title, choices]) => `<h3>${title}</h3>${choices.map(card).join('')}`;
   open(
     'Scenarios',
     `<div class="case-picker">
     ${primary.map(card).join('')}
-    ${extra('More trips and meetups', ['exit', 'woods', 'group', 'cars', 'return', 'back40'])}
-    ${extra('Coverage and congestion tests', ['lone', 'back', 'turnover', 'across', 'lane', 'rows'])}
-    ${recentRuns(history)}
-    <label class="case-series">Test eight send times<input id="case-series" type="checkbox" role="switch"/></label>
+    <details>
+      <summary>More scenarios<span>8 sends</span></summary>
+      <label class="case-series">Test eight send times<input id="case-series" type="checkbox" role="switch"/></label>
+      ${Object.entries(more).map(section).join('')}
+    </details>
   </div>`,
   );
   icons();
@@ -136,9 +159,21 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     : trial.forward[friend >= 0 ? friend : ids.find((id) => trial.forward[id]?.at == null)]?.reason;
   const route = friend >= 0 ? receptionPath(trial, friend) : [];
   let camp = 0;
+  const friends = [];
+  const areas = new Map();
   for (const id of ids) {
-    if (trial.forward[id]?.at != null && receptionPath(trial, id).some((leg) => nodes[leg.from].beacon))
-      camp++;
+    const { name } = nodes[id];
+    const at = trial.forward[id]?.at;
+    if (group.length) {
+      const repeat = group.some((other) => other !== id && nodes[other].name === name);
+      friends.push({ name: repeat ? name + ' #' + (id + 1) : name, at });
+    } else if (friend < 0) {
+      if (!areas.has(name)) areas.set(name, { name, missing: 0, total: 0 });
+      const area = areas.get(name);
+      area.total++;
+      if (at == null) area.missing++;
+    }
+    if (at != null && receptionPath(trial, id).some((leg) => nodes[leg.from].beacon)) camp++;
   }
   const radio = modem(c);
   const bytes = probeSize(c, dm);
@@ -162,23 +197,28 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
         : pending
           ? 'Unresolved at cutoff'
           : 'Not delivered'
-      : `${received} of ${ids.length} reached${pending && !complete ? ' by cutoff' : ''}`;
+      : `${received} of ${ids.length} ${group.length ? 'friends ' : ''}reached${pending && !complete ? ' so far' : ''}`;
   const path =
     route.length === 1
       ? 'Direct'
       : route.length > 1
         ? route.length - 1 + (route.length === 2 ? ' relay' : ' relays')
         : '';
-  const via = camp ? (friend >= 0 ? ' via camp' : camp + ' via camp') : '';
+  const campName = route.map((leg) => nodes[leg.from]).find((n) => n.beacon)?.name;
+  const via = camp ? (friend >= 0 ? ' via ' + (campName || 'camp') : camp + ' via camp') : '';
   const changes = {
     preset: nameOf(c.preset),
     users: c.users + ' handhelds',
-    beacons: c.beacons + ' beacons',
-    hops: c.hops + ' hops',
+    beacons: c.beacons + (c.beacons === 1 ? ' beacon' : ' beacons'),
+    hops: c.hops + (c.hops === 1 ? ' hop' : ' hops'),
     burst: activityName(c.burst, c.burstWindow),
     noise: '+' + c.extraNoise + ' dB noise',
     power: c.power + ' dBm',
     height: c.mast + ' m mast',
+    attendees: c.attendees + ' attendees',
+    traffic: c.traffic + '× texts',
+    layout: 'Beacon layout ' + (c.beaconSeed ?? c.seed),
+    seed: 'Layout ' + c.seed,
   };
   changes.stage = c.stage + '% at stages';
   changes.camp = c.camp + '% in camp';
@@ -192,6 +232,9 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     result,
     mode,
     received,
+    friends,
+    gap: !complete && !pending ? [...areas.values()].sort((a, b) => b.missing - a.missing)[0] : null,
+    settings: { preset: c.preset, beacons: c.beacons, hops: c.hops },
     complete,
     total: ids.length,
     pending,
@@ -201,6 +244,7 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     ack,
     path,
     via,
+    campName,
     camp,
     busy: trial.senderBusy,
     deferrals: trial.busyDeferrals,
@@ -217,45 +261,74 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
   };
 }
 
-function advice(r) {
-  if (!r.transmissions)
-    return (
-      (r.pending
-        ? 'The radio was still waiting to send when the simulation stopped.'
-        : explainReason(r.reason)) + ' Try a faster preset or spread out texts in Network load.'
-    );
-  if (r.pending && !r.complete)
-    return 'The observation ended with packets outstanding. Unresolved destinations could still receive a copy.';
-  if (!r.complete && r.total === 1) {
-    const why = explainReason(r.reason);
-    return (
-      why +
-      (r.reason === 'weak'
-        ? ' Test a camp beacon near the gap and inspect the route.'
-        : ['collision', 'halfDuplex', 'rejected', 'evicted'].includes(r.reason)
-          ? ' Try a shorter airtime or spread out the extra texts.'
-          : '')
-    );
+// Use a single, reversible change with the same sender, recipients and
+// request. Don't promise that a faster modem or more relays will help.
+export function nextTest(r, prior) {
+  const { preset, beacons, hops } = r.settings;
+  let patch;
+  if (prior?.key === r.key) {
+    const changed = Object.keys(r.changes).filter((k) => prior.changes[k] !== r.changes[k]);
+    const k = changed[0];
+    // Never remove a user's existing placements as a shortcut. Only undo
+    // additional beacons from the preceding matched comparison.
+    if (
+      changed.length === 1 &&
+      (k === 'preset' ||
+        k === 'hops' ||
+        (k === 'beacons' && prior.settings.beacons < beacons && r.comparedBeacons))
+    ) {
+      patch = { [k]: prior.settings[k] };
+    }
   }
-  if (!r.complete)
-    return 'Open radio details to locate the gaps. A missed copy can mean weak signal, a busy receiver or a collision.';
-  if (r.mode === 'DM' && r.ack == null)
-    return 'Your friend’s radio decoded the message. You got no confirmation by the end of this run.';
-  if (r.camp)
-    return 'A camp beacon carried at least one first delivery. Rerun with fewer beacons to test how much it helped.';
-  if (r.deferrals)
-    return 'Other traffic delayed your radio. A faster modem can shorten airtime at the cost of sensitivity.';
-  return r.mode === 'DM'
-    ? 'A confirmation means your friend’s radio decoded the text. It does not say whether they read it.'
-    : 'Only the simulator knows which people received this broadcast. Their radios send no individual confirmations.';
+  if (!patch) {
+    const campTest = ['day', 'lone', 'back', 'back40', 'across', 'cars', 'rows', 'lane'].includes(r.key);
+    if (hops === 0) patch = { hops: 3 };
+    else if ((campTest || (r.reason === 'weak' && !r.received)) && beacons < 20)
+      patch = { beacons: Math.min(20, beacons + 5) };
+    else patch = { preset: preset === 'MediumFast' ? 'MediumTurbo' : 'MediumFast' };
+  }
+  const label = patch.preset
+    ? nameOf(patch.preset)
+    : patch.hops != null
+      ? patch.hops + (patch.hops === 1 ? ' hop' : ' hops')
+      : patch.beacons + (patch.beacons === 1 ? ' beacon' : ' beacons');
+  return { patch, label: 'Try ' + label };
 }
 
-function recentRuns(history) {
-  return history.length
-    ? `<details class="case-log"><summary>Recent results · ${history.length}</summary>${history
+function takeaway(r) {
+  if (!r.transmissions) {
+    if (r.pending) return 'Your radio was still waiting to send when the test ended.';
+    if (r.reason === 'rejected' || r.reason === 'evicted')
+      return 'Your radio’s queue filled before it could send.';
+    return 'Your radio never got on the air.';
+  }
+  if (r.pending && !r.complete) return 'The test ended with packets still waiting. More copies could arrive.';
+  if (r.gap) return `Largest gap at ${r.gap.name} · ${r.gap.missing} of ${r.gap.total} radios missed it.`;
+  if (r.friends.length) return '';
+  if (r.complete) {
+    if (r.mode === 'DM') {
+      if (r.ack == null) return 'Your friend’s radio got it, but no confirmation came back during the test.';
+      return 'Your friend’s radio confirmed delivery at ' + duration(r.ack) + '.';
+    }
+    if (r.total === 1)
+      return r.campName
+        ? 'A beacon in ' + r.campName + ' relayed your message.'
+        : 'A broadcast gives you no delivery receipt.';
+    return 'Everyone got a copy within ' + duration(r.last) + '.';
+  }
+  if (r.reason === 'weak') return 'Every copy was too weak at your friend’s radio.';
+  if (r.reason === 'collision')
+    return 'Another transmission drowned out the strongest copy at your friend’s radio.';
+  if (r.reason === 'halfDuplex') return 'Your friend’s radio was sending when the strongest copy arrived.';
+  return 'Your friend’s radio never heard a complete message.';
+}
+
+function log(history) {
+  return history.length > 1
+    ? `<details class="case-log"><summary>Recent results</summary>${history
         .map(
           (r) =>
-            `<p><b>${r.title} · ${r.result}</b><br>${r.changes.preset} · ${r.changes.users} · ${r.changes.beacons}<br>${r.changes.burst} · ${r.changes.hops} · ${percent(r.busy)} busy</p>`,
+            `<p><b>${r.title} · ${r.result}</b><br>${r.changes.preset} · ${r.changes.hops} · ${r.changes.users} · ${r.changes.beacons}</p>`,
         )
         .join('')}</details>`
     : '';
@@ -264,64 +337,96 @@ function recentRuns(history) {
 export function compareRuns(now, prior) {
   if (!prior || prior.key !== now.key) return '';
   const changes = Object.keys(now.changes).filter((k) => now.changes[k] !== prior.changes[k]);
-  const edits = changes.map((k) => prior.changes[k] + ' → ' + now.changes[k]);
+  const edits = changes.map((k) =>
+    k === 'layout'
+      ? 'New camp placements'
+      : k === 'seed'
+        ? 'New layout and traffic'
+        : prior.changes[k] + ' → ' + now.changes[k],
+  );
   if (now.split !== prior.split) edits.push('Stage mix changed');
   if (!edits.length) return '';
-  const changed = edits.join(' · ');
-  let result = 'Previously ' + prior.result.toLowerCase() + '.';
-  if (now.total === 1 && now.complete && prior.complete) {
+  let result;
+  if (now.total !== prior.total) {
+    const rate = (r) => percent((100 * r.received) / r.total);
+    result = `${prior.received} of ${prior.total} (${rate(prior)}) → ${now.received} of ${now.total} (${rate(now)})`;
+  } else if (now.complete && prior.complete) {
     const d = now.last - prior.last;
+    const what = now.total === 1 ? 'Delivery' : 'Last delivery';
     result =
       Math.abs(d) < 0.001
         ? 'Same delivery time.'
-        : 'Delivery was ' + duration(Math.abs(d)) + (d < 0 ? ' faster.' : ' slower.');
-  } else if (now.total > 1 && now.total === prior.total) {
+        : `${what} was ${duration(Math.abs(d))} ${d < 0 ? 'faster' : 'slower'}.`;
+    if (now.mode === 'DM' && (now.ack == null) !== (prior.ack == null))
+      result += now.ack == null ? ' Confirmation no longer returned.' : ' Confirmation now returned.';
+  } else if (now.total > 1 && !(now.pending || prior.pending)) {
     const d = now.received - prior.received;
     result = !d ? 'Same number reached.' : Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ' reached.';
+  } else {
+    result =
+      prior.result === now.result
+        ? 'Same outcome in both runs.'
+        : 'Previously ' + prior.result.toLowerCase() + '.';
   }
-  return `<div class="case-change"><b>${changed}</b><br>${result} Sender busy ${percent(prior.busy)} → ${percent(now.busy)}.</div>`;
+  return `<div class="case-change" role="status"><b>${edits.join(' · ')}</b>${result}</div>`;
 }
-export function showReview({ r, prior, history, open, replay, inspect, adjust, choose }) {
-  const dm = r.mode === 'DM';
-  const confirmation =
-    dm && r.transmissions
-      ? r.ack == null
-        ? r.pending
-          ? 'Unconfirmed at cutoff'
-          : 'No confirmation'
-        : 'Confirmed at ' + duration(r.ack)
-      : '';
-  const contact = [r.path ? 'First path · ' + r.path + r.via : r.via, confirmation].filter(Boolean);
-  const delivery = r.total > 1 && r.received ? 'Last delivery at ' + duration(r.last) : '';
-  const desc = [...contact, delivery].filter(Boolean).join(' · ');
+
+export function showReview({ r, prior, history, open, replay, inspect, adjust, choose, compare }) {
+  const test = nextTest(r, prior);
+  const note = takeaway(r);
+  const route = r.path ? r.path + r.via : r.via;
+  const members = r.friends
+    .map(
+      ({ name, at }) =>
+        `<li><span>${name}</span><b class="${at == null ? 'warn' : 'ok'}">${at != null ? duration(at) : r.pending ? 'Pending' : 'Missed'}</b></li>`,
+    )
+    .join('');
   open(
     'Review',
     `<div class="case-review">
-    <div class="case-name">${r.mode} · ${r.location}${r.distanceM == null ? '' : ' · ' + r.distanceM + ' m at send'}</div>
+    <div class="case-name">${r.location}</div>
     <strong class="case-outcome ${r.complete ? 'ok' : 'warn'}">${r.result}</strong>
-    ${desc ? `<div class="case-confirm">${desc}</div>` : ''}
-    <div class="case-stats">
-      <div><b>${duration(r.delay)}</b>Wait to send</div>
-      <div><b>${percent(r.busy)}</b>Busy at sender</div>
-      <div><b>${r.forwards}</b>Total relays</div>
-    </div>
+    ${note ? `<p class="case-note">${note}</p>` : ''}
+    ${members ? `<ul class="case-friends" aria-label="Simulated delivery times">${members}</ul>` : ''}
     ${compareRuns(r, prior)}
-    <p>${advice(r)}</p>
-    <button class="accent" id="caseAdjust">Change settings</button>
-    <div class="case-actions"><button id="caseReplay">Replay</button><button id="caseDetails">Radio details</button></div>
-    <button id="caseChoose">Choose another scenario</button>
-    <details><summary>How this run worked</summary>
-      ${r.mode === 'DM' ? '<p>This DM assumes both radios already have each other’s public keys. A returning acknowledgment confirms radio delivery. Only a human reply tells you someone read it.</p>' : '<p>A relay echo can stop retries. The simulator can count individual deliveries, but the sender gets no receipt from each reader.</p>'}
-      <p>${r.bytes} bytes including headers · ${duration(r.air)} per original packet. ${r.attempts} sender attempts, ${r.deferrals} busy-channel deferrals and ${r.transmissions} total transmissions including returns. ${r.transmissions && (r.cutoff == null || r.end <= r.cutoff) ? 'Last transmission ends at ' + duration(r.end) + '.' : ''} ${r.pending ? 'Packets were still pending after ' + duration(r.cutoff) + '.' : ''}</p>
-      <p>Total relays counts each radio that forwarded the outgoing message once, even if it transmitted more copies. Many can transmit in parallel. A confirmation uses a separate return path. Reception requires a full packet. A sweep shows signal strength over the packet’s airtime, with the actual radio flight stretched for visibility.</p>
-      <p>Time starts when the radio gets the message, ${r.at} s into the run. Busy is the share of the previous minute with a detectable transmission at this sender, including its own. Simulated noise floor ${r.noise.toFixed(1)} dBm. The three-second preview shows real events from this run.</p>
-      <p>Changing the modem changes the entire fleet. The model keeps the same participants for this conversation. A larger fleet adds traffic as well as possible relays. One simulated result cannot establish reliability.</p>
-    </details>
-    ${recentRuns(history)}
+    <div class="case-actions">
+      <button class="accent" id="caseCompare">${test.label}</button>
+      <button id="caseReplay">Replay</button>
+    </div>
+    <div class="case-links">
+      <button id="caseAdjust">Settings</button>
+      <button id="caseChoose">Scenarios</button>
+      <button id="caseMore" aria-controls="caseEvidence" aria-expanded="false">Details</button>
+    </div>
+    <section id="caseEvidence" hidden>
+      <div class="case-stats">
+        <div><b>${duration(r.delay)}</b>Wait to send</div>
+        <div><b>${percent(r.busy)}</b>Busy at sender</div>
+        <div><b>${r.forwards}</b>Total relays</div>
+      </div>
+      <p>${r.changes.preset} · ${r.changes.hops} · ${r.changes.beacons}${r.distanceM == null ? '' : ' · ' + r.distanceM + ' m at send'}</p>
+      ${route ? `<p>First delivery · ${route}</p>` : ''}
+      ${r.mode === 'DM' ? '<p>The radios already know each other’s public keys in this test. A confirmation tells you the radio got the text. Only your friend can tell you they read it.</p>' : '<p>Only the simulator can see who got the broadcast. A relay echo can stop retries even if someone missed it.</p>'}
+      <button id="caseDetails" class="outline">Inspect radio paths</button>
+      <details><summary>Packet timing</summary>
+        <p>${r.bytes} bytes including headers · ${duration(r.air)} on air per original packet. ${r.attempts} sender attempts, ${r.deferrals} busy-channel deferrals and ${r.transmissions} transmissions including replies.</p>
+        <p>${r.transmissions && (r.cutoff == null || r.end <= r.cutoff) ? 'Last transmission ends at ' + duration(r.end) + '.' : ''} ${r.pending ? 'Packets were still pending after ' + duration(r.cutoff) + '.' : ''}</p>
+        <p>Relays count distinct radios forwarding the message across all paths. They may continue after delivery. The sender requested transmission ${r.at} s into this run. Busy time covers the previous minute. Simulated noise floor ${r.noise.toFixed(1)} dBm.</p>
+        <p>A preset change applies to the entire fleet. This comparison covers one simulated send.</p>
+      </details>
+      ${log(history)}
+    </section>
   </div>`,
   );
   $('caseReplay').onclick = replay;
   $('caseDetails').onclick = inspect;
   $('caseChoose').onclick = choose;
   $('caseAdjust').onclick = adjust;
+  $('caseMore').onclick = () => {
+    const evidence = $('caseEvidence');
+    evidence.hidden = !evidence.hidden;
+    $('caseMore').setAttribute('aria-expanded', String(!evidence.hidden));
+    if (!evidence.hidden) evidence.scrollIntoView({ block: 'nearest' });
+  };
+  $('caseCompare').onclick = () => compare(test.patch);
 }

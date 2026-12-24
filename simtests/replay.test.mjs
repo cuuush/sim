@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { broadcastStatus, replayClock, replayPlan } from '../web/replay.mjs';
+import {
+  broadcastStatus,
+  replayClock,
+  replayNotifications,
+  replayPlan,
+  scenarioProgress,
+} from '../web/replay.mjs';
 import { simulate } from '../web/network.mjs';
 import { defaults } from '../web/scene.mjs';
 
@@ -55,6 +61,77 @@ function mock(events, lead = 0) {
   const trial = { events, forward: [{ at: null }, { at: null }], backward: null };
   return replayPlan({ trial, users: 2, source: 0, lead });
 }
+
+test('a scenario follows the recipient through the forwarding tail and waits for an observed confirmation', () => {
+  const trial = {
+    events: [
+      { from: 0, t: 1, end: 1.5 },
+      { from: 1, t: 2, end: 2.5, reply: true },
+      { from: 2, t: 30, end: 31, wave: 1 },
+    ],
+    forward: [null, 1.5, 1.5].map((at) => ({ at })),
+    backward: [{ at: 2.5 }],
+  };
+  const options = { trial, users: 3, source: 0, audience: [1], lead: 3 };
+  const plan = replayPlan(options);
+  const readout = (t) => scenarioProgress(plan.at(t), options, true);
+  assert.equal(readout(-2), 'Background traffic');
+  assert.equal(readout(0.8), 'Waiting to send');
+  assert.equal(readout(1.2), 'Waiting for delivery');
+  assert.equal(readout(1.5), 'Delivered in 1.5 s');
+  assert.equal(readout(2.5), 'Delivery confirmed');
+  assert.equal(readout(30.5), 'Delivery confirmed');
+  assert.equal(plan.completeAt, 2.5);
+  assert.equal(plan.duration, 31);
+
+  trial.backward[0].at = null;
+  const noAck = replayPlan(options);
+  assert.equal(noAck.completeAt, 1.5);
+  assert.equal(scenarioProgress(noAck.at(31), options, true), 'Delivered · No confirmation');
+  assert.equal(scenarioProgress(noAck.at(31), options, false), 'Delivered in 1.5 s');
+});
+
+test('partial groups stay open and progress counts only recipients reached by that point', () => {
+  const trial = {
+    events: [
+      { t: 0, end: 1 },
+      { t: 2, end: 3 },
+      { t: 40, end: 41 },
+    ],
+    forward: [null, 1, 3, null].map((at) => ({ at })),
+  };
+  const options = { trial, users: 4, source: 0, audience: [1, 2, 3] };
+  const plan = replayPlan(options);
+  assert.equal(scenarioProgress(plan.at(1), options, false), '1 of 3 friends reached');
+  assert.equal(scenarioProgress(plan.at(41), options, false), '2 of 3 friends reached');
+  assert.equal(plan.completeAt, undefined);
+  assert.equal(scenarioProgress(plan.at(41), { trial }, false), '2 of 3 radios reached');
+  trial.forward[3].at = 3;
+  assert.equal(replayPlan(options).completeAt, 3);
+  trial.truncated = true;
+  trial.observationEnd = 2.9;
+  const cutoff = replayPlan(options);
+  assert.equal(cutoff.completeAt, undefined);
+  assert.equal(scenarioProgress(cutoff.at(2.9), options, false), '1 of 3 by time limit');
+});
+
+test('early result fires once per player and gives priority to natural completion in the same frame', () => {
+  const seen = [];
+  const handlers = { onDelivered: (t) => seen.push(t), onFinish: () => seen.push('finish') };
+  const plan = mock([{ t: 0, end: 60 }], 3);
+  const notify = replayNotifications({ completeAt: 2.1 }, handlers);
+  notify(plan.at(0), plan.at(2));
+  notify(plan.at(3), plan.at(4)); // seek past delivery, then resume
+  assert.deepEqual(seen, []);
+  notify(plan.at(2), plan.at(2.3));
+  notify(plan.at(0), plan.at(3)); // replay after review
+  assert.deepEqual(seen, [2.1]);
+  notify(plan.at(3), plan.at(60));
+  assert.deepEqual(seen, [2.1, 'finish']);
+  const late = replayNotifications({ completeAt: 59.99 }, handlers);
+  late(plan.at(59.98), plan.at(60));
+  assert.deepEqual(seen, [2.1, 'finish', 'finish']);
+});
 
 test('background traffic precedes time zero without moving the request or any TX, reception or ACK', () => {
   const trial = {

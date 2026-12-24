@@ -7,8 +7,98 @@ import {
   compareRuns,
   resizeScenario,
   redistribute,
+  storyConfig,
+  nextTest,
 } from '../web/scenarios.mjs';
 import { festivalDefaults as defaults, movement } from '../web/scene.mjs';
+
+test('a new story keeps the fleet but does not inherit All send or a stress-test audience', () => {
+  const load = {
+    ...defaults,
+    preset: 'MediumTurbo',
+    users: 800,
+    burst: 100,
+    burstWindow: 0,
+    move: true,
+    chatSize: 20,
+    mixedTraffic: false,
+    traffic: 10,
+    beacons: 9,
+  };
+  const { config } = setup(storyConfig(load), 'stages');
+  assert.equal(config.burst, 0);
+  assert.equal(config.move, false);
+  assert.equal(config.traffic, 1);
+  assert.equal(config.mixedTraffic, true);
+  assert.equal(config.chatSize, 0);
+  assert.equal(config.preset, 'MediumTurbo');
+  assert.equal(config.users, 800);
+  assert.equal(config.beacons, 9);
+  const { config: exit } = setup(storyConfig(load), 'exit');
+  assert.equal(exit.departureShare, 20);
+  assert.equal(exit.move, true);
+  assert.equal(load.burst, 100);
+});
+
+function outcome({
+  key = 'gate',
+  c = {},
+  group = [1, 2, 3, 4],
+  at = [4.9, 74.6, 76.43, 8.83],
+  pending = false,
+} = {}) {
+  const nodes = ['Gate', 'Tripolee', 'Honeycomb', 'Observatory', 'Kilowatt', 'Tripolee', 'Tripolee'].map(
+    (name) => ({ name }),
+  );
+  while (nodes.length < c.users) nodes.push({ name: 'Ranch Arena' });
+  const trial = {
+    events: [{ from: 0, t: 0.3, end: 0.5, parentTx: -1 }],
+    forward: [{}, ...at.map((t) => ({ at: t, reason: t == null ? 'weak' : 'destination' }))],
+    end: 100,
+    at: 130,
+    truncated: pending,
+    observationEnd: pending ? 170 : undefined,
+    senderBusy: 75,
+    originAttempts: 1,
+  };
+  return reviewResult({
+    key,
+    c: { ...defaults, users: nodes.length, ...c },
+    trial,
+    nodes,
+    source: 0,
+    friend: -1,
+    dm: false,
+    group,
+  });
+}
+
+test('matched group review shows the speed difference even when every friend got both texts', () => {
+  const first = outcome();
+  const retry = nextTest(first);
+  assert.deepEqual(retry.patch, { preset: 'MediumTurbo' });
+  const second = outcome({ c: retry.patch, at: [1.28, 2.61, 2.61, 1.28] });
+  assert.equal(second.friends.length, 4);
+  assert.equal(second.friends[2].name, 'Observatory');
+  assert.match(compareRuns(second, first), /73.82 s faster/);
+  assert.deepEqual(nextTest(second, first).patch, { preset: 'MediumFast' });
+  const duplicates = outcome({ group: [1, 2, 5, 6] }).friends;
+  assert.equal(new Set(duplicates.map((f) => f.name)).size, 4);
+});
+
+test('public comparison suggests more beacons and identifies real gaps without assigning unresolved losses', () => {
+  const params = { key: 'day', group: [], at: [null, 2, null, 3, null, 2] };
+  const first = outcome(params);
+  assert.deepEqual(first.gap, { name: 'Tripolee', missing: 2, total: 3 });
+  assert.equal(first.friends.length, 0);
+  assert.equal(outcome({ ...params, pending: true }).gap, null);
+  assert.deepEqual(nextTest(first).patch, { beacons: 10 });
+  const second = outcome({ ...params, c: { beacons: 10 } });
+  assert.deepEqual(nextTest({ ...second, comparedBeacons: true }, first).patch, { beacons: 5 });
+  assert.notEqual(nextTest(second, first).patch.beacons, 5, 'never delete manually added beacons');
+  const bigger = outcome({ ...params, at: [null, 2, null, 3, 3, 2], c: { users: 9 } });
+  assert.match(compareRuns(bigger, first), /3 of 6 \(50.0%\) → 4 of 8 \(50.0%\)/);
+});
 
 test('each one-tap example has a message and a valid sender and audience even in a fleet of ten', () => {
   for (const [key] of journeys) {

@@ -81,6 +81,40 @@ function view() {
   });
 }
 
+test('the friend ring wins over nearby bystanders and the closest moving group member wins overlapping taps', () => {
+  const map = view();
+  map.animation = { fields: { ambient: {} }, targets: new Set([2]), positions: [40, 50, 100, 90, 110, 90] };
+  for (let x = -10; x <= 10; x++)
+    for (let y = -10; y <= 10; y++) {
+      if (Math.hypot(x, y) <= 10) assert.equal(map.nearest(110 + x, 90 + y, 13, true), 2);
+    }
+  map.animation.targets.add(1);
+  assert.equal(map.nearest(102, 90, 13, true), 1);
+  assert.equal(map.nearest(108, 90, 13, true), 2);
+  map.missedMarkers = [{ id: 1, x: 108, y: 90, count: 1 }];
+  assert.equal(map.nearest(108, 90, 13, true), 1);
+});
+
+test('a phone Review frames the delivery route above the sheet and restores the prior camera', () => {
+  const map = view();
+  map.redraw = () => {};
+  map.scene.nodes[1].y = 230;
+  const trial = {
+    events: [
+      { from: 0, parentTx: -1 },
+      { from: 1, parentTx: 0 },
+    ],
+    forward: [{}, {}, { at: 1, receivedTx: 1 }],
+  };
+  map.frameReview(trial, 175);
+  for (const p of map.scene.nodes) {
+    const y = (p.y - map.cy) * map.zoom + map.h / 2;
+    assert.ok(y >= 40 && y <= 135);
+  }
+  map.restoreReview();
+  assert.deepEqual([map.cx, map.cy, map.zoom], [150, 150, 1]);
+});
+
 test('moving radios keep each route leg and the transmitter gauge at its on-air position', () => {
   const map = view();
   const events = [

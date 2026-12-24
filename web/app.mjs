@@ -2,6 +2,7 @@ import {
   picker,
   scenarioMessage,
   scenarioTitle,
+  storyConfig,
   reviewResult,
   showReview,
   resizeScenario,
@@ -81,7 +82,7 @@ let replay, fields, jumpTime, jumpIndex, mapPicker, movingId;
 const audience = () => (friend >= 0 ? [friend] : group);
 // The list for a tracked public broadcast is a scoring filter. Only the
 // private group selects a different forwarding policy in the packet engine.
-let scenarioAt, previousCase;
+let scenarioAt, previousCase, quickComparison;
 const caseHistory = [];
 const isScenario = () => !!story && scenarioAt != null && !live;
 const packetConfig = () => ({
@@ -109,6 +110,7 @@ function track(el) {
   el.style.setProperty('--value', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
 }
 function open(title, html, wide = false) {
+  map.restoreReview();
   cancelCheck();
   autoplay = false;
   live?.pause();
@@ -458,6 +460,7 @@ function startWorker() {
     if (instance !== worker) return;
     worker.terminate();
     worker = null;
+    if (quickComparison?.version === version) dialog.close();
     if (onTiming) {
       onTiming(null);
       onTiming = null;
@@ -596,7 +599,10 @@ function editorState() {
   $('caseUpdate').hidden = !isScenario();
   $('caseUpdate').disabled = !packet();
   $('caseUpdate').textContent = packet() ? 'Review result' : 'Computing…';
-  $('shuffle').lastChild.textContent = isScenario() ? 'Shuffle' : 'Randomize nodes';
+  // These controls replace the entire conversation. The scenario sheet
+  // keeps just the controls that can preserve both ends of the message.
+  $('panel').classList.toggle('comparing', isScenario());
+  $('leaveStory').hidden = !isScenario();
   if (live) {
     $('editor').hidden = $('replay').hidden = $('mapPick').hidden = true;
     live.controls();
@@ -623,7 +629,10 @@ function editorState() {
     $('legend').innerHTML =
       '<span><em class="dot" style="background:#b6ff91"></em>You</span><span><em class="dot" style="background:#ff9bcb"></em>' +
       (group.length ? 'Friends' : 'Friend') +
-      '</span><span>Faint waves · other traffic</span>';
+      '</span>';
+  } else if (pulsing && isScenario()) {
+    $('legend').innerHTML =
+      '<span><em class="dot" style="background:#b6ff91"></em>Received</span><span><em class="dot" style="background:#78e6ff"></em>Forwarded</span>';
   } else if (pulsing) {
     $('legend').innerHTML = [
       ['#9bacb7', 'Waiting'],
@@ -778,6 +787,7 @@ function receive({ data: d, versionId, cached }) {
     return;
   }
   if (d.error) {
+    if (quickComparison?.version === version) dialog.close();
     if (dialog.open && $('reportWait')) $('reportWait').textContent = d.error;
     stopPulse();
     if (live) live.progress(d.error);
@@ -841,6 +851,11 @@ function receive({ data: d, versionId, cached }) {
   $('metrics').disabled = false;
   editorState();
   if (!intent && !pulsing) status();
+  if (quickComparison?.version === version && dialog.open && $('caseCompare') && isScenario()) {
+    currentReview().comparedBeacons = quickComparison.addedBeacons;
+    quickComparison = undefined;
+    reviewScenario();
+  }
   if (reopenBeacon != null) {
     const id = reopenBeacon;
     reopenBeacon = null;
@@ -878,6 +893,9 @@ function startReplay(current, data) {
     lead: single ? 3 : 0,
     review: single,
     onFinish: review,
+    // Once a conversation has resolved, the remaining relays can keep
+    // going for minutes. Pause on delivery and leave the tail scrubbable.
+    onDelivered: single ? review : undefined,
     nodes: shown.nodes,
     users: c.users,
     source,
@@ -887,7 +905,12 @@ function startReplay(current, data) {
     message: c.probeText,
     title: single ? scenarioTitle(story) : title + ' · ' + (trial + 1) + '/' + packet().trials.length,
     onSeek: (time) => map.seek(current, fields, time, targets),
-    onDetails: single ? review : () => details(),
+    onDetails: single
+      ? () => {
+          replay.seek(replay.duration);
+          review();
+        }
+      : () => details(),
     onClose: stopPulse,
   });
   if (jumpTime != null) {
@@ -1004,7 +1027,7 @@ function nextInFrame(index) {
   return list ? trialForSnapshot(list, index, frame) : index;
 }
 function stories() {
-  picker({ open, icons, start: startStory, history: caseHistory });
+  picker({ open, icons, start: startStory });
 }
 function currentReview() {
   if (!latest.review) {
@@ -1025,8 +1048,12 @@ function currentReview() {
 }
 function reviewScenario() {
   if (!isScenario() || !packet()) return;
+  const r = currentReview();
+  // A settings comparison can open directly into Review. Show the
+  // delivery paths for that run instead of the idle signal preview.
+  if (!pulsing) pulse(trial, r.cutoff ?? r.end);
   showReview({
-    r: currentReview(),
+    r,
     prior: previousCase,
     history: caseHistory,
     open,
@@ -1036,6 +1063,16 @@ function reviewScenario() {
     },
     inspect: () => details(),
     choose: stories,
+    compare: (patch) => {
+      const button = $('caseCompare');
+      button.textContent = 'Testing…';
+      for (const el of $('body').querySelectorAll('button')) el.disabled = true;
+      $('body').querySelector('.case-review').setAttribute('aria-busy', 'true');
+      const addedBeacons = patch.beacons > c.beacons;
+      map.restoreReview();
+      changeSettings(patch);
+      quickComparison = { version, addedBeacons };
+    },
     adjust: () => {
       dialog.close();
       sheet(true);
@@ -1043,6 +1080,10 @@ function reviewScenario() {
       $('preset').focus({ preventScroll: true });
     },
   });
+  if (matchMedia('(max-width: 700px)').matches) {
+    const available = dialog.getBoundingClientRect().top - map.overlay.getBoundingClientRect().top;
+    map.frameReview(packet().trials[trial], available);
+  }
 }
 // Keep the last reviewed result as the baseline through successive edits.
 // A user can move several sliders before the first worker job returns.
@@ -1069,7 +1110,7 @@ function startStory(key, series = new URLSearchParams(location.search).get('seri
   isolated = false;
   map.signalVisible = true;
   story = key;
-  const scene = setup(c, story, site);
+  const scene = setup(series ? c : storyConfig(c), story, site);
   Object.assign(c, scene.config);
   if (!series) c.probeText = scenarioMessage(key, c);
   ({ base, source, friend, dm } = scene);
@@ -1085,7 +1126,7 @@ function startStory(key, series = new URLSearchParams(location.search).get('seri
   map.view = 'signal';
   pressed('#views button', $('views').children[0]);
   run(true, true);
-  if (['lane', 'rows', 'cars'].includes(story)) map.fitPair();
+  if ((!series && audience().length) || ['lane', 'rows', 'cars'].includes(story)) map.fitPair();
 }
 function rows(values) {
   return values
@@ -1535,6 +1576,23 @@ function input(key, label, min, max, step = 1, value = c[key]) {
     '" required></label>'
   );
 }
+// The two population buttons should edit just the count that was tapped.
+function population(key) {
+  if (!isScenario()) return advanced();
+  const radios = key === 'users';
+  open(
+    radios ? 'Mesh nodes' : 'People on site',
+    '<form id="casePopulation">' +
+      (radios ? input(key, 'Handhelds', 10, 1000) : input(key, 'Attendees', 10000, 80000, 1000)) +
+      '<button class="accent">Update</button></form>',
+  );
+  $('casePopulation').onsubmit = (event) => {
+    event.preventDefault();
+    const count = Number(new FormData(event.target).get(key));
+    dialog.close();
+    if (count !== c[key]) (radios ? changeSettings : changeCrowd)({ [key]: count });
+  };
+}
 function advanced() {
   open(
     'Simulation settings',
@@ -1599,9 +1657,7 @@ function advanced() {
     const data = new FormData(e.target);
     const flow = data.has('flowControl');
     data.delete('flowControl');
-    const restore =
-      isScenario() &&
-      !['seed', 'attendees', 'beaconSeed'].some((key) => Number(data.get(key)) !== (c[key] ?? c.seed));
+    const restore = isScenario();
     const before = restore ? baseline() : null;
     c.deviceTelemetry = data.has('telemetry');
     data.delete('telemetry');
@@ -1633,6 +1689,14 @@ function advanced() {
     dialog.close();
     sheet(restore);
     updateParking();
+    if (restore && (change.includes('attendees') || change.includes('seed'))) {
+      base = redistribute(base, c, site, [source, friend, ...group]);
+      geo++;
+    }
+    if (restore && change.includes('beaconSeed')) {
+      base.nodes = base.nodes.slice(0, c.users).concat(generate(c, site).nodes.slice(c.users));
+      geo++;
+    }
     if (!restore && change.some((k) => ['seed', 'attendees', 'users', 'beaconSeed'].includes(k)))
       populate(true);
     else {
@@ -1670,7 +1734,7 @@ function adjust() {
   if (c.scene === 'solo')
     return open(
       'Lone camper',
-      '<p>This stress test puts one mesh user at the northwest edge of Camp AC and all other radios at the selected stage. The wider festival audience stays distributed across the site. Select a different stage under Crowd layout.</p>',
+      '<p>This stress test puts one mesh user at the northwest edge of Camp AC and all other radios at the selected stage. The wider festival audience stays distributed across the site. Exit the scenario before selecting a different stage in Crowd layout.</p>',
     );
   open(
     'Node distribution',
@@ -1774,7 +1838,7 @@ function notes() {
   <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
-  <p>Scenarios start three seconds before one message. Review shows the outcome and lets you compare a change. Eight-send tests retain earlier traffic and route knowledge. At 1×, one modeled second takes one second. Auto changes the speed to fit long waits. Each transmission has its own pastel sweep. Brighter shading estimates stronger signal. A thin crest follows directions with usable samples. The sweep stretches radio flight over the packet airtime. The image combines real radio paths from the model with interpolated samples between them. The simulation checks reception separately at each radio. Colors repeat on large networks. The small arc on a radio shows how much of its packet it has sent. Tap a receiver to see its first route or why it missed.</p>
+  <p>Scenarios start with one message and routine mixed traffic. See result skips the wait. Review shows who received the text and lets you try one change on the same conversation. The new setting stays active until you change it. Close Review to keep watching, or use ••• to step through individual transmissions. More scenarios includes a test of eight sends that retains traffic and route history. At 1×, one modeled second takes one second. Auto changes the speed to fit long waits. Each transmission has its own pastel sweep. Brighter shading estimates stronger signal. A thin crest follows directions with usable samples. The sweep stretches radio flight over the packet airtime. The image combines real radio paths from the model with interpolated samples between them. The simulation checks reception separately at each radio. Colors repeat on large networks. The small arc on a radio shows how much of its packet it has sent. Tap a receiver to see its first route or why it missed.</p>
   <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for four minutes with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Open Layers to switch between signal, crowd density and terrain with 2 m contours. The visibility switches leave the radio model unchanged.</p>
@@ -1827,7 +1891,11 @@ function exitTraffic() {
 }
 function wire() {
   dialog.addEventListener('close', () => {
-    if (!dialog.open) cancelCheck();
+    if (!dialog.open) {
+      cancelCheck();
+      map.restoreReview();
+      quickComparison = undefined;
+    }
   });
   icons();
   $('close').onclick = () => dialog.close();
@@ -1973,7 +2041,9 @@ function wire() {
       populate(true);
     };
   };
-  for (const key of ['users', 'people', 'advanced']) $(key).onclick = advanced;
+  $('users').onclick = () => population('users');
+  $('people').onclick = () => population('attendees');
+  $('advanced').onclick = advanced;
   $('moveBeacon').onclick = () => relocateMode(source);
   $('campReport').onclick = $('checkBeacon').onclick = () => campReport();
   $('sender').onclick = $('select').onclick = () => pick(false);
@@ -1999,6 +2069,13 @@ function wire() {
   $('caseUpdate').onclick = () => {
     dismiss();
     reviewScenario();
+  };
+  $('leaveStory').onclick = () => {
+    dismiss();
+    clearStory();
+    hasMessage = false;
+    trial = 0;
+    run();
   };
   $('focus').innerHTML = stages
     .slice(0, 3)
@@ -2091,11 +2168,12 @@ function wire() {
     dismiss();
   };
   $('reroll').onclick = () => {
+    const before = isScenario() ? baseline() : null;
     c.beaconSeed = ((c.beaconSeed ?? c.seed) % 9999999) + 1;
     base.nodes = base.nodes.slice(0, c.users).concat(generate(c, site).nodes.slice(c.users));
     geo++;
-    run(true);
-    dismiss();
+    run(!isScenario(), false, before);
+    if (!isScenario()) dismiss();
   };
 }
 function updateParking() {
