@@ -2,11 +2,15 @@
 
 **[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)**
 
-Simulate 500 backpack radios among 50,000 festivalgoers on your phone or desktop. No installation required. Try **Scenarios** to send a message across the campground or **Load test** to compare airtime and channel congestion across ten Meshtastic presets.
+Simulate 500 backpack radios among 50,000 festivalgoers on your phone or desktop. No installation required. Tap a radio for a color-coded reach preview and select **Inspect hops** to trace a route. **Transmit** replays a message to one person, a group or everyone.
+
+Try **Traffic → 25% texting** to watch 125 devices request a text at once during a stage change. Track local airtime at seven stages, the entrance and GA camping. Compare ten modem presets on the same layout.
+
+[Read the traffic study](https://github.com/cuuush/sim/blob/festival-radio/TRAFFIC.md) for the settings worth field testing. All predictions use simulated traffic and estimated propagation.
 
 [Web simulator and instructions](https://github.com/cuuush/sim/tree/festival-radio) · [Simulation results](https://github.com/cuuush/sim/blob/festival-radio/FIELD.md) · [Model and assumptions](https://github.com/cuuush/sim/blob/festival-radio/SIMULATION.md)
 
-[![Open the simulator with the map centered on Electric Forest at peak night](https://raw.githubusercontent.com/cuuush/sim/festival-radio/charts/forest-mesh.png)](https://cuuush.github.io/sim/)
+[![Open the simulator during an Electric Forest stage change](https://raw.githubusercontent.com/cuuush/sim/festival-radio/charts/forest-mesh.png)](https://cuuush.github.io/sim/)
 
 ## Original Python simulator
 
