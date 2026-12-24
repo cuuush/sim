@@ -146,6 +146,9 @@
   font-size: 14px;
   padding: 0 4px;
 }
+#body .case-actions button:only-child {
+  grid-column: 1 / -1;
+}
 #caseReplay {
   background: #25363c;
   color: white;

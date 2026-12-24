@@ -361,8 +361,14 @@ export class MapView {
       b = Math.max(...ys);
     const { left, top, bottom: reserved } = this.padding();
     const bottom = reserved + (this.c.probeText ? 32 : 0);
-    this.zoom = Math.min(9, (this.w - left - 95) / (r - l + 1), (this.h - top - bottom - 32) / (b - t + 1));
-    this.cx = (l + r) / 2 - left / (2 * this.zoom);
+    // Keep friends and their tap targets to the left of the zoom controls.
+    const right = 28;
+    this.zoom = Math.min(
+      9,
+      (this.w - left - right - 95) / (r - l + 1),
+      (this.h - top - bottom - 32) / (b - t + 1),
+    );
+    this.cx = (l + r) / 2 - (left - right) / (2 * this.zoom);
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
     this.redraw();
   }
@@ -978,24 +984,23 @@ export class MapView {
   }
   // The deck owns the clock. Only redraw the transparent event layer on
   // time changes. Zoom, pan and resize repaint both layers at the same time.
-  seek(trial, fields, seconds, audience = this.audience) {
+  seek(trial, fields, seconds, audience = this.audience, scenario = false) {
     if (this.live) this.stopTraffic();
-    if (!this.animation || this.animation.trial !== trial || this.animation.fields !== fields) {
+    if (
+      !this.animation ||
+      this.animation.trial !== trial ||
+      this.animation.fields !== fields ||
+      this.animation.scenario !== scenario
+    ) {
       this.animation?.dispose();
       this.animation = new PulseLayer(trial, fields);
       this.animation.grids = this.waveWindow;
-      const ambient = fields?.ambient;
-      if (ambient) {
-        const layer = new PulseLayer(ambient, ambient.fields);
-        layer.grids = this.waveWindow;
-        for (const [from, color] of this.animation.colors) layer.colors.set(from, color);
-        this.animation.background = layer;
-      }
+      this.animation.scenario = scenario;
       this.redraw();
     }
     const pulse = this.animation;
     pulse.time = seconds;
-    if (fields) this.waveWindow?.seek(seconds, trial.events, fields.ambient?.events, !!fields.raster);
+    if (fields) this.waveWindow?.seek(seconds, trial.events, !!fields.raster);
     const sameAudience = pulse.audience === audience;
     if (!sameAudience) {
       pulse.audience = audience;
@@ -1004,11 +1009,7 @@ export class MapView {
     // Keep the deck clock running during channel waits. No pixels change
     // between events once the short receiver flashes have expired. Map
     // edits and viewport changes still force a draw through redraw().
-    if (
-      this.pending ||
-      (!pulse.background && sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil)
-    )
-      return;
+    if (this.pending || (sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil)) return;
     this.drawReplay();
   }
   // When paused on a transmission, incorporate arriving samples without
@@ -1019,7 +1020,7 @@ export class MapView {
     if (!layer) return;
     const time = layer.time;
     const matches = (e) => e.from === from && e.snapshot === snapshot && e.t <= time && e.end > time;
-    if (!layer.trial.events.some(matches) && !layer.background?.trial.events.some(matches)) return;
+    if (!layer.trial.events.some(matches)) return;
     if (this.live) this.live.draw(this, true);
     else this.drawReplay();
   }
@@ -1043,10 +1044,9 @@ export class MapView {
       source = this.selected;
     const sx = (x) => (x - this.cx) * z + this.w / 2;
     const sy = (y) => (y - this.cy) * z + this.h / 2;
-    const ambient = fields?.ambient;
-    const focused = ambient && targets.size > 0;
+    const focused = pulse.scenario && targets.size > 0;
     const waypoint =
-      ambient && this.c.move ? clamp(Math.round((trial.at + time) / 60), 0, 4) : state.snapshot;
+      pulse.scenario && this.c.move ? clamp(Math.round((trial.at + time) / 60), 0, 4) : state.snapshot;
     const positions = fields?.positions[waypoint] ?? fields?.positions[state.snapshot];
     pulse.positions = positions;
     // Reuse one projection per radio across links, markers and progress
@@ -1081,13 +1081,6 @@ export class MapView {
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
-    const others = ambient?.active(time);
-    if (others?.length) {
-      ctx.save();
-      ctx.globalAlpha = time < 0 ? 0.65 : 0.12;
-      pulse.background.paint(ctx, others, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
-      ctx.restore();
-    }
     pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
 
     // A relay link appears only once the radio has actually started
@@ -1096,7 +1089,7 @@ export class MapView {
       for (const e of state.relays) {
         // With many encrypted forwards, keep only the active relay links
         // and the actual delivery paths. Inspect any other copy by tapping.
-        if (ambient && e.end <= time) continue;
+        if (pulse.scenario && e.end <= time) continue;
         const snapshot = events[e.parentTx]?.snapshot;
         const a = screenAt(e.parent, snapshot),
           b = screenAt(e.from, snapshot);
@@ -1146,6 +1139,12 @@ export class MapView {
         idleUntil = Math.min(idleUntil, expiry);
       } else idleFrom = Math.max(idleFrom, e.received.length ? expiry : e.end);
     }
+    // Even when the channel goes quiet, moving radios can change
+    // waypoint. Bound both directions for backward scrubbing.
+    if (pulse.scenario && this.c.move) {
+      idleFrom = Math.max(idleFrom, waypoint * 60 - 30 - trial.at);
+      if (waypoint < 4) idleUntil = Math.min(idleUntil, waypoint * 60 + 30 - trial.at);
+    }
     pulse.idleFrom = idleFrom;
     pulse.idleUntil = idleUntil;
     const colorAt = (i) => {
@@ -1160,10 +1159,16 @@ export class MapView {
       if (x < -25 || x > this.w + 25 || y < -25 || y > this.h + 25) continue;
       if (!this.layers.users && !nodes[i].beacon && !onAir[i] && !targets.has(i) && i !== source) continue;
       const quiet = focused && !onAir[i] && i !== source && !targets.has(i);
+      // Bystanders stay in place for context and inspection. Only the
+      // participants and active senders animate in a focused conversation.
+      if (quiet && !nodes[i].beacon && z <= 9) {
+        dot(ctx, x, y, radius * 0.72, '#c3daee54');
+        continue;
+      }
       const color = quiet ? '#b7cbdd85' : colorAt(i);
       // Preserve message state at festival zoom. Flash ACK receptions briefly,
       // keeping the fine amber outline visible when inspecting single radios.
-      const ack = decoded(backward?.[i], time) && (z >= 1.25 || time < backward[i].at + 0.12);
+      const ack = !quiet && decoded(backward?.[i], time) && (z >= 1.25 || time < backward[i].at + 0.12);
       const r = quiet ? radius * 0.8 : radius + (recent[i] ? 1.4 : 0);
       if (nodes[i].beacon) {
         ctx.save();
@@ -1192,19 +1197,6 @@ export class MapView {
       for (const e of state.relays) {
         dot(ctx, ...screen(e.from), radius + 0.9, e.reply ? gold : blue, '#0d2330', 1);
       }
-    }
-    if (others?.length) {
-      ctx.save();
-      ctx.globalAlpha = time < 0 ? 0.85 : 0.22;
-      for (const i of others) {
-        const { from, snapshot } = ambient.events[i];
-        const xy = ambient.fields.positions[snapshot];
-        const x = sx(xy[2 * from]),
-          y = sy(xy[2 * from + 1]);
-        const color = pulse.background.colors.get(from).hex;
-        dot(ctx, x, y, time < 0 ? 6 : 4, time < 0 ? color : '#23323a', color, 1.4);
-      }
-      ctx.restore();
     }
     for (const id of [source, ...targets]) {
       if (!nodes[id]) continue;
@@ -1270,7 +1262,7 @@ export class MapView {
       ctx.stroke();
       dot(ctx, x, y, 5, color, 'white', 1.6);
     }
-    if (ambient) {
+    if (pulse.scenario) {
       ctx.save();
       ctx.font = '800 11px Manrope';
       ctx.textAlign = 'center';
@@ -1322,7 +1314,7 @@ export class MapView {
     const positions = this.animation?.positions;
     // The participant rings sit on top of the crowd. A tap on a ring
     // should select that person even if a bystander is closer to the tap.
-    if (this.animation?.fields?.ambient) {
+    if (this.animation?.scenario) {
       let hit = -1,
         nearest = touch ? 14 : 11;
       for (const i of [this.selected, ...this.animation.targets]) {

@@ -141,7 +141,9 @@ export function simulate(
     load && c.omitProbes && c.collectText && !isolated
       ? queueHealth(scans, stations?.points ?? [], end)
       : null;
-  const ambient = load && !isolated && probeTimes.length === 1 ? [] : null;
+  // An optional diagnostic trace can account for unrelated packets around
+  // a probe. The player only needs the probe's own event log.
+  const ambient = c.collectAmbient && load && !isolated && probeTimes.length === 1 ? [] : null;
   const messages = monitor ? [] : null;
   // The automatic traffic gate never applies to user messages or their ACKs.
   const gates = monitor

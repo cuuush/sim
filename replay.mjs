@@ -16,16 +16,18 @@ function through(times, t) {
 // Auto changes viewing speed only. Merge overlapping frames first, then
 // stretch short transmissions and give even very long waits a bounded share
 // of the replay. Scrubbing, the time display and 1× always use simulation time.
-function viewingClock(events, lead, limit) {
-  // Negative time shows the channel before the request. Keep this window
-  // at 1× in Auto so the countdown and zero point are unambiguous.
-  const origin = Number.isFinite(lead) && lead > 0 ? -lead : 0;
+function viewingClock(events, limit, scenario) {
+  // Start a scenario at the first actual transmission. Keep every timestamp
+  // relative to the request so the queue delay stays in delivery metrics.
+  // If nothing was sent, there is no animation to watch.
+  const firstSend = events[0]?.t ?? (Number.isFinite(limit) ? limit : 0);
+  const origin = scenario ? firstSend : 0;
   const spans = [];
   let air = 0;
   for (const event of events) {
     const t = event.t,
       end = Math.min(event.end, limit);
-    const start = spans.at(-1)?.end ?? 0;
+    const start = spans.at(-1)?.end ?? origin;
     if (end <= start) continue;
     if (t > start) spans.push({ end: t, idle: true });
     air += end - Math.max(start, t);
@@ -34,9 +36,9 @@ function viewingClock(events, lead, limit) {
   // A pending request may have spent the entire observation in a queue.
   // Keep that measured wait even when no packet got on air. A transmission
   // straddling the cutoff can be seen only up to the observation limit.
-  if (Number.isFinite(limit) && limit > (spans.at(-1)?.end ?? 0)) spans.push({ end: limit, idle: true });
+  if (Number.isFinite(limit) && limit > (spans.at(-1)?.end ?? origin)) spans.push({ end: limit, idle: true });
   const scale = air ? Math.max(3.5, Math.min(10, 3.8 * Math.sqrt(air))) / air : 1;
-  const simulated = [0],
+  const simulated = [origin],
     viewed = [0];
   let idle = 0;
   for (const span of spans) {
@@ -50,13 +52,14 @@ function viewingClock(events, lead, limit) {
   const compression = idle > 2.25 ? 2.25 / idle : 1;
   for (const span of spans) viewed.push(viewed.at(-1) + span.length * (span.idle ? compression : 1));
   function convert(t, from, to) {
-    if (t <= 0) return Math.max(origin, t);
+    if (t <= from[0]) return to[0];
     if (t >= from.at(-1)) return to.at(-1);
     const i = through(from, t) - 1;
     return to[i] + (to[i + 1] - to[i]) * ((t - from[i]) / (from[i + 1] - from[i]));
   }
   return {
     start: origin,
+    speed: scenario ? 0.5 : 1,
     duration: simulated.at(-1),
     toView: (t) => convert(t, simulated, viewed),
     fromView: (t) => convert(t, viewed, simulated),
@@ -80,12 +83,12 @@ export function deliveryTiming(trial, recipients, source) {
   return { arrivals, forwards };
 }
 
-export function replayPlan({ trial, users, audience = [], source, lead = 0 }) {
+export function replayPlan({ trial, users, audience = [], source, scenario = false }) {
   const { forward, backward } = trial;
   const limit =
     trial.truncated && Number.isFinite(trial.observationEnd) ? Math.max(0, trial.observationEnd) : Infinity;
   const events = limit === Infinity ? trial.events : trial.events.filter((e) => e.t <= limit);
-  const clock = viewingClock(events, lead, limit);
+  const clock = viewingClock(events, limit, scenario);
   const starts = events.map((event) => event.t);
   const recipients = new Set(audience.length ? audience : Array.from({ length: users }, (_, i) => i));
   recipients.delete(source);
@@ -134,7 +137,7 @@ export function replayPlan({ trial, users, audience = [], source, lead = 0 }) {
 }
 
 export function replayClock(plan) {
-  return liveClock(plan.duration, plan.start, 1, plan);
+  return liveClock(plan.duration, plan.start, plan.speed, plan);
 }
 
 // Only playback advances this observer. Seeking is for inspection. A replay
@@ -192,10 +195,13 @@ export function broadcastStatus(trial) {
 // Relay activity can continue for a long time after the message arrived.
 // Never let a later relay replace delivery or imply that a DM was read.
 export function scenarioProgress(state, { trial, audience }, dm) {
-  const { time, index, done, received, total, confirmed, lastArrival } = state;
-  if (time < 0) return 'Background traffic';
+  const { index, done, received, total, confirmed, lastArrival } = state;
   if (index < 0) return !done ? 'Waiting to send' : trial.truncated ? 'Still queued' : 'Not sent';
+  if (!done && !received && state.active && !trial.events[index].wave)
+    return trial.events[index].retry ? 'Retrying' : 'Sending';
   if (total === 1) {
+    if (!done && !received && state.forwarders)
+      return state.forwarders + (state.forwarders === 1 ? ' radio forwarded it' : ' radios forwarded it');
     if (!received) return !done ? 'Waiting for delivery' : trial.truncated ? 'Unresolved' : 'Not delivered';
     if (dm && confirmed) return 'Delivery confirmed';
     if (dm && done) return 'Delivered · No confirmation';
@@ -288,7 +294,7 @@ export function createReplay(element, options) {
     more = find('more'),
     ticks = find('ticks');
   range.min = start;
-  range.max = span ? duration : 1;
+  range.max = span ? duration : start + 1;
   range.disabled = speed.disabled = playButton.disabled = !span;
   function showPackets(visible) {
     if (simple) {
@@ -298,10 +304,9 @@ export function createReplay(element, options) {
     ticks.hidden = !visible;
     // Hundreds of relay ticks can wait until someone opens the packet view.
     if (!visible || !span || ticks.childElementCount) return;
-    const request = start < 0 ? `<em style="left:${percent(0)}"></em>` : '';
-    ticks.innerHTML =
-      request +
-      events.map((e) => `<i style="color:${colors.get(e.from).hex};left:${percent(e.t)}"></i>`).join('');
+    ticks.innerHTML = events
+      .map((e) => `<i style="color:${colors.get(e.from).hex};left:${percent(e.t)}"></i>`)
+      .join('');
   }
   showPackets(!simple);
 
@@ -314,17 +319,17 @@ export function createReplay(element, options) {
   };
   function showTime(time) {
     const compact = !!packets?.hidden;
-    const countdown = compact && time < 0;
-    if (endTime.hidden !== countdown) endTime.hidden = countdown;
-    if (countdown) return write(clock, 'Starts in ' + Math.ceil(-time) + ' s');
-    const format = compact ? compactSeconds : seconds;
-    write(clock, format(time));
-    write(endTime, ' / ' + format(duration) + ' s');
+    if (compact) {
+      write(clock, compactSeconds(time) + ' s');
+      write(endTime, ' · ' + speed.selectedOptions[0].textContent);
+    } else {
+      write(clock, seconds(time));
+      write(endTime, ' / ' + seconds(duration) + ' s');
+    }
   }
   function describe() {
     const { index, active, done, received, total, confirmed, forwarders, lastArrival } = state;
     const running = timer.playing;
-    const background = state.time < 0;
     const event = events[index];
     const missed = total - received;
     const cutoff = done && trial.truncated;
@@ -338,10 +343,7 @@ export function createReplay(element, options) {
         : '';
     if (line.hidden !== !message) line.hidden = !message;
     write(line, message);
-    const rewind = start < 0 && state.previous < 0;
-    prev.disabled = rewind ? state.time === start : state.previous < 0;
-    prev.title = rewind ? 'Back to background traffic' : 'Previous transmission';
-    prev.setAttribute('aria-label', prev.title);
+    prev.disabled = state.previous < 0;
     next.disabled = state.next < 0;
     const label = running ? 'Pause' : done && span ? 'Replay' : 'Play';
     if (playButton.textContent !== label) playButton.innerHTML = icon(label) + label;
@@ -352,32 +354,24 @@ export function createReplay(element, options) {
     }
     write(
       stats.firstElementChild,
-      background
-        ? 'The white tick marks your send request.'
-        : forwarders + (forwarders === 1 ? ' radio forwarded' : ' radios forwarded'),
+      forwarders + (forwarders === 1 ? ' radio forwarded' : ' radios forwarded'),
     );
     write(
       stats.lastElementChild,
-      background
-        ? ''
-        : received
-          ? (total === 1 ? 'Delivered at ' : 'Last delivery at ') + seconds(lastArrival) + ' s'
-          : cutoff
-            ? 'Unresolved at cutoff'
-            : done
-              ? 'No delivery'
-              : 'No delivery yet',
+      received
+        ? (total === 1 ? 'Delivered at ' : 'Last delivery at ') + seconds(lastArrival) + ' s'
+        : cutoff
+          ? 'Unresolved at cutoff'
+          : done
+            ? 'No delivery'
+            : 'No delivery yet',
     );
     const paused = !running && !done && state.time > start ? 'Paused · ' : '';
     let sender = radioName(source),
       action = 'Waiting',
       note = events.length ? 'First send at ' + seconds(events[0].t) + ' s' : '',
       color = 'wait';
-    if (background) {
-      sender = 'Background traffic';
-      action = '';
-      note = 'Sending in ' + (Math.ceil(-state.time * 10) / 10).toFixed(1) + ' s';
-    } else if (!events.length) {
+    if (!events.length) {
       action = !done ? 'Queued' : cutoff ? 'Pending' : 'Unsent';
       const failure = { rejected: 'Queue full', evicted: 'Replaced in queue' };
       note = !done
@@ -463,26 +457,24 @@ export function createReplay(element, options) {
         : received
           ? 'source'
           : 'wait';
-    write(delivery.firstElementChild, background ? radioName(source) : received + ' / ' + total);
+    write(delivery.firstElementChild, received + ' / ' + total);
     write(
       delivery.lastElementChild,
-      background
-        ? 'Sender'
-        : !dm
-          ? 'Received'
-          : confirmed
-            ? 'ACK received'
-            : cutoff
-              ? received
-                ? 'ACK unknown'
-                : 'Unresolved'
-              : missedAck
-                ? 'No ACK'
-                : received
-                  ? 'Awaiting ACK'
-                  : done
-                    ? 'Missed'
-                    : 'Waiting',
+      !dm
+        ? 'Received'
+        : confirmed
+          ? 'ACK received'
+          : cutoff
+            ? received
+              ? 'ACK unknown'
+              : 'Unresolved'
+            : missedAck
+              ? 'No ACK'
+              : received
+                ? 'Awaiting ACK'
+                : done
+                  ? 'Missed'
+                  : 'Waiting',
     );
   }
   function render(value, playback = false) {
@@ -491,14 +483,10 @@ export function createReplay(element, options) {
     const { time, index, received, active, confirmed, done } = state;
     range.value = time;
     range.style.setProperty('--value', percent(time));
-    range.setAttribute(
-      'aria-valuetext',
-      seconds(Math.abs(time)) + (time < 0 ? ' seconds before send' : ' seconds'),
-    );
+    range.setAttribute('aria-valuetext', seconds(time) + ' seconds since request');
     showTime(time);
     if (
       !timer.playing ||
-      (before.time < 0 && Math.floor(before.time * 10) !== Math.floor(time * 10)) ||
       before.index !== index ||
       before.active !== active ||
       before.received !== received ||
@@ -563,7 +551,7 @@ export function createReplay(element, options) {
     // Native range controls can round a fractional maximum just below the
     // final packet end. Snap only slider input, keeping event timestamps exact.
     const t = range.valueAsNumber;
-    seek(duration - t <= 1e-7 ? duration : t);
+    seek(duration - t <= 1e-7 ? duration : t - start <= 1e-7 ? start : t);
   };
   speed.value = timer.speed;
   speed.onchange = () => {

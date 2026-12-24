@@ -124,14 +124,6 @@
   opacity: 0.9;
   transform: translateX(-50%);
 }
-.replay-bar .replay-ticks em {
-  position: absolute;
-  width: 2px;
-  height: 20px;
-  border-radius: 1px;
-  background: #fff;
-  transform: translateX(-50%);
-}
 .replay-bar .replay-seek {
   position: relative;
   height: 34px;
