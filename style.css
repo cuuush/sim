@@ -176,6 +176,7 @@ nav button,
 }
 main {
   position: relative;
+  height: calc(100vh - var(--head));
   height: calc(100dvh - var(--head));
   overflow: hidden;
   background: #12252b;
@@ -673,6 +674,21 @@ select {
   border-radius: 20px;
   color: var(--lime);
   text-align: center;
+}
+#feedback:has(#retryLoad:not([hidden])) {
+  z-index: 8;
+  top: 37%;
+  right: auto;
+  max-width: min(88%, 300px);
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 14px;
+  color: #f4f8fa;
+}
+#retryLoad {
+  min-height: 42px;
+  padding-inline: 18px;
+  margin: 10px auto 0;
 }
 .dock {
   width: min(100%, 660px);

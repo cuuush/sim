@@ -1,2098 +1,499 @@
-import { incoming, inboundMode } from './inbound-view.mjs';
-import { heardInStep } from './steps.mjs';
-import {
-  picker,
-  scenarioMessage,
-  scenarioTitle,
-  storyConfig,
-  reviewResult,
-  showReview,
-  resizeScenario,
-  redistribute,
-} from './scenarios.mjs';
-import { WaveWindow } from './wave-window.mjs';
-import { trafficHistory } from './traffic-results.mjs';
-import { scenarioBlob } from './export.mjs';
-import { explainReason } from './network.mjs';
-import { grow } from './growth.mjs';
-import { showCamp, showChecks, heightTable } from './checks.mjs';
-import { groupReach } from './pulse.mjs';
-import { positionFrame, probeSize } from './frames.mjs';
-import { areaReport, experiment, reachCard, relayAction } from './decisions.mjs';
-import { siteCandidate } from './planning.mjs';
-import { showPlacement } from './placement-view.mjs';
-import { canopyStats } from './trees.mjs';
-import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './preview.mjs';
-import { compose, groupMembers, changeSpeaker } from './audience.mjs';
-import { deliveryReport } from './delivery.mjs';
-import { createReplay } from './replay.mjs';
-import { handheldReach, compareReach, beforeColor, currentColor, through } from './hops.mjs';
-import { updateStress } from './stress.mjs';
-import { trafficMode } from './activity.mjs';
-import { vehicles } from './vehicles.mjs';
-import { icons } from './icons.mjs';
-import {
-  generate,
-  parked,
-  movement,
-  distribution,
-  festivalScenarios as scenarios,
-  festivalDefaults,
-  stages,
-  clearParking,
-  clearSpot,
-} from './scene.mjs';
-import { presets, readSite, densityOf, modem, pathLoss, txPower } from './rf.mjs';
-import { MapView } from './map.mjs';
-import { setup, journeys, relocate } from './journeys.mjs';
-import { campAt } from './camping.mjs';
-import { ranges, campLayout, restoreCamp, settingsStore, showPresets } from './settings.mjs';
+var $r=Object.defineProperty;var cc=(e,t,n)=>t in e?$r(e,t,{enumerable:!0,configurable:!0,writable:!0,value:n}):e[t]=n;var Ms=(e=>typeof require<"u"?require:typeof Proxy<"u"?new Proxy(e,{get:(t,n)=>(typeof require<"u"?require:t)[n]}):e)(function(e){if(typeof require<"u")return require.apply(this,arguments);throw Error('Dynamic require of "'+e+'" is not supported')});var dc=(e,t,n)=>()=>{if(n)throw n[0];try{return e&&(t=e(e=0)),t}catch(s){throw n=[s],s}};var uc=(e,t)=>{for(var n in t)$r(e,n,{get:t[n],enumerable:!0})};var dt=(e,t,n)=>cc(e,typeof t!="symbol"?t+"":t,n);var Or={};uc(Or,{Inflate:()=>vc});var vc,Wr=dc(()=>{/*!
+Pako v1.0.11, https://github.com/nodeca/pako/tree/1.0.11
+From npm pako@1.0.11, dist/pako_inflate.min.js.
+Adapted for Forest Mesh. The UMD wrapper is replaced with an ES module
+export of Inflate to avoid installing a global on the host page.
 
-const $ = (id) => document.getElementById(id),
-  dialog = $('dialog');
-const fmt = (n) => n.toLocaleString('en-US'),
-  pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
-// Keep the fixed-frame experiments reproducible. The interactive defaults
-// model phone requests and a mixture of channel texts and direct messages.
-const defaults = { ...festivalDefaults, mixedTraffic: true, broadcastAck: true };
-const saved = settingsStore(new URLSearchParams(location.search));
-const c = { ...structuredClone(defaults), ...saved.current?.settings };
-let friend = -1,
-  dm = false,
-  trial = 0,
-  autoplay = false,
-  shownKey = '',
-  fine;
-let site,
-  buffer,
-  base,
-  shown,
-  worker,
-  version = 0,
-  geo = 0,
-  source = 0,
-  frame = 0,
-  intent = '',
-  timer,
-  latest,
-  pulsing = false;
-let live,
-  isolated = true;
-const packet = () => latest?.quiet ?? latest?.result;
-let group = [],
-  groupSeed = c.seed,
-  story = '',
-  hasMessage = false;
-let replay, fields, jumpTime, jumpIndex, mapPicker, movingId;
-const audience = () => (friend >= 0 ? [friend] : group);
-// The list for a tracked public broadcast is a scoring filter. Only the
-// private group selects a different forwarding policy in the packet engine.
-let scenarioAt, previousCase, quickComparison, openingView, openingLink;
-const caseHistory = [];
-const isScenario = () => !!story && scenarioAt != null && !live;
-const packetConfig = () => ({
-  ...c,
-  probeGroup: friend < 0 ? group : [],
-  ...(isScenario() && { probeAt: scenarioAt, burstStart: scenarioAt - 10 }),
-});
-const outsideAudience = (id) =>
-  id !== source && (dm ? id !== friend : group.length > 0 && !group.includes(id));
-const radioName = (i) =>
-  i >= c.users
-    ? 'Beacon ' + (i - c.users + 1)
-    : base.nodes[i].camper
-      ? 'Lone camper'
-      : 'Node ' + String(i + 1).padStart(3, '0');
-const pressed = (selector, item) =>
-  document.querySelectorAll(selector).forEach((b) => b.setAttribute('aria-pressed', String(b === item)));
-const status = (message = '', duration = 0) => {
-  clearTimeout(timer);
-  $('status').textContent = message;
-  $('status').hidden = !message;
-  if (duration) timer = setTimeout(() => status(), duration);
-};
-function track(el) {
-  el.style.setProperty('--value', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
-}
-let bodyScroll = 0;
-// Keep the original controls mounted while help is visible, including
-// partially edited values and any worker results arriving in the meantime.
-function showGuide(visible) {
-  if (visible) bodyScroll = dialog.scrollTop;
-  $('body').hidden = visible;
-  $('dialogGuide').hidden = !visible;
-  $('dialogHelp').setAttribute('aria-expanded', String(visible));
-  dialog.scrollTop = visible ? 0 : bodyScroll;
-  $(visible ? 'guideBack' : 'dialogHelp').focus({ preventScroll: true });
-}
-function open(title, html, wide = false, help = '', keepInbound = false) {
-  if (!keepInbound) endIncoming();
-  map.restoreReview();
-  cancelCheck();
-  mapMenu();
-  autoplay = false;
-  live?.pause();
-  replay?.pause();
-  $('dialogTitle').textContent = title;
-  $('dialogHelp').hidden = !help;
-  $('dialogHelp').setAttribute('aria-expanded', 'false');
-  $('dialogGuide').hidden = true;
-  $('guideText').innerHTML = help;
-  $('body').hidden = false;
-  $('body').innerHTML = html;
-  dialog.classList.toggle('wide', wide);
-  if (!dialog.open) dialog.showModal();
-  dialog.scrollTop = 0;
-}
-function sheet(expanded) {
-  if (expanded) {
-    mapMenu();
-    replay?.pause();
-  }
-  $('panel').classList.toggle('open', expanded);
-  $('sheet').setAttribute('aria-expanded', String(expanded));
-}
-function mapMenu(id) {
-  for (const button of [$('layers'), $('basemap')]) {
-    const pop = $(button.getAttribute('aria-controls'));
-    pop.hidden = button.id !== id || !pop.hidden;
-    button.setAttribute('aria-expanded', String(!pop.hidden));
-  }
-}
-function dismiss() {
-  const expanded = $('panel').classList.contains('open') || !$('layerbox').hidden || !$('mapbox').hidden;
-  sheet(false);
-  mapMenu();
-  return expanded;
-}
-function where(p) {
-  const stage = stages.find((s) => Math.hypot((p.x - s.x) / s.rx, (p.y - s.y) / s.ry) < 1);
-  return stage?.name || campAt(p.x, p.y) || 'Manual placement';
-}
-const map = new MapView({
-  dismiss,
-  placement: () => (intent === 'place' ? -2 : intent === 'move' ? movingId : -1),
-  selectingReceiver: () => intent === 'recipient',
-  canDragBeacon: (id) => !intent && !pulsing && map.signalVisible && id === source,
-  campLabel: (p) => campAt(p.x, p.y),
-  choose(id, point) {
-    if (live) return;
-    if (map.inbound) {
-      if (id < 0 || id === source) endIncoming();
-      else {
-        if (!map.inbound.choose(id)) status('Choose a sender in this test.', 2000);
-        return;
-      }
-    }
-    if (intent === 'place') {
-      const candidate = siteCandidate(site, point);
-      if (!candidate) return status('Tap inside a highlighted camp, clear of vehicles.', 2400);
-      const scope = mapPicker?.scope;
-      cancelPick();
-      return study(candidate, scope);
-    }
-    if (intent === 'move') return move(movingId, point);
-    if (intent === 'recipient' && mapPicker) {
-      const warning = mapPicker.select(id);
-      if (warning) {
-        $('mapPickPrompt').textContent = warning;
-        return;
-      }
-      // A direct choice immediately starts a new preview and clears the
-      // picker. Group edits return to the draft roster without running.
-      if (!mapPicker) return;
-      mapPicker = null;
-      intent = '';
-      map.audience = audience();
-      map.redraw();
-      editorState();
-      return;
-    }
-    if (intent === 'link') {
-      if (id === source) return status('Choose another radio or a point on the map', 2200);
-      if (id >= 0 && map.preview) return focusReach(id);
-      cancelPick();
-      return link(id, point);
-    }
-    if (id >= 0) {
-      if (pulsing) return details(id);
-      if (id === source) {
-        map.signalVisible = true;
-        editorState();
-        map.redraw();
-        return;
-      }
-      setSource(id);
-      trial = 0;
-      hasMessage = false;
-      run();
-    } else if (!pulsing) {
-      map.signalVisible = false;
-      map.target = -1;
-      if (map.preview) map.preview.focus = -1;
-      editorState();
-      map.redraw();
-      status();
-    }
-  },
-  move,
-  done: () => stopPulse(),
-  tip(id, x, y) {
-    $('tip').hidden = id < 0 || !!live;
-    if (live) return;
-    if (id < 0) return;
-    if (map.inbound) {
-      $('tip').textContent = radioName(id) + ' · ' + map.inbound.label(id);
-      $('tip').style.left = Math.min(innerWidth - 209, x + 18) + 'px';
-      $('tip').style.top = Math.min(innerHeight - 94, y + 12) + 'px';
-      return;
-    }
-    const p = shown.nodes[id],
-      rx = map.signalVisible ? latest?.direct[id] : null;
-    $('tip').innerHTML =
-      '<b>' +
-      radioName(id) +
-      '</b> · ' +
-      p.name +
-      '<br>' +
-      (pulsing
-        ? currentStatus(id)
-        : !map.signalVisible
-          ? 'Tap to select'
-          : id === source
-            ? 'Transmitter'
-            : rx != null
-              ? Math.round(rx) +
-                ' dBm · ' +
-                (map.preview
-                  ? reachLabel(map.preview, id)
-                  : packet().reach[id] + '/' + packet().probes + ' received')
-              : 'Computing…') +
-      (intent === 'recipient'
-        ? id === source
-          ? ''
-          : '<br>Tap to choose'
-        : pulsing
-          ? '<br>Tap for delivery details'
-          : p.beacon && (!map.signalVisible || id !== source)
-            ? '<br>Select before dragging'
-            : '<br>Drag to move');
-    $('tip').style.left = Math.min(innerWidth - 209, x + 18) + 'px';
-    $('tip').style.top = Math.min(innerHeight - 94, y + 12) + 'px';
-  },
-});
-map.waveWindow = new WaveWindow((waveRequests) => {
-  if (worker && (worker.geo === geo || worker.displayVersion === version))
-    worker.postMessage({ id: version, key: geo, c, waveRequests });
-});
-function reachLabel(p, id) {
-  return p.depth[id] < 0 && p.trial.truncated ? 'Unresolved' : hopLabel(p.depth[id]);
-}
-function currentStatus(id) {
-  const current = packet().trials[trial],
-    s = current.forward[id],
-    t = replay?.time ?? 0;
-  const guided = replay?.overview?.guide;
-  const sending = guided
-    ? guided.active.map((i) => current.events[i]).find((e) => e.from === id)
-    : current.events.find((e) => e.from === id && e.t <= t && t < e.end);
-  if (sending?.receipt) return 'Sending the ACK of ACK';
-  if (sending?.reply)
-    return sending.wave ? 'Forwarding the ACK' : sending.retry ? 'Retrying the ACK' : 'Sending the ACK';
-  if (guided) {
-    if (sending) return id === source ? 'Sending the message' : 'Forwarding the message';
-    if (id === source) return 'Sender';
-    if (heardInStep(guided, id))
-      return (
-        (s.opaque ? 'Encrypted copy via ' : 'Received via ') +
-        radioName(s.parent) +
-        ' at ' +
-        s.at.toFixed(3) +
-        ' s'
-      );
-    if (guided.done && guided.index >= 0 && guided.index === guided.model.steps.length - 1)
-      return current.truncated ? 'Unresolved at cutoff' : 'Missed the message';
-    return 'Waiting for a copy';
-  }
-  if (id === source) {
-    if (sending) return sending.retry ? 'Retrying the message' : 'Sending the message';
-    const ack = current.backward?.[id].at;
-    if (ack != null && ack <= t) return 'ACK received';
-    const echo = current.routing?.echo;
-    if (echo != null && echo <= t) return 'Overheard a relay · awaiting ACK';
-    return 'Sender';
-  }
-  if (s.tx >= 0 && current.events[s.tx].t <= t)
-    return s.opaque ? 'Forwarded an encrypted packet' : 'Relayed the message';
-  if (s.at !== null && s.at <= t)
-    return (
-      (s.opaque ? 'Encrypted copy via ' : 'Received via ') +
-      radioName(s.parent) +
-      ' at ' +
-      s.at.toFixed(3) +
-      ' s'
-    );
-  if (replay?.overview && t >= replay.duration && s.at > t)
-    return 'Heard a later copy at ' + s.at.toFixed(2) + ' s';
-  return replay && t >= replay.duration
-    ? current.truncated
-      ? 'Unresolved at cutoff'
-      : 'Missed the message'
-    : 'Waiting for a copy';
-}
-function move(id, point) {
-  const p = base.nodes[id];
-  if (p.beacon && intent !== 'move' && (!map.signalVisible || id !== source)) return;
-  const name = p.beacon ? campAt(point.x, point.y) : where(point);
-  const beside = p.beacon && name && parked(site, point);
-  if (beside) point = clearSpot(site, point, 3) ?? point;
-  if (parked(site, point)) {
-    map.redraw();
-    return status('Choose a spot beside the vehicle or in the lane.', intent ? 0 : 3000);
-  }
-  if (!name) {
-    map.redraw();
-    return status('Beacons must stay in camp. Choose the interior of a camp block.', intent ? 0 : 3000);
-  }
-  intent = '';
-  relocate(base, id, point, name);
-  map.target = -1;
-  geo++;
-  run();
-  if (p.beacon) status(radioName(id) + ' · ' + name + (beside ? ' · Placed beside the vehicle' : ''), 2400);
-}
-const colors = [
-  ['#b6ff91', 'Direct'],
-  ['#61dfff', '1 relay'],
-  ['#cca0ff', '2'],
-  ['#ffbf57', '3+'],
-  ['#ff8b84', 'Missed'],
-];
-function previewUI() {
-  if (map.inbound) return;
-  const active =
-    map.signalVisible && !live && !pulsing && map.view === 'signal' && (!intent || intent === 'link');
-  const before = map.preview;
-  const current = packet();
-  const index = active && current ? nextSend() : -1;
-  // A congested channel can defer every request into a later snapshot.
-  // Never paint that later route over the current crowd positions.
-  const aligned = index >= 0 && current.trials[index].snapshot === frame;
-  if (aligned && latest.preview?.testIndex !== index) {
-    latest.preview = { ...broadcastPreview(current.trials[index], source, c.users), testIndex: index };
-  }
-  map.preview = aligned ? latest.preview : null;
-  if (map.preview && !intent && friend >= 0) map.preview.focus = friend;
-  if (before !== map.preview) map.redraw();
-  const el = $('reachCard');
-  el.hidden = !map.preview || !!intent;
-  if (!el.hidden) {
-    el.innerHTML = reachCard(map.preview, c.users, audience(), hasMessage);
-    el.setAttribute('aria-label', 'Reach by area for next send. ' + el.innerText);
-  }
-  $('showProfile').hidden = $('tryReceiver').hidden =
-    intent !== 'link' || !map.preview || map.preview.focus < 0;
-  $('legend').classList.toggle('hop-key', !!map.preview);
-  $('legend').hidden = !map.signalVisible && map.view === 'signal' && !live && !pulsing;
-}
-function focusReach(id) {
-  const p = map.preview;
-  if (!p || id === source || id < 0) return status('Tap another radio to trace a route', 1500);
-  const path = chain(p, id);
-  p.focus = id;
-  const sample = p.trial.forward[id];
-  const beacon = shown.nodes[id].beacon;
-  let route = path.length ? path.map(radioName).join(' → ') : relayAction(p.trial, id, radioName);
-  if (!path.length && sample.reason === 'weak' && Number.isFinite(sample.best))
-    route = 'Best copy ' + (modem(c).threshold - sample.best).toFixed(1) + ' dB below sensitivity';
-  if (beacon && path.length) route += ' · ' + relayAction(p.trial, id, radioName);
-  else if (packet().probes > 1)
-    route += ' · Heard in ' + packet().reach[id] + ' of ' + packet().probes + ' sends';
-  const title = (path.length ? '' : radioName(source) + ' → ') + radioName(id) + ' · ' + reachLabel(p, id);
-  $('mapPickPrompt').innerHTML =
-    `<b class="${!path.length && !p.trial.truncated ? 'gap' : ''}">${title}</b><small>${route}</small>`;
-  $('tryReceiver').hidden = $('showProfile').hidden = false;
-  $('showProfile').onclick = () => link(id, null, { preview: p });
-  $('tryReceiver').onclick = () => {
-    cancelPick();
-    friend = id;
-    dm = true;
-    group = [];
-    clearStory();
-    hasMessage = true;
-    run(false, true);
-  };
-  map.redraw();
-}
-function legend() {
-  if (map.inbound) return;
-  previewUI();
-  if (live) {
-    live.controls();
-    return;
-  }
-  if (pulsing) return;
-  if (c.move && map.signalVisible && map.view === 'signal' && packet()) {
-    const next = packet().trials[nextSend()];
-    if (next.snapshot !== frame) {
-      $('legend').textContent = 'Queued · sends on the ' + next.snapshot + ' min snapshot';
-      return;
-    }
-  }
-  if (map.preview) {
-    $('legend').innerHTML =
-      colors
-        .map(
-          ([color, label]) =>
-            '<span><em class="dot" style="background:' +
-            (label === 'Missed' && map.preview.trial.truncated ? '#9bacb7' : color) +
-            ';box-shadow:none"></em>' +
-            (label === 'Missed' && map.preview.trial.truncated ? 'Unresolved' : label) +
-            '</span>',
-        )
-        .join('') +
-      (map.heat
-        ? '<span class="rf-edge">Direct limit ' + modem(c).threshold.toFixed(1) + ' dBm</span>'
-        : '<span class="rf-edge pending-edge">Calculating signal…</span>');
-    return;
-  }
-  const threshold = Math.round(modem(c).threshold);
-  const [lo, hi, gradient] =
-    map.view === 'signal'
-      ? [threshold + ' dBm', threshold + 40 + '+', '#1170a7,#16baa3,#99e56b']
-      : map.view === 'terrain'
-        ? ['208 m', '243 m', '#255478,#798849,#d3bf6e']
-        : ['Sparse', 'Dense', '#d38638,#ffae57,#ff548d'];
-  $('legend').innerHTML =
-    '<span><em class="dot"></em>Node</span><span><em class="dot beacon"></em>Beacon</span><div><div class="gradient" style="background:linear-gradient(90deg,' +
-    gradient +
-    ')"></div><small><b>' +
-    lo +
-    '</b><b>' +
-    hi +
-    '</b></small></div>';
-}
-function hopHint(n) {
-  $('hopVal').textContent = n;
-  $('hopHint').textContent =
-    n === 0
-      ? 'Direct only · test without forwarding'
-      : n > 3
-        ? 'Hypothetical · EF27 caps the network at 3'
-        : n === 3
-          ? 'EF27 default · up to three relays per path'
-          : 'Up to ' + n + ' relay' + (n === 1 ? '' : 's') + ' per path';
-  $('hopHint').classList.toggle('gap', n > 3);
-}
-function controls() {
-  $('presetHint').textContent = saved.error ? 'Storage unavailable' : 'Save & load';
-  const sc = scenarios[c.scene],
-    solo = c.scene === 'solo',
-    n = distribution(c);
-  $('sceneName').textContent = 'Crowd & radios';
-  $('summary').textContent = c.users + ' nodes · ' + c.beacons + ' beacon' + (c.beacons === 1 ? '' : 's');
-  $('time').textContent = sc.time;
-  $('peopleVal').textContent = fmt(c.attendees);
-  $('usersVal').textContent = fmt(c.users);
-  pressed('#scenes button', document.querySelector('[data-scene="' + c.scene + '"]'));
-  $('stageRow').hidden = solo;
-  $('focusRow').hidden = !solo;
-  $('focus').value = c.focus;
-  $('stage').value = c.stage;
-  $('stageVal').textContent = c.stage + '%';
-  $('beacons').value = c.beacons;
-  $('beaconVal').textContent = c.beacons;
-  $('splits').innerHTML = solo
-    ? '<span><b>' + (c.users - 1) + '</b>at stage · <b>1</b>at Camp AC</span>'
-    : ['Ranch', 'Sherwood', 'Tripolee', 'Carousel', 'Observatory', 'Honeycomb', 'Artique']
-        .map((v, i) => (n[i] ? '<span><b>' + n[i] + '</b>' + v + '</span>' : ''))
-        .join('');
-  if (base?.nodes.some((p) => !p.beacon && p.moved))
-    $('splits').innerHTML = '<span>Manual placements · Edit distribution</span>';
-  $('power').value = c.power;
-  $('powerVal').textContent = c.power + ' dBm';
-  $('preset').value = c.preset;
-  $('hops').value = c.hops;
-  hopHint(c.hops);
-  $('placeCamp').disabled = c.beacons >= 20 || !latest;
-  document.querySelectorAll('#panel input[type=range]').forEach(track);
-  if (base) $('sourceText').textContent = radioName(source);
-  $('friendText').textContent =
-    friend >= 0 ? radioName(friend) : group.length ? 'Group of ' + (group.length + 1) : 'Everyone';
-  $('modeName').textContent = dm ? 'Direct' : group.length ? 'Group chat' : 'Broadcast';
-  inboundMode(!!map.inbound, friend >= 0, group);
-  map.friend = friend;
-  map.audience = audience();
-  legend();
-}
-// Keep only in-flight loads here. Once transferred, path bundles belong to
-// the worker. The browser can reuse the compressed HTTP response on a revisit.
-const downloads = new Map();
-function optionalPath(name) {
-  if (!downloads.has(name))
-    downloads.set(
-      name,
-      load(name + '.bin')
-        .catch(() => null)
-        .finally(() => downloads.delete(name)),
-    );
-  return downloads.get(name);
-}
-let paths, onTiming;
-function startWorker() {
-  const instance = new Worker('./engine.mjs', { type: 'module' });
-  worker = instance;
-  instance.onerror = () => {
-    if (instance !== worker) return;
-    worker.terminate();
-    worker = null;
-    if (quickComparison?.version === version) dialog.close();
-    if (onTiming) {
-      onTiming(null);
-      onTiming = null;
-      return;
-    }
-    status('Calculation failed. Try resetting the model.');
-  };
-  instance.onmessage = (event) => {
-    if (instance !== worker) return;
-    const d = event.data;
-    if (instance.busy === d.id && (d.direct || d.timing || d.error)) {
-      instance.busy = null;
-      const next = instance.next;
-      instance.next = null;
-      if (next?.id === version) return dispatch(next.timing);
-    }
-    receive(event);
-  };
-}
-const previousTraffic = trafficHistory();
-async function dispatch(timing = false) {
-  const id = version;
-  if (live && !timing) {
-    const prior = previousTraffic.get(c, base, source, frame);
-    if (prior) {
-      // Stop an outstanding job on a different geometry. A later edit
-      // must never inherit the wrong worker path cache.
-      if (worker?.busy != null && worker.geo !== geo) {
-        worker?.terminate();
-        worker = null;
-      }
-      // Restore just the poses for the display worker. The full packet
-      // simulation and link matrices may still belong to a different run.
-      // Do not change worker.geo or transfer ownership of the cached crowd.
-      if (!worker) {
-        startWorker();
-        worker.postMessage({ id, prepare: true, buffer, fine, paths, c });
-      }
-      if (worker.geo !== geo) {
-        worker.displayVersion = id;
-        const displayFrames = [{ nodes: base.nodes, people: base.people }, ...prior.motion];
-        worker.postMessage({ id, key: geo, c, displayFrames });
-      }
-      queueMicrotask(() => receive({ data: prior, versionId: id, cached: true }));
-      return;
-    }
-  }
-  // One in-flight simulation and at most one pending edit. Keep expensive
-  // geometry when presets change rapidly and skip superseded simulations.
-  // The new run still starts at t=0 with a new event queue.
-  if (worker?.busy != null && worker.geo === geo && worker.busy !== id) {
-    worker.next = { id, timing };
-    return;
-  }
-  if (!site) return;
-  if (!worker || (worker.busy != null && worker.geo !== geo)) {
-    worker?.terminate();
-    startWorker();
-    worker.postMessage({ id, prepare: true, buffer, fine, paths, c });
-  }
+(The MIT License)
 
-  // Matching geometry and source are verified by the worker before reuse.
-  const instance = worker;
-  const dayKey =
-    !c.move && c.scene === 'day' && c.users === defaults.users && c.seed === defaults.seed
-      ? base.pathSet
-      : undefined;
-  let dayCache, walkCache, cacheKey, extensions;
-  if (dayKey && worker.dayKey !== dayKey) dayCache = await optionalPath(dayKey);
-  if (c.seed === defaults.seed && c.scene === defaults.scene) {
-    const kind = base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
-    if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== kind) {
-      cacheKey = kind;
-      const indices = kind === 'growth' ? [1, 2, 3, 4, 0] : [1, 2, 3, 4];
-      walkCache = await Promise.all(indices.map((i) => optionalPath(kind + '-' + i)));
-    } else if (!c.move && kind === 'growth' && worker.walk !== 'growth' && worker.walk !== 'static800') {
-      cacheKey = 'static800';
-      walkCache = [null, null, null, null, await optionalPath('growth-0')];
-    } else if (
-      c.users === 1000 &&
-      [500, 800].includes(worker.users) &&
-      kind === 'walk' &&
-      c.crowdSeed === defaults.crowdSeed &&
-      !base.nodes.some((p) => !p.beacon && p.moved)
-    ) {
-      // Fetch only the new rows when using a standard 1,000-radio shortcut.
-      // The worker still checks the full signature and can trace any misses.
-      const from = worker.users;
-      extensions = await Promise.all(
-        Array.from({ length: c.move && worker.moving ? 5 : 1 }, (_, i) =>
-          optionalPath('extend-' + from + '-' + i),
-        ),
-      );
-    }
-  }
-  if (id !== version || worker !== instance) return;
-  const transfer = [dayCache, ...(walkCache ?? []), ...(extensions ?? [])].filter(Boolean);
-  worker.postMessage(
-    {
-      id,
-      c: packetConfig(),
-      source,
-      friend,
-      dm,
-      frame,
-      key: geo,
-      base: worker.geo === geo ? null : base,
-      isolated,
-      live: !!live,
-      dayKey,
-      dayCache,
-      walkCache,
-      extensions,
-      timing,
-    },
-    transfer,
-  );
-  if (walkCache) worker.walk = cacheKey;
-  if (dayKey) worker.dayKey = dayKey;
-  worker.geo = geo;
-  worker.users = c.users;
-  worker.moving = c.move;
-  worker.busy = id;
-}
-function updateMap(reset) {
-  if (shownKey !== geo + ':' + frame) {
-    shownKey = geo + ':' + frame;
-    shown = { ...movement(base, c, 60 * frame) };
-    shown.density = densityOf(shown.people);
-  }
-  controls();
-  map.setScene(shown, c, source, reset);
-}
-function editorState() {
-  previewUI();
-  $('swap').disabled = friend < 0 && !latest;
-  $('caseUpdate').hidden = !isScenario();
-  $('caseUpdate').disabled = !packet();
-  $('caseUpdate').textContent = packet() ? (previousCase ? 'Play changes' : 'Replay') : 'Computing…';
-  // These controls replace the entire conversation. The scenario sheet
-  // keeps just the controls that can preserve both ends of the message.
-  $('panel').classList.toggle('comparing', isScenario());
-  $('leaveStory').hidden = !isScenario();
-  $('optimizeCamp').disabled = !!live || !latest || !c.beacons;
-  $('undoPlacement').hidden = placementUndo?.geo !== geo;
-  $('undoPlacement').disabled = !!live;
-  if (live) {
-    $('editor').hidden = $('replay').hidden = $('mapPick').hidden = true;
-    live.controls();
-    return;
-  }
-  $('replay').hidden = !pulsing;
-  $('mapPick').hidden = !intent;
-  $('editor').hidden = pulsing || !!intent;
-  $('playAgain').hidden = !(hasMessage && latest);
-  $('outcome').hidden = !(hasMessage && latest);
-  $('outcome').lastChild.textContent = isScenario() ? 'Review' : 'Delivery';
-  const beacon = map.signalVisible && !!base?.nodes[source]?.beacon;
-  $('moveBeacon').hidden = $('checkBeacon').hidden = !beacon || hasMessage;
-  $('checkBeacon').disabled = $('campReport').disabled = !latest || !c.beacons;
-  $('senderHint').hidden = hasMessage && !!latest;
-  $('playAgain').querySelector('span').textContent = story ? 'Replay scenario' : 'Replay';
-  $('senderHint').textContent = !map.signalVisible
-    ? 'Tap a radio to see its signal'
-    : latest
-      ? friend >= 0 && map.preview
-        ? reachLabel(map.preview, friend)
-        : shown.nodes[source].name + (beacon ? '' : ' · ' + c.preset)
-      : 'Computing radio paths…';
-  document.body.classList.toggle('playing', pulsing);
-  if (pulsing && isScenario()) {
-    $('legend').innerHTML =
-      '<span id="heardSignal">Listening…</span>' +
-      (group.length ? '<span><em class="dot" style="background:#ff9bcb"></em>Friends</span>' : '');
-  } else if (pulsing) {
-    $('legend').innerHTML = [
-      ['#9bacb7', 'Waiting'],
-      ['#b6ff91', 'Heard'],
-      ['#78e6ff', 'Forwarded'],
-      ...(dm ? [['#ffbf57', 'ACK']] : []),
-      packet()?.trials[trial]?.truncated ? ['#9bacb7', 'Unresolved'] : ['#ff9b8f', 'Missed'],
-    ]
-      .map(
-        ([color, label]) =>
-          `<span><em class="dot" style="background:${color};box-shadow:none"></em>${label}</span>`,
-      )
-      .join('');
-  } else legend();
-}
-function run(reset = false, play = false, compare = null) {
-  endIncoming(false);
-  map.waveWindow.reset();
-  version++;
-  previousCase = compare;
-  onTiming = null;
-  intent = '';
-  mapPicker = null;
-  latest = null;
-  stopPulse();
-  if (!base || !site) return;
-  saved.remember(c, base);
-  autoplay = play;
-  live?.wait();
-  updateStress(c, null);
-  updateMap(reset);
-  editorState();
-  $('metrics').disabled = true;
-  $('pulse').disabled = $('path').disabled = $('placeCamp').disabled = true;
-  if (!live) status(c.move ? 'Computing the crowd movement…' : 'Computing radio paths…');
-  dispatch();
-}
-function clearStory() {
-  scenarioAt = undefined;
-  story = '';
-  c.probeText = '';
-}
-function leaveRanchMode() {
-  if (base?.departingStage == null) return;
-  delete base.departingStage;
-  c.departureShare = 0;
-  if (story === 'exit') clearStory();
-  geo++;
-}
-function populate({ groupSize = 0, initialSource = 0, camp = campLayout(base), action } = {}) {
-  map.signalVisible = true;
-  c.departureShare = 0;
-  isolated = true;
-  source = initialSource;
-  friend = c.scene === 'solo' && !groupSize ? c.users - 1 : -1;
-  groupSeed = c.seed;
-  group = groupSize ? groupMembers(c.users, source, groupSize, groupSeed) : [];
-  clearStory();
-  trial = 0;
-  hasMessage = false;
-  dm = false;
-  map.target = -1;
-  geo++;
-  frame = 0;
-  base = generate(c, site);
-  restoreCamp(base, site, camp);
-  if (c.scene === 'day') base.pathSet = 'afternoon';
-  if (action) saved.remember(c, base, action);
-  run(true);
-}
-let checkId = 0,
-  showRow;
-function cancelCheck() {
-  if (!showRow) return;
-  showRow = null;
-  worker?.postMessage({ cancelCheck: true });
-}
-function request(data, handle) {
-  showRow = handle;
-  worker.postMessage({
-    id: version,
-    check: ++checkId,
-    c: packetConfig(),
-    source,
-    friend,
-    dm,
-    isolated,
-    frame,
-    audience: audience(),
-    ...data,
-  });
-}
-let placementUndo;
-function changePlacement(places, undo = false) {
-  const before = isScenario() ? baseline() : null;
-  const poles = base.nodes.slice(c.users);
-  placementUndo = undo ? null : { geo: geo + 1, places: poles.map((p) => ({ ...p })) };
-  // Change coordinates only. Pole heights, radio IDs and the selected
-  // sender and audience stay with their slots for the matched comparison.
-  places.forEach(({ x, y, name, moved }, i) => {
-    const p = poles[i];
-    if (x === p.x && y === p.y) return;
-    Object.assign(p, { x, y, name });
-    if (!undo || moved) p.moved = true;
-    else delete p.moved;
-  });
-  geo++;
-  run(false, false, before);
-}
-function optimizeCamp() {
-  if (!latest || !c.beacons || live) return;
-  const snapshot = version;
-  // A paused walk may have reached a later waypoint than the original
-  // send. Match both the coverage calculation and preview to that frame.
-  replay?.pause();
-  const at = map.animation?.waypoint ?? frame;
-  showPlacement({
-    open,
-    request,
-    dialog,
-    c,
-    dm,
-    isolated,
-    frame: at,
-    source,
-    friend,
-    nodes: at === frame ? shown.nodes : movement(base, c, at * 60).nodes,
-    festival: map.festival,
-    apply(places) {
-      if (snapshot !== version) return;
-      frame = at;
-      changePlacement(places);
-      if (!isScenario()) map.fit();
-    },
-  });
-}
-let reopenBeacon;
-function campReport(beacon) {
-  if (!latest || !c.beacons) return;
-  const nodes = shown.nodes;
-  const higher = nodes.findIndex((p) => p.beacon && p.name === 'Higher Love');
-  beacon ??= source >= c.users ? source : higher >= 0 ? higher : c.users;
-  showCamp({
-    open,
-    request,
-    c,
-    nodes,
-    beacon,
-    frame,
-    radioName,
-    select: campReport,
-    adjustHeight: (id, height) => {
-      const p = base.nodes[id];
-      if (height === c.mast) delete p.radioHeight;
-      else p.radioHeight = height;
-      reopenBeacon = id;
-      geo++;
-      run();
-      open('Camp coverage', '<p>Updating paths at ' + height + ' m…</p>');
-    },
-    move: relocateMode,
-    settings: advanced,
-    send: (id) => {
-      dialog.close();
-      dismiss();
-      setSource(id);
-      group = [];
-      friend = -1;
-      dm = false;
-      isolated = true;
-      trial = nextInFrame(0);
-      hasMessage = true;
-      run(false, true);
-    },
-  });
-}
-function receive({ data: d, versionId, cached }) {
-  if ((versionId ?? d.id) !== version) return;
-  if (d.grid) {
-    map.waveWindow.save(d);
-    map.refreshField(d);
-    return;
-  }
-  if (d.timing || (d.error && onTiming)) {
-    onTiming?.(d.timing ?? null);
-    onTiming = null;
-    return;
-  }
-  if (d.networkReport) {
-    latest.result = d.networkReport;
-    if (dialog.open && $('reportWait')) metrics();
-    return;
-  }
-  if (d.check && map.inbound) {
-    if (d.check !== checkId || !showRow) return;
-    if (d.error) {
-      endIncoming();
-      status(d.error, 5000);
-    } else if (d.done) showRow = null;
-    else showRow(d.row);
-    return;
-  }
-  if (d.check) {
-    if (d.check !== checkId || !showRow || !$('checkStatus')) return;
-    if (d.done || d.error) {
-      showRow = null;
-      $('checkStatus').textContent = d.error || 'Comparison complete';
-    } else $('checkStatus').textContent = showRow(d.row);
-    return;
-  }
-  if (d.error) {
-    if (quickComparison?.version === version) dialog.close();
-    if (dialog.open && $('reportWait')) $('reportWait').textContent = d.error;
-    stopPulse();
-    if (live) live.progress(d.error);
-    else status(d.error);
-    return;
-  }
-  if (d.step) {
-    const msg = 'Walking · map snapshot ' + d.step + ' / 5';
-    if (live) live.progress(msg);
-    else status(msg);
-    return;
-  }
-  if (d.heatReady) {
-    if (latest) {
-      map.setHeat(d.heatReady);
-      if (!pulsing && !live) legend();
-    }
-    return;
-  }
-  if (d.fields) {
-    if (!pulsing || trial !== d.trial) return;
-    const current = packet().trials[trial];
-    if (replay) {
-      fields = d.fields;
-      map.seek(current, fields, replay.time, audience(), !!story, replay.overview);
-      return;
-    }
-    startReplay(current, d.fields);
-    return;
-  }
-  latest = d;
-  if (!live && !autoplay) trial = nextInFrame(trial);
-  $('pulse').disabled = $('path').disabled = false;
-  $('placeCamp').disabled = c.beacons >= 20;
-  map.setResult(d);
-  if (live && d.traffic) {
-    if (!cached) previousTraffic.save(c, base, source, frame, d);
-    live.ready(d.traffic, d.motion);
-  }
-  updateStress(c, d.traffic ?? d.result);
-  $('metrics').disabled = false;
-  editorState();
-  if (!intent && !pulsing) status();
-  if (openingLink?.version === version && map.preview && !dialog.open && !intent) {
-    const id = openingLink.id;
-    openingLink = undefined;
-    inspectRadio(id);
-  }
-  if (quickComparison?.version === version && dialog.open && $('caseCompare') && isScenario()) {
-    currentReview().comparedBeacons = quickComparison.addedBeacons;
-    quickComparison = undefined;
-    dialog.close();
-    pulse();
-  }
-  if (reopenBeacon != null) {
-    const id = reopenBeacon;
-    reopenBeacon = null;
-    if (dialog.open && base.nodes[id]?.beacon) campReport(id);
-  }
-  if (autoplay) {
-    autoplay = false;
-    if (!dialog.open && !intent) pulse();
-  }
-}
-function stopPulse() {
-  autoplay = false;
-  replay?.destroy();
-  replay = null;
-  fields = null;
-  jumpTime = jumpIndex = undefined;
-  map.stop();
-  map.trial = null;
-  pulsing = false;
-  status();
-  editorState();
-}
-// Both bars use request time, even when queue delays or the two playback
-// speeds differ. Exclude beacons so adding a pole can't inflate user reach.
-function showReach(readout, comparison, time) {
-  if (!readout.classList.contains('paired-reach')) {
-    readout.className = 'paired-reach';
-    readout.innerHTML =
-      '<strong>Handhelds<small>' +
-      (comparison.grouped ? 'By hop' : 'So far') +
-      '</small><small>Full run</small></strong>' +
-      [beforeColor, currentColor]
-        .map(
-          (color) =>
-            `<span style="--run:${color}"><span><em></em><span></span></span><b></b><small></small><i></i></span>`,
-        )
-        .join('');
-    for (const [i, label] of comparison.labels.entries()) {
-      const row = readout.children[i + 1];
-      const run = comparison.runs[i];
-      row.querySelector('em + span').textContent = (i ? 'Now' : 'Before') + (label ? ' · ' + label : '');
-      row.querySelector('small').textContent = run.times.length;
-      row.style.setProperty('--total', (100 * run.times.length) / Math.max(1, run.total) + '%');
-    }
-  }
-  const label = readout.querySelector('strong small');
-  const title = comparison.grouped ? 'By hop' : 'So far';
-  if (label.textContent !== title) label.textContent = title;
-  for (const [i, run] of comparison.runs.entries()) {
-    const row = readout.children[i + 1];
-    const count = through(run.times, Math.min(time, run.cutoff));
-    const value = (time > run.cutoff ? '≥' : '') + count;
-    if (row.lastValue === value) continue;
-    row.lastValue = value;
-    row.querySelector('b').textContent = value;
-    row.querySelector('i').style.transform = 'scaleX(' + count / Math.max(1, run.total) + ')';
-  }
-}
-function startReplay(current, data) {
-  fields = data;
-  status();
-  const targets = audience();
-  const title =
-    journeys.find((j) => j[0] === story)?.[2] || radioName(source) + ' → ' + $('friendText').textContent;
-  const single = isScenario();
-  const comparison =
-    single && previousCase?.signal && previousCase.key === story
-      ? compareReach(
-          previousCase,
-          handheldReach(current, base.nodes, c.users, source),
-          base.nodes,
-          currentReview().changes,
-        )
-      : null;
-  const review = () => {
-    if (single && !dialog.open && !intent) reviewScenario();
-  };
-  replay = createReplay($('replay'), {
-    trial: current,
-    scenario: !!story,
-    story,
-    review: single,
-    onFinish: review,
-    nodes: shown.nodes,
-    users: c.users,
-    source,
-    audience: targets,
-    radioName,
-    friend,
-    hops: c.hops,
-    comparison,
-    title: single ? scenarioTitle(story) : title + ' · ' + (trial + 1) + '/' + packet().trials.length,
-    onReach: (count, beacons, time, paired, step) => {
-      const readout = $('heardSignal');
-      if (!readout) return;
-      if (paired) return showReach(readout, paired, time);
-      if (readout.className) readout.className = '';
-      const label =
-        step?.index === -1
-          ? 'Ready to send'
-          : count === 1
-            ? '1 radio heard the signal'
-            : count + ' radios heard the signal';
-      const text = beacons
-        ? count - beacons + ' handhelds + ' + beacons + (beacons === 1 ? ' beacon' : ' beacons')
-        : label;
-      if (readout.textContent !== text) readout.textContent = text;
-    },
-    onSeek: (time, overview, settle) => map.seek(current, fields, time, targets, !!story, overview, settle),
-    onDetails: single ? review : () => details(),
-    onClose: stopPulse,
-  });
-  // Don't move the camera if the user panned or zoomed during calculation.
-  if (openingView?.version === version && replay.overview) {
-    const { cx, cy, zoom } = openingView;
-    if (map.cx === cx && map.cy === cy && map.zoom === zoom) map.fitPair(current, fields, replay.duration);
-    openingView = undefined;
-  }
-  if (jumpTime != null) {
-    replay.seek(jumpTime, jumpIndex);
-  } else if (!story && !dialog.open && !intent) replay.play();
-  jumpTime = jumpIndex = undefined;
-}
-function pulse(next = trial, at, eventIndex) {
-  if (!packet()) return;
-  map.signalVisible = true;
-  dismiss();
-  if (pulsing && next === trial && replay) {
-    if (at == null) replay.restart();
-    else replay.seek(at, eventIndex);
-    return;
-  }
-  stopPulse();
-  intent = '';
-  map.target = -1;
-  trial = next;
-  jumpTime = at;
-  jumpIndex = eventIndex;
-  const current = packet().trials[trial];
-  const snapshotChanged = frame !== current.snapshot;
-  if (snapshotChanged) {
-    frame = current.snapshot;
-    updateMap(false);
-    dispatch();
-  }
-  pulsing = true;
-  hasMessage = true;
-  editorState();
-  map.seek(current, null, 0, audience(), !!story);
-  if (!current.events.length && !isScenario()) return startReplay(current, null);
-  status('Preparing transmission…');
-  worker.postMessage({ id: version, c, pulse: true, trial, source, frame, isolated });
-}
-function chooseMap(type, text, picker = null) {
-  endIncoming();
-  dialog.close();
-  dismiss();
-  stopPulse();
-  intent = type;
-  mapPicker = picker;
-  $('mapPickPrompt').textContent = text;
-  $('mapPick').classList.toggle('choosing-recipient', type === 'recipient');
-  map.audience = picker?.members ?? audience();
-  map.redraw();
-  editorState();
-}
-function cancelPick() {
-  if (map.preview) map.preview.focus = -1;
-  const back = mapPicker?.cancel;
-  mapPicker = null;
-  intent = '';
-  map.audience = audience();
-  map.redraw();
-  status();
-  editorState();
-  back?.();
-}
-function setSource(id) {
-  map.signalVisible = true;
-  if (friend === id) friend = source;
-  group = changeSpeaker(group, source, id, c.users);
-  source = id;
-  clearStory();
-  map.target = -1;
-}
-function editAudience() {
-  if (!base || live) return;
-  stopPulse();
-  dismiss();
-  compose({
-    users: c.users,
-    nodes: shown.nodes,
-    source,
-    friend,
-    dm,
-    routing: c.routing,
-    broadcastAck: c.broadcastAck,
-    group,
-    seed: groupSeed,
-    isolated,
-    radioName,
-    icons,
-    open,
-    chooseOnMap: (picker) => {
-      map.signalVisible = true;
-      map.view = 'signal';
-      pressed('#views button', $('views').children[0]);
-      chooseMap('recipient', picker.text, picker);
-    },
-    apply: (choice) => {
-      dialog.close();
-      const same =
-        isolated === choice.isolated &&
-        friend === choice.friend &&
-        dm === choice.dm &&
-        (c.routing ?? 'auto') === choice.routing &&
-        !!c.broadcastAck === choice.broadcastAck &&
-        group.join() === choice.group.join();
-      if (same) return;
-      clearStory();
-      trial = nextInFrame(0);
-      ({ friend, dm, group, seed: groupSeed, isolated } = choice);
-      c.routing = choice.routing;
-      c.broadcastAck = choice.broadcastAck;
-      map.target = -1;
-      map.signalVisible = true;
-      hasMessage = false;
-      run();
-    },
-  });
-}
-function nextSend() {
-  return hasMessage ? nextInFrame((trial + 1) % packet().trials.length) : trial;
-}
-function nextInFrame(index) {
-  const list = packet()?.trials;
-  return list ? trialForSnapshot(list, index, frame) : index;
-}
-function stories() {
-  picker({ open, icons, start: startStory });
-}
-function currentReview() {
-  if (!latest.review) {
-    latest.review = reviewResult({
-      key: story,
-      c,
-      trial: packet().trials[trial],
-      nodes: shown.nodes,
-      source,
-      friend,
-      group,
-      dm,
-    });
-    caseHistory.unshift(latest.review);
-    caseHistory.length = Math.min(caseHistory.length, 12);
-  }
-  return latest.review;
-}
-function reviewScenario() {
-  if (!isScenario() || !packet()) return;
-  const r = currentReview();
-  // A settings comparison can open directly into Review. Show the
-  // delivery paths for that run instead of the idle signal preview.
-  if (!pulsing) pulse(trial, r.cutoff ?? r.end);
-  showReview({
-    r,
-    prior: previousCase,
-    history: caseHistory,
-    open,
-    replay: () => {
-      dialog.close();
-      pulse();
-    },
-    inspect: () => details(),
-    choose: stories,
-    compare: (patch) => {
-      const button = $('caseCompare');
-      button.textContent = 'Testing…';
-      for (const el of $('body').querySelectorAll('button')) el.disabled = true;
-      $('body').querySelector('.case-review').setAttribute('aria-busy', 'true');
-      const addedBeacons = patch.beacons > c.beacons;
-      map.restoreReview();
-      changeSettings(patch);
-      quickComparison = { version, addedBeacons };
-    },
-    adjust: () => {
-      dialog.close();
-      sheet(true);
-      $('controls').scrollTop = 0;
-      $('preset').focus({ preventScroll: true });
-    },
-  });
-  if (matchMedia('(max-width: 700px)').matches) {
-    const available = dialog.getBoundingClientRect().top - map.overlay.getBoundingClientRect().top;
-    map.frameReview(packet().trials[trial], available);
-  }
-}
-// Keep the last reviewed result as the baseline through successive edits.
-// A user can move several sliders before the first worker job returns.
-function baseline() {
-  if (previousCase && !latest?.review) return previousCase;
-  if (!isScenario() || !packet()) return null;
-  return { ...currentReview(), signal: handheldReach(packet().trials[trial], base.nodes, c.users, source) };
-}
-function changeSettings(changes) {
-  const before = isScenario() ? baseline() : null;
-  const patch = { ...c, ...changes };
-  if (patch.users !== c.users || patch.beacons !== c.beacons) {
-    ({ source, friend, group } = resizeScenario(base, c, patch, site, source, friend, group));
-    geo++;
-  }
-  Object.assign(c, patch);
-  c.chatSize = Math.min(c.chatSize, c.users);
-  trial = 0;
-  run(false, false, before);
-}
-function startStory(key, series = new URLSearchParams(location.search).get('series') === '8') {
-  c.chatSize = Math.min(c.chatSize, c.users);
-  // The short Ranch exit begins at t=0. Other stories sample the same
-  // request time ten seconds into the optional meetup surge.
-  scenarioAt = series ? undefined : key === 'exit' ? 10 : 130;
-  isolated = false;
-  map.signalVisible = true;
-  story = key;
-  const scene = setup(series ? c : storyConfig(c), story, site);
-  restoreCamp(scene.base, site, campLayout(base));
-  Object.assign(c, scene.config);
-  saved.remember(c, scene.base, 'scenario');
-  if (!series) c.probeText = scenarioMessage(key, c);
-  ({ base, source, friend, dm } = scene);
-  if (key === 'back40') base.pathSet = key;
-  group = story === 'group' ? groupMembers(c.users, source, 5, ++groupSeed) : scene.group;
-  trial = series && story === 'turnover' ? 4 : 0;
-  hasMessage = true;
-  frame = story === 'turnover' ? 2 : 0;
-  geo++;
-  map.target = -1;
-  dialog.close();
-  dismiss();
-  map.view = 'signal';
-  pressed('#views button', $('views').children[0]);
-  run(true, true);
-  if ((!series && audience().length) || ['lane', 'rows', 'cars'].includes(story)) map.fitPair();
-  if (!series && audience().length) openingView = { version, cx: map.cx, cy: map.cy, zoom: map.zoom };
-}
-function rows(values) {
-  return values
-    .map(([name, v]) => '<div class="data"><span>' + name + '</span><b>' + v + '</b></div>')
-    .join('');
-}
-function metrics() {
-  if (!latest) return;
-  if (!latest.result) {
-    open(
-      'Network & battery report',
-      '<p id="reportWait" role="status">Simulating four minutes of competing traffic…</p>',
-    );
-    worker.postMessage({ id: version, metrics: true, c: packetConfig(), source, friend, dm });
-    return;
-  }
-  const r = latest.result,
-    m = modem(c);
-  open(
-    'Network & battery report',
-    '<p>Four minutes after a one-minute warm-up. Simulating ' +
-      r.probes +
-      ' ' +
-      (dm ? 'direct message' : group.length ? 'private group broadcast' : 'public broadcast') +
-      (r.probes === 1 ? '' : 's') +
-      ' from ' +
-      radioName(source) +
-      '. RF reception counts other handhelds that demodulated each packet, including those without the key.</p>' +
-      rows([
-        [
-          'Direct RF reach · current snapshot',
-          pct(
-            (100 * latest.direct.slice(0, c.users).filter((level) => level >= m.threshold).length) /
-              (c.users - Number(source < c.users)),
-          ),
-        ],
-        ['RF reception · all handhelds', pct(r.mesh)],
-        ...(group.length ? [['Group members reached', pct(groupReach(r, group, friend))]] : []),
-        [c.chatSize ? 'Background group delivery' : 'Background broadcast delivery', pct(r.text)],
-        ...(friend >= 0 ? [[radioName(friend) + ' received', r.delivered + ' / ' + r.probes]] : []),
-        ...(dm ? [['Test ACKs returned', r.confirmed + ' / ' + r.probes]] : []),
-        ['Channel busy · median / p95', pct(r.busy) + ' / ' + pct(r.busy95)],
-        ['Background DMs received / sent', r.dmHits + ' / ' + r.dm],
-        ['Background ACKs returned', r.ack],
-        ['Position packets queued / due', r.sentPos + ' / ' + r.offeredPos],
-        ['Held by polite gate', r.gated],
-        ['Position packets transmitted', r.onAirPos],
-        ['Queued fixes replaced by fresher positions', r.stalePositions],
-        ['Forest fixes reaching camp', c.beacons ? pct(r.positions) : 'No beacons'],
-        ['Distinct Forest senders heard at camp', r.heardOrigins + ' / ' + r.publicOrigins],
-        ['On-air transmissions', fmt(r.attempts)],
-        ['Relays', fmt(r.relays)],
-        ['Carrier-sense deferrals', fmt(r.deferrals)],
-        ['Queue rejects and evictions', fmt(r.queueDrops)],
-        ['Receiver threshold', m.threshold.toFixed(1) + ' dBm'],
-        ['Text airtime · ' + probeSize(c, dm) + ' B', Math.round(m.air(probeSize(c, dm)) * 1000) + ' ms'],
-        [
-          'Position airtime · ' + positionFrame(c.positionProfile) + ' B',
-          Math.round(m.air(positionFrame(c.positionProfile)) * 1000) + ' ms',
-        ],
-        ['Parked vehicles', fmt(site.parking.count)],
-      ]) +
-      '<h3>Handheld battery projection</h3>' +
-      rows([
-        ...(r.oldCount ? [[r.oldCount + ' × T1000-E · median', r.oldLife.toFixed(1) + ' h']] : []),
-        ...(r.newCount ? [[r.newCount + ' × MeshTracker X1 · median', r.newLife.toFixed(1) + ' h']] : []),
-        ['Fleet median / lower 10th percentile', r.life.toFixed(1) + ' / ' + r.life10.toFixed(1) + ' h'],
-        ['Under 48 hours', r.below48 + ' / ' + c.users],
-      ]) +
-      '<p class="sub">Extrapolates four minutes of radio activity, 85% usable capacity and ' +
-      (c.gpsSeconds ? 'a GPS fix every ' + c.gpsSeconds + ' seconds' : 'GPS off') +
-      '. The two models have different batteries and currents. The fleet median may fall between them. Adjust board currents for other hardware or TX power.</p><button id="tune" class="outline">Change assumptions</button>',
-  );
-  $('tune').onclick = advanced;
-}
-function pick() {
-  if (!shown) return;
-  stopPulse();
-  const options = shown.nodes
-    .map((p, i) => `<option value="${i}">${radioName(i)} · ${p.name}</option>`)
-    .join('');
-  open(
-    'Choose a sender',
-    `
+Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+(C) 1995-2013 Jean-loup Gailly and Mark Adler
+(C) 2014-2017 Vitaly Puzrin and Andrey Tupitsin
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+  claim that you wrote the original software. If you use this software
+  in a product, an acknowledgment in the product documentation would be
+  appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+  misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+*/({Inflate:vc}=(function(){return(function e(t,n,s){function a(i,l){if(!n[i]){if(!t[i]){var c=typeof Ms=="function"&&Ms;if(!l&&c)return c(i,!0);if(r)return r(i,!0);var d=new Error("Cannot find module '"+i+"'");throw d.code="MODULE_NOT_FOUND",d}var u=n[i]={exports:{}};t[i][0].call(u.exports,function(p){return a(t[i][1][p]||p)},u,u.exports,e,t,n,s)}return n[i].exports}for(var r=typeof Ms=="function"&&Ms,o=0;o<s.length;o++)a(s[o]);return a})({1:[function(e,t,n){"use strict";var s=typeof Uint8Array<"u"&&typeof Uint16Array<"u"&&typeof Int32Array<"u";n.assign=function(o){for(var i,l,c=Array.prototype.slice.call(arguments,1);c.length;){var d=c.shift();if(d){if(typeof d!="object")throw new TypeError(d+"must be non-object");for(var u in d)i=d,l=u,Object.prototype.hasOwnProperty.call(i,l)&&(o[u]=d[u])}}return o},n.shrinkBuf=function(o,i){return o.length===i?o:o.subarray?o.subarray(0,i):(o.length=i,o)};var a={arraySet:function(o,i,l,c,d){if(i.subarray&&o.subarray)o.set(i.subarray(l,l+c),d);else for(var u=0;u<c;u++)o[d+u]=i[l+u]},flattenChunks:function(o){var i,l,c,d,u,p;for(i=c=0,l=o.length;i<l;i++)c+=o[i].length;for(p=new Uint8Array(c),i=d=0,l=o.length;i<l;i++)u=o[i],p.set(u,d),d+=u.length;return p}},r={arraySet:function(o,i,l,c,d){for(var u=0;u<c;u++)o[d+u]=i[l+u]},flattenChunks:function(o){return[].concat.apply([],o)}};n.setTyped=function(o){o?(n.Buf8=Uint8Array,n.Buf16=Uint16Array,n.Buf32=Int32Array,n.assign(n,a)):(n.Buf8=Array,n.Buf16=Array,n.Buf32=Array,n.assign(n,r))},n.setTyped(s)},{}],2:[function(e,t,n){"use strict";var s=e("./common"),a=!0,r=!0;try{String.fromCharCode.apply(null,[0])}catch{a=!1}try{String.fromCharCode.apply(null,new Uint8Array(1))}catch{r=!1}for(var o=new s.Buf8(256),i=0;i<256;i++)o[i]=252<=i?6:248<=i?5:240<=i?4:224<=i?3:192<=i?2:1;function l(c,d){if(d<65534&&(c.subarray&&r||!c.subarray&&a))return String.fromCharCode.apply(null,s.shrinkBuf(c,d));for(var u="",p=0;p<d;p++)u+=String.fromCharCode(c[p]);return u}o[254]=o[254]=1,n.string2buf=function(c){var d,u,p,h,y,g=c.length,f=0;for(h=0;h<g;h++)(64512&(u=c.charCodeAt(h)))==55296&&h+1<g&&(64512&(p=c.charCodeAt(h+1)))==56320&&(u=65536+(u-55296<<10)+(p-56320),h++),f+=u<128?1:u<2048?2:u<65536?3:4;for(d=new s.Buf8(f),h=y=0;y<f;h++)(64512&(u=c.charCodeAt(h)))==55296&&h+1<g&&(64512&(p=c.charCodeAt(h+1)))==56320&&(u=65536+(u-55296<<10)+(p-56320),h++),u<128?d[y++]=u:(u<2048?d[y++]=192|u>>>6:(u<65536?d[y++]=224|u>>>12:(d[y++]=240|u>>>18,d[y++]=128|u>>>12&63),d[y++]=128|u>>>6&63),d[y++]=128|63&u);return d},n.buf2binstring=function(c){return l(c,c.length)},n.binstring2buf=function(c){for(var d=new s.Buf8(c.length),u=0,p=d.length;u<p;u++)d[u]=c.charCodeAt(u);return d},n.buf2string=function(c,d){var u,p,h,y,g=d||c.length,f=new Array(2*g);for(u=p=0;u<g;)if((h=c[u++])<128)f[p++]=h;else if(4<(y=o[h]))f[p++]=65533,u+=y-1;else{for(h&=y===2?31:y===3?15:7;1<y&&u<g;)h=h<<6|63&c[u++],y--;1<y?f[p++]=65533:h<65536?f[p++]=h:(h-=65536,f[p++]=55296|h>>10&1023,f[p++]=56320|1023&h)}return l(f,p)},n.utf8border=function(c,d){var u;for((d=d||c.length)>c.length&&(d=c.length),u=d-1;0<=u&&(192&c[u])==128;)u--;return u<0||u===0?d:u+o[c[u]]>d?u:d}},{"./common":1}],3:[function(e,t,n){"use strict";t.exports=function(s,a,r,o){for(var i=65535&s|0,l=s>>>16&65535|0,c=0;r!==0;){for(r-=c=2e3<r?2e3:r;l=l+(i=i+a[o++]|0)|0,--c;);i%=65521,l%=65521}return i|l<<16|0}},{}],4:[function(e,t,n){"use strict";t.exports={Z_NO_FLUSH:0,Z_PARTIAL_FLUSH:1,Z_SYNC_FLUSH:2,Z_FULL_FLUSH:3,Z_FINISH:4,Z_BLOCK:5,Z_TREES:6,Z_OK:0,Z_STREAM_END:1,Z_NEED_DICT:2,Z_ERRNO:-1,Z_STREAM_ERROR:-2,Z_DATA_ERROR:-3,Z_BUF_ERROR:-5,Z_NO_COMPRESSION:0,Z_BEST_SPEED:1,Z_BEST_COMPRESSION:9,Z_DEFAULT_COMPRESSION:-1,Z_FILTERED:1,Z_HUFFMAN_ONLY:2,Z_RLE:3,Z_FIXED:4,Z_DEFAULT_STRATEGY:0,Z_BINARY:0,Z_TEXT:1,Z_UNKNOWN:2,Z_DEFLATED:8}},{}],5:[function(e,t,n){"use strict";var s=(function(){for(var a,r=[],o=0;o<256;o++){a=o;for(var i=0;i<8;i++)a=1&a?3988292384^a>>>1:a>>>1;r[o]=a}return r})();t.exports=function(a,r,o,i){var l=s,c=i+o;a^=-1;for(var d=i;d<c;d++)a=a>>>8^l[255&(a^r[d])];return-1^a}},{}],6:[function(e,t,n){"use strict";t.exports=function(){this.text=0,this.time=0,this.xflags=0,this.os=0,this.extra=null,this.extra_len=0,this.name="",this.comment="",this.hcrc=0,this.done=!1}},{}],7:[function(e,t,n){"use strict";t.exports=function(s,a){var r,o,i,l,c,d,u,p,h,y,g,f,b,v,C,w,k,x,T,D,O,M,L,m,q;r=s.state,o=s.next_in,m=s.input,i=o+(s.avail_in-5),l=s.next_out,q=s.output,c=l-(a-s.avail_out),d=l+(s.avail_out-257),u=r.dmax,p=r.wsize,h=r.whave,y=r.wnext,g=r.window,f=r.hold,b=r.bits,v=r.lencode,C=r.distcode,w=(1<<r.lenbits)-1,k=(1<<r.distbits)-1;e:do{b<15&&(f+=m[o++]<<b,b+=8,f+=m[o++]<<b,b+=8),x=v[f&w];t:for(;;){if(f>>>=T=x>>>24,b-=T,(T=x>>>16&255)===0)q[l++]=65535&x;else{if(!(16&T)){if((64&T)==0){x=v[(65535&x)+(f&(1<<T)-1)];continue t}if(32&T){r.mode=12;break e}s.msg="invalid literal/length code",r.mode=30;break e}D=65535&x,(T&=15)&&(b<T&&(f+=m[o++]<<b,b+=8),D+=f&(1<<T)-1,f>>>=T,b-=T),b<15&&(f+=m[o++]<<b,b+=8,f+=m[o++]<<b,b+=8),x=C[f&k];n:for(;;){if(f>>>=T=x>>>24,b-=T,!(16&(T=x>>>16&255))){if((64&T)==0){x=C[(65535&x)+(f&(1<<T)-1)];continue n}s.msg="invalid distance code",r.mode=30;break e}if(O=65535&x,b<(T&=15)&&(f+=m[o++]<<b,(b+=8)<T&&(f+=m[o++]<<b,b+=8)),u<(O+=f&(1<<T)-1)){s.msg="invalid distance too far back",r.mode=30;break e}if(f>>>=T,b-=T,(T=l-c)<O){if(h<(T=O-T)&&r.sane){s.msg="invalid distance too far back",r.mode=30;break e}if(L=g,(M=0)===y){if(M+=p-T,T<D){for(D-=T;q[l++]=g[M++],--T;);M=l-O,L=q}}else if(y<T){if(M+=p+y-T,(T-=y)<D){for(D-=T;q[l++]=g[M++],--T;);if(M=0,y<D){for(D-=T=y;q[l++]=g[M++],--T;);M=l-O,L=q}}}else if(M+=y-T,T<D){for(D-=T;q[l++]=g[M++],--T;);M=l-O,L=q}for(;2<D;)q[l++]=L[M++],q[l++]=L[M++],q[l++]=L[M++],D-=3;D&&(q[l++]=L[M++],1<D&&(q[l++]=L[M++]))}else{for(M=l-O;q[l++]=q[M++],q[l++]=q[M++],q[l++]=q[M++],2<(D-=3););D&&(q[l++]=q[M++],1<D&&(q[l++]=q[M++]))}break}}break}}while(o<i&&l<d);o-=D=b>>3,f&=(1<<(b-=D<<3))-1,s.next_in=o,s.next_out=l,s.avail_in=o<i?i-o+5:5-(o-i),s.avail_out=l<d?d-l+257:257-(l-d),r.hold=f,r.bits=b}},{}],8:[function(e,t,n){"use strict";var s=e("../utils/common"),a=e("./adler32"),r=e("./crc32"),o=e("./inffast"),i=e("./inftrees"),l=1,c=2,d=0,u=-2,p=1,h=852,y=592;function g(M){return(M>>>24&255)+(M>>>8&65280)+((65280&M)<<8)+((255&M)<<24)}function f(){this.mode=0,this.last=!1,this.wrap=0,this.havedict=!1,this.flags=0,this.dmax=0,this.check=0,this.total=0,this.head=null,this.wbits=0,this.wsize=0,this.whave=0,this.wnext=0,this.window=null,this.hold=0,this.bits=0,this.length=0,this.offset=0,this.extra=0,this.lencode=null,this.distcode=null,this.lenbits=0,this.distbits=0,this.ncode=0,this.nlen=0,this.ndist=0,this.have=0,this.next=null,this.lens=new s.Buf16(320),this.work=new s.Buf16(288),this.lendyn=null,this.distdyn=null,this.sane=0,this.back=0,this.was=0}function b(M){var L;return M&&M.state?(L=M.state,M.total_in=M.total_out=L.total=0,M.msg="",L.wrap&&(M.adler=1&L.wrap),L.mode=p,L.last=0,L.havedict=0,L.dmax=32768,L.head=null,L.hold=0,L.bits=0,L.lencode=L.lendyn=new s.Buf32(h),L.distcode=L.distdyn=new s.Buf32(y),L.sane=1,L.back=-1,d):u}function v(M){var L;return M&&M.state?((L=M.state).wsize=0,L.whave=0,L.wnext=0,b(M)):u}function C(M,L){var m,q;return M&&M.state?(q=M.state,L<0?(m=0,L=-L):(m=1+(L>>4),L<48&&(L&=15)),L&&(L<8||15<L)?u:(q.window!==null&&q.wbits!==L&&(q.window=null),q.wrap=m,q.wbits=L,v(M))):u}function w(M,L){var m,q;return M?(q=new f,(M.state=q).window=null,(m=C(M,L))!==d&&(M.state=null),m):u}var k,x,T=!0;function D(M){if(T){var L;for(k=new s.Buf32(512),x=new s.Buf32(32),L=0;L<144;)M.lens[L++]=8;for(;L<256;)M.lens[L++]=9;for(;L<280;)M.lens[L++]=7;for(;L<288;)M.lens[L++]=8;for(i(l,M.lens,0,288,k,0,M.work,{bits:9}),L=0;L<32;)M.lens[L++]=5;i(c,M.lens,0,32,x,0,M.work,{bits:5}),T=!1}M.lencode=k,M.lenbits=9,M.distcode=x,M.distbits=5}function O(M,L,m,q){var P,F=M.state;return F.window===null&&(F.wsize=1<<F.wbits,F.wnext=0,F.whave=0,F.window=new s.Buf8(F.wsize)),q>=F.wsize?(s.arraySet(F.window,L,m-F.wsize,F.wsize,0),F.wnext=0,F.whave=F.wsize):(q<(P=F.wsize-F.wnext)&&(P=q),s.arraySet(F.window,L,m-q,P,F.wnext),(q-=P)?(s.arraySet(F.window,L,m-q,q,0),F.wnext=q,F.whave=F.wsize):(F.wnext+=P,F.wnext===F.wsize&&(F.wnext=0),F.whave<F.wsize&&(F.whave+=P))),0}n.inflateReset=v,n.inflateReset2=C,n.inflateResetKeep=b,n.inflateInit=function(M){return w(M,15)},n.inflateInit2=w,n.inflate=function(M,L){var m,q,P,F,H,I,W,S,A,B,E,z,U,se,J,ne,ue,Me,Ce,Ie,ye,Ee,De,Ue,Z=0,te=new s.Buf8(4),Le=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];if(!M||!M.state||!M.output||!M.input&&M.avail_in!==0)return u;(m=M.state).mode===12&&(m.mode=13),H=M.next_out,P=M.output,W=M.avail_out,F=M.next_in,q=M.input,I=M.avail_in,S=m.hold,A=m.bits,B=I,E=W,Ee=d;e:for(;;)switch(m.mode){case p:if(m.wrap===0){m.mode=13;break}for(;A<16;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(2&m.wrap&&S===35615){te[m.check=0]=255&S,te[1]=S>>>8&255,m.check=r(m.check,te,2,0),A=S=0,m.mode=2;break}if(m.flags=0,m.head&&(m.head.done=!1),!(1&m.wrap)||(((255&S)<<8)+(S>>8))%31){M.msg="incorrect header check",m.mode=30;break}if((15&S)!=8){M.msg="unknown compression method",m.mode=30;break}if(A-=4,ye=8+(15&(S>>>=4)),m.wbits===0)m.wbits=ye;else if(ye>m.wbits){M.msg="invalid window size",m.mode=30;break}m.dmax=1<<ye,M.adler=m.check=1,m.mode=512&S?10:12,A=S=0;break;case 2:for(;A<16;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(m.flags=S,(255&m.flags)!=8){M.msg="unknown compression method",m.mode=30;break}if(57344&m.flags){M.msg="unknown header flags set",m.mode=30;break}m.head&&(m.head.text=S>>8&1),512&m.flags&&(te[0]=255&S,te[1]=S>>>8&255,m.check=r(m.check,te,2,0)),A=S=0,m.mode=3;case 3:for(;A<32;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}m.head&&(m.head.time=S),512&m.flags&&(te[0]=255&S,te[1]=S>>>8&255,te[2]=S>>>16&255,te[3]=S>>>24&255,m.check=r(m.check,te,4,0)),A=S=0,m.mode=4;case 4:for(;A<16;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}m.head&&(m.head.xflags=255&S,m.head.os=S>>8),512&m.flags&&(te[0]=255&S,te[1]=S>>>8&255,m.check=r(m.check,te,2,0)),A=S=0,m.mode=5;case 5:if(1024&m.flags){for(;A<16;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}m.length=S,m.head&&(m.head.extra_len=S),512&m.flags&&(te[0]=255&S,te[1]=S>>>8&255,m.check=r(m.check,te,2,0)),A=S=0}else m.head&&(m.head.extra=null);m.mode=6;case 6:if(1024&m.flags&&(I<(z=m.length)&&(z=I),z&&(m.head&&(ye=m.head.extra_len-m.length,m.head.extra||(m.head.extra=new Array(m.head.extra_len)),s.arraySet(m.head.extra,q,F,z,ye)),512&m.flags&&(m.check=r(m.check,q,z,F)),I-=z,F+=z,m.length-=z),m.length))break e;m.length=0,m.mode=7;case 7:if(2048&m.flags){if(I===0)break e;for(z=0;ye=q[F+z++],m.head&&ye&&m.length<65536&&(m.head.name+=String.fromCharCode(ye)),ye&&z<I;);if(512&m.flags&&(m.check=r(m.check,q,z,F)),I-=z,F+=z,ye)break e}else m.head&&(m.head.name=null);m.length=0,m.mode=8;case 8:if(4096&m.flags){if(I===0)break e;for(z=0;ye=q[F+z++],m.head&&ye&&m.length<65536&&(m.head.comment+=String.fromCharCode(ye)),ye&&z<I;);if(512&m.flags&&(m.check=r(m.check,q,z,F)),I-=z,F+=z,ye)break e}else m.head&&(m.head.comment=null);m.mode=9;case 9:if(512&m.flags){for(;A<16;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(S!==(65535&m.check)){M.msg="header crc mismatch",m.mode=30;break}A=S=0}m.head&&(m.head.hcrc=m.flags>>9&1,m.head.done=!0),M.adler=m.check=0,m.mode=12;break;case 10:for(;A<32;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}M.adler=m.check=g(S),A=S=0,m.mode=11;case 11:if(m.havedict===0)return M.next_out=H,M.avail_out=W,M.next_in=F,M.avail_in=I,m.hold=S,m.bits=A,2;M.adler=m.check=1,m.mode=12;case 12:if(L===5||L===6)break e;case 13:if(m.last){S>>>=7&A,A-=7&A,m.mode=27;break}for(;A<3;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}switch(m.last=1&S,A-=1,3&(S>>>=1)){case 0:m.mode=14;break;case 1:if(D(m),m.mode=20,L!==6)break;S>>>=2,A-=2;break e;case 2:m.mode=17;break;case 3:M.msg="invalid block type",m.mode=30}S>>>=2,A-=2;break;case 14:for(S>>>=7&A,A-=7&A;A<32;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if((65535&S)!=(S>>>16^65535)){M.msg="invalid stored block lengths",m.mode=30;break}if(m.length=65535&S,A=S=0,m.mode=15,L===6)break e;case 15:m.mode=16;case 16:if(z=m.length){if(I<z&&(z=I),W<z&&(z=W),z===0)break e;s.arraySet(P,q,F,z,H),I-=z,F+=z,W-=z,H+=z,m.length-=z;break}m.mode=12;break;case 17:for(;A<14;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(m.nlen=257+(31&S),S>>>=5,A-=5,m.ndist=1+(31&S),S>>>=5,A-=5,m.ncode=4+(15&S),S>>>=4,A-=4,286<m.nlen||30<m.ndist){M.msg="too many length or distance symbols",m.mode=30;break}m.have=0,m.mode=18;case 18:for(;m.have<m.ncode;){for(;A<3;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}m.lens[Le[m.have++]]=7&S,S>>>=3,A-=3}for(;m.have<19;)m.lens[Le[m.have++]]=0;if(m.lencode=m.lendyn,m.lenbits=7,De={bits:m.lenbits},Ee=i(0,m.lens,0,19,m.lencode,0,m.work,De),m.lenbits=De.bits,Ee){M.msg="invalid code lengths set",m.mode=30;break}m.have=0,m.mode=19;case 19:for(;m.have<m.nlen+m.ndist;){for(;ne=(Z=m.lencode[S&(1<<m.lenbits)-1])>>>16&255,ue=65535&Z,!((J=Z>>>24)<=A);){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(ue<16)S>>>=J,A-=J,m.lens[m.have++]=ue;else{if(ue===16){for(Ue=J+2;A<Ue;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(S>>>=J,A-=J,m.have===0){M.msg="invalid bit length repeat",m.mode=30;break}ye=m.lens[m.have-1],z=3+(3&S),S>>>=2,A-=2}else if(ue===17){for(Ue=J+3;A<Ue;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}A-=J,ye=0,z=3+(7&(S>>>=J)),S>>>=3,A-=3}else{for(Ue=J+7;A<Ue;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}A-=J,ye=0,z=11+(127&(S>>>=J)),S>>>=7,A-=7}if(m.have+z>m.nlen+m.ndist){M.msg="invalid bit length repeat",m.mode=30;break}for(;z--;)m.lens[m.have++]=ye}}if(m.mode===30)break;if(m.lens[256]===0){M.msg="invalid code -- missing end-of-block",m.mode=30;break}if(m.lenbits=9,De={bits:m.lenbits},Ee=i(l,m.lens,0,m.nlen,m.lencode,0,m.work,De),m.lenbits=De.bits,Ee){M.msg="invalid literal/lengths set",m.mode=30;break}if(m.distbits=6,m.distcode=m.distdyn,De={bits:m.distbits},Ee=i(c,m.lens,m.nlen,m.ndist,m.distcode,0,m.work,De),m.distbits=De.bits,Ee){M.msg="invalid distances set",m.mode=30;break}if(m.mode=20,L===6)break e;case 20:m.mode=21;case 21:if(6<=I&&258<=W){M.next_out=H,M.avail_out=W,M.next_in=F,M.avail_in=I,m.hold=S,m.bits=A,o(M,E),H=M.next_out,P=M.output,W=M.avail_out,F=M.next_in,q=M.input,I=M.avail_in,S=m.hold,A=m.bits,m.mode===12&&(m.back=-1);break}for(m.back=0;ne=(Z=m.lencode[S&(1<<m.lenbits)-1])>>>16&255,ue=65535&Z,!((J=Z>>>24)<=A);){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(ne&&(240&ne)==0){for(Me=J,Ce=ne,Ie=ue;ne=(Z=m.lencode[Ie+((S&(1<<Me+Ce)-1)>>Me)])>>>16&255,ue=65535&Z,!(Me+(J=Z>>>24)<=A);){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}S>>>=Me,A-=Me,m.back+=Me}if(S>>>=J,A-=J,m.back+=J,m.length=ue,ne===0){m.mode=26;break}if(32&ne){m.back=-1,m.mode=12;break}if(64&ne){M.msg="invalid literal/length code",m.mode=30;break}m.extra=15&ne,m.mode=22;case 22:if(m.extra){for(Ue=m.extra;A<Ue;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}m.length+=S&(1<<m.extra)-1,S>>>=m.extra,A-=m.extra,m.back+=m.extra}m.was=m.length,m.mode=23;case 23:for(;ne=(Z=m.distcode[S&(1<<m.distbits)-1])>>>16&255,ue=65535&Z,!((J=Z>>>24)<=A);){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if((240&ne)==0){for(Me=J,Ce=ne,Ie=ue;ne=(Z=m.distcode[Ie+((S&(1<<Me+Ce)-1)>>Me)])>>>16&255,ue=65535&Z,!(Me+(J=Z>>>24)<=A);){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}S>>>=Me,A-=Me,m.back+=Me}if(S>>>=J,A-=J,m.back+=J,64&ne){M.msg="invalid distance code",m.mode=30;break}m.offset=ue,m.extra=15&ne,m.mode=24;case 24:if(m.extra){for(Ue=m.extra;A<Ue;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}m.offset+=S&(1<<m.extra)-1,S>>>=m.extra,A-=m.extra,m.back+=m.extra}if(m.offset>m.dmax){M.msg="invalid distance too far back",m.mode=30;break}m.mode=25;case 25:if(W===0)break e;if(z=E-W,m.offset>z){if((z=m.offset-z)>m.whave&&m.sane){M.msg="invalid distance too far back",m.mode=30;break}z>m.wnext?(z-=m.wnext,U=m.wsize-z):U=m.wnext-z,z>m.length&&(z=m.length),se=m.window}else se=P,U=H-m.offset,z=m.length;for(W<z&&(z=W),W-=z,m.length-=z;P[H++]=se[U++],--z;);m.length===0&&(m.mode=21);break;case 26:if(W===0)break e;P[H++]=m.length,W--,m.mode=21;break;case 27:if(m.wrap){for(;A<32;){if(I===0)break e;I--,S|=q[F++]<<A,A+=8}if(E-=W,M.total_out+=E,m.total+=E,E&&(M.adler=m.check=m.flags?r(m.check,P,E,H-E):a(m.check,P,E,H-E)),E=W,(m.flags?S:g(S))!==m.check){M.msg="incorrect data check",m.mode=30;break}A=S=0}m.mode=28;case 28:if(m.wrap&&m.flags){for(;A<32;){if(I===0)break e;I--,S+=q[F++]<<A,A+=8}if(S!==(4294967295&m.total)){M.msg="incorrect length check",m.mode=30;break}A=S=0}m.mode=29;case 29:Ee=1;break e;case 30:Ee=-3;break e;case 31:return-4;default:return u}return M.next_out=H,M.avail_out=W,M.next_in=F,M.avail_in=I,m.hold=S,m.bits=A,(m.wsize||E!==M.avail_out&&m.mode<30&&(m.mode<27||L!==4))&&O(M,M.output,M.next_out,E-M.avail_out)?(m.mode=31,-4):(B-=M.avail_in,E-=M.avail_out,M.total_in+=B,M.total_out+=E,m.total+=E,m.wrap&&E&&(M.adler=m.check=m.flags?r(m.check,P,E,M.next_out-E):a(m.check,P,E,M.next_out-E)),M.data_type=m.bits+(m.last?64:0)+(m.mode===12?128:0)+(m.mode===20||m.mode===15?256:0),(B===0&&E===0||L===4)&&Ee===d&&(Ee=-5),Ee)},n.inflateEnd=function(M){if(!M||!M.state)return u;var L=M.state;return L.window&&(L.window=null),M.state=null,d},n.inflateGetHeader=function(M,L){var m;return M&&M.state?(2&(m=M.state).wrap)==0?u:((m.head=L).done=!1,d):u},n.inflateSetDictionary=function(M,L){var m,q=L.length;return M&&M.state?(m=M.state).wrap!==0&&m.mode!==11?u:m.mode===11&&a(1,L,q,0)!==m.check?-3:O(M,L,q,q)?(m.mode=31,-4):(m.havedict=1,d):u},n.inflateInfo="pako inflate (from Nodeca project)"},{"../utils/common":1,"./adler32":3,"./crc32":5,"./inffast":7,"./inftrees":9}],9:[function(e,t,n){"use strict";var s=e("../utils/common"),a=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258,0,0],r=[16,16,16,16,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,16,72,78],o=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0],i=[16,16,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,64,64];t.exports=function(l,c,d,u,p,h,y,g){var f,b,v,C,w,k,x,T,D,O=g.bits,M=0,L=0,m=0,q=0,P=0,F=0,H=0,I=0,W=0,S=0,A=null,B=0,E=new s.Buf16(16),z=new s.Buf16(16),U=null,se=0;for(M=0;M<=15;M++)E[M]=0;for(L=0;L<u;L++)E[c[d+L]]++;for(P=O,q=15;1<=q&&E[q]===0;q--);if(q<P&&(P=q),q===0)return p[h++]=20971520,p[h++]=20971520,g.bits=1,0;for(m=1;m<q&&E[m]===0;m++);for(P<m&&(P=m),M=I=1;M<=15;M++)if(I<<=1,(I-=E[M])<0)return-1;if(0<I&&(l===0||q!==1))return-1;for(z[1]=0,M=1;M<15;M++)z[M+1]=z[M]+E[M];for(L=0;L<u;L++)c[d+L]!==0&&(y[z[c[d+L]]++]=L);if(l===0?(A=U=y,k=19):l===1?(A=a,B-=257,U=r,se-=257,k=256):(A=o,U=i,k=-1),M=m,w=h,H=L=S=0,v=-1,C=(W=1<<(F=P))-1,l===1&&852<W||l===2&&592<W)return 1;for(;;){for(x=M-H,y[L]<k?(T=0,D=y[L]):y[L]>k?(T=U[se+y[L]],D=A[B+y[L]]):(T=96,D=0),f=1<<M-H,m=b=1<<F;p[w+(S>>H)+(b-=f)]=x<<24|T<<16|D|0,b!==0;);for(f=1<<M-1;S&f;)f>>=1;if(f!==0?(S&=f-1,S+=f):S=0,L++,--E[M]==0){if(M===q)break;M=c[d+y[L]]}if(P<M&&(S&C)!==v){for(H===0&&(H=P),w+=m,I=1<<(F=M-H);F+H<q&&!((I-=E[F+H])<=0);)F++,I<<=1;if(W+=1<<F,l===1&&852<W||l===2&&592<W)return 1;p[v=S&C]=P<<24|F<<16|w-h|0}}return S!==0&&(p[w+S]=M-H<<24|4194304|0),g.bits=P,0}},{"../utils/common":1}],10:[function(e,t,n){"use strict";t.exports={2:"need dictionary",1:"stream end",0:"","-1":"file error","-2":"stream error","-3":"data error","-4":"insufficient memory","-5":"buffer error","-6":"incompatible version"}},{}],11:[function(e,t,n){"use strict";t.exports=function(){this.input=null,this.next_in=0,this.avail_in=0,this.total_in=0,this.output=null,this.next_out=0,this.avail_out=0,this.total_out=0,this.msg="",this.state=null,this.data_type=2,this.adler=0}},{}],"/lib/inflate.js":[function(e,t,n){"use strict";var s=e("./zlib/inflate"),a=e("./utils/common"),r=e("./utils/strings"),o=e("./zlib/constants"),i=e("./zlib/messages"),l=e("./zlib/zstream"),c=e("./zlib/gzheader"),d=Object.prototype.toString;function u(h){if(!(this instanceof u))return new u(h);this.options=a.assign({chunkSize:16384,windowBits:0,to:""},h||{});var y=this.options;y.raw&&0<=y.windowBits&&y.windowBits<16&&(y.windowBits=-y.windowBits,y.windowBits===0&&(y.windowBits=-15)),!(0<=y.windowBits&&y.windowBits<16)||h&&h.windowBits||(y.windowBits+=32),15<y.windowBits&&y.windowBits<48&&(15&y.windowBits)==0&&(y.windowBits|=15),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new l,this.strm.avail_out=0;var g=s.inflateInit2(this.strm,y.windowBits);if(g!==o.Z_OK)throw new Error(i[g]);if(this.header=new c,s.inflateGetHeader(this.strm,this.header),y.dictionary&&(typeof y.dictionary=="string"?y.dictionary=r.string2buf(y.dictionary):d.call(y.dictionary)==="[object ArrayBuffer]"&&(y.dictionary=new Uint8Array(y.dictionary)),y.raw&&(g=s.inflateSetDictionary(this.strm,y.dictionary))!==o.Z_OK))throw new Error(i[g])}function p(h,y){var g=new u(y);if(g.push(h,!0),g.err)throw g.msg||i[g.err];return g.result}u.prototype.push=function(h,y){var g,f,b,v,C,w=this.strm,k=this.options.chunkSize,x=this.options.dictionary,T=!1;if(this.ended)return!1;f=y===~~y?y:y===!0?o.Z_FINISH:o.Z_NO_FLUSH,typeof h=="string"?w.input=r.binstring2buf(h):d.call(h)==="[object ArrayBuffer]"?w.input=new Uint8Array(h):w.input=h,w.next_in=0,w.avail_in=w.input.length;do{if(w.avail_out===0&&(w.output=new a.Buf8(k),w.next_out=0,w.avail_out=k),(g=s.inflate(w,o.Z_NO_FLUSH))===o.Z_NEED_DICT&&x&&(g=s.inflateSetDictionary(this.strm,x)),g===o.Z_BUF_ERROR&&T===!0&&(g=o.Z_OK,T=!1),g!==o.Z_STREAM_END&&g!==o.Z_OK)return this.onEnd(g),!(this.ended=!0);w.next_out&&(w.avail_out!==0&&g!==o.Z_STREAM_END&&(w.avail_in!==0||f!==o.Z_FINISH&&f!==o.Z_SYNC_FLUSH)||(this.options.to==="string"?(b=r.utf8border(w.output,w.next_out),v=w.next_out-b,C=r.buf2string(w.output,b),w.next_out=v,w.avail_out=k-v,v&&a.arraySet(w.output,w.output,b,v,0),this.onData(C)):this.onData(a.shrinkBuf(w.output,w.next_out)))),w.avail_in===0&&w.avail_out===0&&(T=!0)}while((0<w.avail_in||w.avail_out===0)&&g!==o.Z_STREAM_END);return g===o.Z_STREAM_END&&(f=o.Z_FINISH),f===o.Z_FINISH?(g=s.inflateEnd(this.strm),this.onEnd(g),this.ended=!0,g===o.Z_OK):f!==o.Z_SYNC_FLUSH||(this.onEnd(o.Z_OK),!(w.avail_out=0))},u.prototype.onData=function(h){this.chunks.push(h)},u.prototype.onEnd=function(h){h===o.Z_OK&&(this.options.to==="string"?this.result=this.chunks.join(""):this.result=a.flattenChunks(this.chunks)),this.chunks=[],this.err=h,this.msg=this.strm.msg},n.Inflate=u,n.inflate=p,n.inflateRaw=function(h,y){return(y=y||{}).raw=!0,p(h,y)},n.ungzip=p},{"./utils/common":1,"./utils/strings":2,"./zlib/constants":4,"./zlib/gzheader":6,"./zlib/inflate":8,"./zlib/messages":10,"./zlib/zstream":11}]},{},[])("/lib/inflate.js")})())});var ut=e=>document.getElementById(e),da="#b6ff91",ua="#61dfff",ha="#ff8b84",hc="#9bacb7",Rr=e=>e?e.delivered?e.direct?"Direct":e.hops+" relay"+(e.hops===1?"":"s"):"Missed":"Waiting",Lr=e=>e.delivered?e.confirmed?"ACK returned":"No ACK":"",Pr=e=>e<1?Math.round(e*1e3)+" ms":e.toFixed(2)+" s";function Fr({target:e,users:t,group:n,nodes:s,radioName:a,open:r,dialog:o,map:i,select:l}){let c=n.length?[...n]:Array.from({length:t},(w,k)=>k).filter(w=>w!==e),d=new Set(c),u=new Map;for(let w of c){let k=s[w].name;u.has(k)||u.set(k,[]),u.get(k).push(w)}let p=[],h={tested:0,direct:0,relayed:0,confirmed:0,delivered:0,total:c.length},y=-1/0,g={target:e,rows:p,focus:-1,members:d,color(w){if(!d.has(w))return"#617784";let k=p[w];return k?k.direct?da:k.delivered?ua:ha:hc},label(w){let k=p[w];return w===e?"DM receiver":d.has(w)?k?Rr(k)+(k.delivered?" · "+Pr(k.at)+" · "+Lr(k):""):"Waiting for test":"Outside this test"},update(w){for(let x of w.results)p[x.sender]=x;Object.assign(h,w);let k=performance.now();h.tested<h.total&&k-y<100||(y=k,b(),i.redraw())},choose(w,k=!1){return d.has(w)?(g.focus=w,k&&i.fitPair(null,null,null,p[w]?.path?.length?p[w].path:[w,e]),b(),i.redraw(),!0):!1},report:C,render:b},f=ut("reachCard");function b(){let{tested:w,total:k,delivered:x,direct:T,relayed:D,confirmed:O}=h,M=w===k,L=g.focus,m=d.has(L),q=w-x,P=H=>100*H/k+"%",F=`conic-gradient(${da} 0 ${P(T)},${ua} ${P(T)} ${P(x)},${ha} ${P(x)} ${P(w)},#405256 ${P(w)} 100%)`;f.hidden=!1,f.disabled=!M,f.innerHTML=`<span class="mini-pie" style="background:${F}"></span><span class="count-label"><b>${M?x+"/"+k+" arrived":w+"/"+k+" tested"}</b><small>${M?O+" ACKs · By area ›":"Testing DMs…"}</small></span>`,f.setAttribute("aria-label",f.innerText),ut("incomingOpen").disabled=!M,ut("incomingOpen").textContent=n.length?"Group":"By area",ut("incomingHint").textContent=m?a(L)+" · "+g.label(L):M?T+" direct · "+D+" relayed · "+q+" missed":"One DM per sender · "+w+" of "+k,ut("incomingTry").hidden=!m||!p[L],ut("incomingTry").onclick=()=>l(L),ut("incomingOpen").onclick=C}function v(w){let k=p[w],x=k.delivered?Pr(k.at)+" · "+Lr(k):"No delivery";return`<button data-incoming="${w}"><b>${a(w)}</b><span style="color:${g.color(w)}">${Rr(k)}</span><small>${x}</small></button>`}function C(){let{tested:w,total:k,direct:x,relayed:T,delivered:D,confirmed:O}=h;if(w!==k)return;let M=[...u].map(([P,F])=>{let H=F.map(W=>p[W]),I=H.filter(W=>W.delivered).length;return{name:P,group:F,hits:I,misses:F.length-I,acks:H.filter(W=>W.confirmed).length}}).sort((P,F)=>F.misses-P.misses||F.group.length-P.group.length),L=M.map(({name:P,group:F,hits:H,misses:I,acks:W},S)=>`<details data-incoming-area="${S}" ${c.length<=10?"open":""}><summary><span>${P}</span><b class="${I?"gap":""}">${H}/${F.length}</b><small>${W} ACK</small></summary><div>${c.length<=10?F.map(v).join(""):""}</div></details>`).join(""),m=`<p>Each handheld sends one separate direct message to ${a(e)} in the current snapshot. The target stays fixed. The radios are assumed to have each other's keys.</p>
+    <p>Direct means no relay was needed. Relayed means a forwarded copy arrived first. An ACK means confirmation also got back to the sender. It cannot tell you whether someone read a message.</p>
+    <p>These tests use the selected modem, hop limit, routing and radio settings. Other traffic is quiet. Retries, overlapping relays and contention within each DM still count. Try a pair with background traffic in Direct to compare. A single simulated result can vary on the next send.</p>
+    <p>Expand an area and tap a sender to trace its actual route. Open DM sets up that conversation for a fresh test. The two arrows return to the original broadcast.</p>`;r("Who can reach "+a(e)+"?",`<p>${s[e].name} · ${k} separate DMs · Propagation only</p>
+      <div class="power-readout"><div><b>${x}</b>Direct</div><div><b>${T}</b>Relayed</div><div><b class="gap">${k-D}</b>Missed</div></div>
+      <h3>${D} delivered · ${O} confirmed</h3>
+      <div id="incomingAreas">${L}</div>`,!1,m);let q=ut("incomingAreas");if(c.length>10)for(let P of q.querySelectorAll("details"))P.ontoggle=()=>{P.open&&!P.lastElementChild.childElementCount&&(P.lastElementChild.innerHTML=M[+P.dataset.incomingArea].group.map(v).join(""))};q.onclick=P=>{let F=P.target.closest("[data-incoming]");F&&(o.close(),g.choose(+F.dataset.incoming,!0))}}return g}function ao(e,t,n){ut("editor").classList.toggle("incoming",e),ut("sender").querySelector("small").textContent=e?"To":"From",e?ut("modeName").textContent="DM from":t||(ut("modeName").textContent=n.length?"Group chat":"Broadcast");let s=e?"Return to broadcast":t?"Reverse direction":"Who can reach this radio?";ut("swap").title=s,ut("swap").setAttribute("aria-label",s),ut("reachCard").disabled=!1,e&&(ut("legend").hidden=!1,ut("legend").classList.add("hop-key"),ut("legend").innerHTML=[[da,"Direct"],[ua,"Relayed"],[ha,"Missed"]].map(([a,r])=>`<span><em class="dot" style="background:${a}"></em>${r}</span>`).join("")+'<span class="rf-edge">Incoming DMs · Propagation only</span>')}var qr={battery:700,idle:12.05,tx:148.53,x1Battery:1100,x1Idle:8.55,x1Tx:123,x1Share:50,gpsSeconds:120};var Lt=[["Camp AC",175,790,277,925],["Overdrive",298,790,438,941],["Distortion",457,851,549,947],["Reverb",574,867,673,951],["Camp DC",453,970,548,1029],["Camp Jimmy",575,979,673,1030],["Edison",278,1046,428,1169],["Circuit",457,1057,545,1176],["Gigawatt",573,1059,674,1177],["Tesla West",375,1202,542,1281],["Terawatt",571,1205,868,1285],["Megawatt",893,1209,1118,1286],["Kilowatt",698,1060,867,1177],["Camp Bass",893,1061,1044,1174],["Maplewoods",699,798,820,920],["Effortless",703,936,861,955],["Higher Love",568,531,918,570],["Higher Love",865,601,914,727],["GA RV",577,589,650,748],["Good Life",1383,568,1595,631],["Good Life",1383,669,1595,759],["Sherwood Tent Only",1372,361,1497,506],["Good Life Meadow",1361,278,1489,328],["Back 40",1410,1216,1469,1252],["Lucky Lake",835,1347,933,1384],["Lucky Lake",922,1397,947,1490]];function ht(e,t){return!Number.isFinite(e)||!Number.isFinite(t)?null:Lt.find(([,n,s,a,r])=>e>=n&&e<=a&&t>=s&&t<=r)?.[0]??null}var ro=Lt.map(([,e,t,n,s])=>(n-e)*(s-t)),fc=ro.reduce((e,t)=>e+t,0);function Ss(e){let t=0,n=e()*fc;for(;t<ro.length-1&&n>=ro[t];)n-=ro[t++];let[s,a,r,o,i]=Lt[t];return{x:a+(o-a)*e(),y:r+(i-r)*e(),name:s}}var vt=1.5,G=60,Xe=1740,ee=840,X=(e,t,n)=>Math.max(t,Math.min(n,e)),As=(e,t)=>Math.hypot(e.x-t.x,e.y-t.y)*vt;function Mt(e){let t=e|0;return()=>{t=t+1831565813|0;let n=Math.imul(t^t>>>15,1|t);return n^=n+Math.imul(n^n>>>7,61|n),((n^n>>>14)>>>0)/4294967296}}var We=[{name:"Ranch Arena",x:1194,y:786,rx:54,ry:39,angle:-.12,front:[1248,776]},{name:"Sherwood Court",x:1199,y:394,rx:52,ry:80,angle:.34,front:[1240,318]},{name:"Tripolee",x:983,y:985,rx:69,ry:46,angle:-.3,front:[1042,1015]},{name:"Carousel Club",x:1123,y:350,rx:24,ry:34,angle:0,front:[1123,314]},{name:"The Observatory",x:1250,y:572,rx:24,ry:21,angle:0,front:[1253,549]},{name:"Honeycomb",x:1297,y:618,rx:18,ry:21,angle:0,front:[1304,597]},{name:"Grand Artique",x:1173,y:586,rx:21,ry:18,angle:0,front:[1170,565]}],os=[[[670,998],[824,998],[890,982],[942,973]],[[926,963],[979,933],[1026,890],[1087,838],[1150,798]],[[1088,825],[1105,764],[1116,693],[1135,632],[1173,586],[1185,518],[1181,464]],[[1190,734],[1221,668],[1240,576],[1220,515],[1210,456]],[[1173,586],[1250,572],[1297,618],[1345,623],[1380,620]],[[1111,711],[1218,683],[1301,660],[1369,673]],[[1126,381],[1129,437],[1187,486],[1237,474],[1281,508],[1358,485]],[[1240,441],[1285,465],[1314,401],[1303,322]],[[1062,821],[1131,810],[1240,813],[1280,782],[1362,777]]],Er=[[[861,60],[870,261],[1011,682],[1015,875],[1211,1336],[1482,1740]],[[871,260],[1514,260],[1526,342],[1740,345]],[[128,752],[1015,781]],[[350,1299],[1208,1333],[1604,1338]],[[1619,346],[1621,1740]],[[286,387],[287,954],[559,963],[905,971]],[[568,766],[560,1301]],[[880,973],[880,1300]],[[434,1040],[1160,1049]],[[444,1041],[443,1181],[1126,1193]]],ss={day:{title:"Afternoon",time:"4:00 PM",stage:42,camp:33,split:[33,24,21,9,6,4,3]},night:{title:"Peak night",time:"12:30 AM",stage:90,camp:6,split:[43,30,27,0,0,0,0]},solo:{title:"Lone camper",time:"12:30 AM",stage:90,camp:6,split:[43,30,27,0,0,0,0]}},pc={scene:"night",users:500,attendees:5e4,beacons:5,seed:42,crowdSeed:2025,stage:90,camp:6,split:[...ss.night.split],focus:0,preset:"MediumFast",hops:3,power:20,handheld:1.22,cardGain:-2,wear:5.5,crowdSlope:1.7,crowdCap:24,positionProfile:"full",probeText:"",occupancy:85,flow:!0,mast:3,beaconPower:24.5,campBattery:1e4,campIdle:18,departureShare:0,beaconGain:2,forest:1,bodies:1,extraNoise:0,shadow:5,relay:100,traffic:1,deviceTelemetry:!1,chatSize:0,burst:0,burstWindow:5,beaconInterval:10800,move:!1,smartTime:300,smartDistance:200,smartEnabled:!0,positionGate:!0,keepalive:1800,...qr,packetSize:60,eventMode:!0},fa=[32,26,24,4,6,6,2],on={day:{...ss.day,festivalLayout:!0,split:[25,20,19,9,11,10,6]},night:{...ss.night,festivalLayout:!0,split:[...fa]},solo:{...ss.solo,festivalLayout:!0,split:[...fa]}},Dr={...pc,routing:"auto",broadcastAck:!1,festivalLayout:!0,split:[...fa]};function Ir(e,t){let n=t.reduce((o,i)=>o+i,0),s=t.map(o=>o*e/n),a=s.map(Math.floor),r=s.map((o,i)=>i).sort((o,i)=>s[i]-a[i]-(s[o]-a[o]));for(let o=e-a.reduce((i,l)=>i+l,0);o>0;o--)a[r.shift()]++;return a}function At(e,t=!0){let n=t?e.users:e.attendees;if(e.scene==="solo"&&t){let o=Array(9).fill(0);return o[e.focus]=n-1,o[7]=1,o}let[s,a,r]=Ir(n,[e.stage,e.camp,100-e.stage-e.camp]);return[...Ir(s,e.split),a,r]}function Br(e,t,n=!1){let s=We[e],a=t()*2*Math.PI,r=Math.pow(t(),n?.5:.58),o=s.rx*r*Math.cos(a),i=s.ry*r*Math.sin(a);return{x:s.x+o*Math.cos(s.angle)-i*Math.sin(s.angle),y:s.y+o*Math.sin(s.angle)+i*Math.cos(s.angle),name:s.name}}function mc(e){let t=os[Math.floor(e()*os.length)],n=Math.floor(e()*(t.length-1)),s=t[n],a=t[n+1],r=e();return{x:s[0]+(a[0]-s[0])*r+12*(e()+e()-1),y:s[1]+(a[1]-s[1])*r+12*(e()+e()-1),name:"Paths & gates"}}var io=(e,t)=>e<7?Br(e,t):e===7?Ss(t):mc(t);function gc(e,t,n,s,a,r){let o=We[e],i=.4/vt,l=o&&r>2*Math.PI*o.rx*o.ry*vt*vt?24:192,c;for(let d=0;d<l;d++){let u=a?{x:175,y:796,name:"Camp AC"}:o?Br(e,t,!0):io(e,t);if(u.x=Math.fround(u.x),u.y=Math.fround(u.y),Pt(n,u))continue;if(o){let[y,g]=o.front;if((u.x-y)**2+(u.y-g)**2<25)continue;let f=y-o.x,b=g-o.y,v=((u.x-o.x)*f+(u.y-o.y)*b)/(f*f+b*b);if(t()>.72+.28*v||e<3&&n?.canopy?.[(Math.floor(u.y)-G)*2*ee+Math.floor(u.x)-G])continue}c=u;let p=Math.floor(u.x/i)+8192*Math.floor(u.y/i);if(s.has(p))continue;let h=!0;for(let y=-1;y<=1&&h;y++)for(let g=-1;g<=1;g++){let f=s.get(p+y*8192+g);if(f&&(u.x-f.x)**2+(u.y-f.y)**2<i*i){h=!1;break}}if(h)return s.set(p,u),u}return c??io(e,t)}function Pt(e,t){return e?.cars?e.cars[Math.floor(2*(t.y-G))*4*ee+Math.floor(2*(t.x-G))]>0:!1}function yn(e,t,n=12){if(!Pt(e,t))return t;let s=ht(t.x,t.y);for(let a=.5;a<=n;a+=.5)for(let r=0;r<16;r++){let o={x:t.x+a*Math.cos(r*Math.PI/8),y:t.y+a*Math.sin(r*Math.PI/8)};if(ht(o.x,o.y)===s&&!Pt(e,o))return o}return null}function Nr(e,t){function n(a){let r=yn(t,a);if(!r)throw Error("No space beside a parked vehicle");return r}let s=e.people;for(let a=0;a<s.length;a+=2){let r=n({x:s[a],y:s[a+1]});s[a]=r.x,s[a+1]=r.y}for(let a of e.nodes)a.beacon?Object.assign(a,n(a)):Pt(t,a)&&(a.x=s[2*a.person],a.y=s[2*a.person+1])}function Ft(e,t){let n=new Float32Array(e.attendees*2),s=[],a=At(e),r=At(e,!1),o=e.festivalLayout?new Map:null,i=Mt(e.seed+205),l=Mt(e.crowdSeed),c=Mt(e.seed),d=Mt((e.beaconSeed??e.seed)+10719),u=0;for(let p=0;p<9;p++){let h=[],y=u/2;for(let g=0;g<r[p];g++){let f=e.scene==="solo"&&p===7&&g===0,b=o?gc(p,l,t,o,f,r[p]):io(p,l);if(!o&&t?.canopy&&p<3)for(let v=0;v<12;v++){let C=(Math.floor(b.y)-G)*2*ee+Math.floor(b.x)-G;if(!t.canopy[C])break;b=io(p,l)}if(p===7)for(;Pt(t,b);)b=Ss(l);f&&Object.assign(b,{x:175,y:796,name:"Camp AC"}),n[u++]=b.x,n[u++]=b.y,b.person=y+g,h.push(b)}for(let g=0;g<a[p];g++){let f=e.scene==="solo"&&p===7,b=f?0:g+Math.floor(c()*(h.length-g));[h[g],h[b]]=[h[b],h[g]];let v=We[p]?.front,C=h[g],w=v?Math.atan2(v[1]-C.y,v[0]-C.x)+(i()+i()-1)*1.4:i()*2*Math.PI;s.push({...C,radioId:s.length,group:p,camper:f,beacon:!1,fx:Math.cos(w),fy:Math.sin(w)})}}for(let p=0;p<e.beacons;p++){let h=Ss(d);for(;Pt(t,h);)h=Ss(d);s.push({...h,radioId:p,group:7,beacon:!0})}return{people:n,nodes:s}}var Hr=[[[1160,695],[1200,595],[1193,491],[1199,394]],[[1165,503],[1145,599],[1111,742],[1071,841],[984,939],[983,985]],[[1015,902],[1088,819],[1194,786]]],bc=[...Hr,[[1126,381],[1129,437],[1187,486],[1199,394]],[[1240,576],[1220,515],[1210,456],[1199,394]],[[1301,660],[1218,683],[1190,734],[1194,786]],[[1135,632],[1116,693],[1105,764],[1088,825],[983,985]]],zr=Math.ceil(144*5.4),yc=Array.from({length:zr+1},(e,t)=>{let n=t/144;return n?Math.exp(-1.913*Math.max(0,1/n-1/5.4)):0});function an(e,t,n){if(!n)return e;let s=e.people.slice(),a=At(t,!1),r=Mt(t.crowdSeed+33),o=new Uint16Array(256*256);if(t.flow)for(let h=0;h<s.length;h+=2)o[(s[h]>>3)+(s[h+1]>>3)*256]++;let i=new Uint8Array(s.length/2),l=[],c=1-Math.exp(-n/120),d=h=>e.departingStage==null||h===e.departingStage,u=0;for(let h=0;h<7;h++){if(!d(h)){u+=2*a[h];continue}let y=We[h],g=(t.festivalLayout?bc:Hr)[h]||[[1180,648],[1194,786]],f=We.find(v=>v.x===g.at(-1)[0]&&v.y===g.at(-1)[1]),b=g.map(([v,C],w)=>{let[k,x]=w?g[w-1]:[y.x,y.y],T=v-k,D=C-x;return{x:k,y:x,dx:T,dy:D,d:Math.hypot(T,D)}});l[h]={legs:b,destination:f};for(let v=0;v<a[h];v++,u+=2){let C=s[u]-y.x,w=s[u+1]-y.y,k=o[(s[u]>>3)+(s[u+1]>>3)*256],T=(n-yc[Math.min(k,zr)]*120*c)*(1+r()*.5)/vt,D=0;for(;D<b.length&&T>=b[D].d;)T-=b[D++].d;let O=b[D],M=g[g.length-1];i[u>>1]=D,s[u]=(O?O.x+O.dx*T/O.d:M[0])+C,s[u+1]=(O?O.y+O.dy*T/O.d:M[1])+w}}return{nodes:e.nodes.map(h=>{if(h.beacon||h.group>=7||!d(h.group))return h;if(h.moved)return s[2*h.person]=h.x,s[2*h.person+1]=h.y,h;let y=s[2*h.person],g=s[2*h.person+1],{legs:f,destination:b}=l[h.group],v=f[i[h.person]],C=v?v.dx:b?b.front[0]-y:0,w=v?v.dy:b?b.front[1]-g:0,k=v?v.d:Math.hypot(C,w)||1,x=v?"Walking to "+b.name:b.name;return{...h,x:y,y:g,fx:Math.fround(C/k),fy:Math.fround(w/k),name:x}}),people:s}}var jr=new Map([["site.bin",ee*ee*3],["canopy.bin",ee*ee*4]]),pa=4*1024*1024;async function wc(e,t,n){if(e.byteLength>pa)throw Error("oversized file");let s=new Uint8Array(e);if(s[0]!==31||s[1]!==139)return e;if(e.byteLength<18)throw Error("incomplete gzip file");let a=new DataView(e).getUint32(e.byteLength-4,!0);if(!a||a>pa||t&&a!==t)throw Error("invalid gzip size");let r=new Uint8Array(a),o=0,i=c=>{r.set(c,o),o+=c.length},l;if(typeof DecompressionStream=="function")try{l=new Response(e).body.pipeThrough(new DecompressionStream("gzip"))}catch{}if(l){let c=l.getReader(),d=()=>c.cancel().catch(()=>{});n.addEventListener("abort",d);try{for(;;){let{done:u,value:p}=await c.read();if(u)break;i(p)}}catch{throw d(),Error("invalid gzip data")}finally{n.removeEventListener("abort",d)}}else{let{Inflate:c}=await Promise.resolve().then(()=>(Wr(),Or));if(n.aborted)throw new DOMException("Cancelled","AbortError");let d=new c({windowBits:31});if(d.onData=i,!d.push(s,!1)||!d.ended||d.strm.avail_in)throw Error("invalid gzip data")}if(o!==a)throw Error("incomplete gzip data");return r.buffer}function kc(e){if(e.byteLength<8||e.byteLength%4)return!1;let t=new DataView(e).getUint32(0,!0);if(!t||t>4096||t+4>e.byteLength)return!1;let{users:n,from:s}=JSON.parse(new TextDecoder().decode(new Uint8Array(e,4,t)));if(!Number.isInteger(n)||n<1||n>1e3||s!=null&&(!Number.isInteger(s)||s<0||s>=n))return!1;let a=o=>o*(o-1)/2,r=a(n)+(s==null?44100:-a(s));return e.byteLength===4*(1+Math.ceil(t/4)+r)}async function xc(e,t){let n=await fetch("./data/"+e+".gz",t);if(!n.ok)throw Error("HTTP "+n.status);if(/^(text\/html|application\/json)\b/i.test(n.headers.get("content-type")))throw Error("expected binary data");if(Number(n.headers.get("content-length"))>pa)throw Error("oversized download");let s=jr.get(e),a=await wc(await n.arrayBuffer(),s,t.signal);if(s?a.byteLength!==s:!kc(a))throw Error("invalid data");return a}async function Mc(e,t,n,s){let a=new AbortController,r,o,i=new Promise((l,c)=>{o=()=>c(s.reason??new DOMException("Cancelled","AbortError")),s?.addEventListener("abort",o,{once:!0}),r=setTimeout(()=>c(Error("download timed out")),Math.min(6e4,t))});try{return await Promise.race([xc(e,{cache:n,signal:a.signal}),i])}catch(l){throw a.abort(),l}finally{clearTimeout(r),s?.removeEventListener("abort",o)}}async function Ts(e,t={}){let{optional:n=!jr.has(e),timeoutMs:s=n?6e3:12e3,retries:a=n?0:1,signal:r,onRetry:o,cache:i="default"}=t,l=Math.min(2,Math.trunc(a))||0;for(let c=0;;c++){if(r?.aborted)throw r.reason??new DOMException("Cancelled","AbortError");try{return await Mc(e,s,c?"reload":i,r)}catch(d){if(r?.aborted)throw d;if(c>=l){if(n)return null;throw Error(e+" · "+d.message)}o?.(d,c+2)}}}function Yt(e,t,n=!1){let s=(n?e.backward:e.forward)?.[t];if(s?.at==null||!(s.receivedTx>=0))return[];let a=[],r=t,o=s.dbm;for(let i=s.receivedTx;i>=0;){let l=e.events[i];if(!l||!!l.reply!==n||l.parentTx>=i)return[];a.push({from:l.from,to:r,t:l.end,dbm:o,tx:i}),r=l.from,o=l.parentDbm,i=l.parentTx}return a.reverse()}var vn=(e,t)=>t.beacon?e.beaconPower:e.power,Dn={ShortTurbo:[7,500,1],ShortFast:[7,250,1],ShortSlow:[8,250,1],MediumTurbo:[9,500,1],MediumFast:[9,250,1],MediumSlow:[10,250,1],LongTurbo:[11,500,4],LongFast:[11,250,1],LongModerate:[11,125,4],LongSlow:[12,125,4]};function gt(e){let[t,n,s]=Dn[e.preset],a=n*1e3,r=2**t/a,o=-174+10*Math.log10(a)+6+e.extraNoise,i=o-7.5-(t-7)*2.5,l=Math.floor(7.6+4500*r)/1e3;function c(d){let u=Math.max(0,Math.ceil((8*d-4*t+44)/(4*(t-2*(r>.016)))));return(16+4.25+8+u*(s+4))*r}return{sf:t,khz:n,cr:s,noise:o,threshold:i,slot:l,symbol:r,air:c}}function Qr(e,t){let n=ee*ee;if(e.byteLength!==3*n)throw Error("Invalid site grid");let s=new Float32Array(n),a=new Int16Array(e,0,n);for(let i=0;i<n;i++)s[i]=a[i]/10;let r=new Uint8Array(e,n*2,n);if(!t)return{ground:s,trees:r};if(t.byteLength!==4*n)throw Error("Invalid canopy grid");let o=new Uint8Array(t);return{ground:s,trees:r,canopy:o}}var rs=(e,t)=>X(Math.floor((t-G)/2),0,ee-1)*ee+X(Math.floor((e-G)/2),0,ee-1),ga=[1,4,6,4,1],_r=ga.map(e=>ga.map(t=>t*e/(9*256)));function Bn(e){let t=new Float32Array(ee*ee);for(let n=0;n<e.length;n+=2){let s=rs(e[n],e[n+1]),a=s%ee,r=Math.floor(s/ee);if(a>=2&&a<ee-2&&r>=2&&r<ee-2){for(let o=0,i=s-2*ee;o<5;o++,i+=ee){let l=_r[o];t[i-2]+=l[0],t[i-1]+=l[1],t[i]+=l[2],t[i+1]+=l[3],t[i+2]+=l[4]}continue}for(let o=-2;o<=2;o++)for(let i=-2;i<=2;i++){let l=X(a+i,0,ee-1)+ee*X(r+o,0,ee-1);t[l]+=_r[o+2][i+2]}}return t}function Gr(e,t){let n=e-t;return Math.abs(n)>2?0:e===0||e===ee-1?[11,5,1][Math.abs(n)]:ga[n+2]}function Ur(e,t){return Gr(e%ee,t%ee)*Gr(e/ee|0,t/ee|0)/(9*256)}function Kr(e){return!e.beacon&&Number.isInteger(e.person)&&e.person>=0?rs(Math.fround(e.x),Math.fround(e.y)):-1}function Yr(e,t){let n=e.crowdCap??24;return n*(1-Math.exp(-e.crowdSlope*t/n))*e.bodies}var lo=(e,t)=>t.radioHeight??(t.beacon?e.mast:e.handheld),Xr=299792458,as=Xr/915e6,Vr=.15;function ma(e){return e<=-.78?0:6.9+20*Math.log10(Math.hypot(e-.1,1)+e-.1)}var Sc=e=>20*Math.log10(4*Math.PI*e/as);function Ac(e,t,n){let s=Math.hypot(e,t-n),a=Math.hypot(e,t+n),r=(t+n)/a,o=Math.sqrt(14+r*r),l=(15*r-o)/(15*r+o)*s/a;return-10*Math.log10(1+l*l+2*l*Math.cos(2*Math.PI*(a-s)/as))}function Zr(e,t,n){return e.beacon?0:1+.5*(e.fx===void 0?0:e.fx*t+e.fy*n)}function Nn(e,t,n,s,a=null,r=null){let{ground:o,trees:i,density:l,canopy:c,cars:d}=e,u=lo(t,n),p=lo(t,s),h=Kr(n),y=n.person===s.person?-1:Kr(s),g=Math.max(1,As(n,s)),f=n.x,b=n.y,v=s.x-f,C=s.y-b,w=o[rs(f,b)]+u,k=o[rs(s.x,s.y)]+p,x=d&&!(Math.min(f,s.x)>918&&Math.max(f,s.x)<1361&&Math.max(b,s.y)<1040),T=Math.ceil(g/(x?.75:c?1.5:3)),D=g/T,O=g*g/(2*(4/3)*6371e3),M=0,L=0,m=-1/0,q=-1/0,P=0,F=0,H=0,I=0,W=0,S=0,A=!1,B=!0;for(let te=0;te<2&&!(te&&!H);te++){M=0,L=0;for(let Le=0;Le<T;Le++){let Ae=(Le+.5)/T,at=1-Ae,$t=f+v*Ae-G,Rt=b+C*Ae-G,yt=(Rt>>1)*ee+($t>>1),pn=o[yt]+O*Ae*at,Vt=w+(k-w)*Ae,ze=Vt-pn,et=0,xt=0;if(te){let le=Math.min(H*Ae,I*at);ze+=le,a&&(a[Le].path=Vt+le)}else{if(et=x?d[(Rt*2|0)*4*ee+($t*2|0)]*.1:0,ze<0&&(H=Math.max(H,-ze/Ae),I=Math.max(I,-ze/at)),et&&et>ze&&(W=Math.max(W,(et-ze)/Ae),S=Math.max(S,(et-ze)/at)),H&&!a)continue;xt=Math.sqrt(as*g*Ae*at);let le=-Math.SQRT2*ze/xt;le>m&&(m=le,P=Ae),et&&(q=Math.max(q,Math.SQRT2*(et-ze)/xt)),a&&(et&&!A&&et>ze&&F++,A=et>0&&et>ze,ze-et+Vr<2*Math.min(at*u,Ae*p)&&(B=!1))}let rt=c?c[(Rt|0)*2*ee+($t|0)]:i[yt];if(rt&&ze<rt&&(M+=D),ze<2.05||a&&!te){let le=l[yt];le&&(h>=0&&Ae*g<13&&(le-=Ur(yt,h)),y>=0&&at*g<13&&(le-=Ur(yt,y)),le=Math.max(0,le),ze<2.05&&(L+=le*D*X((2.05-ze)/.6,0,1))),a&&!te&&a.push({u:Ae,earth:pn,top:rt,car:et,ray:Vt,r:xt,density:le,path:Vt})}}W=Math.max(H,W),S=Math.max(I,S)}let E=Math.hypot(g,w-k),z=Sc(E),U=Ac(g,u,p);H&&(m=Math.sqrt(2*H*I/(as*g)));let se=W?Math.sqrt(2*W*S/(as*g)):Math.max(m,q),J=ma(-Math.sqrt(8*u*p/(as*g))),ne=Math.max(0,ma(m)-J),ue=Math.max(0,ma(se)-J-ne),Me=26.5*(1-Math.exp(-.17*M/26.5))*t.forest,Ce=Yr(t,L),Ie=v*vt/g,ye=C*vt/g,Ee=(Zr(n,Ie,ye)+Zr(s,-Ie,-ye))*t.bodies,De=t.wear*Ee;r&&(r.people=L,r.forest=Me,r.vehicle=ue,r.facing=Ee);let Ue=(n.beacon?t.beaconGain:t.cardGain)+(s.beacon?t.beaconGain:t.cardGain),Z=z+U+ne+ue+Me+Ce+De-Ue;if(a&&W)for(let te of a)te.envelope=te.ray+Math.min(W*te.u,S*(1-te.u));if(a){if(B&&!W){let te=u/(u+p),Le={x:f+te*v,y:b+te*C},Ae=(w-u)*(1-te)+(k-p)*te,at=o[rs(Le.x,Le.y)]+O*te*(1-te);B=Math.abs(at-Ae)<=Vr&&!Pt(e,Le)}return{d:g,fs:z,bounce:U,terrain:ne,vehicle:ue,roofs:F,forest:Me,crowd:Ce,body:De,canopy:M,gain:Ue,loss:Z,rssi:vn(t,n)-Z,timeUs:E/Xr*1e6,za:w,zb:k,ha:u,hb:p,ridge:W?S/(W+S):P,blocked:W>0,canReflect:!W&&B}}return Z}function Dt(e,t){let n=0,s=e.length;for(;n<s;){let a=n+s>>1;e[a]<=t?n=a+1:s=a}return n}function Jr(e,t){function n(s,a,r){if(s<=a[0])return r[0];if(s>=a.at(-1))return r.at(-1);let o=Dt(a,s)-1;return r[o]+(r[o+1]-r[o])*((s-a[o])/(a[o+1]-a[o]))}return{toView:s=>n(s,e,t),fromView:s=>n(s,t,e)}}var co=["#b6ff91","#61dfff","#cca0ff","#ffbf57","#ff9bcb","#7bf5ce","#92afff","#ff997d"],Wt=e=>e?"Hop "+e:"Direct",st=e=>co[e]??co[0];function Tc(e,t=0){let n=Array.from({length:t+1},()=>[]);for(let s of e.forward){if(s?.at==null||!(s.receivedTx>=0))continue;let a=e.events[s.receivedTx];if(!a||a.reply||a.receipt)continue;let r=a.wave||0;for(;n.length<=r;)n.push([]);n[r].push(s.at)}return n.map(s=>s.sort((a,r)=>a-r))}function ba(e,t,n,s){let a=new WeakMap,r=[],o=new WeakMap,i=[];for(let l=0;l<n;l++){if(l===s)continue;let c=e.forward[l],d=c?.receivedTx>=0?c.at:null;Number.isFinite(d)&&i.push(d),o.set(t[l],d??1/0);let u=Number.isFinite(d)?e.events[c.receivedTx].wave??0:1/0;a.set(t[l],u),Number.isFinite(u)&&r.push(u)}return i.sort((l,c)=>l-c),r.sort((l,c)=>l-c),{at:o,times:i,byHop:{at:a,times:r,total:n-+(s<n),cutoff:1/0},total:n-+(s<n),cutoff:e.truncated?e.observationEnd:1/0}}function ei(e,t,n,s){let a=Object.keys(s).filter(l=>s[l]!==e.changes[l]),r=l=>a.length===1?l[a[0]]:"",o=e.signal,i=(l,c)=>({matched:n.map(d=>c.at.has(d)?l.at.get(d):void 0),labels:[r(e.changes),r(s)],runs:[l,c],cutoff:Math.min(l.cutoff,c.cutoff)});return{...i(o,t),byHop:{...i(o.byHop,t.byHop),grouped:!0}}}var Cs="#ffac8b",$s="#79ffcb";function ti(e,t,n){let{events:s,start:a,duration:r}=t,o=Tc(e,n),i=Math.min(r,s.reduce((l,c)=>Math.max(l,c.end),a));return{groups:o,start:a,duration:i,speed:.25,highlight:-1,settle:0}}var wn=.75;function ya(e){let t=Math.max(0,Math.min(1,e/wn));return 1-t*t*(3-2*t)}function Cc(e){return X(e<0?Math.min(-1,Math.round(e)):Math.round(e),-127,127)}function si(e){let t=new Float32Array(e.length*2);for(let n=0;n<e.length;n++)t[2*n]=e[n].x,t[2*n+1]=e[n].y;return t}function oi(e,t,n){return n>=0||!t?.length||!e.probes?null:100*t.reduce((s,a)=>s+e.reach[a],0)/(t.length*e.probes)}function ai(e,t){let n=[],s=[],a=e.snapshot;for(let r=0;r<e.events.length;r++){let o=e.events[r];if(o.t>t)break;a=o.snapshot,o.parent>=0&&s.push(o),o.end>t&&n.push(r)}return{active:n,relays:s,snapshot:a,done:t>=(e.observationEnd??e.end)}}function ls(e,t){return e?.at!=null&&e.at<=t}function va(e,t,n){return e?.tx>=0&&t[e.tx]?.t<=n}function Rs(e,t,n,s=!1){let a=(s?e.backward:e.forward)?.[t];return ls(a,n)?Yt(e,t,s):[]}var Fe=210,is=Fe*Fe,Bt=(Xe-G)/Fe,uo=["#b6ff91","#79eaff","#ffa8da","#ffe189","#bbaaff","#76ffce","#ffa583","#98beff","#eaff82","#eba0ff","#84ffe9","#ff95a9","#a3e3ff","#ffd1a6","#b9ffaa","#d8baff","#fff49c","#86d5ff"].map(e=>({hex:e,rgb:e.slice(1).match(/../g).map(t=>parseInt(t,16))})),$c=co.map(e=>{let t=e.slice(1).match(/../g).map(n=>parseInt(n,16));return uo.map(n=>{let s=t.map((a,r)=>Math.round(a*.78+n.rgb[r]*.22));return{rgb:s,hex:"#"+s.map(a=>a.toString(16).padStart(2,"0")).join("")}})});function Ls(e){let t=new Map;for(let{from:n}of e)t.has(n)||t.set(n,uo[t.size%uo.length]);return t}function ri(){return{weights:new Float32Array(is),sums:new Float32Array(is),touched:new Uint16Array(is)}}function wa(e,t,n=ri(),s=-127,a){let{weights:r,sums:o,touched:i}=n,l=0;if(a){let p=Math.sqrt(a.length),h=Fe/p;for(let y=0;y<p;y++){let g=(y+.5)*h-.5;for(let f=0;f<p;f++){let b=a[y*p+f];if(b===-127)continue;let v=(f+.5)*h-.5;for(let C=Math.max(0,Math.floor(g-h)+1);C<Math.min(Fe,g+h);C++){let w=.52*(1-Math.abs(C-g)/h);for(let k=Math.max(0,Math.floor(v-h)+1);k<Math.min(Fe,v+h);k++){let x=C*Fe+k,T=w*(1-Math.abs(k-v)/h);r[x]||(i[l++]=x),r[x]+=T,o[x]+=T*b}}}}}for(let p=0;p<t.length;p++){if(t[p]===-127)continue;let h=(e[2*p]-G)/Bt-.5,y=(e[2*p+1]-G)/Bt-.5;for(let g=Math.max(0,Math.ceil(y-3.5));g<=Math.min(Fe-1,y+3.5);g++)for(let f=Math.max(0,Math.ceil(h-3.5));f<=Math.min(Fe-1,h+3.5);f++){let b=(f-h)**2+(g-y)**2;if(b>=12.25)continue;let v=(1-b/12.25)**2/(.4+b),C=g*Fe+f;r[C]||(i[l++]=C),r[C]+=v,o[C]+=v*t[p]}}let c=n.power??(n.power=new Int8Array(is)),d=n.alpha??(n.alpha=new Uint8Array(is)),u=0;for(let p=0;p<l;p++){let h=i[p],y=r[h],g=Cc(o[h]/y);g>=s&&(i[u]=h,c[u]=g,d[u++]=Math.min(255,y*600)),r[h]=o[h]=0}return{power:c.slice(0,u),alpha:d.slice(0,u),indices:i.slice(0,u)}}function Rc(e,t,n){let{power:s,indices:a}=e,r=new Float32Array(s.length),o=Bt;for(let i=0;i<s.length;i++){let l=a?a[i]:i,c=Math.hypot(G+(l%Fe+.5)*Bt-t,G+(Math.floor(l/Fe)+.5)*Bt-n);r[i]=c,s[i]>=0&&(!e.alpha||e.alpha[i]>=10)&&(o=Math.max(o,c))}for(let i=0;i<r.length;i++)r[i]/=o;return r}var ho=2*Math.PI,rn=180;function ni(e,t,n){e.x=t,e.y=n;let s=e.reach=new Float32Array(rn),a=e.coverage=new Uint32Array(Math.ceil(is/32));e.times=Rc(e,t,n),e.radius=Bt;for(let r=0;r<e.power.length;r++){if(e.power[r]<0||e.alpha&&e.alpha[r]<10)continue;let o=e.indices?e.indices[r]:r;a[o>>>5]|=1<<(o&31);let i=G+(o%Fe+.5)*Bt-t,l=G+(Math.floor(o/Fe)+.5)*Bt-n,c=Math.sqrt(i*i+l*l),d=Math.round(Math.atan2(l,i)*rn/ho)+rn,u=Math.min(6,1+Math.floor(Bt*rn/(ho*Math.max(c,1))));for(let p=d-u;p<=d+u;p++)s[p%rn]=Math.max(s[p%rn],c);e.radius=Math.max(e.radius,c)}return e}function ii(e,t,n,s,a,r,o,i,l){let c=Math.max(l,Math.ceil(a*i/Bt)),d=i/c,u=-1;for(let p=0;p<=c;p++){if(p<c){let g=o+(p+.5)*d,f=Math.floor((t.x-G+a*Math.cos(g))/Bt),b=Math.floor((t.y-G+a*Math.sin(g))/Bt),v=b*Fe+f;if(f>=0&&f<Fe&&b>=0&&b<Fe&&t.coverage[v>>>5]&1<<(v&31)){u<0&&(u=p);continue}}if(u<0)continue;let h=a*r,y=o+u*d;e.moveTo(n+h*Math.cos(y),s+h*Math.sin(y)),e.arc(n,s,h,y,o+p*d),u=-1}}function Lc(e,t,n,s,a,r,o){let i=n*t.radius;if(i*o<5)return;let c=a+(t.x-G)*o,d=r+(t.y-G)*o;e.beginPath(),ii(e,t,c,d,i,o,0,ho,rn),e.globalAlpha=Math.min(1,n*6)*(1-n*n),e.strokeStyle=s+"38",e.lineWidth=6,e.stroke(),e.strokeStyle=s+"e8",e.lineWidth=1.65,e.stroke()}function Pc(e,t,n,s,a,r,o){let i=a+(t.x-G)*o,l=r+(t.y-G)*o,c=ho/rn;e.beginPath();for(let d=0;d<rn;d++){let u=t.reach[d];u*o<5||n<1&&u>n*t.radius||ii(e,t,i,l,u,o,d*c,c,1)}e.strokeStyle=s,e.lineWidth=1.5,e.stroke()}var Hn=class{constructor(t,n){this.trial=t,this.fields=n,this.colors=Ls(t.events),this.tiles=new Map,this.tileBytes=0,this.pass=0;let s=document.createElement("canvas");s.width=s.height=Fe,this.ctx=s.getContext("2d"),this.image=this.ctx.createImageData(Fe,Fe)}get scratch(){return this.gridScratch??(this.gridScratch=ri())}dispose(){this.ctx.canvas.width=0,this.tiles.clear()}storeTile(t,n){for(n.bytes=n.power.byteLength+n.indices.byteLength+n.alpha.byteLength+(n.times?.byteLength??0)+(n.coverage?.byteLength??0)+(n.reach?.byteLength??0);this.tiles.size&&(this.tiles.size>=96||this.tileBytes+n.bytes>2*1024*1024);){let s=this.tiles.keys().next().value,a=this.tiles.get(s);if(a.painted===this.pass)return n;this.tileBytes-=a.bytes,this.tiles.delete(s)}return this.tiles.set(t,n),this.tileBytes+=n.bytes,n}sampledTile(t,n,s,a){let r=this.grids?.get(t),o=this.tiles.get(n);if(o){if(!r||o.grid===r)return o;this.tileBytes-=o.bytes,this.tiles.delete(n)}let i=wa(s,a,this.scratch,0,r);return i.grid=r,this.storeTile(n,ni(i,s[2*t.from],s[2*t.from+1]))}ink(t){let n=this.colors.get(t.from);return!this.overview||t.reply||t.receipt?n:$c[t.wave||0][uo.indexOf(n)]}tile(t){let n=this.trial.events[t],s=this.fields.positions[n.snapshot],a=s[2*n.from],r=s[2*n.from+1];if(this.fields.raster&&this.fields.margins[t]===this.fields.margins[0])return this.initial??(this.initial=ni({power:this.fields.raster},a,r));let o=this.fields.margins[t];return this.sampledTile(n,o,s,o)}paint(t,n,s,a,r,o,i=1/0,l=1/0,c=[]){if(!n.length&&!c.length||!this.fields)return;let d=Fe/o,u=Math.max(0,Math.floor(-a*d)-2),p=Math.max(0,Math.floor(-r*d)-2),h=Math.min(Fe,Math.ceil((i-a)*d)+2),y=Math.min(Fe,Math.ceil((l-r)*d)+2);if(u>=h||p>=y)return;let g=u>0||p>0||h<Fe||y<Fe;this.pass++;let f=[],b=this.image.data;b.fill(0);for(let C=0;C<n.length+c.length;C++){let w=C<n.length?null:c[C-n.length],k=w?w.index:n[C],x=this.trial.events[k];if(this.overview?.highlight>=0&&(x.reply||x.receipt||this.overview.highlight!==x.wave))continue;let T=w?1:X((s-x.t)/(x.end-x.t),0,1),{rgb:D,hex:O}=this.ink(x),M=this.tile(k);M.painted=this.pass;let{power:L,alpha:m,indices:q}=M;f.push({tile:M,phase:T,hex:O,trail:w});let P=1-T*T,F=(w?w.level:Math.min(1,T*5))*(.8-T*.14);for(let H=0;H<L.length;H++){let I=q?q[H]:H;if(g&&(I<p*Fe||I>=y*Fe||I%Fe<u||I%Fe>=h))continue;let W=I*4,S=T-M.times[H];if(S<-.01||L[H]<0)continue;let A=Math.max(0,1-Math.abs(S)/.075),E=(49+X(L[H]/30,0,1)*107+A*126*P)*F;if(m&&(E*=m[H]/255),E<=b[W+3])continue;let z=X((E-115)/420,0,.35);b[W]=D[0]+(255-D[0])*z,b[W+1]=D[1]+(255-D[1])*z,b[W+2]=D[2]+(255-D[2])*z,b[W+3]=E}}this.ctx.putImageData(this.image,0,0,u,p,h-u,y-p),t.drawImage(this.ctx.canvas,a,r,o,o),t.save(),t.setLineDash([]);let v=o/(Xe-G);for(let{tile:C,phase:w,hex:k,trail:x}of f)(x||w>.8)&&(t.globalAlpha=.35*(x?x.level:(w-.8)*5),Pc(t,C,w,k,a,r,v));t.globalAlpha=1;for(let{tile:C,phase:w,hex:k,trail:x}of f)x||Lc(t,C,w,k,a,r,v);t.restore()}};var xa=.42,zn=(e,t)=>e+" "+t+(e===1?"":"s"),ka=e=>e<1?Math.round(e*1e3)+" ms":e.toFixed(2)+" s";function li(e,t=!1){return{name:e,ack:t,packets:[],heard:[],times:[],senders:new Set,extended:new Set,start:1/0,end:0}}function ci({trial:e,source:t,audience:n=[],users:s,nodes:a,dm:r,story:o}){let i=[],l=li("ACK",!0),c=new Int16Array(a.length).fill(-1),d=new Float64Array(a.length).fill(1/0),u=e.truncated?e.observationEnd??1/0:1/0;for(let[b,v]of e.events.entries()){if(v.t>=u)continue;let C=v.wave||0,w=v.reply||v.receipt?l:i[C]??(i[C]=li(Wt(C)));if(w.packets.push(b),w.start=Math.min(w.start,v.t),w.end=Math.max(w.end,Math.min(u,v.end)),w.senders.add(v.from),!(w.ack||v.end>u)){v.received.length&&w.extended.add(v.from);for(let k of v.received)w.heard.push(k),w.times.push(v.end),c[k]=C,d[k]=v.end}}let p=i.length-1;l.packets.length&&i.push(l);let h=s-+(t<s),y=(o==="lone"?"the lone camper":"your friend")+" at "+a[n[0]]?.name,g=n.length===1?"Can your "+(r?"DM":"broadcast")+" reach "+y+"?":n.length?"Can one group message reach all "+n.length+" friends?":"How far will one broadcast travel among "+h+" other handhelds?",f=i.length?{headline:"You’re at "+a[t].name,text:g}:{headline:"No transmission",text:e.truncated?"Your message was still queued at the cutoff.":"Your message never got on air. Open Review for the reason."};for(let[b,v]of i.entries()){if(v.duration=v.end-v.start+xa,v.times.sort((M,L)=>M-L),v.ack){let M=e.backward?.[t]?.at;v.sending="Follow the reply back to your radio.";let L=v.packets.filter(m=>e.events[m].receipt).length;v.complete={headline:zn(v.packets.length-L,"ACK send")+(L?" · "+zn(L,"receipt"):""),text:Number.isFinite(M)&&M<=u?"Your radio got confirmation at "+ka(M)+".":e.truncated?"No ACK reached your radio by cutoff.":"No confirmation reached your radio during this run."};continue}let C=n.length?n.filter(M=>c[M]>=0&&c[M]<=b).length:c.slice(0,s).filter(M=>M>=0&&M<=b).length,w=b===p,k=o==="lone"?"The camper":"Your friend",x=n.length===1?C?k+" received it at "+ka(d[n[0]])+".":w?e.truncated?"Delivery was unresolved at cutoff.":k+" missed the message.":k+" hasn’t received it yet.":C+" of "+(n.length||h)+(n.length?" friends":" handhelds")+" reached"+(w&&e.truncated?" by cutoff":"")+".",T=!w&&i[b+1],D=r&&w&&C&&!l.packets.length?e.truncated?"No ACK sent by cutoff.":"No ACK sent.":b?v.extended.size+" of "+zn(v.senders.size,"relay")+" reached new radios.":T?"Next, "+T.extended.size+" of "+zn(T.senders.size,"relay")+" will reach new radios.":"",O=!b&&v.packets.length>1?" · "+zn(v.packets.length,"attempt"):"";v.complete={headline:v.name+O+" · "+zn(v.heard.length,b?"new radio":"radio"),text:x+(D?" "+D:"")},v.sending=b?b===1?"Weaker signals usually get a shorter random wait.":"Each relay sends a copy of the same message.":"Your radio waited "+ka(v.start)+" to send. Watch which radios hear it."}return{steps:i,depth:c,at:d,intro:f,lastHop:p,limit:u}}function di(e,t,n,s){let a=e.steps[t],r=[],o=[];if(!a)return{model:e,index:-1,done:!0,time:0,count:0,active:r,trails:o,caption:e.intro};let i=n>=a.duration,l=a.start+n,c=i?a.end:Math.min(a.end,l),d=0,u=s.snapshot,p;for(let v of a.packets){let C=s.events[v];if(C.t>c){p=C.t;break}u=C.snapshot,d++;let w=(C.end>e.limit?c:l)-C.end;if(!i){if(w<0)r.push(v);else if(w<xa){let k=w/xa;o.push({index:v,level:1-k*k*(3-2*k)})}}}let h=Dt(a.times,c),y=!r.length&&!o.length&&p>c?Math.ceil(p-c):0,g=t===0&&a.packets.length===1?"You transmit":a.name+" · "+d+" of "+zn(a.packets.length,"send"),f=y?"Next transmission in "+y+" s.":t===0&&d>1?"Your radio retries the same message.":a.sending,b=a.ack&&r.some(v=>s.events[v].receipt);return{model:e,index:t,step:a,time:c,snapshot:u,active:r,trails:o,started:d,done:i,count:h,wait:y,caption:i?a.complete:b?{headline:"ACK receipt",text:"The sender confirms it heard the reply."}:{headline:g,text:f}}}function fo({model:e,index:t,time:n},s){let a=e.depth[s];return a>=0&&(a<t||a===t&&e.at[s]<=n)}var Fc=new TextEncoder;function Ps(e){let t=1;for(;e>=128;)e=Math.floor(e/128),t++;return t}function Fs(e,{bitfield:t=1,requestId:n=!1,pki:s=!1}={}){if(!Number.isSafeInteger(e)||e<0)throw new RangeError("Invalid byte count");if(t!==null&&(!Number.isInteger(t)||t<0||t>4294967295))throw new RangeError("Invalid Data bitfield");let a=2,r=e?1+Ps(e)+e:0,o=t===null?0:1+Ps(t);return 16+a+r+o+(n?5:0)+(s?12:0)}function Ma(e,t=!1){return Fs(Fc.encode(e).byteLength,{pki:t})}function kn(e,t){return e.probeText?Ma(e.probeText,t):e.packetSize+(t?12:0)}function On(e="compact"){if(e==="flagsOff")return Fs(20);if(e!=="compact"&&e!=="full")throw new RangeError("Unknown position profile");let t=26,n=1+Ps(150)+1+Ps(4)+2+Ps(9e6);return Fs(t+(e==="full"?n:0))}function Sa(e=!0,t=!1){return Fs(2+(e?10:0),{requestId:!0,pki:t})}function po(e,t,n=-1){let s=e?.health;if(!s)return null;let a=Math.max(0,Math.min(s.duration,Math.floor(t||0)));return(n<0?s.network:s.areas[n])?.[a]??null}var jt=16;var _t=e=>e?.radios?e.pending/e.radios:null,ln=e=>e==null?"—":e.toFixed(2),mo=e=>e==null?"—":e<1&&e>0?Math.round(e*1e3)+" ms":e.toFixed(1)+" s";function ui(e,t,n){let s=1;for(let a=0;a<=n;a++){let r=Math.max(_t(e[a])??0,_t(t[a])??0);for(;r>s&&s<jt;)s=Math.min(jt,s*2)}return s}function qs(e,t,n=!1,s=jt){let a="",r=!1;for(let o=0;o<=t;o++){let i=_t(e[o]);r&&(a+="H"+o),i!=null&&(a+=(r?"V":"M"+o+" ")+(100-100*i/s).toFixed(3)),r=i!=null}return r&&n?a+"h1":a}function hi(e,t){return e.drops>(t?.drops??0)?{level:"high",text:"Queue drops"}:e.radios?e.full?{level:"high",text:e.full+" full"}:e.pending?{level:"some",text:e.pending+" queued"}:{level:"",text:"Queues clear"}:{level:"",text:"No radios"}}function fi(e){if(!e)return null;let t=e.network[e.duration],n=null;for(let[s,a]of e.areas.entries())for(let[r,o]of a.entries()){let i=_t(o);i==null||n&&(i<n.mean||i===n.mean&&o.radios<=n.radios)||(n={index:s,time:r,mean:i,radios:o.radios,full:o.full})}return{peak:n,radius:e.radius,pending:t.pending,originDrops:t.originDrops,relayDrops:t.relayDrops,textsDropped:t.textsDropped,textsOffered:t.textsOffered,textsPending:t.textsPending}}function pi(e){if(!e.attempted)return"No channel texts were requested in this run.";let t=e.burst?"surge ":"",n=e.attempted===1?`The ${t}text`:`${e.attempted-e.within} of ${e.attempted} ${t}texts`,s=e.within<e.attempted?`${n} missed the one-minute start target.`:`Every ${t}text started within a minute.`;return e.targets?e.delivered===e.targets?s+" All intended copies arrived.":e.targets===1?s+" The recipient had no copy by 5:00.":s+` ${(e.targets-e.delivered).toLocaleString("en-US")} of ${e.targets.toLocaleString("en-US")} intended copies missed delivery by 5:00.`:s+" No other recipients were in this group."}var Tt=(e,t)=>`<div class="data"><span>${e}</span><b>${t}</b></div>`;function mi(e,t,n,s=!1){let a=e.areas[t][n],r=jt,o=Math.floor(n/60)+":"+String(n%60).padStart(2,"0");return`<p>${s?"Green tracks the average number of packets waiting per radio here. Blue shows the fleet average. Both lines share a scale that expands with demand. A gap means no radios were nearby.":"Green shows the fraction of the past 60 seconds with a detectable signal at this listener. Blue shows the median handheld. Each radio uses its own reading to hold routine telemetry at 25% and node information at 40%."} Drag the white cursor to review earlier readings.</p>
+    <p>At ${o}, ${a.radios} ${a.radios===1?"radio is":"radios are"} within ${e.radius} m of this listener. Nearby areas can overlap.</p>
+    <h3>Packets waiting now</h3>
+    ${Tt("Waiting packets",a.pending)}
+    ${Tt("Radios with a queue",a.queuedRadios+" / "+a.radios)}
+    ${Tt("Average per radio",ln(_t(a)))}
+    ${Tt("Fullest queue",a.radios?a.maxDepth+" / "+r:"—")}
+    ${Tt("Full radios",a.full)}
+    ${Tt("Oldest queued packet",mo(a.pending?a.oldest:null))}
+    <p class="sub">Queues include texts, updates, retries and forwarded copies. The mean includes idle radios. The 60-second warm-up can leave packets waiting at 0:00. Starting a transmission removes that packet from the queue.</p>
+    <p class="sub">On the queue map each dot shows one radio’s queue. The glow estimates the mean within 42 m. A pink ring marks a queue drop during the last complete second. A full queue of ${r} can reject packets or replace lower-priority ones.</p>
+    <h3>Queue losses here since 0:00</h3>
+    ${Tt("Origin drops",a.originDrops)}
+    ${Tt("Relay drops",a.relayDrops)}
+    ${Tt("Rejected on entry",a.rejected)}
+    ${Tt("Replaced in queue",a.evicted)}
+    <p class="sub">Of the ${a.drops} packet drops, origin drops affect locally generated packets, including updates and retries. Relay drops affect forwarded copies. Rejections and replacements classify the same drops by cause. A lost copy can still arrive another way.</p>
+    <h3>Texts requested here since 0:00</h3>
+    ${Tt("Started / requested",a.textsStarted+" / "+a.textsOffered)}
+    ${Tt("Still queued",a.textsPending)}
+    ${Tt("Dropped before first send",a.textsDropped)}
+    ${Tt("Longest wait to first send",mo(a.textsStarted?a.textsWaitMax:null))}
+    <p class="sub">Includes direct messages. Each request stays with the area where it originated, even if the sender walks away. Open Results for recipient delivery across the whole run.</p>`}var Is=(e,t,n=0)=>Math.max(n,Math.min(t,e||0)),bi=[1,4,12,24],Aa=e=>Math.floor(e/60)+":"+String(Math.floor(e%60)).padStart(2,"0"),gi=e=>e==null?"—":e.toFixed(1)+"%";function qc(e,t,n){let s=Math.floor(Is(t,e.series.length))-1,a=e.series[s],r=a?e.monitors[n].busy[s]:e.initial?.monitors[n];return{index:s,busy:r,median:a?a.busy:e.initial?.busy,gate:r>=40?40:r>=25?25:0,tx:a?.tx??0,positions:a?.posTx??0,texts:a?.textTx??0}}function bo(e,t=0,n=1,s=null){let a=s?[.25,.5,1,2,4,"auto"]:bi,r=s?.start??0,o=Is(t,e,r),i=o,l=null,c=!1;a.includes(n)||(n=1);function d(p){i=n==="auto"?s.toView(o):o,l=p}function u(p){if(l!==null&&!c){let h=Math.max(0,p-l);o=Is(n==="auto"?s.fromView(i+h/1e3):i+h*n/1e3,e,r)}return o>=e&&(l=null),o}return{tick:u,play(p){l===null&&(o>=e&&(o=r),d(p))},pause(p){u(p),l=null},seek(p){l=null,o=Is(p,e,r)},rate(p,h){a.includes(p)&&(u(h),n=p,l!==null&&d(h))},setHidden(p,h){c!==p&&(p?u(h):l!==null&&d(h),c=p)},get time(){return o},get speed(){return n},get playing(){return l!==null}}}function Ds(e){let t=()=>e.setHidden(document.hidden,performance.now());return t(),document.addEventListener("visibilitychange",t),()=>document.removeEventListener("visibilitychange",t)}function go(e,t,n,s=!1){if(t==null&&!n)return"";let a=t==null?"M1 "+(100-e[0]):"M0 "+(100-t);for(let r=0;r<n;r++)a+="H"+(r+1)+"V"+(100-e[r]);return s?a+"h1":a}var Es=e=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e}"/></svg>`,Ic={Play:Es("M6 4v16l14-8z"),Pause:Es("M5 4h5v16H5zM14 4h5v16h-5z"),Replay:Es("M5 5a10 10 0 1 1-2.9 8h3.1A7 7 0 1 0 7 7l3 3H2V2z")};function yi(e,{load:t,c:n,onSeek:s,onSettings:a,onClose:r,onMode:o,onInspect:i,heatmap:l=!1,initTime:c=0,selected:d=0,speed:u=1,playing:p=!0}){let{series:h,monitors:y,health:g}=t,f=h.length,b=bo(f,c,u),v=Ds(b),C=document.createElement("section");C.className="live-bar glass",C.setAttribute("aria-label","Network load"),C.innerHTML=`
+    <div class="live-head">
+      <select class="live-monitor" aria-label="Listening area"></select>
+      <b class="live-busy"></b>
+      <button type="button" class="live-settings">Settings</button>
+      <button type="button" class="live-close" aria-label="Close live traffic" title="Close live traffic">
+        ${Es("M5 6.5 6.5 5 12 10.5 17.5 5 19 6.5 13.5 12 19 17.5 17.5 19 12 13.5 6.5 19 5 17.5 10.5 12z")}
+      </button>
+    </div>
+    <div class="live-view" ${g?"":"hidden"}>
+      <div role="group" aria-label="Map and chart">
+        <button type="button" class="live-airtime">Airtime</button>
+        <button type="button" class="live-queues" title="Show waiting packets per radio. Pink rings indicate queue drops in the last second.">Queue map</button>
+      </div>
+      <button type="button" class="live-health" title="Inspect queues and learn how to read the chart" aria-haspopup="dialog">
+        ${g?.radius??""} m · <b></b> ›
+      </button>
+    </div>
+    <div class="live-key">
+      <span class="live-local-key"></span>
+      <span><em class="live-fleet-key"></em> <b class="live-median"></b></span>
+      <strong class="live-gate"></strong>
+    </div>
+    <div class="live-graph">
+      <div class="live-band" style="width:${100*(n.burstWindow??5)/f}%" ${n.burst?"":"hidden"}></div>
+      <div class="live-guide live-40"></div>
+      <div class="live-guide live-25"></div>
+      <svg class="live-history" viewBox="0 0 ${f} 100" preserveAspectRatio="none" role="img"
+        aria-label="Channel occupancy over the trailing minute at the selected monitor and across handhelds">
+        <path class="live-fleet" vector-effect="non-scaling-stroke"/>
+        <path class="live-local" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="live-cursor"></div>
+      <input class="live-seek" type="range" min="0" max="${f}" step="0.1" aria-label="Traffic time">
+    </div>
+    <div class="live-queue-stats" ${g?"":"hidden"}>
+      <span><b class="live-average"></b>Avg queue</span>
+      <span><b class="live-oldest"></b>Oldest wait</span>
+      <span><b class="live-full"></b>Full radios</span>
+      <span><b class="live-drops"></b>Origin drops</span>
+    </div>
+    <div class="live-counts" title="Network transmissions in the last completed second. Position and text counts exclude relays.">
+      <span>Fleet · last 1 s</span>
+      <span>TX <b class="live-tx"></b></span>
+      <span>Positions <b class="live-positions"></b></span>
+      <span>Texts <b class="live-texts"></b></span>
+    </div>
+    <div class="live-controls">
+      <button type="button" class="live-play"></button>
+      <div role="timer"><b class="live-time"></b> / ${Aa(f)}</div>
+      <button type="button" class="live-burst" title="Jump to 2:00${n.burst?" broadcast surge":""}">
+        ${Es("M16 5h3v14h-3zM5 5v14l10-7z")}2:00${n.burst?" surge":""}
+      </button>
+      <select class="live-speed" aria-label="Traffic speed"></select>
+    </div>`,e.classList.add("live-dock"),e.replaceChildren(C);let w=Z=>C.querySelector(".live-"+Z),k=w("monitor"),x=w("speed"),T=w("seek"),D=w("play"),O=w("graph"),M=w("gate"),L=w("busy"),m=w("median"),q=w("time"),P=["tx","positions","texts"].map(Z=>[Z,w(Z)]),F=["average","oldest","full","drops"].map(w),H=w("40"),I=w("25"),W=w("health"),S=(Z,te)=>{let{text:Le,level:Ae}=hi(Z,te);W.dataset.level=Ae,W.querySelector("b").textContent=Le,F[0].textContent=ln(_t(Z)),F[1].textContent=mo(Z.pending?Z.oldest:null),F[2].textContent=Z.radios?Z.full+" / "+Z.radios:"—",F[3].textContent=Z.originDrops};for(let[Z,te]of y.entries())k.add(new Option(te.name,Z));for(let Z of bi)x.add(new Option(Z+"×",Z));x.value=b.speed;let A=w("fleet"),B=w("local"),E=h.map(Z=>Z.busy),z,U=!1,se,J=-1,ne=-1;function ue(){if(U)return;let Z=b.time,te=b.playing?"Pause":Z===f?"Replay":"Play";se!==te&&(se=te,D.innerHTML=Ic[te]+te);let Le=Math.floor(Z*10);if((J!==Le||!b.playing)&&(J=Le,O.style.setProperty("--progress",100*Z/f+"%"),T.value=Z),ne!==Math.floor(Z)){ne=Math.floor(Z);let Ae=qc(t,Z,d),at=po(t,Z,d);if(at&&S(at,po(t,ne-1,d)),q.textContent=Aa(Z),l){let $t=_t(at),Rt=g.areas[d],yt=ui(Rt,g.network,ne);A.setAttribute("d",qs(g.network,ne,!0,yt)),B.setAttribute("d",qs(Rt,ne,!0,yt)),H.textContent=yt,I.textContent=yt/2,L.textContent=ln($t),m.textContent=ln(_t(po(t,Z))),M.textContent="Limit "+jt,C.dataset.gate=0,O.style.setProperty("--busy",($t??0)*100/yt+"%"),O.classList.toggle("no-sample",$t==null)}else A.setAttribute("d",go(E,t.initial?.busy,ne,!0)),B.setAttribute("d",go(y[d].busy,t.initial?.monitors[d],ne,!0)),L.textContent=gi(Ae.busy),m.textContent=gi(Ae.median),C.dataset.gate=Ae.gate,O.style.setProperty("--busy",(Ae.busy??0)+"%"),O.classList.toggle("no-sample",Ae.busy==null),M.textContent=Ae.busy==null?"Sampling…":Ae.gate?"≥"+Ae.gate+"% busy":"Below 25%";for(let[$t,Rt]of P)Rt.textContent=Ae[$t];T.setAttribute("aria-valuetext",Aa(Z)+" · "+k.selectedOptions[0].text+" "+L.textContent+(l?" average packets waiting":" busy"))}s(Z,d)}function Me(Z){b.tick(Z),ue(),!U&&b.playing&&(z=requestAnimationFrame(Me))}function Ce(){U||b.playing||(b.play(performance.now()),z=requestAnimationFrame(Me),ue())}function Ie(){U||!b.playing||(cancelAnimationFrame(z),b.pause(performance.now()),ue())}function ye(Z){U||(cancelAnimationFrame(z),b.seek(Z),ue())}function Ee(Z){U||(d=Math.floor(Is(Z,y.length-1)),k.value=d,ne=-1,ue())}function De(Z){U||(l=!!g&&Z,C.classList.toggle("is-queues",l),w("airtime").setAttribute("aria-pressed",String(!l)),w("queues").setAttribute("aria-pressed",String(l)),w("local-key").textContent=l?"Local mean":"Local · 60 s",w("fleet-key").textContent=l?"Fleet mean":"Fleet median",L.title=l?"Average packets waiting per radio":"Airtime over the last 60 seconds",l||(H.textContent="40%",I.textContent="25%"),w("history").setAttribute("aria-label",l?"Mean packets waiting per radio in this area and across the fleet":"Channel occupancy over the trailing minute at this listener and the median handheld"),o?.(l),Ee(d))}function Ue(){U||(U=!0,v(),cancelAnimationFrame(z),b.pause(performance.now()),C.remove(),e.firstElementChild||e.classList.remove("live-dock"))}return D.onclick=()=>b.playing?Ie():Ce(),T.onpointerdown=Ie,T.oninput=()=>ye(T.valueAsNumber),k.onchange=()=>Ee(Number(k.value)),w("airtime").onclick=()=>De(!1),w("queues").onclick=()=>De(!0),W.onclick=()=>i(d,Math.floor(b.time)),x.onchange=()=>{b.rate(Number(x.value),performance.now()),ue()},w("burst").onclick=()=>ye(120),w("settings").onclick=()=>{Ie(),a()},w("close").onclick=()=>{Ie(),r()},p&&b.time<f&&(b.play(performance.now()),z=requestAnimationFrame(Me)),De(l),{play:Ce,pause:Ie,seek:ye,select:Ee,mode:De,destroy:Ue,get time(){return b.time},get selected(){return d},get speed(){return b.speed},get playing(){return b.playing}}}function Ec(e,t,n){let s=n&&!e.length&&Number.isFinite(t)?t:0,a=[],r=0;for(let u of e){let p=u.t,h=Math.min(u.end,t),y=a.at(-1)?.end??s;h<=y||(p>y&&a.push({end:p,idle:!0}),r+=h-Math.max(y,p),a.push({end:h}))}Number.isFinite(t)&&t>(a.at(-1)?.end??s)&&a.push({end:t,idle:!0});let o=r?Math.max(3.5,Math.min(10,3.8*Math.sqrt(r)))/r:1,i=[s],l=[0],c=0;for(let u of a)u.length=(u.end-i.at(-1))*o,i.push(u.end),u.idle&&(u.length=Math.min(.8,u.length),c+=u.length);let d=c>2.25?2.25/c:1;for(let u of a)l.push(l.at(-1)+u.length*(u.idle?d:1));return{start:s,speed:.25,duration:i.at(-1),...Jr(i,l)}}function Ta(e,t,n){let s=Array.from(t,o=>e.forward[o]?.at).filter(Number.isFinite).sort((o,i)=>o-i),a=new Set,r=[];for(let o of e.events)!o.wave||o.reply||o.from===n||a.has(o.from)||(a.add(o.from),r.push(o.t));return{arrivals:s,forwards:r}}function Dc({trial:e,users:t,audience:n=[],source:s,scenario:a=!1}){let{forward:r,backward:o}=e,i=e.truncated&&Number.isFinite(e.observationEnd)?Math.max(0,e.observationEnd):1/0,l=i===1/0?e.events:e.events.filter(k=>k.t<=i),c=Ec(l,i,a),d=l.map(k=>k.t),u=new Set(n.length?n:Array.from({length:t},(k,x)=>x));u.delete(s);let{arrivals:p,forwards:h}=Ta(e,u,s),y=e.truncated?[]:[...u].filter(k=>!Number.isFinite(r[k]?.at)),g=o?.[s]?.at,f=l.reduce((k,x,T)=>k<0||x.end>=l[k].end?T:k,-1);function b(k,x=-1){let T=Math.min(c.duration,Math.max(c.start,k||0)),O=d[x]===T?x:Dt(d,T)-1,M=O;for(;M>=0&&l[M].end<=T;)M--;let L=M>=0,m=T===c.duration,q=Dt(p,T);return L||(M=m?f:O),{time:T,index:M,active:L,done:m,previous:L&&M===O?O-1:O,next:O+1<l.length?O+1:-1,received:q,lastArrival:p[q-1],forwarders:Dt(h,T),total:u.size,confirmed:Number.isFinite(g)&&g<=T}}let v=Dt(p,c.duration),C=p[v-1],w=v&&v===u.size?Number.isFinite(g)&&g<=c.duration?Math.max(C,g):C:void 0;return{...c,events:l,at:b,missedIds:y,lastArrival:C,completeAt:w}}function vi(e){return bo(e.duration,e.start,e.speed,e)}function Bc({completeAt:e},{onDelivered:t,onFinish:n}){let s=!1;return(a,r)=>{!a.done&&r.done?(s=!0,n?.()):!s&&a.time<e&&e<=r.time&&(s=!0,t?.(e))}}var Nc={Play:"M6 4v16l14-8z",Pause:"M5 4h5v16H5zM14 4h5v16h-5z",Replay:"M5 5a10 10 0 1 1-2.9 8h3.1A7 7 0 1 0 7 7l3 3H2V2z",Previous:"M4 5h3v14H4zM20 5v14L8 12z",Next:"M17 5h3v14h-3zM4 5v14l12-7z",More:"M2 10h4v4H2zM10 10h4v4h-4zM18 10h4v4h-4z",Close:"M5 6.5 6.5 5 12 10.5 17.5 5 19 6.5 13.5 12 19 17.5 17.5 19 12 13.5 6.5 19 5 17.5 10.5 12z"},Wn=e=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${Nc[e]}"/></svg>`,xn=e=>e.toFixed(e<10?3:e<100?2:1),wi=e=>e.toFixed(e<1?2:1),Hc=e=>e.reply?"ack":e.wave?"relay":"source";function Ca(e,t){return e.receipt?"ACK of ACK":e.reply?e.wave?"Forwarding ACK":e.retry?"Retrying ACK":"Sending ACK":e.wave?e.opaque?"Encrypted relay":"Forwarding":e.retry?t?"Retrying DM":"Retrying broadcast":"Sending"}function $a(e){let t=e.originAttempts;if(!t)return e.truncated?"No send before cutoff":"Sender never got on air";let n=t+(t===1?" send":" sends"),s=e.echo==null?e.truncated?"No relay heard by cutoff":"No relay heard":"Relay heard at "+xn(e.echo)+" s";return n+" · "+s}function zc(e,{trial:t,audience:n},s){let{index:a,done:r,received:o,total:i,confirmed:l,lastArrival:c}=e;if(a<0)return r?t.truncated?"Still queued":"Not sent":"Waiting to send";if(!r&&!o&&e.active&&!t.events[a].wave)return t.events[a].retry?"Retrying":"Sending";if(i===1)return!r&&!o&&e.forwarders?e.forwarders+(e.forwarders===1?" radio forwarded it":" radios forwarded it"):o?s&&l?"Delivery confirmed":s&&r?t.truncated?"Delivered · No ACK by cutoff":"Delivered · No confirmation":"Delivered in "+(c<1?Math.round(c*1e3)+" ms":c.toFixed(1)+" s"):r?t.truncated?"Unresolved":"Not delivered":"Waiting for delivery";let d=o+" of "+i;return r&&t.truncated&&o<i?d+" by time limit":d+(n?.length?" friends reached":e.overview?" handhelds reached":" radios reached")}function ki(e,t){let{trial:n,source:s,radioName:a,title:r,onSeek:o,onDetails:i,onClose:l}=t,c=!!n.routing||!!n.backward,d=Dc(t),{start:u,events:p}=d,h=t.review?ti(n,d,t.hops):null;h&&(h.comparison=t.comparison);let y=h?ci({...t,dm:c}):null,g=!!y,f=-1,b,v,C,w=h,k=(w??d).duration,x=k-u,T=_=>(x?100*(_-u)/x:0)+"%",D=vi(w??d),O=Bc(d,t),M=Ls(p),L=document.createElement("section"),m=t.review;L.className="replay-bar glass"+(m?" replay-simple":""),L.setAttribute("aria-label","Packet replay");let q=`
+    <div class="replay-header">
+      <strong></strong>
+      ${m?'<div class="replay-modes" role="group" aria-label="Playback mode"><button class="replay-guided" aria-pressed="true">Steps</button><button class="replay-live" aria-pressed="false">Live</button></div>':'<button type="button" class="replay-details">Delivery</button>'}
+      <button type="button" class="replay-close" aria-label="Close replay" title="Return to editing">${Wn("Close")}</button>
+    </div>
+    <div class="replay-message" hidden></div>`,P=h?`<div class="replay-hops" role="group" aria-label="Radios first reached at each hop, including encrypted copies">
+    ${h.groups.map((_,ae)=>`<button type="button" aria-pressed="false" style="--hop:${st(ae)}" title="Highlight ${Wt(ae)} links"><span>${Wt(ae)}</span><b>0</b></button>`).join("")}
+  </div>`:"",F=`
+    <div class="replay-status">
+      <div class="replay-event"><b></b><span></span></div>
+      <div class="replay-delivery"><b></b><span></span></div>
+    </div>
+    <div class="replay-stats"><span></span><span></span></div>`,H=`
+    <div class="replay-scrub">
+      <div class="replay-ticks" aria-hidden="true"></div>
+      <input type="range" class="replay-seek" aria-label="Playback time" min="0" step="any" value="0">
+    </div>`,I=`<button type="button" class="replay-prev" aria-label="Previous transmission" title="Previous transmission">${Wn("Previous")}</button>`,W='<button type="button" class="replay-play"></button>',S=`<button type="button" class="replay-next" aria-label="Next transmission" title="Next transmission">${Wn("Next")}</button>`,A=`<div class="replay-clock" role="timer" title="Elapsed time since the request / ${n.truncated?"observation cutoff":"end of the last recorded transmission"}"><b></b><span> / ${xn(k)} s</span></div>`,B=`
+      <select class="replay-speed" aria-label="Playback speed" title="1× plays in real time">
+        <option value="1" selected>1×</option><option value="0.5">½×</option><option value="0.25">¼×</option>
+        <option value="2">2×</option><option value="4">4×</option>${m?"":'<option value="auto">Auto</option>'}
+      </select>`;L.innerHTML=m?`${q}
+      <div class="replay-caption" aria-live="polite"><b></b><span></span></div>
+      <input class="step-seek" type="range" aria-label="Step progress" min="0" max="1" value="0" step="any" disabled>
+      ${P}
+      <div class="replay-summary"><b class="replay-progress"></b>${A}</div>
+      <div class="replay-packets" hidden>
+        ${F}
+        <div class="replay-controls replay-steps">${I}${S}<span>Step by transmission</span></div>
+      </div>
+      <div class="replay-controls replay-main">
+        <button class="replay-back" aria-label="Previous step">${Wn("Previous")}</button>
+        ${W}${H}
+        <button type="button" class="replay-more" aria-label="Full packet timeline" title="Full packet timeline" aria-expanded="false">${Wn("More")}</button>
+        ${B}<button type="button" class="replay-details">Review</button>
+      </div>`:`${q}${F}${H}<div class="replay-controls">${I}${W}${S}${A}${B}</div>`,e.replaceChildren(L);let E=_=>L.querySelector(".replay-"+_),z=E("play"),U=E("prev"),se=E("next"),J=E("seek"),ne=E("speed"),ue=E("clock b"),Me=E("clock span"),Ce=E("stats"),Ie=E("event"),ye=E("delivery"),Ee=E("header strong");Ee.textContent=Ee.title=r||"Packet replay";let De=E("message");Ce.title="Distinct radios that forwarded the message. Delivery is the first full decode at each intended radio. Further relays and acknowledgments can follow.",Ie.title="Colors match the transmitting radios. Each sweep illustrates coverage during packet airtime.";let Ue=E("hops"),Z=m?n.forward.slice(t.users).map(_=>_?.at).filter(Number.isFinite).sort((_,ae)=>_-ae):[],te=Array.from(Ue?.children??[]),Le=L.querySelector(".step-seek"),Ae=te.slice();if(y?.steps.at(-1)?.ack){let _=te[0].cloneNode(!0);Ue.append(_),te.push(_)}let at=_=>_===Ae.length?y.steps.length-1:_<=y.lastHop?_:-1;for(let[_,ae]of te.entries())ae.onclick=()=>{if(g)return Zt(at(_));gn(),h.highlight=h.highlight===_?-1:_;for(let[ce,fe]of te.entries())fe.setAttribute("aria-pressed",ce===h.highlight);o(le.time,w)};function $t(_){let ae=0,ce=0;for(let fe of p){if(fe.t>_)break;!fe.reply&&!fe.receipt&&fe.end>_&&(ae|=1<<fe.wave)}for(let fe=0;fe<Ae.length;fe++){let it=te[fe],lt=Dt(h.groups[fe],_);ce+=lt,it.count!==lt&&(it.count=lt,Q(it.lastElementChild,String(lt)),it.setAttribute("aria-label",Wt(fe)+" · "+lt+" radios first reached. Highlight links"),it.classList.toggle("reached",lt>0)),it.classList.toggle("sending",!le.done&&!!(ae&1<<fe))}t.onReach?.(ce,Dt(Z,_),_,w?.comparison)}let Rt=E("details"),yt=E("progress"),pn=E("packets"),Vt=E("more"),ze=E("ticks");J.min=u;function et(_){J.max=x?k:u+1,J.disabled=ne.disabled=z.disabled=!x,m&&(pn.hidden=!_,Ue.hidden=_,Vt.setAttribute("aria-expanded",String(_))),ze.hidden=!_,!(!_||!x||ze.childElementCount)&&(ze.innerHTML=p.map(ae=>`<i style="color:${M.get(ae.from).hex};left:${T(ae.t)}"></i>`).join(""))}et(!m);let xt=Ds(D),rt=!1,le=d.at(u),tt,j=!1,Q=(_,ae)=>{_.textContent!==ae&&(_.textContent=ae)};function St(_){w?(Q(ue,wi(_)+" s"),Q(Me,"")):(Q(ue,xn(_)),Q(Me," / "+xn(k)+" s"))}function Oe(){let{index:_,active:ae,done:ce,received:fe,total:it,confirmed:lt,forwarders:ns,lastArrival:Ot}=le,ct=D.playing,nt=p[_],Ne=it-fe,mt=ce&&n.truncated,It=ce&&!mt&&Ne>0&&k>0;Q(Rt,m?"Review":It?Ne+" missed ›":"Delivery"),Rt.dataset.tone=It?"miss":"";let la=!m&&ce&&!c&&n.broadcastAck?$a(n):"";De.hidden!==!la&&(De.hidden=!la),Q(De,la),U.disabled=le.previous<0,se.disabled=le.next<0||w&&le.done;let ca=ct?"Pause":ce&&x?"Replay":"Play";if(z.textContent!==ca&&(z.innerHTML=Wn(ca)+ca),m&&(Q(yt,_<0&&!ce&&p.length?"Queued · sends at "+wi(p[0].t)+" s":zc(le,t,c)),yt.dataset.tone=It?"miss":fe===it?"source":"",pn.hidden))return;Q(Ce.firstElementChild,ns+(ns===1?" radio forwarded":" radios forwarded")),Q(Ce.lastElementChild,fe?(it===1?"Delivered at ":"Last delivery at ")+xn(Ot)+" s":mt?"Unresolved at cutoff":ce?"No delivery":"No delivery yet");let ic=!ct&&!ce&&le.time>u?"Paused · ":"",ks=a(s),bn="Waiting",Et=p.length?"First send at "+xn(p[0].t)+" s":"",qn="wait";if(!p.length)bn=ce?mt?"Pending":"Unsent":"Queued",Et=ce?mt?"Still queued at cutoff":{rejected:"Queue full",evicted:"Replaced in queue"}[n.forward[s]?.reason]??"No transmission recorded":"Waiting for first send",qn=!ce||mt?"wait":"miss";else if(nt){ks=a(nt.from),qn=Hc(nt),bn=(nt.wave?Wt(nt.wave)+" · ":"")+Ca(nt,c);let In=`TX ${_+1}/${p.length}`;if(ce){let En=t.friend,Cr={weak:"Signal too weak",collision:"Overlapping signals",halfDuplex:"Radio was transmitting",unsent:"Never sent",cutoff:"Run ended during send",queued:"Still queued",evicted:"Replaced in queue",rejected:"Queue full"};if(mt&&Ne)ks=En>=0?a(En):Ne+" unresolved",bn="Time limit",qn="wait",Et=ae?"Run ended during send":"Run ended with packets pending";else if(En>=0){ks=a(En),bn=fe?"Received":"Missed",qn=fe?"source":"miss";let xs=fe?n.backward?.[s]:n.forward[En];mt&&n.backward&&!lt?Et="No ACK before cutoff":!fe||n.backward&&!lt?Et=(fe?"ACK · ":"")+(Cr[xs?.reason]??"See delivery details"):Et=(lt?"ACK returned":"Broadcast delivered")+" · "+p.length+" TX"}else{let xs=d.missedIds[0];ks=Ne?a(xs):t.audience?.length?"Group reached":"Everyone reached",qn=Ne?"miss":"source",bn=Ne?Ne===1?"Missed":"+"+(Ne-1)+" more missed":"";let lc=t.nodes?.[xs]?.name;Et=Ne?[lc,Cr[n.forward[xs]?.reason]??"See delivery"].filter(Boolean).join(" · "):mt?"More packets pending at cutoff":"Tap a radio to see its route"}}else if(!ae)qn="wait",bn="Sent",Et=le.next<0?`${In} · More packets pending`:`${In} · Next at ${xn(p[le.next].t)} s`;else if(nt.receipt)Et=`${In} · Local reply only`;else if(nt.wave)Et=`${In} · Heard from ${a(nt.parent)}`;else if(n.routing){let En=nt.via>=0?"Next hop "+a(nt.via):"Flood";Et=`${In} · ${En}`}else Et=`${In} · ${nt.retry?"Broadcast retry":nt.reply?"Confirming receipt":"Original message"}`}Ie.dataset.tone=qn,Ie.style.color=ae&&!ce?M.get(nt.from).hex:"",Q(Ie.firstElementChild,ks+(bn?" · "+bn:"")),Q(Ie.lastElementChild,ic+Et);let Tr=ce&&!mt&&n.backward&&!lt;ye.dataset.tone=lt?"ack":Tr||ce&&!mt&&!fe?"miss":fe?"source":"wait",Q(ye.firstElementChild,fe+" / "+it),Q(ye.lastElementChild,c?lt?"ACK received":mt?fe?"ACK unknown":"Unresolved":Tr?"No ACK":fe?"Awaiting ACK":ce?"Missed":"Waiting":"Received")}function ve(_,ae=!1){let ce=le;le=w?{..._,done:_.time>=k,overview:!0}:_;let{time:fe,index:it,received:lt,active:ns,confirmed:Ot,done:ct}=le;if(J.value=fe,J.style.setProperty("--value",T(fe)),J.setAttribute("aria-valuetext",xn(fe)+" seconds since request"),St(fe),m&&$t(fe),(!D.playing||ce.index!==it||ce.active!==ns||ce.received!==lt||ce.forwarders!==le.forwarders||ce.confirmed!==Ot||ce.previous!==le.previous||ct)&&Oe(),mn(fe,ct&&!ae?wn:0),ae&&!j&&(w||O(ce,le),!j&&!ce.done&&ct)){let nt=performance.now();rt=!0;let Ne=mt=>{if(j||!rt)return;let It=Math.min(1,Math.max(0,mt-nt)/1800)*wn;mn(fe,It),It<wn?tt=requestAnimationFrame(Ne):(rt=!1,w&&t.onFinish?.())};tt=requestAnimationFrame(Ne)}}function mn(_,ae){w&&(w.settle=ae),o(_,w,ae)}function Ht(_){j||(ve(d.at(D.tick(_)),!0),!j&&D.playing&&(tt=requestAnimationFrame(Ht)))}function gn(){rt&&(rt=!1,cancelAnimationFrame(tt),mn(le.time,wn))}function zt(){if(!g||j)return;let _=b;if(b=di(y,f,v?.time??0,n),o(b.time,{...h,guide:b,highlight:-1}),Le.disabled=f<0,f>=0){let Ot=v.time/b.step.duration;Le.value=Ot,Le.style.setProperty("--value",Ot*100+"%")}else Le.value=0,Le.style.setProperty("--value","0%");if(v.playing&&_?.caption.headline===b.caption.headline&&_?.caption.text===b.caption.text&&_.count===b.count&&z.textContent==="Pause")return;let{caption:ae,done:ce,count:fe}=b;Q(E("caption b"),ae.headline),Q(E("caption span"),ae.text),L.style.setProperty("--step-color",b.step?.ack?"#ffbf57":st(Math.max(0,f)));let it=v?.playing?"Pause":ce?f<0?"Play":f+1<y.steps.length?y.steps[f+1].name:"Replay":"Resume";z.textContent!==it&&(z.innerHTML=Wn(it==="Pause"?"Pause":it==="Replay"?"Replay":"Play")+it),z.disabled=!y.steps.length,ne.disabled=!y.steps.length,E("back").disabled=f<0;let lt=0;for(let[Ot,ct]of te.entries()){let nt=at(Ot),Ne=y.steps[nt],mt=!!Ne&&nt===f;ct.hidden=!1,Q(ct.firstElementChild,Ne?.name??Wt(Ot)),ct.style.setProperty("--hop",Ne?.ack?"#ffbf57":st(Ot));let It=mt?fe:Ne&&nt<f?Ne.heard.length:null;lt+=It??0,Q(ct.lastElementChild,Ne?.ack?String(mt?b.started:"–"):String(It??"–")),ct.disabled=!Ne,ct.setAttribute("aria-pressed",mt),ct.setAttribute("aria-label",(Ne?.name??Wt(Ot))+(It==null||Ne?.ack?"":" · "+It+" radios first reached")+(Ne?" · Play step":" · No transmission")),ct.title=Ne?"Play "+Ne.name:"No transmission",ct.classList.toggle("reached",It>0),ct.classList.remove("sending"),ct.count=void 0}let ns=Math.min(y.lastHop,ce?f:f-1);t.onReach?.(lt,0,ns,h.comparison?.byHop,b)}function Jn(_){!g||j||(v.tick(_),zt(),v.playing&&(tt=requestAnimationFrame(Jn)))}function Zt(_,ae=!0){if(_>=y.steps.length)return;cancelAnimationFrame(tt),C?.(),f=_;let ce=y.steps[_]?.duration??0;v=bo(ce,ae?0:ce,Number(ne.value),{start:0}),C=Ds(v),_>=0&&ae&&(v.play(performance.now()),tt=requestAnimationFrame(Jn)),zt()}function es(_){if(!(!m||g===_))if(Qt(),_&&!w&&oo(!1),g=_,L.classList.toggle("guided",_),E("guided").setAttribute("aria-pressed",_),E("live").setAttribute("aria-pressed",!_),_)zt();else{for(let[ae,ce]of te.entries())ce.hidden=ae>=h.groups.length,!ce.hidden&&(Q(ce.firstElementChild,Wt(ae)),ce.style.setProperty("--hop",st(ae)),ce.disabled=!1,ce.title="Highlight "+Wt(ae)+" links",ce.setAttribute("aria-pressed",ae===h.highlight));et(!1),ve(d.at(D.time))}}function so(){if(g){if(b?.done)return Zt(f+1<y.steps.length?f+1:0);v.playing||(v.play(performance.now()),tt=requestAnimationFrame(Jn),zt());return}gn(),!(j||D.playing||!x)&&(le.done&&ve(d.at(u)),D.play(performance.now()),Oe(),tt=requestAnimationFrame(Ht))}function Qt(){if(g){v?.playing&&(cancelAnimationFrame(tt),v.pause(performance.now()),zt());return}gn(),!(j||!D.playing)&&(cancelAnimationFrame(tt),D.pause(performance.now()),ve(d.at(D.time)))}function oo(_,ae=D.time){let ce=D.playing;Qt(),xt(),w=_?null:h,k=(w??d).duration,x=k-u,D=vi(w??d),xt=Ds(D),et(_),ts(ae),ce&&!le.done&&so()}function ts(_,ae){g&&es(!1),!j&&(gn(),cancelAnimationFrame(tt),w&&p[ae]&&(Qt(),oo(!0,_)),D.seek(_),ve(d.at(D.time,ae)))}function Ar(_){p[_]&&ts(p[_].t,_)}function rc(){j||(j=!0,C?.(),rt=!1,xt(),cancelAnimationFrame(tt),D.pause(performance.now()),L.remove())}return z.onclick=()=>(g?v.playing:D.playing)?Qt():so(),m&&(E("guided").onclick=()=>es(!0),E("live").onclick=()=>es(!1),E("back").onclick=()=>Zt(f-1,!1),Le.onpointerdown=Qt,Le.oninput=()=>{!g||f<0||(cancelAnimationFrame(tt),v.seek(Le.valueAsNumber*y.steps[f].duration),zt())}),m&&(Vt.onclick=()=>oo(pn.hidden)),U.onclick=()=>le.previous<0?ts(u):Ar(le.previous),se.onclick=()=>Ar(le.next),J.onpointerdown=Qt,J.oninput=()=>{let _=J.valueAsNumber;ts(k-_<=1e-7?k:_-u<=1e-7?u:_)},ne.value=d.speed,ne.onchange=()=>{let _=D.playing,ae=ne.value==="auto"?"auto":Number(ne.value);d.speed=ae,h&&(h.speed=ae),D.rate(ae,performance.now()),v?.rate(ae,performance.now()),_&&ve(d.at(D.time),!0)},E("details").onclick=()=>{Qt(),i()},E("close").onclick=()=>{Qt(),l()},g?(L.classList.add("guided"),Zt(-1)):ve(le),{play:so,pause:Qt,seek:ts,destroy:rc,start:u,restart(){if(Qt(),g)return Zt(0);if(h){h.highlight=-1;for(let _ of te)_.setAttribute("aria-pressed","false")}h&&!w?oo(!1,u):ts(u),so()},get duration(){return k},get guided(){return g},get overview(){return g?{...h,guide:b,highlight:-1}:w},get time(){return g?b.time:le.time},get playing(){return g?v.playing:D.playing}}}var Bs={auto:"Automatic · EF27",fresh:"Forget between sends",trace:"Traceroute first"},Oc={auto:"Reuse a learned route when available.",fresh:"Forget the route before each send.",trace:"Run a traceroute before the first DM."},Wc=`
+  <h3>Everyone</h3>
+  <p id="broadcastHelp">Send one public broadcast. There are no individual acknowledgments. Hearing a relay can stop retries. Track one radio to score only that receiver while the message stays public.</p>
+  <h3>Group</h3>
+  <p>Group size includes the sender. Members can read one encrypted broadcast. Other radios can relay it. Tap a member to replace them on the map. Privacy assumes the group has replaced the public EF27 squad key with its own secret.</p>
+  <h3>Direct</h3>
+  <p>The line previews the first copy to reach the receiver in a simulated send. Radios can flood the message or use a learned next hop. Open Link details → Packet trace to see the path. The shaded area estimates direct signal between radios and can finish drawing later.</p>
+  <p>Tap the receiving radio on the map. Its acknowledgment (ACK) confirms the radio decoded the DM. An ACK can get lost on the return trip. It cannot tell you if your friend read the message.</p>
+  <p>Auto uses learned routes when available. Fresh forgets them between sends. Trace tries a traceroute first to learn a route from the reply.</p>
+  <h3>Propagation only</h3>
+  <p>Switch this off to include background messages and position updates. Relays, retries and acknowledgments still compete for airtime when it’s on.</p>`;function cs(e,t,n,s,a=[]){let r=Math.min(e-+(t<e),Math.max(1,Math.round(n)-1)),o=new Set(a.filter(c=>Number.isInteger(c)&&c>=0&&c<e&&c!==t)),i=Array.from({length:e},(c,d)=>d).filter(c=>c!==t&&!o.has(c)),l=Mt(s+76213);for(;o.size<r;){let c=Math.floor(l()*i.length);o.add(i[c]);let d=i.pop();c<i.length&&(i[c]=d)}return[...o].slice(0,r)}function Mn(e,t,n){return n.length?[...n]:Array.from({length:e},(s,a)=>a).filter(s=>s!==t)}function xi(e,t,n,s){return e.includes(n)?t>=s?[]:e.map(a=>a===n?t:a):[...e]}function Mi({source:e,users:t,nodes:n,friend:s,dm:a,routing:r="auto",broadcastAck:o=!1,group:i,seed:l,isolated:c,radioName:d,open:u,apply:p,chooseOnMap:h,icons:y}){let g=q=>document.getElementById(q),f=t+ +(e>=t),b=i.length?"group":s>=0?"one":"all",v=s,C=s<0||a,w=o,k=r,x=i.length?[...i]:cs(t,e,5,l);function T(){let q=b==="one"&&C;p({friend:b==="one"?v:-1,dm:q,routing:q?k:r,broadcastAck:q?o:w,group:b==="group"?x:[],seed:l,isolated:c})}function D(){u("Send to",`<div class="composer">
+        <div id="sendModes" class="segments" role="group" aria-label="Message audience">
+          <button data-send="all"><i data-icon="radio"></i>Everyone</button>
+          <button data-send="group"><i data-icon="people"></i>Group</button>
+          <button data-send="one"><i data-icon="pin"></i>Direct</button>
+        </div>
+        <section id="sendOptions"></section>
+        <label id="broadcastReliability" for="broadcastAck">Retry if no relay is heard<input type="checkbox" id="broadcastAck" role="switch" ${w?"checked":""}></label>
+        <label for="isolate">Propagation only<input type="checkbox" id="isolate" role="switch" ${c?"checked":""}></label>
+        <button class="accent" id="sendNow"></button>
+      </div>`,!1,Wc);for(let q of g("sendModes").children)q.onclick=()=>{if(q.dataset.send==="one")return O(!0);b=q.dataset.send,b==="all"?T():m()};g("isolate").onchange=q=>{c=q.target.checked},g("broadcastAck").onchange=q=>{w=q.target.checked},g("sendNow").onclick=T,m()}function O(q){h({text:q?"Tap a radio to receive your DM":"Tap a radio to track the broadcast",members:[],cancel:D,select(P){if(P<0||P===e)return"Tap a different radio";v=P,C=q,b="one",T()}})}function M(q){h({text:"Tap a new group member",members:x,cancel:D,select(P){if(P<0||P===e||P>=t)return"Choose another handheld";if(x.includes(P)&&P!==x[q])return"Already in this group. Pick another radio";x[q]=P,D()}})}function L(){let q=b==="one"&&!C?"all":b;for(let P of g("sendModes").children)P.setAttribute("aria-pressed",P.dataset.send===q);g("broadcastReliability").hidden=q==="one"}function m(){let q=g("sendOptions"),P=g("sendNow");if(L(),P.textContent="Done",b==="all"){q.innerHTML='<button class="outline" id="trackRadio"><i data-icon="crosshair"></i>Track one radio</button>',g("trackRadio").onclick=()=>O(!1),y();return}if(b==="one"){q.innerHTML=`
+        <button class="outline" id="tapFriend"><span><b>${d(v)}</b><small>${n[v].name}</small></span>Change<i data-icon="crosshair"></i></button>
+        <label for="wantAck">Direct message with ACK<input id="wantAck" type="checkbox" role="switch" ${C?"checked":""}></label>
+        <div id="routeChoice">
+          <b>Routing</b>
+          <div id="routing" role="group" aria-label="Direct message routing" class="segments">
+            ${Object.entries(Bs).map(([S,A])=>`<button data-route="${S}" title="${A}">${{auto:"Auto",fresh:"Fresh",trace:"Trace"}[S]}</button>`).join("")}
+          </div>
+        </div>
+        <p class="sub" id="ackHelp"></p>`;let W=()=>{L(),g("routeChoice").hidden=!C;for(let S of g("routing").children)S.setAttribute("aria-pressed",S.dataset.route===k);g("ackHelp").textContent=C?Oc[k]:"Public broadcast. Only this receiver is scored."};g("wantAck").onchange=S=>{C=S.target.checked,W()};for(let S of g("routing").children)S.onclick=()=>{k=S.dataset.route,W()};g("tapFriend").onclick=()=>O(C),y(),W();return}q.innerHTML=`
+      <div class="group-actions">
+        <label for="groupSize">Group size <small>including you</small></label>
+        <button id="fewer" aria-label="Remove member">−</button>
+        <input type="number" id="groupSize" inputmode="numeric" min="2" max="${f}" step="1" value="${x.length+1}">
+        <button id="more" aria-label="Add member">+</button>
+      </div>
+      <div class="roster-title"><b id="rosterCount"></b><button id="newGroup"><i data-icon="shuffle"></i>Shuffle group</button></div>
+      <div id="roster"></div>`;let F=g("groupSize"),H=()=>{g("fewer").disabled=x.length===1,g("more").disabled=x.length+1>=f,g("newGroup").disabled=x.length+1>=f,g("rosterCount").textContent=x.length+" recipient"+(x.length===1?"":"s"),g("roster").innerHTML=x.map((W,S)=>`<button data-member="${W}" data-index="${S}" title="Replace on map"><b>${d(W)}</b><span>${n[W].name}</span><i data-icon="crosshair"></i></button>`).join(""),P.textContent="Use group of "+(x.length+1),y()},I=W=>{F.value=Math.min(f,Math.max(2,Math.round(W))),x=cs(t,e,Number(F.value),l,x),H()};F.oninput=()=>{F.validity.valid&&F.value&&I(F.valueAsNumber)},F.onchange=()=>I(Number(F.value)),g("fewer").onclick=()=>I(x.length),g("more").onclick=()=>I(x.length+2),g("newGroup").onclick=()=>{x=cs(t,e,x.length+1,++l),H()},g("roster").onclick=W=>{let S=W.target.closest("[data-index]");S&&M(+S.dataset.index)},H()}D()}var Si=new WeakMap;function yo(e,t,n,s,a=[]){if(!Number.isInteger(s)||s<1||s>t.attendees)throw new RangeError("Invalid handheld count");let r=e.nodes.filter(k=>!k.beacon),o=e.nodes.filter(k=>k.beacon),i=new Set(a),l=new Map(r.map((k,x)=>[k,x]));if(i.size>s||[...i].some(k=>!l.has(k)))throw new RangeError("Required radios must belong to this crowd and fit in the resized fleet");let c=Si.get(e.people)??{sizes:new Map,radios:new Map,next:0};Si.set(e.people,c);let d=c.sizes;for(let k of r)c.radios.set(k.person,k),c.next=Math.max(c.next,(k.radioId??0)+1);d.set(r.length,r),d.size>20&&d.delete(d.keys().next().value);let u=d.get(s),p=new Set(u),h=k=>i.has(k)||k.moved||k.camper,y={...t,users:s,beacons:0},g=At(y),f=new Set,b=[];function v(k){b.length>=s||f.has(k.person)||(b.push(k),f.add(k.person),g[k.group]--)}function C(){let k=g.reduce((x,T)=>x+Math.max(0,-T),0);for(;k-- >0;)g[g.indexOf(Math.max(...g))]--}let w=s<r.length;if(u&&(w?u.every(k=>l.has(k))&&r.every(k=>!h(k)||p.has(k)):r.every(k=>p.has(k))))b.push(...u);else if(w){for(let k of i)v(k);for(let k of r)(k.moved||k.camper)&&v(k);C();for(let k of r)g[k.group]>0&&v(k);for(let k of r)v(k);b.sort((k,x)=>l.get(k)-l.get(x))}else{for(let k of r)v(k);if(b.length<s){C();let k;for(let x of d.values()){if(x.length<=s||k&&k.length<=x.length)continue;let T=new Set(x);r.every(D=>T.has(D))&&(k=x)}if(k)for(let x of k)g[x.group]>0&&v(x)}if(b.length<s){let k=Ft(y,n).nodes;for(let x of k){if(g[x.group]<=0||f.has(x.person))continue;let T=c.radios.get(x.person);T||(x.radioId=c.next++,c.radios.set(x.person,x)),v(T??x)}}}if(b.length!==s)throw new Error("Insufficient eligible attendees");for(let k of b){let x=e.people[k.person*2],T=e.people[k.person*2+1];Math.fround(k.x)!==x&&(k.x=x),Math.fround(k.y)!==T&&(k.y=T)}return{...e,nodes:b.concat(o)}}var Xt=e=>document.getElementById(e),Ai=e=>e.replace(/([a-z])([A-Z])/g,"$1 $2"),Jt=e=>e==null?"—":e<1?Math.round(e*1e3)+" ms":e.toFixed(2)+" s",Ti=e=>e==null?"—":e.toFixed(1)+"%",Ci=[["stages","DM a friend","Sherwood Court → Tripolee"],["gate","Text my group","Main gate → 4 friends"],["day","Broadcast to everyone","Main gate · Afternoon"],["lone","Reach a lone camper","Ranch Arena → Camp AC"]],$i={"At the stages":[["woods","DM through the trees"],["group","Find 4 friends after dark"],["exit","DM as Ranch lets out"],["turnover","All stages let out together"]],"Between camp and the venue":[["jacket","Sherwood Court → Kilowatt"],["return","Kilowatt → Sherwood Court"],["back","Lone camper replies to Ranch"]],"In the campgrounds":[["back40","Back 40 to GA"],["across","Camp AC → Good Life"],["cars","Find the car in Kilowatt"],["lane","Along a clear camp lane"],["rows","Across parked rows"]]},jc=new Map([...Ci,...Object.values($i).flat()]),_c={stages:"Are you still at Tripolee?",day:"Anyone find a green water bottle?",group:"Meet at the back of Ranch after this set?",lone:"Can you hear me out at Camp AC?",back:"I’m at Camp AC. See you at Ranch?",across:"Are you at Good Life yet?",turnover:"Meet by the food stands after the set?",lane:"Where did we park?",rows:"Where did we park?"},Ri=(e,t)=>t.probeText||_c[e]||"",Ra=e=>jc.get(e),Gc=(e,t)=>e?t?`${e}% in ${t} s`:`${e}% at once`:"Routine";function Li(e){return{...e,burst:0,burstWindow:5,chatSize:0,mixedTraffic:!0,traffic:1}}function Pi({open:e,icons:t,start:n}){let s=([o,i,l])=>`<button class="scenario" data-story="${o}"><span>${i}${l?`<small>${l}</small>`:""}</span><i data-icon="play"></i></button>`,a=([o,i])=>`<h3>${o}</h3>${i.map(s).join("")}`;e("Scenarios",`<div class="case-picker">
+    ${Ci.map(s).join("")}
+    <details>
+      <summary>More scenarios<span>8 sends</span></summary>
+      <label class="case-series">Test eight send times<input id="case-series" type="checkbox" role="switch"/></label>
+      ${Object.entries($i).map(a).join("")}
+    </details>
+  </div>`),t();let r=Xt("body");for(let o of r.querySelectorAll("[data-story]"))o.onclick=()=>n(o.dataset.story,Xt("case-series").checked)}function La(e,t,n,s,a,r,o){let i=e.nodes,l=[a,r,...o].filter(u=>u>=0),c=i;if(n.users!==t.users&&(c=yo(e,t,s,n.users,l.map(u=>i[u])).nodes),n.beacons!==t.beacons){let u=c.slice(0,n.users+n.beacons);n.beacons>t.beacons&&u.push(...Ft({...t,...n},s).nodes.slice(n.users+t.beacons)),c=u}let d=u=>u<0?-1:c.indexOf(i[u]);return e.nodes=c,{source:d(a),friend:d(r),group:o.map(d)}}function Pa(e,t,n,s){let a=Ft(t,n),r=new Set;for(let o of s){if(o<0||o>=t.users||r.has(o))continue;let i=e.nodes[o],l=-1,c=1/0;for(let p=0;p<t.users;p++){if(r.has(p))continue;let h=a.nodes[p],y=(i.x-h.x)**2+(i.y-h.y)**2+(i.group===h.group?0:1e8);y<c&&(l=p,c=y)}let d=a.nodes[l];a.nodes[l]=a.nodes[o];let u=a.nodes[o]={...i,person:d.person};d.group!==i.group&&(u.moved=!0),a.people[2*u.person]=u.x,a.people[2*u.person+1]=u.y,r.add(o)}for(let o=0;o<t.users;o++)a.nodes[o].radioId=e.nodes[o].radioId;for(let o=t.users;o<a.nodes.length;o++)a.nodes[o]=e.nodes[o];return e.departingStage!=null&&(a.departingStage=e.departingStage),a}function Fi({key:e,c:t,trial:n,nodes:s,source:a,friend:r,group:o,dm:i}){let l=Mn(t.users,a,r>=0?[r]:o),{arrivals:c,forwards:d}=Ta(n,l,a),u=n.events[0],p=c.length,h=p===l.length,y=u?n.forward[r>=0?r:l.find(I=>n.forward[I]?.at==null)]?.reason:n.forward[a]?.reason,g=r>=0?Yt(n,r):[],f=0,b=[],v=new Map;for(let I of l){let{name:W}=s[I],S=n.forward[I]?.at;if(o.length){let A=o.some(B=>B!==I&&s[B].name===W);b.push({name:A?W+" #"+(I+1):W,at:S})}else if(r<0){v.has(W)||v.set(W,{name:W,missing:0,total:0});let A=v.get(W);A.total++,S==null&&A.missing++}S!=null&&Yt(n,I).some(A=>s[A.from].beacon)&&f++}let C=gt(t),w=kn(t,i),k=c.at(-1),x=n.backward?.[a]?.at,T=!!n.truncated,D=Ra(e),O=i?"DM":o.length?"Group":"Broadcast",M=s[a].name+" → "+(r>=0?s[r].name:o.length?o.length+" friends":"Everyone"),L=n.distanceAtSend==null?null:Math.round(n.distanceAtSend),m=u?r>=0?p?"Delivered in "+Jt(k):T?"Unresolved at cutoff":"Not delivered":`${p} of ${l.length} ${o.length?"friends ":""}reached${T&&!h?" so far":""}`:T?"Still queued after "+Jt(n.observationEnd):"Not sent",q=g.length===1?"Direct":g.length>1?g.length-1+(g.length===2?" relay":" relays"):"",P=g.map(I=>s[I.from]).find(I=>I.beacon)?.name,F=f?r>=0?" via "+(P||"camp"):f+" via camp":"",H={preset:Ai(t.preset),users:t.users+" handhelds",beacons:t.beacons+(t.beacons===1?" beacon":" beacons"),hops:t.hops+(t.hops===1?" hop":" hops"),burst:Gc(t.burst,t.burstWindow),noise:"+"+t.extraNoise+" dB noise",power:t.power+" dBm",height:t.mast+" m mast",attendees:t.attendees+" attendees",traffic:t.traffic+"× texts",layout:"Beacon layout "+(t.beaconSeed??t.seed),seed:"Layout "+t.seed};return H.stage=t.stage+"% at stages",H.camp=t.camp+"% in camp",{key:e,title:D,location:M,distanceM:L,changes:H,split:t.split.join(","),result:m,mode:O,received:p,friends:b,gap:!h&&!T?[...v.values()].sort((I,W)=>W.missing-I.missing)[0]:null,settings:{preset:t.preset,beacons:t.beacons,hops:t.hops},complete:h,total:l.length,pending:T,reason:y,first:c[0],last:k,ack:x,path:q,via:F,campName:P,camp:f,busy:n.senderBusy,deferrals:n.busyDeferrals,delay:u?.t,cutoff:n.observationEnd,bytes:w,noise:C.noise,air:C.air(w),end:n.end,forwards:d.length,transmissions:n.events.length,attempts:n.originAttempts,at:n.at}}function Uc(e,t){let{preset:n,beacons:s,hops:a}=e.settings,r;if(t?.key===e.key){let i=Object.keys(e.changes).filter(c=>t.changes[c]!==e.changes[c]),l=i[0];i.length===1&&(l==="preset"||l==="hops"||l==="beacons"&&t.settings.beacons<s&&e.comparedBeacons)&&(r={[l]:t.settings[l]})}if(!r){let i=["day","lone","back","back40","across","cars","rows","lane"].includes(e.key);a===0?r={hops:3}:(i||e.reason==="weak"&&!e.received)&&s<20?r={beacons:Math.min(20,s+5)}:r={preset:n==="MediumFast"?"MediumTurbo":"MediumFast"}}let o=r.preset?Ai(r.preset):r.hops!=null?r.hops+(r.hops===1?" hop":" hops"):r.beacons+(r.beacons===1?" beacon":" beacons");return{patch:r,label:"Try "+o}}function Kc(e){return e.transmissions?e.pending&&!e.complete?"The test ended with packets still waiting. More copies could arrive.":e.gap?`Largest gap at ${e.gap.name} · ${e.gap.missing} of ${e.gap.total} radios missed it.`:e.friends.length?"":e.complete?e.mode==="DM"?e.ack==null?"Your friend’s radio got it, but no confirmation came back during the test.":"Your friend’s radio confirmed delivery at "+Jt(e.ack)+".":e.total===1?e.campName?"A beacon in "+e.campName+" relayed your message.":"A broadcast gives you no delivery receipt.":"Everyone got a copy within "+Jt(e.last)+".":e.reason==="weak"?"Every copy was too weak at your friend’s radio.":e.reason==="collision"?"Another transmission drowned out the strongest copy at your friend’s radio.":e.reason==="halfDuplex"?"Your friend’s radio was sending when the strongest copy arrived.":"Your friend’s radio never heard a complete message.":e.pending?"Your radio was still waiting to send when the test ended.":e.reason==="rejected"||e.reason==="evicted"?"Your radio’s queue filled before it could send.":"Your radio never got on the air."}function Vc(e){return e.length>1?`<details class="case-log"><summary>Recent results</summary>${e.map(t=>`<p><b>${t.title} · ${t.result}</b><br>${t.changes.preset} · ${t.changes.hops} · ${t.changes.users} · ${t.changes.beacons}</p>`).join("")}</details>`:""}function Zc(e,t){if(!t||t.key!==e.key)return"";let s=Object.keys(e.changes).filter(r=>e.changes[r]!==t.changes[r]).map(r=>r==="layout"?"New camp placements":r==="seed"?"New layout and traffic":t.changes[r]+" → "+e.changes[r]);if(e.split!==t.split&&s.push("Stage mix changed"),!s.length)return"";let a;if(e.total!==t.total){let r=o=>Ti(100*o.received/o.total);a=`${t.received} of ${t.total} (${r(t)}) → ${e.received} of ${e.total} (${r(e)})`}else if(e.complete&&t.complete){let r=e.last-t.last,o=e.total===1?"Delivery":"Last delivery";a=Math.abs(r)<.001?"Same delivery time.":`${o} was ${Jt(Math.abs(r))} ${r<0?"faster":"slower"}.`,e.mode==="DM"&&e.ack==null!=(t.ack==null)&&(a+=e.ack==null?" Confirmation no longer returned.":" Confirmation now returned.")}else if(e.total>1&&!(e.pending||t.pending)){let r=e.received-t.received;a=r?Math.abs(r)+(r>0?" more":" fewer")+" reached.":"Same number reached."}else a=t.result===e.result?"Same outcome in both runs.":"Previously "+t.result.toLowerCase()+".";return`<div class="case-change" role="status"><b>${s.join(" · ")}</b>${a}</div>`}function qi({r:e,prior:t,history:n,open:s,replay:a,inspect:r,adjust:o,choose:i,compare:l}){let c=Uc(e,t),d=Kc(e),u=e.path?e.path+e.via:e.via,p=e.friends.map(({name:h,at:y})=>`<li><span>${h}</span><b class="${y==null?"warn":"ok"}">${y!=null?Jt(y):e.pending?"Pending":"Missed"}</b></li>`).join("");s("Review",`<div class="case-review">
+    <div class="case-name">${e.location}</div>
+    <strong class="case-outcome ${e.complete?"ok":"warn"}">${e.result}</strong>
+    ${d?`<p class="case-note">${d}</p>`:""}
+    ${p?`<ul class="case-friends" aria-label="Simulated delivery times">${p}</ul>`:""}
+    ${Zc(e,t)}
+    <div class="case-actions">
+      <button class="accent" id="caseCompare">${c.label}</button>
+      ${e.transmissions?'<button id="caseReplay">Replay</button>':""}
+    </div>
+    <div class="case-links">
+      <button id="caseAdjust">Settings</button>
+      <button id="caseChoose">Scenarios</button>
+      <button id="caseMore" aria-controls="caseEvidence" aria-expanded="false">Details</button>
+    </div>
+    <section id="caseEvidence" hidden>
+      <div class="case-stats">
+        <div><b>${Jt(e.delay)}</b>Wait to send</div>
+        <div><b>${Ti(e.busy)}</b>Busy at sender</div>
+        <div><b>${e.forwards}</b>Total relays</div>
+      </div>
+      <p>${e.changes.preset} · ${e.changes.hops} · ${e.changes.beacons}${e.distanceM==null?"":" · "+e.distanceM+" m at send"}</p>
+      ${u?`<p>First delivery · ${u}</p>`:""}
+      ${e.mode==="DM"?"<p>The radios already know each other’s public keys in this test. A confirmation tells you the radio got the text. Only your friend can tell you they read it.</p>":"<p>Only the simulator can see who got the broadcast. A relay echo can stop retries even if someone missed it.</p>"}
+      <button id="caseDetails" class="outline">Inspect radio paths</button>
+      <details><summary>Packet timing</summary>
+        <p>${e.bytes} bytes including headers · ${Jt(e.air)} on air per original packet. ${e.attempts} sender attempts, ${e.deferrals} busy-channel deferrals and ${e.transmissions} transmissions including replies.</p>
+        <p>${e.transmissions&&(e.cutoff==null||e.end<=e.cutoff)?"Last transmission ends at "+Jt(e.end)+".":""} ${e.pending?"Packets were still pending after "+Jt(e.cutoff)+".":""}</p>
+        <p>Relays count distinct radios forwarding the message across all paths. They may continue after delivery. The sender requested transmission ${e.at} s into this run. Busy time covers the previous minute. Simulated noise floor ${e.noise.toFixed(1)} dBm.</p>
+        <p>A preset change applies to the entire fleet. This comparison covers one simulated send.</p>
+      </details>
+      ${Vc(n)}
+    </section>
+  </div>`),e.transmissions&&(Xt("caseReplay").onclick=a),Xt("caseDetails").onclick=r,Xt("caseChoose").onclick=i,Xt("caseAdjust").onclick=o,Xt("caseMore").onclick=()=>{let h=Xt("caseEvidence");h.hidden=!h.hidden,Xt("caseMore").setAttribute("aria-expanded",String(!h.hidden)),h.hidden||h.scrollIntoView({block:"nearest"})},Xt("caseCompare").onclick=()=>l(c.patch)}var Ns=e=>e.from*8+e.snapshot;function Qc(e,t,n,s,a,r){if(!e?.length)return;let o=0,i=e.length;for(;o<i;){let l=o+i>>>1;e[l].t<t-a?o=l+1:i=l}for(let l=o;l<e.length&&n.size<s;l++){let c=e[l];if(c.t>t+2.25)break;let d=Ns(c);c.end>t&&d!==r&&!n.has(d)&&n.set(d,{from:c.from,snapshot:c.snapshot})}}var vo=class{constructor(t){this.request=t,this.grids=new Map,this.nearby=new Map,this.durations=new WeakMap}reset(){this.stop(),this.grids.clear(),this.nearby.clear()}stop(){this.signature&&this.request([]),this.signature="",this.events=null,this.last=-1/0}save(t){let n=t.local?this.nearby:this.grids;n.size===64&&n.delete(n.keys().next().value),n.set(Ns(t),t.grid)}get(t){return this.grids.get(Ns(t))??this.nearby.get(Ns(t))}limit(t){if(!t?.length)return 0;if(!this.durations.has(t)){let n=0;for(let s of t)n=Math.max(n,s.end-s.t);this.durations.set(t,n+.001)}return this.durations.get(t)}seek(t,n,s=!1){if(n===this.events&&t>=this.last&&t-this.last<.1&&s===this.initial)return;this.last=t,this.events=n,this.initial=s;let a=new Map;Qc(n,t,a,24,this.limit(n),s&&n[0]?Ns(n[0]):-1);let r=[...a.keys()].join(",");r!==this.signature&&(this.request([...a.values()]),this.signature=r)}};function Ii(e){let t=e.filter(s=>s.kind==="text"),n=t.filter(s=>s.burst);return n.length?n:t}function Ei(e){let t=()=>({requests:0,delivered:0,targets:0}),n={public:t(),group:t(),dm:{...t(),confirmed:0}};for(let s of e)if(s.kind==="dm")n.dm.requests++,n.dm.targets++,s.delivered&&n.dm.delivered++,s.confirmed&&n.dm.confirmed++;else if(s.kind==="text"){let a=s.private?n.group:n.public;a.requests++,a.delivered+=s.reached,a.targets+=s.targets}return n}function Di(e,t){let n=i=>i.targets??t-1,s=e.reduce((i,l)=>i+n(l),0),a=e.reduce((i,l)=>i+l.reached,0),r=e.reduce((i,l)=>i+(l.heard??l.reached),0),o=e.filter(i=>i.reached===n(i)&&n(i)>0).length;return{targets:s,delivered:a,allReceived:o,reach:s?100*a/s:null,rfReach:e.length&&t>1?100*r/(e.length*(t-1)):null}}function Bi(){let e=[];function t(a,r,o,i){return JSON.stringify([a,r.nodes,r.departingStage,o,i])}function n(a,r,o,i){if(!e.length)return null;let l=t(a,r,o,i),c=e.findIndex(p=>p.key===l);if(c<0)return null;let d=e[c],u=r.people;if(d.people.length!==u.length)return null;for(let p=0;p<u.length;p++)if(u[p]!==d.people[p])return null;return e.splice(c,1),e.unshift(d),d.value}function s(a,r,o,i,l){if(e[0]?.value===l)return;let c=l.traffic.load,d=c.margins.reduce((u,p)=>u+p.byteLength,0);c.transmissions.length>3e4||d>35e5||(e.unshift({key:t(a,r,o,i),people:r.people.slice(),value:l}),e.length>2&&e.pop())}return{get:n,save:s,clear(){e.length=0}}}function Ni(e){let t=[],n=e.traffic,s=n?.load,a=s?.health,r=(l,c)=>ArrayBuffer.isView(c)?Array.from(c):c;function o(l){t.push("[");for(let c=0;c<l.length;c+=16384)c&&t.push(","),t.push(l.subarray(c,c+16384).join(","));t.push("]")}function i(l){if(l&&(l===e||l===n||l===s||l===a)){t.push("{");let c="";for(let[d,u]of Object.entries(l))u!==void 0&&(t.push(c,JSON.stringify(d),":"),i(u),c=",");t.push("}")}else if(s&&l===s.margins&&Array.isArray(l)){t.push("[");for(let[c,d]of l.entries())c&&t.push(","),o(d);t.push("]")}else a&&(l===a.depth||l===a.drops)&&ArrayBuffer.isView(l)?o(l):t.push(JSON.stringify(l,r))}return i(e),new Blob(t,{type:"application/json"})}var Xc=[...We.slice(0,3).map(({name:e,x:t,y:n})=>({name:e,x:t,y:n})),{name:"Entrance",x:904,y:968},{name:"GA camping",x:623.5,y:1118}],Rh=[...Xc,...We.slice(3).map(({name:e,x:t,y:n})=>({name:e,x:t,y:n}))];var Jc={public:["Found keys by the gate","Happy Forest! 🌲","Water refill open?","How long is the line at the main entrance?","Anyone know if the shuttle is still running from GA?","Lost a green bottle near Sherwood Court. Please take it to lost and found.","Heads up, the path by Ranch is packed","Thanks!"],group:["On our way","Meet us by the big tree after this set?","Food first?","Back left of Tripolee by the sound booth","Heading to camp for a jacket. Need anything?","👍","We’re at the water station across from the entrance. See you in ten!","Can everyone check in?"],dm:["Here","Where are you?","I’m near the east end of our row","Are you still at Honeycomb?","Stay there, I’ll come find you","ok","My battery is getting low. Meet at the car after the last set?","💚"]},qh=Object.fromEntries(Object.entries(Jc).map(([e,t])=>[e,t.map(n=>Ma(n,e==="dm"))]));var Hi={source:"This radio sent the original packet.",forwarded:"This radio decoded and relayed the packet.",destination:"The addressed radio decoded the packet.",directed:"The sender selected a different next hop. This radio heard the packet but was not asked to relay it.",suppressed:"The duplicate threshold was reached, cancelling this radio’s queued copy.",answered:"This radio heard the recipient’s acknowledgment and cancelled its queued message.",hopLimit:"This radio decoded the packet with no relay hops left.",relayOff:"This radio decoded the packet with relaying disabled.",weak:"Every completed copy was below receiver sensitivity.",collision:"The strongest copy lacked the 6 dB lead needed to decode during an overlap.",halfDuplex:"This radio was transmitting when the strongest usable copy arrived.",queued:"The packet was still in this radio’s queue at the end of the run.",rejected:"The transmit queue was full and had no lower priority packet to replace.",evicted:"A higher priority packet displaced this copy from the transmit queue.",cutoff:"Transmission started too late to finish before the end of the run.",unsent:"No radio transmitted this packet during the run.",gate:"Local channel use held a position update or skipped an automatic broadcast."};function jn(e){let t=typeof e=="string"?e:e?.reason;return Object.hasOwn(Hi,t)?Hi[t]:"No packet evidence available."}var zi=2.1;function Wi(e,t,n,s){let a=(c,d,u)=>{let{ha:p,hb:h,roofs:y,vehicle:g,rssi:f}=Nn(e,t,d,u,[]);return{label:c,ha:p,hb:h,roofs:y,vehicle:g,rssi:f}},r=[a("Current",n,s)],o=c=>!c.beacon&&lo(t,c)<zi?{...c,radioHeight:zi}:c,i=o(n),l=o(s);return i!==n&&r.push(a("Sender up",i,s)),l!==s&&r.push(a(i===n?"Receiver up":"Both up",i,l)),r}var ji=24.5;var Ct=e=>document.getElementById(e),Fa=e=>e==null?"—":e.toFixed(1)+"%",wo=(e,t=!1)=>"<tr"+(t?' class="highlight"':"")+">"+e.map(n=>"<td>"+n+"</td>").join("")+"</tr>",ko=(e,t,n="")=>'<table class="checks"><thead><tr>'+t.map(s=>"<th>"+s+"</th>").join("")+'</tr></thead><tbody id="'+e+'">'+n+"</tbody></table>";function qa(e,t,n,s){let a=Wi(e,t,n,s);return a.length===1?"":"<h3>Direct path at different heights</h3>"+ko("heights",["Height · m","Roof runs","Roof loss","Signal"],a.map(({ha:r,hb:o,roofs:i,vehicle:l,rssi:c},d)=>wo([r.toFixed(2)+" → "+o.toFixed(2),i,l.toFixed(1)+" dB",c.toFixed(1)+" dBm"],!d)).join(""))+'<p class="sub">Sender → receiver. A 1.22 m pack sits about 4 ft up. Raising a card to 2.1 m changes the ray, crowd clearance and ground reflection. We hold body loss fixed. Even a clear center line can skim roofs in the Fresnel zone. Signal is median direct power before random shadowing.</p>'}function _i({open:e,request:t,c:n,dm:s,friend:a,source:r,selected:o,site:i,nodes:l,radioName:c,back:d,group:u,at:p}){let h=a>=0?a:o,y=a>=0,g=Number.isFinite(n.probeAt),f=y?c(a):u.length?"Group":"Everyone";e("Height & assumptions",'<div class="check-lead">'+c(r)+" → "+f+" · "+n.preset+"</div>"+(h>=0&&h!==r?(y?"":'<p class="sub">Sample link to '+c(h)+" at "+p+" s</p>")+qa(i,n,l[r],l[h]):"")+(g?"<h3>One request at "+p+" s</h3>":"<h3>Eight sends over the mesh</h3>")+ko("checks",["Change",y?"Received":"Receipts",s?"ACKs":"All reached"])+'<p role="status" id="checkStatus">Replaying the same layout…</p><button id="backToTest" class="outline">Back to delivery</button><p class="sub">One change per run. Same people, link shadow samples, request timing and random seeds. Contention, relay paths and automatic update times can change. '+(s?"An ACK needs a successful return trip.":"All reached counts messages that got to every intended recipient.")+" Only deliveries observed before cutoff count. These results cannot establish a delivery probability.</p>",!1,'<h3>Which assumptions need field measurements?</h3><p class="sub">We assume '+n.wear+' dB per wearer. A <a href="https://doi.org/10.1109/ACCESS.2023.3239896" target="_blank">915 MHz tracker study</a> saw about 3 dB on average with a chest mount. Pack orientation is unmeasured.</p><p class="sub">The '+n.crowdCap+' dB crowd cap and density curve need calibration. A <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/" target="_blank">Tomorrowland study</a> measured about 19 dB peak average change over many fixed links at 868 MHz. That average cannot set a limit on an individual link.</p><p class="sub">Tree loss and noise changes are stress tests. Roof heights, mast heights, antenna gains, traffic, and the 6 dB collision rule remain uncertain. Try multiple seeds.</p>'),Ct("backToTest").onclick=d;let b=Ct("checks");t({},v=>v.progress!=null?"Tracing paths · "+v.progress+"%":(b.insertAdjacentHTML("beforeend",wo([v.label,v.received+" / "+v.total,(s?v.acks:v.complete)+" / "+v.count],!b.children.length)),"Testing assumptions…"))}function Gi({c:e,nodes:t,beacon:n,frame:s,open:a,radioName:r,select:o,move:i,send:l,request:c,settings:d,adjustHeight:u}){let p=t.slice(e.users).map((g,f)=>{let b=f+e.users;return'<option value="'+b+'" '+(b===n?"selected":"")+">"+r(b)+" · "+g.name+"</option>"}).join(""),h=e.beaconPower>ji;a("Camp coverage",'<div class="camp-actions"><select aria-label="Camp beacon" id="campChoice">'+p+'</select><button id="campMove">Move</button></div><p class="check-lead">'+e.preset+" · "+(t[n].radioHeight??e.mast)+" m pole · "+e.beaconPower+" dBm ("+Math.round(10**(e.beaconPower/10))+" mW) · "+e.beaconGain+" dBi net</p>"+(h?'<p class="warn">Hypothetical output above the RAK kit’s stated US limit.</p>':"")+'<label for="localMast">This beacon’s height <output id="localHeight"></output></label><input id="localMast" type="range" min="1" max="10" step="0.1"><h3>Direct links · '+e.users+" handhelds</h3>"+ko("coverage",["One change","Camp →","→ Camp","Both"])+'<p class="sub" id="directNote"></p><button class="accent" id="campSend">Broadcast without background traffic</button><h3>Four minutes with traffic</h3>'+ko("outages",["Beacons","Text reach","Busy","At camp"])+'<p role="status" id="checkStatus">Testing beacon outages…</p><p class="sub" id="campNote"></p><div id="powerEstimate"></div><button class="outline" id="campTune">Adjust height, power & battery</button>',!1,'<h3>Direct links</h3><p>Camp → counts handhelds that can hear this beacon. → Camp counts handhelds it can hear. Both requires a usable signal in each direction.</p><p>Every link starts at local ground elevation plus antenna height. The model traces ridges, trees and parked roofs. It uses a smooth-ground reference even where the direct ray is obstructed. The weaker ground loss row halves positive ground loss on blocked links as a sensitivity test. Neither ground assumption has been measured on site.</p><h3>Traffic and outages</h3><p>Text reach counts deliveries out of all intended recipients across public and group broadcasts. Busy is the median channel utilization at the handhelds. At camp counts distinct public position senders heard by any beacon out of those who tried to queue a public fix. These runs use background traffic only.</p><h3>Hardware and settings</h3><p class="sub"><a href="https://efmesh.com/docs/camp-nodes.html" target="_blank">EF Mesh</a> recommends an elevated PeakMesh RAK High Power camp client. The <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401" target="_blank">US kit</a> lists about 24.5 dBm conducted. The 30 dBm row is a hardware limit test. Actual output, antenna and permitted settings depend on your specific radio and configuration.</p><p class="sub">The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank">community guide</a> specifies US, MediumFast, 3 hops, slot 0, Client and rebroadcast ALL. Coordinate any special role. Check the installed antenna, feed loss and approved configuration before use.</p>');let y=Ct("localMast");y.value=t[n].radioHeight??e.mast,y.oninput=()=>{Ct("localHeight").textContent=y.value+" m · "+(y.valueAsNumber/.3048).toFixed(1)+" ft",y.style.setProperty("--value",(y.valueAsNumber-1)*100/9+"%")},y.oninput(),y.onchange=()=>u(n,y.valueAsNumber),Ct("campChoice").onchange=g=>o(+g.target.value),Ct("campMove").onclick=()=>i(n),Ct("campSend").onclick=()=>l(n),Ct("campTune").onclick=d,c({beacon:n},g=>{if(g.coverage){let{rows:f,unique:b,any:v,elevation:C}=g.coverage;Ct("coverage").innerHTML=f.map(({label:w,down:k,up:x,both:T},D)=>wo([w,k,x,T],!D)).join(""),Ct("directNote").textContent=b+" can reach only this beacon directly. "+v+" can reach at least one. No collisions or relays. Ground "+C.toFixed(1)+" m"+(e.move?" · minute "+s:"")+"."}else{let f=!Ct("outages").children.length;if(Ct("outages").insertAdjacentHTML("beforeend",wo([g.label,Fa(g.text),Fa(g.busy),g.positions+" / "+g.origins],f)),f){let{stats:b,energy:v}=g;Ct("campNote").textContent="Of "+g.texts+" background broadcasts this node heard "+b.received+" and forwarded "+b.forwarded+". Other copies can cancel its turn.",Ct("powerEstimate").innerHTML='<h3>Battery without solar · all active</h3><div class="power-readout"><div><b>'+v.weekendWh.toFixed(1)+" Wh</b>96 h demand</div><div><b>"+v.usableWh.toFixed(1)+" Wh</b>usable pack</div><div><b>"+Fa(100*v.duty)+'</b>TX time</div></div><p class="sub">This beacon sent for '+b.txSeconds.toFixed(2)+" s in 4 min. A repeat of this load "+(v.weekendWh>v.usableWh?"exceeds":"fits")+" the assumed pack budget. "+e.campBattery.toLocaleString("en-US")+' mAh at 3.7 V, 80% usable. No credit for sunlight.</p><p class="sub">Stress estimate at 5 V with '+e.campIdle+' mA listening for the whole unit. Each transmit uses the <a href="https://docs.rakwireless.com/product-categories/wisblock/rak13302/datasheet-vd/" target="_blank">RAK module peak</a> of '+v.peak+" mA at the "+v.sample+" dBm table point plus board overhead. Measure the complete unit under load. A pack can have enough energy yet fail on a current spike.</p>"}}return"Testing beacon outages…"})}var ds=e=>document.getElementById(e),ed=["#b6ff91","#61dfff","#cca0ff","#ffbf57","#ff8b84"];function Ui(e,t){let n=e.events[e.forward[t].tx];return n?.wave&&!n.reply&&!n.receipt&&n.from===t?n:null}function _n(e,t,n){let s=e.forward[t],a=Ui(e,t);if(a)return"Forwarded at "+a.t.toFixed(2)+" s · Hop "+a.wave;let r=e.events[s.cancelledByTx];return s.reason==="suppressed"&&r?"Cancelled after hearing "+n(r.from)+" at "+r.end.toFixed(2)+" s":{suppressed:"Cancelled after hearing a duplicate",hopLimit:"Received with no hops left",weak:"Signal too weak",halfDuplex:"Busy transmitting during reception",collision:"Overlapping signals blocked reception",directed:"A different next hop was requested",answered:"Cancelled when the acknowledgment arrived",destination:"This radio was the destination",relayOff:"Forwarding disabled",rejected:"Transmit queue full",evicted:"Replaced by a higher priority packet",queued:"Still queued at cutoff",cutoff:"Transmission incomplete at cutoff",unsent:"No transmission"}[s.reason]??"No forward recorded"}function Ia(e,t,n,s){if(!e.events.length)return"";let a=0,r=[];for(let[o,i]of n.entries())!i.beacon||o===t||(Ui(e,o)&&a++,r.push(`<button type="button" data-camp-relay="${o}"><b>${s(o)} · ${i.name}</b>
+      <span>${_n(e,o,s)}</span></button>`));return r.length?`<details class="camp-relays">
+    <summary>Camp beacons · ${a} of ${r.length} forwarded</summary>
+    <p class="sub">Camp beacons use Client mode. ALL means eligible to relay. Hearing a duplicate can cancel a queued copy of a public text. Times start at the request.</p>
+    ${r.join("")}</details>`:""}function Ea(e,t,n){let s=Mn(t,e.source,n),a=[0,0,0,0,0];for(let r of s){let o=e.depth[r];a[o<0?4:Math.min(3,o-1)]++}return{counts:a,total:s.length,hits:s.length-a[4],ids:s}}function Ki(e,t,n,s=!1){let{counts:a,total:r,hits:o}=Ea(e,t,n),i=0;return'<span class="mini-pie" style="background:conic-gradient('+a.map((c,d)=>ed[d]+" "+100*i/r+"% "+100*(i+=c)/r+"%").join(",")+')" aria-hidden="true"></span><span class="count-label"><b>'+(s?"Next · ":"Preview · ")+o+"/"+r+'</b><small class="'+(a[4]?"gap":"")+'">'+(a[4]?a[4]+(e.trial?.truncated?" unresolved":" missed"):a[0]+" direct")+" · By area ›</small></span>"}function td(e,t,n,s){let{ids:a}=Ea(e,t,n),r=new Map;for(let o of a){let i=s[o].name;r.has(i)||r.set(i,{name:i,ids:[],direct:0,misses:[]});let l=r.get(i);l.ids.push(o),e.depth[o]===1&&l.direct++,e.depth[o]<0&&l.misses.push(o)}return[...r.values()].sort((o,i)=>i.misses.length-o.misses.length||i.ids.length-o.ids.length)}function Vi({open:e,preview:t,c:n,nodes:s,audience:a,radioName:r,inspect:o,study:i,place:l,isolated:c}){let d=td(t,n.users,a,s),{counts:u,total:p,hits:h}=Ea(t,n.users,a),y=t.trial.truncated,g=Number.isFinite(n.probeAt)?"Request at "+n.probeAt+" s":"Next send · test "+(t.testIndex+1)+" of 8";e("Reach by area",`
+    <p>${r(t.source)} · ${n.preset} · ${n.hops} hops · ${c?"Propagation only":"With traffic"}</p>
+    <div class="power-readout"><div><b>${u[0]}</b>Direct</div><div><b>${h-u[0]}</b>Via another radio</div><div><b class="gap">${p-h}</b>${y?"Unresolved":"Missed"}</div></div>
+    <p class="sub">${g} to ${p} ${a.length?"selected":"other"} ${p===1?"radio":"radios"}. ${y?"Packets were still pending at cutoff. ":""}Select an area to inspect a receiver.</p>
+    <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
+    ${Ia(t.trial,t.source,s,r)}
+    <div class="district-list">${d.map(({name:f,ids:b,misses:v},C)=>`
+      <button data-area="${C}"><span>${f}</span><b>${b.length-v.length} / ${b.length}</b>
+      <small class="${v.length?"gap":""}">${v.length?v.length+(y?" unresolved":" missed"):"All reached"} ›</small></button>`).join("")}</div>
+    ${n.beacons<20?'<button class="outline" id="tryCamp">Test a camp beacon location</button>':""}`,!1,`<h3>Reading the reach chart</h3>
+    <p>Direct counts recipients who heard the original sender. A relay forwards a copy to another radio. A recipient who first heard that copy counts under Via another radio.</p>
+    <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
+    <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>`),ds("trySettings").onclick=()=>i(),ds("tryCamp")&&(ds("tryCamp").onclick=()=>l());for(let f of ds("body").querySelectorAll("[data-camp-relay]"))f.onclick=()=>o(+f.dataset.campRelay);for(let f of ds("body").querySelectorAll("[data-area]"))f.onclick=()=>{let b=d[+f.dataset.area];o(b.misses[0]??b.ids[0])}}function Zi({open:e,request:t,c:n,source:s,radioName:a,isolated:r,dm:o,audience:i,nodes:l,scope:c,candidate:d,apply:u}){let p=d?"Beacon test · "+d.name:"Modem & hop test",h=c??i,y=h.length===1?a(h[0]):h.length?"Group of "+(h.length+1):"Everyone",g=h.length===1?l[s].name+" → "+l[h[0]].name:l[s].name,f=Number.isFinite(n.probeAt),b=f?"one request at "+n.probeAt+" s":"the same eight send times";e(p,`<p>${a(s)} → ${y}<br>${g} · ${r?"Propagation only":"With traffic"}</p>
+    <p class="sub">${d?"Try one extra camp radio at this point. The height is measured from local ground.":"Try other settings with the same radios. The draft EF27 limit is 3. Higher values require different firmware."} Each row runs ${b}. Tap a row to ${d?"add that beacon":"apply its settings"}.</p>
+    <table class="checks plan"><thead><tr><th>${d?"Height":"Preset · hops"}</th><th>Received</th>${o?"<th>ACK</th>":""}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
+    <p id="checkStatus" role="status">Running test…</p>
+    <p class="sub">${f?"One send cannot establish reliability.":"The eight trials share radio paths, so small differences can be timing effects."}</p>`,!1,`<h3>Reading the comparison</h3>
+    <p>Received counts deliveries observed before cutoff. ${o?"ACK counts confirmations that made it back to the sender. A message can arrive even if its acknowledgment is lost. ":""}</p>
+    <p>Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. A small gain in reach can mean more time on the channel.</p>`),t({plan:!0,candidate:d,scope:c},v=>{let C=ds("planRows").insertRow(),w=d?v.current?"No change":v.radioHeight+" m · "+Math.round(v.radioHeight/.3048)+" ft":(v.preset??n.preset)+" · "+(v.hops??n.hops);return C.className=v.current?"highlight":"",C.innerHTML="<td>"+(v.current?w+"<small>Current</small>":"<button>"+w+" ›</button>")+"</td><td>"+(v.total<=80?v.hits+" / "+v.total:v.percent.toFixed(1)+"%")+"</td>"+(o?"<td>"+v.confirmed+"/"+v.n+"</td>":"")+"<td>"+v.airtime.toFixed(2)+" s</td>",v.current||(C.querySelector("button").onclick=()=>u(v)),"Running test…"})}function Qi(e,t){if(!ht(t.x,t.y))return null;let n=yn(e,t,3);return n?{x:n.x,y:n.y,name:ht(n.x,n.y),group:7,beacon:!0}:null}var Gn=e=>document.getElementById(e);function nd(e,t,{users:n,placements:s,improved:a}){let r=Gn("placementPreview"),o=r.getContext("2d"),i=r.width,l=r.height,c=l/1800,d=h=>(i-l)/2+h*c,u=h=>h*c;e.draw(o,{w:i,h:l,sx:d,sy:u,z:c,layers:{camps:!0,trees:!0}}),o.fillStyle="#0417298c",o.fillRect(0,0,i,l);function p(h,y,g,f){o.beginPath(),o.arc(d(h.x),u(h.y),y,0,2*Math.PI),o.fillStyle=g,o.fill(),f&&(o.strokeStyle=f,o.lineWidth=4,o.stroke())}for(let h of t)h.beacon||p(h,2.8,"#acf1ffad");if(a)for(let h of t.slice(n))p(h,23,"#0e151985","#edf5ff");o.textAlign="center",o.textBaseline="middle",o.font="800 23px Manrope, sans-serif",s.forEach((h,y)=>{p(h,18,"#ffbe55","#111c22"),o.fillStyle="#111c22",o.fillText(y+1,d(h.x),u(h.y))})}function sd({before:e,after:t,placements:n,users:s,improved:a},r){let o=(l,c,d=String)=>`<tr><td>${l}</td><td>${d(e[c])}</td>${a?"<td>"+d(t[c])+"</td>":""}</tr>`,i=l=>c=>c+"/"+l;return`<table id="placementScores">
+    <thead><tr><th>Metric</th><th>Current</th>${a?"<th>Proposed</th>":""}</tr></thead>
+    <tbody>
+      ${o("Two-way reach","covered",i(s))}
+      ${n.length>1?o("In range of 2+","redundant")+o("Largest beacon group","connected",i(n.length)):""}
+      ${o("Deliveries","hits",i(e.total))}
+      ${r?o("DM confirmations","confirmed",i(e.trials)):""}
+      ${o("Airtime per send","airtime",l=>l.toFixed(2)+" s")}
+    </tbody></table>`}function od({placements:e,users:t,improved:n,rejected:s,before:a},r){if(!n){if(!s)return"No tested move improved coverage or beacon links.";let[d,u]=s.connected<a.connected?["connected","the largest beacon group"]:s.hits<a.hits?["hits","deliveries"]:["confirmed","DM confirmations"];return`An alternative layout reduced ${u} from ${a[d]} to ${s[d]}.`}let o=[];if(e.forEach(({x:d,y:u},p)=>{let h=r[t+p];(h.x!==d||h.y!==u)&&o.push(p)}),o.length!==1)return`Move ${o.length} of ${e.length} beacons. Keep the same heights.`;let i=o[0],l=r[t+i].name,c=e[i].name;return`Move beacon ${i+1} ${l===c?"within "+c:"from "+l+" to "+c}.`}function ad(e,{c:t,nodes:n,dm:s,isolated:a,source:r,friend:o,festival:i,apply:l,dialog:c}){let{before:d,after:u,placements:p,improved:h,tested:y}=e,g=u.covered-d.covered,f=h?g>0?`${g} more handheld${g===1?"":"s"} in two-way range`:u.redundant>d.redundant?"More handhelds with backup coverage":"A larger connected group of beacons":"Keep your current placement",b=p.map(({name:v},C)=>{let w=n[t.users+C];return`<tr><td>${C+1}</td><td>${w.name}</td>${h?"<td>"+v+"</td>":""}<td>${w.radioHeight??t.mast} m</td></tr>`}).join("");Gn("placementSearch").hidden=!0,Gn("placementResult").innerHTML=`<h3>${f}</h3>
+    <p>${od(e,n)}</p>
+    ${sd(e,s)}
+    <canvas id="placementPreview" width="720" height="540" role="img" aria-label="Camp beacons on the festival map. Locations listed below."></canvas>
+    <div class="placement-key">${h?'<span class="current">Current</span>':""}<span>${h?"Proposed":"Beacons"}</span><span>Handhelds</span></div>
+    <div class="placement-actions">
+      <button id="cancelPlacement" class="outline">${h?"Cancel":"Close"}</button>
+      ${h?'<button id="applyPlacement" class="accent">Apply placement</button>':""}
+    </div>
+    <details>
+      <summary>Beacon locations · ${p.length}</summary>
+      <table><thead><tr><th>#</th><th>Current</th>${h?"<th>Proposed</th>":""}<th>Height</th></tr></thead>
+      <tbody>${b}</tbody></table>
+    </details>
+    <p class="sub">${y} campground sites · ${d.trials} matched send${d.trials===1?"":"s"} ${a?"without":"with"} background traffic. ${r>=t.users||o>=t.users?"Beacons in this conversation follow their new locations. ":""}Simulated estimate. Verify access and signal on site.</p>`,Gn("cancelPlacement").onclick=()=>c.close(),h&&(Gn("applyPlacement").onclick=()=>{c.close(),l(p)}),nd(i,n,e)}function Yi(e){let{open:t,dialog:n,request:s,c:a,frame:r}=e,o=on[a.scene];t("Optimize placement",`<div class="placement">
+    <p class="placement-meta">${o.title} · ${o.time}${a.move?" + "+r+" min":""} · ${a.preset} · ${a.beacons} beacon${a.beacons===1?"":"s"}</p>
+    <div id="placementSearch">
+      <p>Finding campground sites that reach more handhelds in both directions and keep beacons connected.</p>
+      <progress id="placementProgress" max="1" value="0" aria-label="Placement search"></progress>
+      <div id="checkStatus" role="status">Checking current sites…</div>
+      <button id="cancelSearch" class="outline">Cancel</button>
+    </div>
+    <div id="placementResult" aria-live="polite"></div>
+  </div>`,!1,`<h3>How the search works</h3>
+    <p>The search tries campground locations at the current heights. It favors wider reach, then backup coverage. It keeps plans that preserve or improve the size of the largest beacon group, message deliveries and DM confirmations.</p>
+    <h3>Reading the results</h3>
+    <p>Two-way reach counts handhelds with a direct link to a beacon. Each direction must meet receiver sensitivity at this snapshot. A second beacon in range offers backup coverage.</p>
+    <p>A beacon group connects directly or through other beacons, before hop limits. An isolated beacon counts as a group of one.</p>
+    <p>Both layouts use the same sender, audience and starting conditions. Airtime sums transmissions per message, including relays. Individual results can vary.</p>
+    <p>Apply placement moves the existing beacons. You can undo the move until you change the layout or refresh.</p>`),Gn("cancelSearch").onclick=()=>n.close(),s({optimize:!0,frame:r},i=>(Gn("placementProgress").value=i.progress,i.result&&ad(i.result,e),i.status))}var rd=15;function Da(e){let t=e.canopy??e.trees,n=Math.sqrt(t.length),s=n/(Xe-G);return{crowns:t,n,scale:s,radius:rd*s/(2*vt)}}function Xi(e,t,n){let{crowns:s,n:a,scale:r,radius:o}=Da(e),i=(t-G)*r,l=(n-G)*r,c=Math.max(0,i-o),d=Math.min(a,i+o),u=Math.max(0,l-o),p=Math.min(a,l+o),h=0,y=0;for(let g=Math.floor(u);g<p;g++){let f=Math.min(g+1,p)-Math.max(g,u);for(let b=Math.floor(c);b<d;b++){let v=s[g*a+b];if(!v)continue;let C=f*(Math.min(b+1,d)-Math.max(b,c));h+=C,y+=C*v}}return h>0?{cover:h/((d-c)*(p-u)),height:y/h}:{cover:0,height:0}}async function id(e,t,n){let{crowns:s,n:a,radius:r}=Da(e),o=t.length/(4*a),i=Math.floor(r),l=i+.5-r,c=new Uint16Array(a),d=new Float32Array(a+1),u=new Float32Array(a);for(let g=0;g<a;g++){u[g]=Math.min(a,g+.5+r)-Math.max(0,g+.5-r);for(let f=0;f<i;f++)s[f*a+g]&&c[g]++}function p(g){let f=(g-i)*a,b=(g+i)*a;for(let v=0;v<a;v++){f>=a&&s[f-a+v]&&c[v]--,b<s.length&&s[b+v]&&c[v]++;let C=+(f>=0&&s[f+v]>0)+ +(b<s.length&&s[b+v]>0);d[v+1]=d[v]+c[v]-l*C}}function h(g,f){for(let b=0;b<a;b++){let v=g*a+b,C=s[v];if(!C)continue;let w=b-i,k=b+i,x=d[Math.min(a,k+1)]-d[Math.max(0,w)];w>=0&&(x-=l*(d[w+1]-d[w])),k<a&&(x-=l*(d[k+1]-d[k]));let T=x/(u[b]*u[g]),D=X((C-4)/20,0,1),O=0;if(b>0&&b+1<a&&g>0&&g+1<a){let L=s[v+1]||C,m=s[v-1]||C,q=s[v+a]||C,P=s[v-a]||C;O=X((L-m+q-P)*2.6,-22,22)}let M=4*(f*a+b);t[M]=64-50*T+33*D+O,t[M+1]=123-56*T+52*D+O,t[M+2]=60-8*T+18*D+O*.5,t[M+3]=124+103*T}}let y=performance.now()+7;for(let g=0,f=0;g<a;g++)p(g),h(g,g-f),n&&(g+1===f+o||g+1===a)&&(n(f,g+1-f),f=g+1,f<a&&t.fill(0)),g%8===7&&performance.now()>=y&&(await new Promise(b=>setTimeout(b,0)),y=performance.now()+7)}async function Ji(e){let{n:t}=Da(e),n=document.createElement("canvas");n.width=n.height=t;let s=n.getContext("2d"),a=s.createImageData(t,Math.min(64,t));return await id(e,a.data,(r,o)=>{s.putImageData(a,0,r,0,0,t,o)}),n}function el(e,t,n){let s=-1;for(let a=0;a<e.length;a++){let r=(t+a)%e.length,o=e[r];if(o.snapshot===n)return r;s<0&&Math.round(o.at/60)===n&&(s=r)}return s>=0?s:t}function tl(e,t,n){let s=new Int16Array(e.forward.length).fill(-1),a=n-+(t<n),r=0;s[t]=0;for(let o=0;o<s.length;o++){let i=e.forward[o].receivedTx;i<0||(s[o]=e.events[i].wave+1,o<n&&r++)}return{depth:s,trial:e,source:t,total:a,reached:r,focus:-1}}function xo(e,t,n=!1){let s=Yt(e,t,n);return s.length?[s[0].from,...s.map(a=>a.to)]:[]}function Hs(e,t){return t===e.source?[t]:xo(e.trial,t)}function nl(e){return e<0?"Missed":e===0?"Sender":e===1?"Direct · 1 link":e+" links · "+(e-1)+(e===2?" relay":" relays")}var Un=e=>e<1?Math.round(e*1e3)+" ms":e.toFixed(2)+" s",Ba=e=>e.toFixed(1)+" dBm",cn=e=>e.at!==null;function ld(e,t){return'<p class="sub">'+(t?"<b>"+$a(e)+".</b> ":"")+"Only the simulator shows who received this broadcast. A real sender gets no individual delivery confirmations.</p>"}function cd(e,t){if(!e)return"";let{mode:n,via:s,reason:a,attempts:r,ackAttempts:o,fallback:i,echo:l,trace:c,learnedVia:d,learning:u}=e,p=s>=0?"Next hop "+t(s):"Flood",h=r+(r===1?" DM send":" DM sends"),y=o+(o===1?" ACK send":" ACK sends");return`<details id="routeEvidence">
+    <summary>${p} · ${h}${i?" · Flood fallback":""}</summary>
+    <p class="sub"><b>${Bs[n]}</b> · ${a}</p>
+    ${c?'<p class="sub">Traceroute · '+c+"</p>":""}
+    <p class="sub">${h} from the sender · ${y} from the recipient. Counts include retries.</p>
+    ${i?'<p class="sub">A retry used flooding so other eligible relays could help.</p>':""}
+    ${l!=null?'<p class="sub">The sender overheard a relay at '+Un(l)+". Only a return ACK confirms delivery.</p>":""}
+    ${u||d>=0?'<p class="sub">'+(d>=0?"Learned next hop "+t(d)+". ":"")+(u||"")+"</p>":""}
+  </details>`}function dd(e,t){let n=t.filter(o=>cn(e.forward[o])),s=t.filter(o=>!cn(e.forward[o])),a=e.events.filter(o=>!o.reply&&o.wave>0),r=e.events.filter(o=>o.reply);return{hits:n,misses:s,relays:a,replies:r}}function ud(e,t,n,s,a){if(e.reason==="unsent")return jn(t);let r=jn(e);if(e.best==null||e.via<0)return r;if(r+=" Best signal from "+s(e.via)+" was "+Ba(e.best)+".",e.reason==="weak"){if(r+=" It fell "+(n-e.best).toFixed(1)+" dB short of "+Ba(n)+".",a){let i=[["Woodland",a.forest],["Crowds",a.crowd],["Vehicle roofs",a.vehicle],["Terrain",a.terrain],["Body shielding",a.body]].filter(([,l])=>l>=.05).sort((l,c)=>c[1]-l[1]);i.length&&(r+=" "+i.map(([l,c])=>l+" cost "+c.toFixed(1)+" dB").join(". ")+".")}}else e.reason==="collision"&&Number.isFinite(e.interference)&&(r+=" "+s(e.blocker)+" overlapped at "+Ba(e.interference)+".");return r}function hd(e,t,n,s){let{hits:a,misses:r,relays:o,replies:i}=dd(e,t),l=a.filter(h=>e.forward[h].parent===n),c=a.filter(h=>e.forward[h].parent!==n),d=c.filter(h=>xo(e,h).slice(1,-1).some(y=>s[y].beacon)),u=new Map;for(let h of t){let y=s[h].name;u.has(y)||u.set(y,{name:y,total:0,missed:[]});let g=u.get(y);g.total++,cn(e.forward[h])||g.missed.push(h)}let p=[...u.values()].filter(h=>h.missed.length).sort((h,y)=>y.missed.length-h.missed.length||h.total-y.total);return{hits:a,misses:r,direct:l,forwarded:c,viaCamp:d,relays:o,replies:i,gaps:p}}var fd={weak:"Try a higher camp antenna or move a camp radio closer. Test both directions.",collision:"Try another send time or a faster preset. More relays can cause more overlaps.",halfDuplex:"This radio was sending at the same time. Check another send time.",queued:"Try a shorter packet or a faster preset to reduce queue delays.",rejected:"Try a lower text rate or a faster preset to clear the queue.",evicted:"Try a lower text rate or a faster preset to clear the queue.",cutoff:"Try an earlier send time to let the message finish."},pd={weak:"Signal too weak",collision:"Signals overlapped",halfDuplex:"Receiver was transmitting",queued:"Still waiting to send",rejected:"Queue full",evicted:"Replaced in the queue",cutoff:"Time ran out"},md={directed:jn("directed"),answered:"A matching ACK arrived before this queued copy went on air.",hopLimit:"The packet reached its hop limit here.",relayOff:"Forwarding is off on this radio.",rejected:"Its queue was too full to forward a copy.",evicted:"A higher priority message replaced its queued copy.",queued:"Its copy was still waiting to be forwarded."};function gd(e,t,n){let{hits:s,direct:a,forwarded:r,misses:o}=t,i=s.length+o.length,l=`<div class="probe-result ${s.length||n?"":"bad"}">${e}</div>`;if(i===1)return l;let c=d=>100*d/i+"%";return`<div class="delivery-head">
+     <div class="delivery-pie" aria-hidden="true" style="--direct:${c(a.length)}; --received:${c(s.length)}"></div>
+     <div>${l}
+     <div class="delivery-key"><span>${a.length} direct</span><span>${r.length} via relay</span><span>${o.length} ${n?"unresolved":"missed"}</span></div></div>
+  </div>`}function sl({result:e,index:t,config:n,source:s,friend:a,dm:r,group:o,nodes:i,nodesAt:l,radioName:c,isolated:d,open:u,inspect:p,check:h,link:y,play:g,move:f,asSender:b,locate:v,lossAt:C,playhead:w,focus:k=-1}){let x=F=>document.getElementById(F),T=Mn(n.users,s,a>=0?[a]:o),D=e.trials,O=D.length>1,M=gt(n),L=r?"Direct message":o.length?"Private group chat":a>=0?"Tracked broadcast":"Channel broadcast",m=F=>D.filter(H=>cn(H.forward[F])).length;function q(){if(!O)return"";let F=a>=0?e.delivered+" of "+D.length+" arrived"+(r?" · "+e.confirmed+" acknowledged":""):D.reduce((I,W)=>I+Number(T.every(S=>cn(W.forward[S]))),0)+" of "+D.length+" reached every recipient",H=D.map((I,W)=>{let S=T.reduce((E,z)=>E+Number(cn(I.forward[z])),0),A=S<T.length||r&&!I.reply.length;return`<button class="${!S&&!I.truncated?"missed":A?"partial":""}" aria-pressed="${t===W}" aria-label="Test ${W+1}, ${S} of ${T.length} received${r?I.reply.length?", ACK returned":", no ACK":""}${I.truncated?", pending at cutoff":""}">${W+1}</button>`}).join("");return`<h3>Compare send times</h3>
+        <p class="sub">${F}. ${r?"Only earlier evidence can guide each send. ":""}${d?"Unrelated traffic is silent.":"Tests start 30 seconds apart alongside other traffic."}</p>
+        <div id="trials">${H}</div>
+        <p class="sub">Green means complete. Amber means partial delivery, an unresolved result or a missing acknowledgment. Red means no intended recipient heard the packet.</p>`}function P(F=k){let H=D[t],I=H.forward,W=l?.(H.snapshot)??i,S=hd(H,T,s,W),{hits:A,misses:B,viaCamp:E,relays:z,replies:U,gaps:se}=S,J=F>=0?F:a>=0?a:B[0]??A[0],ne=H.events[0],ue=A.length,Me=H.reply.length>0,Ce=!!H.truncated,Ie=Ce?"Unresolved":"Missed",ye=Me?"ACK returned":Ce?"Unconfirmed at cutoff":"ACK missed",Ee=a>=0?(ue?"Received":Ie)+(r&&ue?" · "+ye:""):ue+" of "+T.length+" received",De=c(s)+" → "+(a>=0?c(a):o.length?"Group of "+(o.length+1):"Everyone"),Ue=(j,Q,St)=>{let Oe=j[Q],ve=Oe.reason==="unsent"?j[St].reason:Oe.reason,mn=ve==="weak"&&Oe.via>=0?C(Oe.via,Q,Oe.snapshot):null,Ht=ve==="weak"&&n.hops===0?"Allow one relay hop and repeat the test. At zero hops only the sender transmits.":ve==="weak"&&!n.beacons?"Try a camp radio in a spot that can hear both ends. Test the return path too.":fd[ve],gn=ve==="weak"&&Number.isFinite(Oe.best)?" · "+(M.threshold-Oe.best).toFixed(1)+" dB short":"";return`<p class="delivery-weak">${pd[ve]??(Ce?"Unresolved at cutoff":"No delivery")}${gn}</p>
+        ${Ht&&!Ce?'<p class="advice">'+Ht+"</p>":""}
+        <details><summary>Signal evidence</summary><p class="sub">${ud(Oe,j[St],M.threshold,c,mn)}</p></details>`},Z=(j,Q=!1)=>{let St=Q?H.backward:I,Oe=xo(H,j,Q),ve=Oe.length-2;return`<p class="delivery-route">${Oe.map(c).join(" → ")}</p>
+        <p class="sub">${ve>0?ve+(ve===1?" relay":" relays"):"Direct"} · ${Un(St[j].at)} from send request</p>`};function te(j){let Q=I[j],St=o.includes(j),Oe=j!==s,ve=cn(Q),mn=St&&ve&&s<n.users,Ht;if(!Oe)Ht="<p>"+jn(Q)+"</p>";else if(ve){let Zt=H.events[Q.tx],es=Zt?(Zt.parentTx!==Q.receivedTx?"Forwarded a later copy from "+c(Zt.parent):"Forwarded")+" at "+Un(Zt.t)+".":Q.reason==="suppressed"?_n(H,j,c)+".":md[Q.reason];Ht=Z(j)+(Q.opaque?'<p class="sub">This radio heard an encrypted copy. It cannot read the message.</p>':"")+(es?'<p class="sub">'+es+"</p>":"")}else Ht=Ue(I,j,s);r&&j===a&&ve&&(Ht+="<h4>Return acknowledgment</h4>"+(Me?Z(s,!0):H.backward?Ue(H.backward,s,a):"<p>No reply was generated.</p>"));let gn=j===s?"Sender":St?"Group member":j===a?"Recipient":j>=n.users?"Camp beacon":o.length?"Outside group":"Handheld",zt=w?.index===t?w.time:null,Jn=zt==null?"":zt<0?Un(-zt)+" before request":"At "+Un(zt);return`<div class="probe-node">
+       <div class="probe-line"><b>${c(j)} · ${W[j].name}</b><span>${gn}</span></div>
+       ${Jn?'<p class="sub">'+Jn+" · "+w.status(j)+"</p><h4>"+(Ce?"At cutoff":"Final result")+"</h4>":""}
+       ${Ht}
+       ${O&&Oe?'<p class="sub">'+(Q.opaque?"Heard the encrypted packet in ":"Received in ")+m(j)+" of "+D.length+" tests.</p>":""}
+       <div class="probe-actions">
+         ${v?'<button id="locateReceiver">Show on map</button>':""}
+         ${Oe?'<button id="examine">Link details</button>':""}
+         ${mn?'<button id="newSender">Reply to group</button>':""}
+       </div>
+       <div class="delivery-edits">
+         <button id="moveSelected">Move radio</button>
+         ${Oe&&!mn?'<button id="newSender">Use as sender</button>':""}
+       </div></div>`}let Le=[...new Set(z.map(j=>j.from))],Ae=[["targets",o.length?"Group":"Recipients",T],["misses",Ie,B],["relays","Forwarded",Le],["all","All radios",[s,...I.map((j,Q)=>Q).filter(j=>j!==s)]],...B.length>1&&ne?se.map((j,Q)=>["gap-"+Q,j.name,j.missed]):[]],at=Ae.filter(([,,j])=>j.length),$t=T.includes(J)?B.includes(J)&&!o.length&&a<0?"misses":"targets":"all",Rt=B.length>1&&ne?`<div class="delivery-areas" aria-label="Areas with ${Ie.toLowerCase()} recipients">${se.map((j,Q)=>`<button data-gap="${Q}"><span>${j.name}</span><b>${j.missed.length} of ${j.total} ${Ie.toLowerCase()} ›</b></button>`).join("")}</div>`:"",yt=U.filter(j=>j.receipt).length,pn=Ls(H.events),Vt=H.events.map((j,Q)=>`<button data-event="${Q}">
+        <span style="color:${pn.get(j.from).hex}">${Q+1}</span><span>${c(j.from)}<small>${Ca(j,r)}${j.receipt?" · zero hops":(j.via>=0?" · via "+c(j.via):r&&!j.wave?" · flood":"")+" · "+j.received.length+" new receivers"}</small></span>
+        <b>${Un(j.t)}</b></button>`).join("");u(L,`<div class="probe-report">
+        <div class="probe-line"><b>${De}</b><span>${O?"Test "+(t+1):"Request"} · ${H.at} s</span></div>
+        ${n.probeText?'<p class="story-message">'+kn(n,r)+" bytes per message packet</p>":""}
+        ${gd(Ee,S,Ce)}
+        ${Ce?'<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>':""}
+        ${r?cd(H.routing,c):ld(H,n.broadcastAck)}
+        ${o.length?'<p class="sub">Only members can read this broadcast. '+H.heard+" other handhelds heard the radio packet, including "+(H.heard-A.length)+" outside the group.</p>":""}
+        ${Rt}
+        ${Ia(H,s,W,c)}
+        <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${at.map(([j,Q,St])=>`<option value="${j}" ${$t===j?"selected":""}>${Q} · ${St.length}</option>`).join("")}</select>
+        <select id="receiverId" aria-label="Inspect radio"></select></div>
+        <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
+        <div id="probeNode"></div>
+        <button id="repeat" class="accent">${O?(ne?"Replay test ":"Show test ")+(t+1):"Replay"}</button>
+        ${Le.length?`<p class="sub">${Le.length} ${Le.length===1?"radio":"radios"} forwarded the packet.${E.length?" The first copy passed through camp for "+E.length+(E.length===1?" recipient.":" recipients."):""}</p>`:""}
+        ${Vt?`<details id="order"><summary>Transmission order · ${H.events.length} ${H.events.length===1?"send":"sends"}</summary>
+          <p class="sub">Tap a send to jump to it. Wait ${Un(ne.t)} · airtime ${((ne.end-ne.t)*1e3).toFixed(3)} ms for the first packet.${yt?" An ACK of ACK is a local reply from the original sender.":""} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${Vt}</div></details>`:""}
+        ${q()}
+        ${a>=0?'<button class="outline" id="changeMode">'+(r?"Try a tracked broadcast":"Try a direct message")+"</button>":""}
+        <button id="testPhysics" class="outline">Test height &amp; assumptions</button>
+      </div>`);let ze=J,et=j=>{ze=j,x("probeNode").innerHTML=te(j),x("examine")&&(x("examine").onclick=()=>{let Q=I[j];y(j,{from:Q.parent>=0?Q.parent:Q.via>=0?Q.via:s,snapshot:Q.snapshot>=0?Q.snapshot:H.snapshot,level:Q.dbm??Q.best,back:()=>P(j)})}),x("locateReceiver")&&(x("locateReceiver").onclick=()=>v(j,t)),x("moveSelected").onclick=()=>f(j),x("newSender")&&(x("newSender").onclick=()=>b(j,s<n.users&&o.includes(j)&&cn(I[j]),t))},xt=x("receiverFilter"),rt=x("receiverId"),le=x("receiverSearch");function tt(j){let Q=Ae.find(([ve])=>ve===xt.value)[2];le.hidden=Q.length<=24;let St=le.value.trim().toLowerCase(),Oe=St?Q.filter(ve=>(c(ve)+" "+W[ve].name).toLowerCase().includes(St)):Q;rt.innerHTML=Oe.map(ve=>`<option value="${ve}">${c(ve)} · ${ve===s?"Sender":cn(I[ve])?"Heard":Ie} · ${W[ve].name}</option>`).join(""),rt.disabled=!Oe.length,x("probeNode").hidden=x("testPhysics").disabled=!Oe.length;for(let ve of x("body").querySelectorAll("[data-gap]"))ve.setAttribute("aria-pressed",String(xt.value==="gap-"+ve.dataset.gap));if(!Oe.length){rt.innerHTML="<option>No matches</option>";return}Oe.includes(j)&&(rt.value=j),et(+rt.value)}xt.onchange=()=>{le.value="",tt()},le.oninput=()=>tt(ze),rt.onchange=()=>et(+rt.value);for(let j of x("body").querySelectorAll("[data-camp-relay]"))j.onclick=()=>{le.value="",xt.value="all",tt(+j.dataset.campRelay),x("probeNode").scrollIntoView({block:"nearest"})};for(let j of x("body").querySelectorAll("[data-gap]"))j.onclick=()=>{let Q=se[+j.dataset.gap];le.value="",xt.value=xt.value==="gap-"+j.dataset.gap?"misses":"gap-"+j.dataset.gap,tt(Q.missed[0])};tt(J),x("testPhysics").onclick=()=>h(t,ze),x("repeat").onclick=()=>g(t),x("eventList")&&(x("eventList").onclick=j=>{let Q=j.target.closest("[data-event]");Q&&g(t,H.events[+Q.dataset.event].t,+Q.dataset.event)}),x("changeMode")&&(x("changeMode").onclick=()=>p(t));for(let[j,Q]of x("body").querySelectorAll("#trials button").entries())Q.onclick=()=>{t=j,P(k<0&&!o.length&&a<0?-1:ze)}}P()}var Mo=[{keys:["busy","p95"],labels:["Median","P95"],note:"Trailing 60 s busy time · 25% and 40% gate levels",description:"Trailing 60-second busy time, median and 95th percentile across handheld radios"},{keys:["tx","position"],labels:["TX/s","Pos./s"],note:"TX includes relays · position requests before queue admission",description:"Transmissions started and position packets requested per second, including rejected requests"}],bd=["#adf692","#70dcff"],Ha=e=>Math.floor(e/60)+":"+String(Math.floor(e%60)).padStart(2,"0"),za=(e,t,n)=>Math.max(t,Math.min(e,n)),Na=new WeakMap;function yd(e,t,n){let s=e.clientWidth,a=e.clientHeight,r=Math.min(3,window.devicePixelRatio||1);e.width=Math.round(s*r),e.height=Math.round(a*r);let o=e.getContext("2d");o.scale(r,r);let{keys:i}=Mo[n],l=n?Math.max(1,...t.map(v=>Math.max(v.tx,v.position))):100,c=l<=8?1:l<=40?5:10,d=n?Math.ceil(l/(4*c))*4*c:100,u=n?[0,d/4,d/2,3*d/4,d]:[0,25,40,70,100],p=34,h=s-13,y=9,g=a-20,f=v=>p+(h-p)*v/t.length,b=v=>g-(g-y)*za(v/d,0,1);o.font="700 10px Manrope, sans-serif",o.textBaseline="middle",o.textAlign="center",o.lineWidth=1,o.strokeStyle="#a5b8c619",o.fillStyle="#abc0c6";for(let v=0;v<=4;v++){let C=v*t.length/4;o.beginPath(),o.moveTo(f(C),y),o.lineTo(f(C),g),o.stroke(),o.fillText(Ha(C),f(C),g+13)}o.textAlign="right";for(let v of u){let C=!n&&(v===25||v===40),w=v===25?"#fac17a":"#ff9c95";o.fillStyle=C?w:"#abc0c6",o.fillText(v+(n?"":"%"),p-6,b(v)),C||(o.beginPath(),o.moveTo(p,b(v)),o.lineTo(h,b(v)),o.stroke())}for(let v of[1,0]){let C=i[v],w=bd[v],k=new Path2D,x=o.createLinearGradient(0,y,0,g);x.addColorStop(0,w+"6b"),x.addColorStop(1,w+"0a"),k.moveTo(p,b(t[0][C])),t.forEach((D,O)=>k.lineTo(f(O+.5),b(D[C]))),k.lineTo(h,b(t.at(-1)[C]));let T=new Path2D(k);T.lineTo(h,g),T.lineTo(p,g),T.closePath(),o.fillStyle=x,o.fill(T),o.lineJoin="round",o.lineWidth=s>460?1.6:1.05,o.strokeStyle=w+"e0",o.stroke(k)}if(!n){o.setLineDash([4,4]);for(let v of[25,40])o.strokeStyle=v===25?"#fac17a9e":"#ff9c959e",o.lineWidth=1,o.beginPath(),o.moveTo(p,b(v)),o.lineTo(h,b(v)),o.stroke()}return{x:f,y:b,left:p,right:h}}function Oa(e,t){if(Na.get(e)?.(),!t?.length)return e.textContent="Waiting for simulation data…",()=>{};e.innerHTML=`
+    <section class="tl" aria-label="Channel activity replay">
+      <div class="tl-top">
+        <div class="tl-tabs" role="group" aria-label="Chart type">
+          <button type="button" aria-pressed="true">Channel</button>
+          <button type="button" aria-pressed="false">Traffic</button>
+        </div>
+        <div class="tl-value"><span></span><b></b></div>
+        <div class="tl-value"><span></span><b></b></div>
+      </div>
+      <div class="tl-chart">
+        <canvas role="img"></canvas>
+        <div class="tl-needle" aria-hidden="true"><div></div><div></div></div>
+      </div>
+      <div class="tl-note"></div>
+      <div class="tl-stats">
+        <div title="Source frames requested"><span>Requests</span><b></b></div>
+        <div title="Carrier-sense backoffs"><span>Deferrals</span><b></b></div>
+        <div title="Handheld decode attempts blocked by overlapping transmissions"><span>Blocked decodes</span><b></b></div>
+      </div>
+      <div class="tl-controls">
+        <button type="button" class="tl-play">
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path/></svg>
+        </button>
+        <time></time>
+        <input aria-label="Replay time" type="range" min="0" step="1" value="0">
+        <select aria-label="Replay speed">
+          <option value="1">1×</option><option value="4">4×</option>
+          <option value="12" selected>12×</option><option value="24">24×</option>
+        </select>
+      </div>
+    </section>`;let n=B=>e.querySelector(B),s=B=>[...e.querySelectorAll(B)],a=n(".tl"),r=e.closest("dialog"),o=n("canvas"),i=n(".tl-needle"),l=s(".tl-value b"),c=s(".tl-value span"),d=s(".tl-stats b"),u=n(".tl-play"),p=n("time"),h=n("input"),y=n("select"),g=t.length;h.max=g-1;let f=0,b=0,v=-1,C,w=0,k=0,x=null,T=!1,D=new AbortController,O=(B,E,z)=>B.addEventListener(E,z,{signal:D.signal});function M(){let B=za(Math.floor(b),0,g-1),E=t[B],{keys:z}=Mo[f];if(i.style.transform="translateX("+C.x(b)+"px)",v!==B){v=B;for(let U=0;U<2;U++){let se=E[z[U]];l[U].textContent=f?se:se.toFixed(1)+"%",i.children[U].style.top=C.y(se)+"px"}for(let[U,se]of["demand","deferred","collision"].entries())d[U].textContent=E[se].toLocaleString("en-US");h.value=B,h.setAttribute("aria-valuetext",Ha(B+1)+" · "+z.map((U,se)=>c[se].textContent+" "+l[se].textContent).join(", ")),h.style.setProperty("--value",100*B/Math.max(g-1,1)+"%"),p.textContent=Ha(B+1)}}function L(){T||!o.clientWidth||(C=yd(o,t,f),v=-1,M())}function m(B){f=B,e.dataset.mode=String(B);let{description:E,note:z}=Mo[B];o.setAttribute("aria-label",E),n(".tl-note").textContent=z,c.forEach((U,se)=>U.textContent=Mo[B].labels[se]),s(".tl-tabs button").forEach((U,se)=>U.setAttribute("aria-pressed",B===se)),L()}function q(){return a.isConnected&&(!r||r.open)}function P(B){if(!q())return A();if(!C){L(),w=requestAnimationFrame(P);return}b=Math.min(g,b+Math.max(0,B-k)*Number(y.value)/1e3),k=B,M(),b>=g?F(!1):w=requestAnimationFrame(P)}function F(B){cancelAnimationFrame(w),w=0,B&&(b>=g&&(b=0),k=performance.now(),w=requestAnimationFrame(P));let E=B?"Pause replay":b>=g?"Restart replay":"Play replay";u.setAttribute("aria-label",E),u.title=E,u.querySelector("path").setAttribute("d",B?"M4 3h4v14H4ZM12 3h4v14h-4Z":"M5 2l13 8-13 8Z")}function H(B){b=za(B,0,g-1),F(!1),M()}function I(B){let E=B.clientX-o.getBoundingClientRect().left;H(Math.floor((E-C.left)*g/(C.right-C.left))+.5)}e.dataset.speed&&(y.value=e.dataset.speed),O(y,"change",()=>{e.dataset.speed=y.value}),O(u,"click",()=>F(!w)),O(h,"pointerdown",()=>F(!1)),O(h,"input",()=>H(Number(h.value)+.5)),O(o,"pointerdown",B=>{!B.isPrimary||B.button!==0||(o.setPointerCapture(B.pointerId),x=B.pointerId,I(B))}),O(o,"pointermove",B=>{B.pointerId===x&&I(B)}),O(o,"lostpointercapture",()=>{x=null}),s(".tl-tabs button").forEach((B,E)=>O(B,"click",()=>m(E)));let W=typeof ResizeObserver=="function"?new ResizeObserver(L):null;W?W.observe(o):O(window,"resize",L);let S=new MutationObserver(()=>{q()||A()});for(let B=e;B;B=B.parentElement)S.observe(B,{childList:!0});r&&O(r,"close",()=>{r.open||A()});function A(){T||(T=!0,cancelAnimationFrame(w),W?.disconnect(),S.disconnect(),D.abort(),Na.delete(e))}return Na.set(e,A),m(e.dataset.mode==="1"?1:0),F(!window.matchMedia("(prefers-reduced-motion: reduce)").matches),A}var So={normal:{label:"Normal",move:!1,burst:0,burstWindow:5},walk:{label:"Walking",move:!0,burst:0,burstWindow:5},chat:{label:"Group chat",chatSize:5,move:!0,burst:25,burstWindow:60},rush:{label:"25% rush",move:!0,burst:25,burstWindow:0},all:{label:"All send",move:!0,burst:100,burstWindow:0}};function al(e){return e.departureShare&&e.move?"custom":Object.keys(So).find(t=>{let n=So[t];return t==="chat"&&(!e.chatSize||e.mixedTraffic)?!1:n.move===e.move&&n.burst===e.burst&&(!n.burst||n.burstWindow===e.burstWindow)})??"custom"}function rl(e){let t=Math.round(e.users*e.burst/100);return e.move&&e.departureShare?"Ranch exit · "+e.departureShare+"% text in 1 min":t?(e.move?"Walk + ":"")+t+" texts "+(e.burstWindow?"in "+e.burstWindow+" s":"at once"):e.move?"Crowds walk between sets":"Stationary · routine traffic"}function Ao(e){return e===0?"Direct only":e+(e===1?" hop":" hops")+(e>3?" (test only)":"")}var zs=e=>e.mixedTraffic?"mixed":String(e.chatSize||0),_a=e=>({mixedTraffic:e==="mixed",chatSize:e==="mixed"?0:Number(e)});function Ga(e,t){let n=Ii(t.load.messages),s=n[0]?.burst?n.length:0,a=n.filter(o=>o.start!=null).map(o=>o.start-o.born).sort((o,i)=>o-i),r=t.load.monitors.reduce((o,i,l)=>{let c=Math.max(...i.busy);return c>o.peak?{peak:c,name:i.name,index:l,end:i.busy.indexOf(c)+1}:o},{peak:-1,name:""});return{users:e.users,mast:e.mast,beacons:e.beacons,preset:e.preset,hops:e.hops,power:e.power,description:rl(e),channel:(e.mixedTraffic?s?"Mixed · surge in groups of "+(e.chatSize||5):"Mixed":e.chatSize?"Private groups of "+e.chatSize:"Public channel")+(e.broadcastAck?" · phone retries":" · single broadcast attempt"),chatSize:e.mixedTraffic?s?e.chatSize||5:0:e.chatSize||0,mixedTraffic:!!e.mixedTraffic,mix:Ei(t.load.messages),areas:t.load.areas??[],queues:fi(t.load.health),attempted:n.length,started:a.length,dropped:n.filter(o=>o.dropped&&o.start==null).length,within:a.filter(o=>o<=60).length,...Di(n,e.users),p95:a[Math.floor((a.length-1)*.95)]??null,burst:s,held:t.gated,due:t.offeredPos,sent:t.positionStartsInWindow,startedInDrain:t.positionStartsInWindow==null?null:t.onAirPos-t.positionStartsInWindow,heard:t.heardOrigins,origins:t.publicOrigins,peak:r.peak,at:r.name,index:r.index,end:r.end,busy:t.busy,traffic:e.traffic,bytes:e.packetSize}}var Be=e=>document.getElementById(e),Ua="Mixed assumes every handheld belongs to a private group. About 65% actively send group texts and precise fixes. Other members can receive them. Anyone can send in the surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.",Gt=e=>e==null?"—":e.toFixed(1)+"%",ol=e=>Math.round(e/.3048)+" ft",Wa=e=>e==null?"—":e<1?Math.round(1e3*e)+" ms":e.toFixed(1)+" s",us=(e,t)=>"<div><b>"+e+"</b>"+t+"</div>";function vd({mix:e,burst:t,mixedTraffic:n}){let s=r=>r.toLocaleString("en-US"),a=(r,o)=>`<tr><td>${r}</td><td>${s(o.requests)}</td><td>${o.targets?s(o.delivered)+" / "+s(o.targets):"—"}</td><td>${Gt(o.targets?100*o.delivered/o.targets:null)}</td></tr>`;return`<h3>Messages over four minutes</h3>
+    <table class="checks" id="messageMix">
+      <thead><tr><th>Audience</th><th>Requests</th><th>Received</th><th>Rate</th></tr></thead>
+      <tbody>${a("Public",e.public)}${a("Group",e.group)}${a("DM",e.dm)}</tbody>
+    </table>
+    <p class="sub">${e.dm.requests?`DM senders received ${e.dm.confirmed} of ${e.dm.requests} possible ACKs. `:""}
+    Received compares copies decoded by 5:00 with all intended copies, even for unsent requests. ${t?"This table includes routine messages and the surge.":"One public request targets every other handheld."}
+    ${n?"Mixed uses sample texts of different lengths for routine traffic.":""}</p>`}function wd(e,t){if(!e)return"";let{peak:n}=e;return`<h3>Could the queues keep up?</h3>
+    <div class="power-readout">
+      ${us(e.pending,"Waiting at 4:00")}${us(e.originDrops,"Origin drops")}${us(e.relayDrops,"Relay drops")}
+    </div>
+    <p class="sub">At 4:00 the fleet had ${e.textsPending} pending and ${e.textsDropped} dropped out of ${e.textsOffered} text requests, including DMs. The queue counts above include updates and retries. A dropped relay copy can still arrive another way.</p>
+    ${n&&n.mean>0?`<p>The highest average queue was at ${t[n.index]}. Radios within ${e.radius} m averaged ${ln(n.mean)} waiting packets each. ${n.full} of ${n.radios} had full queues.</p>
+      <button id="seekQueues" class="outline">View queue map · ${Math.floor(n.time/60)}:${String(n.time%60).padStart(2,"0")}</button>`:""}`}function kd(e){return e.length?'<details id="areaTraffic"><summary>Delivery by area · '+e.length+' areas</summary><p class="sub">Grouped by each recipient’s starting area, even while walking. Areas with the most missed copies appear first. Small groups can give unstable rates.</p><table class="checks"><thead><tr><th>Start area</th><th>Received</th><th>Missed</th><th>Rate</th></tr></thead><tbody>'+e.map(t=>"<tr><td>"+t.name+"</td><td>"+t.received+"</td><td>"+(t.attempts-t.received)+"</td><td>"+Gt(100*t.received/t.attempts)+"</td></tr>").join("")+"</tbody></table></details>":""}function ja(e,t){let n=Be("timingResult");if(!n)return;let s=e.timing;if(s){let a=(o,i)=>`<tr><td>${o}</td><td>${Gt(i.reach)}</td><td>${Wa(i.p95)}</td><td>${Gt(i.busy)}</td></tr>`,r=e.attempted?`All intended recipients got ${e.allReceived} of ${e.attempted} messages with the current timer and ${s.allReceived} with restarts. `:"";n.innerHTML='<table class="checks"><thead><tr><th>Timer</th><th>Delivery</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>'+a("Current",e)+a("Restart",s)+'</tbody></table><p class="sub">'+r+"Busy is median handheld airtime. Across all radios, the test simulated "+s.rxRearms.toLocaleString("en-US")+" timer resets in four minutes. Actual delivery may fall outside these estimates.</p>";return}n.innerHTML=e.checking?'<p class="sub">Replaying the same text requests…</p>':'<button id="checkTiming">'+(e.checkFailed?"Retry timing check":"Run timing check")+"</button>",!e.checking&&(Be("checkTiming").onclick=()=>{e.checking=!0,ja(e,t),t(a=>{e.checking=!1,a&&a.targets===e.targets&&a.attempted===e.attempted?e.timing=a:e.checkFailed=!0,ja(e,t)})})}function il({c:e,base:t,apply:n,open:s,track:a,showPeak:r,checkTiming:o}){let i=[],l=()=>t.nodes.slice(e.users).some(f=>f.radioHeight!=null&&f.radioHeight!==e.mast),c=Be("trafficLab");c.hidden=!1;let d=f=>{Be("campHeight").hidden=!f,Be("campToggle").setAttribute("aria-expanded",String(f)),document.body.classList.toggle("camp-edit",f)};Be("campToggle").onclick=()=>d(Be("campHeight").hidden),Be("heightDone").onclick=()=>d(!1);let p=Object.entries({networkSize:"users",liveMast:"mast",liveBeacons:"beacons"});function h(){let f={...e};for(let[v,C]of p){let w=Be(v);f[C]=w.valueAsNumber,a(w)}Be("networkCount").value=f.users,Be("campCount").value=f.beacons,Be("antennaHeight").value=ol(f.mast)+" · "+f.mast.toFixed(1)+" m";let b=l()&&f.mast===e.mast;Be("campToggle").textContent=f.beacons+" camp · "+(b?"Custom":ol(f.mast)),Be("profileNote").textContent=rl(f);for(let v of c.querySelectorAll("[data-fleet]"))v.setAttribute("aria-pressed",String(f.users===+v.dataset.fleet));for(let v of c.querySelectorAll("[data-mast]"))v.setAttribute("aria-pressed",String(!b&&f.mast===+v.dataset.mast))}for(let[f,b]of p){let v=Be(f);v.oninput=h,v.onchange=()=>{(e[b]!==v.valueAsNumber||b==="mast"&&l())&&n({[b]:v.valueAsNumber})}}for(let f of c.querySelectorAll("[data-mast],[data-fleet]"))f.onclick=()=>{let b=Be(f.dataset.mast?"liveMast":"networkSize");b.value=f.dataset.mast||f.dataset.fleet,h(),b.onchange()};let y=Be("trafficChannel");y.onchange=()=>n(_a(y.value));function g(){let f=e.chatSize||0,b=[...new Set([0,2,3,4,5,8,10,15,20,30,50,100,200,500,e.users,f])].filter(v=>v<=e.users).sort((v,C)=>v-C);y.replaceChildren(new Option("Mixed","mixed"),...b.map(v=>new Option(v?"Group · "+v:"Public",v))),y.value=zs(e),Be("networkSize").step=e.users%10?1:10;for(let[v,C]of p)Be(v).value=e[C];h()}return Be("runHistory").onclick=()=>{let f=i[0];f&&(d(!1),s("Network load results","<p>"+f.users+" handhelds · "+f.preset+" · "+Ao(f.hops)+" · "+f.power+" dBm · "+f.description+" · "+f.channel+"</p>"+(f.burst?"<h3>Surge broadcasts</h3>":"<h3>Channel broadcasts</h3>")+'<p class="load-verdict">'+pi(f)+"</p>"+(f.hops>3?'<p class="sub">The draft EF27 profile caps forwarding at three hops. This test assumes a higher limit across the whole network.</p>':"")+'<div class="power-readout">'+us(Gt(f.reach),f.chatSize?"Member delivery":"Delivery")+us(Wa(f.p95),"P95 wait")+us(f.within+" / "+f.attempted,"Started in 60 s")+'</div><p class="sub">'+(f.burst?"Surge requests only.":f.mixedTraffic?"Public and group copies combined, excluding DMs. Large audiences weigh more.":"Ordinary texts, excluding DMs.")+(f.chatSize?" Each request is one encrypted broadcast. The group size includes the sender. Nonmembers can forward without reading.":"")+" "+f.started+" of "+f.attempted+" started by 5:00 including a minute to drain the queues. "+(f.started===f.attempted?"":f.attempted-f.started-f.dropped+" still queued, "+f.dropped+" dropped before sending. ")+"Delivery counts intended copies, including misses when a request never started. P95 measures time until transmission starts for requests that went on air.</p>"+(f.attempted?"<h3>Who got the text?</h3><p>"+f.delivered.toLocaleString("en-US")+" of "+f.targets.toLocaleString("en-US")+" intended copies arrived. "+f.allReceived+" of "+f.attempted+" messages reached every intended recipient.</p>"+(f.chatSize?'<p class="sub">Across all other handhelds, '+Gt(f.rfReach)+" of radio copies were heard, including encrypted copies outside the group. The last group may differ in size to avoid a group of one.</p>":"")+kd(f.areas):"")+vd(f)+wd(f.queues,f.names)+"<h3>Local congestion</h3><p>"+f.at+" had the busiest minute at "+Gt(f.peak)+". Median handheld use was "+Gt(f.busy)+' over four minutes.</p><button id="seekPeak" class="accent">View peak at '+Math.floor(f.end/60)+":"+String(f.end%60).padStart(2,"0")+" · "+f.at+"</button><p>"+f.held+" of "+f.due+" position requests were still held by local traffic limits at 4:00. "+f.sent+" started within four minutes."+(f.startedInDrain?" Another "+f.startedInDrain+" started during the extra minute.":"")+(f.beacons?" By 5:00 camp heard "+f.heard+" of "+f.origins+" radios that requested a public fix.":" No camp receivers were present.")+'</p><h3>Recent runs</h3><table class="checks recent"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>'+i.map((b,v)=>"<tr"+(v?"":' class="highlight"')+"><td>"+b.users+" · "+b.beacons+" camp"+(b.customHeight?" · custom heights":" at "+b.mast+" m")+"<small>"+b.description+" · "+b.channel+" · "+b.preset+" · "+Ao(b.hops)+" · "+b.power+" dBm · "+b.traffic+"× · "+(b.mixedTraffic?b.burst?b.bytes+" B surge":"varied sizes":b.bytes+" B")+"</small></td><td>"+Gt(b.reach)+"</td><td>"+Wa(b.p95)+"</td><td>"+Gt(b.busy)+"</td></tr>").join("")+'</tbody></table><p class="sub">Change one setting between runs. More radios can create routes and add traffic. These are simulated four-minute outcomes, sensitive to timing and radio placement.</p><details id="timingCheck"><summary>How much does radio timing matter?</summary><p class="sub">A received packet can restart a radio’s wait to transmit. Keep the same crowd, radios and text requests. Compare the current timer with a fresh random wait after a clean reception while queued. We cannot tell which damaged packets or overlapping notifications would reset a real radio.</p><div id="timingResult" role="status"></div></details><details><summary>What these scenarios assume</summary>'+(f.mixedTraffic?`<p class="sub">${Ua}</p>`:"")+'<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p><p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum when enabled. Start times assume an already running fleet.</p><p class="sub">Chat keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. Rush requests them at once. Use the audience menu to compare with public broadcasts under the same demand. All send is an extreme test. These fractions are adjustable assumptions.</p></details>'),Be("seekPeak").onclick=()=>r(f.index,f.end),Be("seekQueues")&&(Be("seekQueues").onclick=()=>r(f.queues.peak.index,f.queues.peak.time,!0)),ja(f,o))},{controls:g,wait(){g(),Be("runHistory").textContent="Running…",Be("runHistory").disabled=!0},ready(f){let b=Ga(e,f);b.names=f.load.monitors.map(v=>v.name),b.customHeight=l(),i.unshift(b),i.length=Math.min(12,i.length),Be("runHistory").disabled=!1,Be("runHistory").textContent="Results · "+Gt(b.reach)+" ›"},destroy(){d(!1),c.hidden=!0}}}var Nt=e=>e.toLocaleString("en-US"),hs=e=>e==null?"—":e.toFixed(1)+"%",Ka=e=>e==null?"—":e<1?Math.round(e*1e3)+" ms":e.toFixed(2)+" s",Va=e=>e>=40?"high":e>=25?"warn":"",Os=(e,t,n="")=>`<div><span>${e}</span><b class="${n}">${t}</b></div>`,ll=[{key:"hops",label:"Relay hops",min:0,max:7,unit:"",hint:e=>e===0?"Direct only":e>3?"Above EF27 · test only":e===3?"EF27 default":"Relays per path"},{key:"power",label:"Card TX",min:1,max:22,unit:" dBm",hint:e=>Math.round(10**(e/10))+" mW RF output"},{key:"traffic",label:"Text rate",min:0,max:30,step:.5,unit:"×",hint:e=>"≈"+(.66*e).toFixed(2)+" texts/h per user"},{key:"burst",label:"2:00 surge",min:0,max:100,unit:"%",hint:(e,t)=>Nt(Math.round(t.users*e/100))+(t.burstWindow?" in "+t.burstWindow+" seconds":" at once")},{key:"packetSize",label:"Text frame",min:24,max:240,unit:" B",hint:(e,t)=>t.mixedTraffic?"Surge only · includes headers":"Including headers"},{key:"burstWindow",label:"Surge spread",min:0,max:60,unit:" s",hint:e=>e?"Random offsets":"All at once"},{key:"smartTime",label:"Fix interval",min:15,max:1800,unit:" s",hint:(e,t)=>t.eventMode&&e<300?"EF27 event minimum · 300 s":"Minimum for motion"},{key:"smartDistance",label:"Move threshold",min:10,max:1e3,unit:" m",hint:()=>"From last fix"},{key:"relay",label:"Relays",min:0,max:100,unit:"%",hint:()=>"Handheld share"}];function xd(e){let t=gt(e),n=[[e.mixedTraffic?"Surge":"Text",e.packetSize],[e.mixedTraffic?"DM example":"DM",e.packetSize+12],["Position",On(e.positionProfile)],["Proof ACK",Sa()]];return`<div class="stress-line"><strong>Airtime per packet</strong>
+    <span>SF${t.sf} · ${t.khz} kHz · CR 4/${t.cr+4} · ${e.power} dBm · ${Ao(e.hops)}</span></div>
+    <div class="stress-air">${n.map(([s,a])=>Os(s+" · "+a+" B",(t.air(a)*1e3).toFixed(3)+" ms")).join("")}</div>
+      <p class="stress-help">Airtime starts after channel access. Each attempt budgets a ${(4500*t.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1e3*t.slot)} ms slots. Busy radios can wait longer.</p>`}function cl({c:e,open:t,track:n,apply:s,result:a}){let r=Object.keys(Dn).map(d=>`<option ${d===e.preset?"selected":""}>${d}</option>`).join(""),o=ll.map(({key:d,label:u,min:p,max:h,step:y=1})=>`<div class="stress-range">
+      <label for="stress-${d}">${d==="packetSize"&&e.mixedTraffic?"Surge frame":u}<output for="stress-${d}"></output></label>
+      <input type="range" id="stress-${d}" name="${d}" min="${p}" max="${h}" step="${y}" value="${e[d]}">
+      <small></small>
+    </div>`).join("");t("Traffic settings",`<div id="stressContainer">
+    <div class="stress-line">
+      <span>4 min · ${Nt(e.users)} handhelds · ${Nt(e.beacons)} beacon${e.beacons===1?"":"s"}</span>
+      <span id="stress-state" role="status"></span>
+    </div>
+    <div id="stress-summary" class="stress-result"></div>
+    <div class="stress-split">
+      <div class="stress-chart">
+        <div id="stress-local" class="stress-result"></div>
+        <p class="stress-help">Each point samples a handheld at a fixed location. A minute at 25% busy contains 15 seconds of detectable radio traffic. Two simultaneous signals count once.</p>
+        <div id="stress-burst-report" class="stress-result"></div>
+      </div>
+      <div class="stress-options">
+        <select name="preset" id="stress-preset" aria-label="Modem preset">${r}</select>
+        <select name="positionProfile" id="stress-positionProfile" aria-label="GPS position frame">
+        <option value="full" ${e.positionProfile==="full"?"selected":""}>GPS 59 B · Full</option>
+        <option value="flagsOff" ${e.positionProfile==="flagsOff"?"selected":""}>GPS 42 B · No flags</option>
+        <option value="compact" ${e.positionProfile==="compact"?"selected":""}>GPS 48 B · Compact</option></select>
+        <div class="stress-range">
+          <label for="stress-move">Walk between stages<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp" ${e.move?"checked":""}></label>
+          <small id="stressWalkHelp"></small>
+        </div>
+        <div class="stress-range">
+          <label for="stress-smart">Smart position checks<input type="checkbox" id="stress-smart" name="smartEnabled" aria-describedby="smartHelp" ${e.smartEnabled!==!1?"checked":""}></label>
+          <small id="smartHelp">Check movement every 5 s. A fresh GPS fix can still trigger an update with this off in the EF27 build.</small>
+        </div>
+        <div class="stress-range">
+          <label for="stress-gate">Hold GPS on busy channels<input type="checkbox" id="stress-gate" name="positionGate" aria-describedby="gateHelp" ${e.positionGate!==!1?"checked":""}></label>
+          <small id="gateHelp">Hold scheduled updates at 25% local airtime. Turning this off tests a firmware change. Fresh fixes and texts follow separate rules.</small>
+        </div>
+        <div class="stress-range">
+          <label for="stress-retry">Phone app retries<input type="checkbox" id="stress-retry" name="broadcastAck" aria-describedby="retryHelp" ${e.broadcastAck?"checked":""}></label>
+          <small id="retryHelp">Android and Apple clients can request up to three attempts per channel text. Hearing a relay stops retries, even if group members missed it. Leave off for the single-attempt study.</small>
+        </div>
+        ${o}
+      </div>
+    </div>
+    <button class="accent" id="watchTraffic">Watch traffic</button>
+    <p class="stress-help">A relay forwards a received packet. The draft EF27 firmware allows up to three relays along each path on every preset. Many radios can forward in parallel. Higher limits model a coordinated firmware change. Switching modems restarts the clock at 0:00.</p>
+    <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
+    ${e.mixedTraffic?`<p class="stress-help">${Ua} At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${e.chatSize||5}.</p>`:""}
+    <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
+    <details id="fleetTrend"><summary>Fleet traffic over four minutes</summary><div id="timeline"></div></details>
+    <div id="stress-radio"></div>
+    <div id="stress-detail" class="stress-result"></div>
+
+  </div>`,!0);let i=document.getElementById("stressContainer");i.querySelector("#watchTraffic").onclick=()=>i.closest("dialog").close("watch");let l=i.querySelector(".stress-options"),c=()=>{let{value:d}=i.querySelector("#stress-preset"),u=i.querySelector("#stress-packetSize").valueAsNumber,p=i.querySelector("#stress-positionProfile").value,h=i.querySelector("#stress-hops").valueAsNumber,y=i.querySelector("#stress-power").valueAsNumber;i.querySelector("#stress-radio").innerHTML=xd({...e,preset:d,packetSize:u,positionProfile:p,hops:h,power:y})};for(let{key:d,unit:u,hint:p}of ll){let h=i.querySelector("#stress-"+d);h.oninput=()=>{let y=h.valueAsNumber,g=p(y,{...e,burstWindow:i.querySelector("#stress-burstWindow").valueAsNumber});n(h),h.parentElement.querySelector("output").value=y+u,h.parentElement.querySelector("small").textContent=g,h.setAttribute("aria-valuetext",y+u+" · "+g),(d==="packetSize"||d==="hops"||d==="power")&&c(),d==="burstWindow"&&i.querySelector("#stress-burst").oninput()},h.oninput()}l.onchange=({target:d})=>{let u=d.type==="checkbox"?d.checked:d.type==="range"?d.valueAsNumber:d.value;(d.name==="preset"||d.name==="positionProfile")&&c(),e[d.name]!==u&&s({[d.name]:u})},To(e,a)}function Md(e){let t=e.load.health,n=t?.network[t.duration],s=n?"4:00":"5:00";return[["Queue drops by "+s,n?.drops??e.queueDrops],["Origin drops by "+s,n?.originDrops??e.sourceDrops],["Origin packets waiting at 5:00",e.unsent]]}function To(e,t){let n=document.getElementById("stressContainer");if(!n?.closest("dialog")?.open)return;n.querySelector("#stressWalkHelp").textContent=e.move&&e.departureShare?"Only Ranch heads to Sherwood. Other crowds stay put.":"Stage crowds walk toward other sets for 4 min. Campers stay put.";let s=t?.load,a=n.querySelector("#timeline");n.classList.toggle("pending",!s),a.inert=!s;let r=n.querySelector("#stress-state");r.textContent=s?Nt(t.attempts)+" TX":"Simulating…";let o=n.querySelector("#stress-summary"),i=s?Ga(e,t):null;o.innerHTML=Os("Busy median",hs(t?.busy),Va(t?.busy))+Os("Busy P95",hs(t?.busy95),Va(t?.busy95))+Os(e.chatSize?"Member delivery":i?.burst?"Surge reach":e.mixedTraffic?"Copy delivery":"Text reach",hs(i?.reach),i?.reach===100?"good":"")+Os("Wait P95",Ka(i?.p95));let l=n.querySelector("#fleetTrend");for(let b of n.querySelectorAll("#stress-local,#stress-detail,#stress-burst-report"))b.style.visibility=s?"":"hidden";if(!s){l.ontoggle=null,Oa(a,null);return}let c=s.monitors.map(({name:b,busy:v})=>{let C=Math.max(...v),w=v.indexOf(C)+1;return`<div><span>${b}</span><b class="${Va(C)}">${hs(C)}</b><span>${Math.floor(w/60)}:${String(w%60).padStart(2,"0")}</span><span>${v.filter(k=>k>=25).length} s</span></div>`}).join("");n.querySelector("#stress-local").innerHTML="<div><strong>Location</strong><span>Peak</span><span>When</span><span>≥25%</span></div>"+c;let d=s.messages.filter(b=>b.burst),u=i.chatSize,p=d.filter(b=>b.start!=null),h=p.filter(b=>b.start-b.born<5);n.querySelector("#stress-burst-report").innerHTML=d.length?`<h3>2:00 texting surge · ${u?"groups of "+u:"public"}</h3><p>${h.length} of ${d.length} sent within 5 s of requesting. ${p.length} sent by 5:00, including a minute to drain the queues. <b>${hs(i.reach)}</b> of the intended ${u?"group":"public"} deliveries succeeded. ${i.allReceived} texts reached every addressee.</p>`:"";let y=()=>{l.open&&Oa(a,s.series)};l.ontoggle=y,y();let g=(b,v)=>`<div class="data">${b}<b>${v}</b></div>`,f=[["Position starts by 4:00 / due",Nt(t.positionStartsInWindow)+" / "+Nt(t.offeredPos)],["Position starts by 5:00",Nt(t.onAirPos)],["Positions held at 4:00",Nt(t.gated)],...Md(t).map(([b,v])=>[b,Nt(v)]),["Median wait to send",Ka(s.wait50)],["All broadcast reach",hs(t.text)],["All requests P95 wait",Ka(s.wait95)],["Broadcast requests",Nt(t.counts.text??0)],["DM ACKs / requests",Nt(t.ack)+" / "+Nt(t.dm)],["Median busy time",(t.busy*s.series.length/100).toFixed(1)+" s"],["Total TX airtime",s.radioSeconds.toFixed(1)+" s"]];n.querySelector("#stress-detail").innerHTML=`
+    <div class="stress-line"><strong>Time above each threshold</strong>
+      <span><b class="warn">≥25% · ${s.over25} s</b> &nbsp; <b class="high">≥40% · ${s.over40} s</b></span>
+    </div>
+    <p class="stress-help">Each radio tracks local airtime in six 10-second buckets. At 25% busy it ${e.positionGate===!1?"still permits scheduled positions but skips telemetry":"holds scheduled positions and skips telemetry"}. At 40% it also skips node info. Times above use the rolling one-minute median across handhelds.</p>
+    <div class="stress-grid">${f.map(b=>g(...b)).join("")}</div>
+    <p class="stress-help">Busy time counts overlapping signals once per handheld. Total TX airtime sums all radios, including simultaneous sends and relays. Wait covers original requests that started sending by 5:00, including a minute to drain the queues. Originals still queued or dropped have no wait sample.</p>
+    <p class="stress-help">Queue drops include relays. Origin counts include retries. ${s.health?"Drops count events during the four-minute run.":"Drops include the extra minute for requests made during the four-minute run."} The 5:00 backlog counts locally generated packets from those four minutes.</p>`}var Sn=[["#54dfbf","Empty"],["#ffe177","1–7"],["#ff994b","8–15"],["#ff536b","Full"],["#ff98ea","Drop"]],Sd=Sn.map(([e])=>e.slice(1).match(/../g).map(t=>parseInt(t,16))),Co=e=>e===0?0:e<jt/2?1:e<jt?2:3;function dl(e,t){let n=t*e.n,s=e.depth.subarray(n,n+e.n),a=[[],[],[],[]],r=[];for(let o=0;o<s.length;o++)a[Co(s[o])].push(o),e.drops[n+o]&&r.push(o);return{second:t,depth:s,bands:a,lost:r}}function ul(e,t,n,s){let{indices:a,power:r,alpha:o}=wa(t,n,s);e.fill(0);for(let i=0;i<a.length;i++){let l=a[i]*4,c=Co(r[i]),d=Sd[c];e[l]=d[0],e[l+1]=d[1],e[l+2]=d[2],e[l+3]=o[i]*(c?.56:.3)}}function hl(e,t,n,s,a,r,o,i,l,c){if(t.length){e.beginPath();for(let d of t){if(!c&&!l[d].beacon)continue;let u=s(n[2*d]),p=a(n[2*d+1]);if(u<-14||u>o+14||p<-14||p>i+14)continue;let h=l[d].beacon?9:r+3;e.moveTo(u+h,p),e.arc(u,p,h,0,Math.PI*2)}e.lineWidth=3.5,e.strokeStyle="#310f28",e.stroke(),e.lineWidth=2,e.strokeStyle=Sn[4][0],e.stroke()}}var de=e=>document.getElementById(e),Ws=(e,t)=>'<span><em class="dot" style="background:'+e+';box-shadow:none"></em>'+t+"</span>";function fl({map:e,c:t,base:n,track:s,open:a,exit:r,apply:o,checkTiming:i}){let l,c=0,d=t.preset,u=zs(t),p=0,h=1,y=!1,g=!0,f=!1,b,v=il({c:t,base:n,apply:o,checkTiming:i,open:a,track:s,showPeak(L,m,q=!1){g=!1,l.mode(q),l.select(L),l.seek(m),de("dialog").close()}}),C=matchMedia("(max-width: 760px), (max-height: 520px)"),w=()=>{de("legend").innerHTML=y?Sn.map(([L,m])=>Ws(L,m)).join(""):Ws("#b6ff91","Text")+Ws("#78e6ff","Position")+Ws("#ffbf57","Relay")+Ws("#d7b5ff","Other"),t.move&&de("legend").insertAdjacentHTML("beforeend",'<small class="radio-sampling">Radio positions · nearest minute</small>')},k=()=>{v.controls();let L=al(t);for(let m of de("trafficProfiles").children)m.setAttribute("aria-pressed",m.dataset.profile===L);w()};document.body.classList.add("monitoring"),document.body.classList.remove("playing"),de("loadTest").setAttribute("aria-pressed","true"),de("trafficProfiles").hidden=!1,de("leaveTraffic").onclick=r;function x(){C.onchange=null,l&&(c=l.time,p=l.selected,h=l.speed,de("dialog").open||(g=l.playing),l.destroy(),l=null)}function T(){x(),(d!==t.preset||u!==zs(t))&&(c=0),u=zs(t),d=t.preset,b=void 0,v.wait(),e.stopTraffic(),de("live").hidden=de("stations").hidden=de("surgeNote").hidden=!0,de("liveWait").hidden=!1,de("liveWait").firstElementChild.textContent="Computing local airtime…",de("status").hidden=!0,de("feedback")&&(de("feedback").hidden=!0),k()}for(let L of de("trafficProfiles").children)L.onclick=()=>{let{move:m,burst:q,burstWindow:P}=So[L.dataset.profile];x(),c=0,g=!0,o({move:m,burst:q,burstWindow:P,...L.dataset.profile==="chat"&&(t.mixedTraffic||!t.chatSize)?_a("5"):{}})};function D(){de("dialog").returnValue="",g=!1,cl({c:t,open:a,track:s,apply:L=>{g=!0,o(L)},result:b})}let O=()=>{de("dialog").returnValue==="watch"&&(g=!0,de("dialog").returnValue=""),!f&&g&&l&&!de("dialog").open&&l.play()};de("dialog").addEventListener("close",O);function M(L,m){if(b&&l)return;b=L,v.ready(L);let q=L.load,P=[n,...m],F={frames:P.map(E=>E.nodes),people:P.map(E=>E.people),load:q,heatmap:y};de("liveWait").hidden=!0,de("live").hidden=de("stations").hidden=!1,de("stations").innerHTML="<h3></h3><p></p>"+q.monitors.map((E,z)=>`<button data-listener="${z}"><span>${E.name}</span><b></b>
+        <svg viewBox="0 0 ${q.series.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${q.series.length} M0 60H${q.series.length}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`).join("")+'<div class="station-foot"><b>'+t.users+" handhelds · "+t.preset+"</b><p>"+(t.move?t.departureShare?"Ranch lets out. Other stages stay put. About one in five departing radios texts in the first minute.":"Stage crowds are walking. Camp radios stay put.":"Radios stay in place. Position updates and texts continue.")+"</p>"+(t.burst?"<p>At 2:00, "+q.burst+" handhelds request a text "+(t.burstWindow?"over "+t.burstWindow+" s.":"at once.")+" Each radio still waits for channel access.</p>":"")+'<button id="areaSettings">Traffic settings</button></div>';let H=[...de("stations").querySelectorAll("[data-listener]")].map((E,z)=>(E.onclick=()=>l.select(z),{button:E,reading:E.querySelector("b"),line:E.querySelector(".station-trace")})),I=q.messages.filter(E=>E.burst),W=de("surgeNote");W.hidden=!I.length,de("areaSettings").onclick=D;let S=-1,A=-1;function B(){C.matches||H.forEach(({button:E,reading:z,line:U},se)=>{if(E.setAttribute("aria-pressed",A===se),y){let Me=q.health.areas[se],Ce=Me[S+1];z.textContent=ln(_t(Ce)),E.dataset.load=Ce.full?"high":Ce.pending?"medium":"low",U.setAttribute("d",qs(Me,S+1));return}let J=q.initial.monitors[se],ne=q.monitors[se].busy,ue=S<0?J:ne[S];z.textContent=ue.toFixed(1)+"%",E.dataset.load=ue>=40?"high":ue>=25?"medium":"low",U.setAttribute("d",go(ne,J,S+1))})}C.onchange=B,l=yi(de("live"),{load:q,c:t,initTime:c,speed:h,heatmap:y,onMode(E){y=F.heatmap=E,e.live?.load===q&&(e.live.heatmap=E,e.redraw()),w(),A=-1,de("stations").querySelector("h3").textContent=E?"Average queue":"Local airtime",de("stations").querySelector("p").textContent=E?"Packets waiting per radio within "+q.health.radius+" m of each listener":"Detectable RF airtime over the last 60 seconds";let z=q.series.length;for(let{button:U}of H)U.querySelector("path").setAttribute("d",E?`M0 50H${z}`:`M0 75H${z} M0 60H${z}`)},onInspect(E,z){a(q.monitors[E].name+" · Network load",mi(q.health,E,z,y))},selected:p,playing:g&&!de("dialog").open,onSettings:D,onClose:r,onSeek(E,z){let U=Math.min(q.series.length,Math.floor(E))-1,se=S!==U||A!==z;se&&I.length&&(W.textContent=E<120?I.length+" text requests from 2:00":I.filter(J=>J.start!==null&&J.start<U+1).length+" / "+I.length+" surge texts started"),e.traffic(F,E,z),se&&(S=U,A=z,B())}})}return{wait:T,controls:k,ready:M,pause(){l&&(g=l.playing,l.pause())},get selected(){return l?.selected??p},get stationName(){return b?.load.monitors[this.selected]?.name??"the selected receiver"},progress(L){de("liveWait").firstElementChild.textContent=L},destroy(){f=!0,v.destroy(),de("dialog").removeEventListener("close",O),x(),de("surgeNote").hidden=de("stations").hidden=de("trafficProfiles").hidden=de("liveWait").hidden=de("live").hidden=!0,de("stations").textContent="";for(let L of de("trafficProfiles").children)L.onclick=null;document.body.classList.remove("monitoring"),de("loadTest").setAttribute("aria-pressed","false"),e.stopTraffic()}}}function dn(e,t,n,s,a,r){if(typeof e.roundRect=="function"){e.roundRect(t,n,s,a,r);return}let o=t+s,i=n+a,l=Math.min(r,s/2,a/2);e.moveTo(t+l,n),e.arcTo(o,n,o,i,l),e.arcTo(o,i,t,i,l),e.arcTo(t,i,t,n,l),e.arcTo(t,n,o,n,l),e.closePath()}var $o=60,Ro=3360,js=1.5,Ad=new Set(["Sherwood Tent Only","Maplewoods","Effortless","Lucky Lake"]),Ya=["#f0ede3","#c9c9bf","#aeb6b9","#747e84","#383f47","#243948","#884747","#47788a","#496551","#b08c66","#e4ded2","#979ea3"];function Td(e){let t=(e^2473672375)>>>0||1;return()=>(t^=t<<13,t^=t>>>17,t^=t<<5,(t>>>0)/4294967296)}function Cd(e,t,n,s,a,r){let o=Math.ceil(2*(t-$o)-s-.5),i=Math.ceil(2*(t-$o)+s-.5),l=Math.ceil(2*(n-$o)-a-.5),c=Math.ceil(2*(n-$o)+a-.5);for(let d=l;d<c;d++)e.fill(r,d*Ro+o,d*Ro+i)}function $d(){let e=[],t=[[],[]];for(let[n,s,a,r,o]of Lt){if(Ad.has(n))continue;let i=n==="GA RV",l=(i?6.1:12*.3048)/js,c=(i?15:35*.3048)/js,d=(i?8:5.5)/js,u=c*2+d,p=r-s<o-a,h=p?o-a:r-s,y=p?r-s:o-a,g=Math.floor(y/u),f=i?10:16,b=0,v=0;for(;b+l+(v&&v%f===0?d:0)<=h;)v&&v%f===0&&(b+=d),b+=l,v++;let C=(h-b)/2+l/2,w=(y-u*g)/2;for(let k=0;k<g;k++)for(let x of[-1,1]){let T=w+k*u+c+(x>0?d:0),D=s>1300?1:0,O={across:p,sign:x,edge:T+(p?s:a),rv:i,district:D,pitches:[]};for(let M=0;M<v;M++){let L=C+M*l+Math.floor(M/f)*d,m=T+x*c/2,q=s+(p?m:L),P=a+(p?L:m);if(ht(q,P)!==n)continue;let F=D?1360:904,H=D?n==="Back 40"?1216:623:968,I=(q-F)**2+((P-H)*(D?.4:.65))**2,W={along:L+(p?a:s),rankDistance:I};t[D].push(W),O.pitches.push(W)}e.push(O)}}for(let n of t)n.sort((s,a)=>s.rankDistance-a.rankDistance),n.forEach((s,a)=>s.rank=a);return{rows:e,east:t[1].length,capacity:t[0].length+t[1].length}}var Za=$d();function pl(e=85,t=2025,n=!0){let s=new Uint8Array(Ro*Ro),a=Td(t),{capacity:r}=Za,o=Math.round(r*Math.max(0,Math.min(1,e/100))),i=Math.round(o*Za.east/r),l=[o-i,i],c=[];if(o)for(let{across:d,sign:u,edge:p,rv:h,district:y,pitches:g}of Za.rows){let f=[];for(let b of g){a();let v=b.along+(a()-.5)*.31,C=a(),w=(h?7.6+3*a():4+1.1*a())/js,k=(h?2.5:1.78+.23*a())/js,x=h?30+Math.floor(C*7):C<.5?14+Math.floor(5*C):17+Math.floor(8*(C-.5)),T=p+u*(w/2+.24+.36*a()),D=Math.floor(a()*Ya.length),O=a()<.35;if(b.rank>=l[y])continue;let M=d?T:v,L=d?v:T;Cd(s,M,L,d?w:k,d?k:w,x),n&&f.push({x:M,y:L,width:k,length:w,color:D,rv:h,backedIn:O})}f.length&&c.push({across:d,sign:u,edge:p,cars:f})}return{heights:s,count:o,capacity:r,draw(d,u){Ld(c,d,u)}}}var Qa=new Map;function Rd(e,t,n){let s=2*(t?Ya.length:e)+Number(n);if(Qa.has(s))return Qa.get(s);let a=document.createElement("canvas");a.width=96,a.height=t?336:224;let r=a.getContext("2d");return r.scale(a.width/96,a.height/224),n&&(r.translate(96,224),r.rotate(Math.PI)),r.fillStyle=t?"#eee6d4":Ya[e],r.strokeStyle="#16242b",r.lineWidth=5,r.beginPath(),dn(r,3,3,90,218,t?6:21),r.fill(),r.stroke(),r.fillStyle="#ffffff45",r.fillRect(10,22,4,177),r.fillStyle="#151c2980",r.fillRect(83,21,6,183),r.fillStyle="#233844",r.beginPath(),r.moveTo(12,60),r.quadraticCurveTo(48,45,84,60),r.lineTo(76,91),r.lineTo(20,91),r.closePath(),r.fill(),r.fillStyle="#84b7c9",r.fillRect(24,63,48,6),t?(r.fillStyle="#b6b5a8",r.fillRect(21,102,54,35),r.fillRect(27,161,41,23),r.fillStyle="#686f71",r.fillRect(28,106,40,26)):(r.fillStyle="#20303b",r.fillRect(18,158,60,27),r.fillRect(10,94,7,59),r.fillRect(79,94,7,59),r.fillStyle="#ffffff26",r.fillRect(22,96,51,54)),r.fillStyle="#edcd87",r.fillRect(11,12,18,6),r.fillRect(67,12,18,6),r.fillStyle="#bc382f",r.fillRect(11,205,17,8),r.fillRect(68,205,17,8),Qa.set(s,a),a}function Ld(e,t,{sx:n,sy:s,z:a,w:r,h:o}){if(!(a<=.6||!e.length)){t.save(),t.globalAlpha*=Math.min(.97,(a-.6)*.72);for(let{across:i,sign:l,edge:c,cars:d}of e){let u=i?n(c):s(c);if(!(u<-8*a||u>(i?r:o)+8*a)){t.save(),i?t.transform(0,1,l,0,0,0):t.scale(1,l);for(let p of d){let h=i?s(p.y):n(p.x);if(h<-a||h>(i?o:r)+a)continue;let y=l*(i?n(p.x):s(p.y)),g=p.width*a,f=p.length*a;t.drawImage(Rd(p.color,p.rv,p.backedIn),h-g/2,y-f/2,g,f)}t.restore()}}t.restore()}}var Pd={help:"M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.24C12.4 12.6 12 12.6 12 14 M12 17v.2",activity:"M2 12h5l3-8 5 16 3-8h4",swap:"M3 8h17l-4-4M21 16H4l4 4",map:"M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17",pin:"M20 10Q20 15 12 22Q4 15 4 10A8 8 0 1 1 20 10 M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0",compare:"M3 3v18h18M8 15v-5m5 5V4m5 11v-8",info:"M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0 M12 11v5m0-9v.5",reset:"M3 11a9 9 0 1 1 2 7M3 4v7h7",radio:"M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0M7 7q-5 5 0 10m10-10q5 5 0 10M4 4q-7 8 0 16M20 4q7 8 0 16",layers:"M12 2 2 7l10 5 10-5Z M2 12l10 5 10-5M2 17l10 5 10-5",mountain:"M1 20 10 4l6 10 3-5 4 11ZM7 10l3 2 3-2",people:"M14 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0 M2 21v-2q0-4 5-4h6q5 0 5 4v2M17 5q5 3 0 6m2 4q3 0 3 5",nodes:"M8 6a3 3 0 1 1-6 0a3 3 0 1 1 6 0M22 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 19a3 3 0 1 1-6 0a3 3 0 1 1 6 0M8 6l8 2M6 9l2 7m4 1 5-5",plus:"M5 12h14M12 5v14",minus:"M5 12h14",x:"M6 6l12 12M6 18 18 6",fit:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",crosshair:"M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M12 12v.1",sun:"M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1 1m14 14 1 1m0-16-1 1M5 19l-1 1",moon:"M21 14A9.5 9.5 0 0 1 10 3 9.5 9.5 0 1 0 21 14Z",tent:"M2 20 14 2M22 20 10 2M3 20h18M9 20l3-5 3 5",beacon:"M12 7 7 22m5-15 5 15m-8-4h6M8 4Q5 7 8 10m8-6q3 3 0 6M5 1Q-1 7 5 13M19 1q6 6 0 12",walk:"M15 4a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0M5 13l2-4 5-2 3 5 4 1M12 7l-2 7 5 3v5M9 17l-4 5",adjust:"M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9M7 4v4h2V4ZM15 10v4h2v-4ZM9 16v4h2v-4Z",shuffle:"M3 6h3q3 0 6 6t6 6h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3",play:"M6 4 20 12 6 20Z",stop:"M5 5h14v14H5Z",up:"M6 15l6-6 6 6",down:"M6 9l6 6 6-6",right:"M9 6l6 6-6 6",route:"M8 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M22 6a3 3 0 1 1-6 0a3 3 0 1 1 6 0M16 6H6a3 3 0 0 0 0 6h12a3 3 0 0 1 0 6H8",edit:"M15 5l4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"};function Lo(){document.querySelectorAll("i[data-icon]").forEach(e=>{let t=e.dataset.icon;e.innerHTML='<svg viewBox="0 0 24 24" fill="'+(["play","stop"].includes(t)?"currentColor":"none")+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+Pd[t]+'"/></svg>'})}function Fd(e,t,n){let s=Math.sqrt(e.length);if(!Number.isInteger(s))throw new Error("Expected a square signal grid");let a=(r,o)=>r/(r-o);for(let r=0;r<s-1;r++)for(let o=0;o<s-1;o++){let i=r*s+o,l=e[i]-t,c=e[i+1]-t,d=e[i+s+1]-t,u=e[i+s]-t;if(!Number.isFinite(l+c+d+u))continue;let p=l>=0|(c>=0)<<1|(d>=0)<<2|(u>=0)<<3;if(!p||p===15)continue;let h=o+.5,y=r+.5,g=[h+a(l,c),y],f=[h+1,y+a(c,d)],b=[h+a(u,d),y+1],v=[h,y+a(l,u)],C=(w,k)=>n(w[0],w[1],k[0],k[1]);switch(p){case 1:case 14:C(g,v);break;case 2:case 13:C(g,f);break;case 3:case 12:C(v,f);break;case 4:case 11:C(f,b);break;case 6:case 9:C(g,b);break;case 7:case 8:C(v,b);break;default:l*d>c*u?(C(g,f),C(b,v)):l*d<c*u?(C(v,g),C(f,b)):(C(g,b),C(v,f))}}}function ml(e,t){let n=new Path2D;return Fd(e,t,(s,a,r,o)=>{n.moveTo(s,a),n.lineTo(r,o)}),n}function gl(e,t,n,s,a){e.save(),e.translate(n,s),e.scale(a,a),e.lineCap="round",e.lineWidth=2.3/a,e.strokeStyle="#051f3260",e.stroke(t),e.lineWidth=1.05/a,e.strokeStyle="#7de6edbb",e.stroke(t),e.restore()}var bl="#172923",je=e=>new Path2D(e),qd=[["#89ad32","M670 974L863 973Q903 968 941 924L1055 842L1089 744L1095 524L1112 267L1325 268L1350 532L1340 739Q1322 790 1250 816L1111 847L1068 917L1060 1030L680 1030Z"],["#c14c29","M144 769Q138 758 158 759L430 767Q449 767 449 791L455 825Q457 839 487 840L565 848L565 955L682 964L686 1044L1077 1044L1188 1287Q1198 1314 1163 1313L380 1295Q347 1298 323 1267Q266 1206 251 1152Q205 1037 169 933Z"],["#b62298","M558 856L685 858L685 1189L558 1190L561 1046L444 1041L441 958L558 958Z"],["#df751f","M684 780L894 785L902 949Q895 971 862 972L684 966Z"],["#eda624","M684 931L894 926L886 965L685 967Z"],["#b94230","M553 570L666 571L661 766L554 763Z"],["#dd5b61","M553 520L949 523L960 553L933 586L926 737L853 735L851 629Q847 604 831 602L667 598L661 579L553 578Z"],["#008783","M1353 538L1589 544Q1610 544 1610 564L1608 794L1359 790Z"],["#408ea1","M1346 263L1494 264Q1516 263 1517 290L1523 337L1606 346L1608 550L1354 541Z"],["#00b6b4","M1349 266L1497 265L1508 341L1349 345Z"],["#099379","M1396 1100Q1433 1086 1508 1095L1544 1118L1543 1286L1410 1288L1390 1230Z"],["#e4ad24","M577 1370Q589 1326 672 1327L946 1332Q965 1346 960 1384L965 1622Q962 1690 907 1693L660 1635Q635 1630 637 1584L641 1524Q565 1495 577 1370Z"]].map(([e,t])=>[e,je(t)]),Al=["M599 1397Q622 1363 713 1370Q748 1367 751 1397L747 1463Q738 1496 686 1502Q627 1504 616 1472ZM751 1391Q764 1410 783 1408Q804 1410 829 1443Q879 1464 893 1534Q912 1645 886 1653Q869 1666 743 1621Q725 1617 724 1588Q718 1617 687 1603Q660 1593 670 1540Q676 1529 712 1524L749 1493Q773 1488 760 1458Z","M1208 959Q1227 886 1260 883Q1315 843 1351 864Q1416 849 1446 937Q1437 970 1396 991Q1380 1008 1310 1022Q1262 1050 1223 1045Q1198 1013 1208 959Z","M1156 -118Q1186 -174 1237 -133Q1275 -147 1280 -98Q1294 -59 1277 -17Q1271 69 1200 121Q1120 177 1100 147Q1081 126 1132 81Q1162 64 1148 1Q1123 -69 1156 -118Z"].map(je),yl=je("M848 -900L869 258Q871 282 885 329L991 627Q1014 663 1014 782L1018 861Q1021 906 1067 1008L1203 1310Q1224 1349 1243 1371L1910 2334M869 259L1493 260Q1517 262 1520 299L1524 326Q1525 340 1549 342L2100 355M157 755L1014 785M347 1299L1187 1319L1221 1335L1326 1336Q1343 1333 1380 1303L1504 1287M1618 344L1622 810L1648 2117M1368 795L2134 817"),Xa=je("M241 -900Q113 -40 63 407Q-4 927 367 1350L1249 2390"),vl=je("M285 756L289 951L683 968L882 974M551 518L562 768L563 964L555 1282L559 1300M685 777L685 1189M438 959L446 1187L1130 1198M187 1024L449 1039L879 1047L1079 1046M880 973L880 1306M357 1185L445 1187M1245 258L1233 319M1358 643L1614 654M1348 342L1359 798"),_s=new Path2D;for(let e of os){_s.moveTo(...e[0]);for(let t of e.slice(1))_s.lineTo(...t)}var Id=[[904,968],[1360,623],[1218,1333],[1619,803],[669,766]],Ed=[[808,778,.036,"Clay Road"],[1023,1315,.014,"Wilke Road"],[943,501,1.24,"Water Road"],[1117,1117,1.15,"Water Road"],[1026,260,0,"Cleveland Road"],[1618,522,-Math.PI/2,"80th Avenue"],[377,954,.04,"Forest Lane"],[586,1042,.028,"Broadway"],[555,1124,-1.54,"Maple Street"],[782,1192,.02,"Air Strip Ave"],[882,1107,-1.57,"Golden Road"]],er=[[390,1081,"GA CAMPING",0,.68,269],[790,554,"HIGHER LOVE",.215,3.6,193],[1483,660,"GOOD LIFE",.35,3.4,191],[763,837,"MAPLEWOODS",.48,3.4,142],[770,1001,"MAIN STREET",.54,3.4,150],[780,1556,"LUCKY LAKE",0,5,175],[1312,985,"WILDWOOD LAKE",.38,5,179],[1209,658,`SHERWOOD
+FOREST`,.3,3.5,158],[1200,1390,`SOUTH
+ENTRANCE`,.45,4,116],[1640,842,`GOOD LIFE
+ENTRANCE`,.68,4,106],[607,714,"GA RV",.4,5,72],[1425,429,`SHERWOOD
+TENT ONLY`,.68,5,113]];for(let[e,t,n,s,a]of Lt){if(er.some(o=>o[2].replace(`
+`," ")===e.toUpperCase()))continue;let r=e.toUpperCase().replace("CAMP ",`CAMP
+`);er.push([(t+s)/2,(n+a)/2,r,Math.max(.68,r.length*6/(s-t)),8,s-t-4])}function nr(e){let t=document.createElement("canvas");return t.width=t.height=e,t.getContext("2d")}function $e(e,t,n,s){e.strokeStyle=n,e.lineWidth=s,e.stroke(t)}function wt(e,t,n){e.fillStyle=n,e.fill(t)}function Dd(){let e=nr(512),t=Mt(114),n=e.createImageData(512,512);for(let s=0;s<n.data.length;s+=4){let a=t()>.47;n.data[s]=a?245:30,n.data[s+1]=a?238:16,n.data[s+2]=a?139:40,n.data[s+3]=Math.floor(32*t()**2)}e.putImageData(n,0,0);for(let s=0;s<2400;s++){let a=t()*512,r=t()*512,o=2+27*t(),i=t()<.5?"#131c39":"#ffe381",l=e.createRadialGradient(a,r,0,a,r,o);l.addColorStop(0,i+"0c"),l.addColorStop(1,i+"00"),e.fillStyle=l,e.fillRect(a-o,r-o,o*2,o*2)}return e.canvas}function Bd(e){let t=nr(96);t.scale(3,3),t.lineJoin="round",t.fillStyle="#17341661",t.beginPath(),t.ellipse(16,23,15,10,-.62,0,Math.PI*2),t.fill(),wt(t,je("M12 30L21 24L20 28L31 30L23 31Z"),"#18251595");let n=je("M11 30L12 15L13 30Z");$e(t,n,"#222a1a",1.4),wt(t,n,"#d5a15a");let s=["#54843f","#3f7e57","#83a445","#659746"];for(let a=0;a<4;a++){let r=7-a*1.3,o=24-a*5,i=je("M12 "+(o-r*1.8-2)+"l"+-r+" "+r*2+"l2 -0.7l-2 2q"+r+" 2 "+r*2+" 0l-2 -2l2 .7Z");$e(t,i,"#142d20",1.8),wt(t,i,s[e]),wt(t,je("M12 "+(o-r*1.8-2)+"l"+r+" "+r*2+"l-2 -.7l2 2l"+-r+" .3Z"),"#184936c5"),$e(t,je("M"+(12-r+1)+" "+o+"l"+r*.66+" "+-r*1.4),"#eaf392",.75)}return t.canvas}function Nd(e){let t=Array.from({length:4},(a,r)=>Bd(r)),n=nr(2*ee),s=Mt(1897);for(let a=8;a<2*ee;a+=15)for(let r=8;r<2*ee;r+=14){let o=r+s()*14-7,i=a+s()*15-7,l=e.canopy?.[Math.floor(i)*2*ee+Math.floor(o)]??e.trees[(i>>1)*ee+(o>>1)];if(!l||s()>.78)continue;let c=X(14+l*.53+s()*10,18,40),d=t[Math.floor(s()*t.length)],u=Math.min(o,i,2*ee-o,2*ee-i),p=o<160||i<190||o>1540||i>1540;u<26||p&&s()**.65>u/190||n.drawImage(d,o-.375*c,i-.92*c,c,c)}return n.canvas}var Hd=je("M-6 0q3 3 6 0q3 3 6 0"),Tl=new Path2D,tr=new Path2D;for(let e of Al)tr.addPath(e);{let e=Mt(412);for(let[t,n,s,a]of[[600,1360,300,300],[1190,830,260,236],[1090,-40,200,200]])for(let r=0;r<58;r++){let o=t+e()*s,i=n+e()*a;Tl.addPath(Hd,new DOMMatrix().translate(o,i))}}function zd(e){for(let n of Al)$e(e,n,"#eff4a170",10),$e(e,n,"#20381f",6),wt(e,n,"#1e8290"),e.save(),e.clip(n),$e(e,n,"#58c9ba",14),$e(e,n,"#b6f1c7",3),e.restore();e.save(),e.clip(tr),wt(e,tr,"#13376277"),$e(e,Tl,"#8ee3ec73",1.6),e.restore(),e.save(),e.translate(1326,939);let t=je("M-26 12Q-30 -2 -39 3Q-33 -8 -24 -3Q-15 -10 -8 1C5 14 -5 -31 9 -35C24 -44 33 -25 29 -23Q26 -18 10 -23C3 -14 22 9 7 12Q-7 17 -26 12Z");$e(e,t,"#092c47",4),wt(e,t,"#b7e6da"),$e(e,je("M-34 13Q-20 8 -10 13Q0 16 12 12T31 14M-23 21Q-10 19 1 22"),"#81cec1",2.4),wt(e,je("M15 -31a2.6 2.6 0 1 0 .1 0"),"#082c38"),e.restore()}var wl=je("M-25 14V-8L0 -23L25 -8V14Z"),kl=je("M-26 -7L0 -26L26 -7L13 -11L0 -6L-13 -11Z"),Od=je("M-20 11L-16 -5L-12 11M20 11L16 -5L12 11M0 -23V-33"),Wd=je("M1 -34L15 -30L1 -26Z"),jd=je("M-8 9Q0 -12 8 9ZM-3 8V0H3V8Z"),_d=je("M-22 -12L-36 -25M-27 -7L-45 -10M-15 -21L-22 -33M22 -12L36 -25M27 -7L45 -10M15 -21L22 -33");function Gd(e,t,n){let[s,a]=We[t].front,r=X(.48/n,.62,1.26)*(t>2?.59:1),o=["#ed3b37","#9558db","#098a94","#c62ebb","#3494df","#ffa305","#edd130"][t];e.save(),e.translate(s,a),e.scale(r,r),$e(e,_d,"#f6d05a",2),$e(e,wl,"#23193e",5),wt(e,wl,"#302149"),$e(e,Od,"#dcc672",2.5),wt(e,Wd,"#f6bf37"),$e(e,kl,"#39194a",4),wt(e,kl,o),$e(e,je("M-24 -6L0 -24L24 -6M-24 14H24"),"#ffdc8e",2),wt(e,jd,o),e.restore()}var xl=je("M-15 9V-8L0 -14L15 -8V9M-15 -4H15"),Ml=je("M-16 -10L-16 -21L-27 -16ZM16 -10L16 -21L27 -16Z");function Ud(e,t,n,s){e.save(),e.translate(t,n);let a=X(.53/s,.7,1.4);e.scale(a,a),$e(e,xl,bl,7),$e(e,xl,"#fcda84",3.5),$e(e,Ml,bl,3),wt(e,Ml,"#ed5b46"),e.restore()}var Sl=je("M-9 4L-3 -5L4 -6L9 3L3 5Z"),Kd=je("M-3 -5L-1 4L4 4Z");function Vd(e,{sx:t,sy:n,z:s,w:a,h:r}){for(let[,o,i,l,c]of Lt){if(t(l)<0||n(c)<0||t(o)>a||n(i)>r)continue;let d=Math.floor((c-i)/32),u=Math.floor((l-o)/25);e.save(),e.translate(o+(l-o)/2,i+(c-i)/2);for(let p=0;p<d;p++)for(let h=0;h<u;h++){let y=25*(h-(u-1)/2),g=32*(p-(d-1)/2);t(y+(o+l)/2)>a+7*s||n(g+(i+c)/2)>r+7*s||t(y+(o+l)/2)<-7*s||n(g+(i+c)/2)<-7*s||(e.save(),e.translate(y,g),e.scale(.55,.55),$e(e,Sl,"#2e281e",2),wt(e,Sl,(h+p)%2?"#ffc580":"#eecfb8"),wt(e,Kd,"#352c25"),e.restore())}e.restore()}}function Ja(e,t,n,s,a){e.font="800 "+n+"px Manrope, sans-serif",e.strokeStyle=a,e.fillStyle=s,e.lineWidth=X(n*.34,2.7,5);let r=t.split(`
+`);for(let[o,i]of r.entries()){let l=(o-(r.length-1)/2)*(n+1);e.strokeText(i,0,l),e.fillText(i,0,l)}}function Zd(e,{sx:t,sy:n,z:s,w:a,h:r}){e.textAlign="center",e.textBaseline="middle",e.lineJoin="round";let o=(i,l)=>t(i)>-100&&t(i)<a+100&&n(l)>-100&&n(l)<r+100;for(let[i,l,c,d,u,p]of er){if(s<d||s>u||!o(i,l))continue;let h=Math.max(...c.split(`
+`).map(f=>f.length)),y=X(p*s/(h*.76),s<.3?8.6:9.7,15);e.save(),e.translate(t(i),n(l));let g=c.includes("LAKE")?"#d1f7ff":c.includes("ENTRANCE")?"#ffdf86":"#f2ffb3";Ja(e,c,y,g,"#142414f2"),e.restore()}if(s>.26&&s<6&&(e.save(),e.translate(t(57),n(600)),e.fillStyle="#faf0ba",e.strokeStyle="#253125",e.lineWidth=1.8,e.beginPath(),e.arc(0,0,X(18*s,10,17),0,2*Math.PI),e.fill(),e.stroke(),Ja(e,"31",X(16*s,9,15),"#253125","#faf0ba"),e.restore()),!(s<.48||s>7))for(let[i,[l,c,d,u]]of Ed.entries())!o(l,c)||i>5&&s<.95||(e.save(),e.translate(t(l),n(c)),e.rotate(d),Ja(e,u.toUpperCase(),X(10*s,8.7,13),"#f8ead3","#232619"),e.restore())}var Po=class{constructor(t){this.forest=Nd(t),this.paper=Dd()}draw(t,n){let{sx:s,sy:a,z:r,w:o,h:i,layers:l}=n,c=s(0),d=a(0);t.save(),t.lineJoin="round",t.lineCap="round";let u=t.createRadialGradient(s(960),a(810),0,s(960),a(810),r*1600);if(u.addColorStop(0,"#859d27"),u.addColorStop(.52,"#688728"),u.addColorStop(.78,"#405f2b"),u.addColorStop(1,"#25462e"),t.fillStyle=u,t.fillRect(0,0,o,i),t.save(),t.translate(c,d),t.scale(r,r),l.camps)for(let[h,y]of qd)wt(t,y,h),$e(t,y,"#35232880",3),$e(t,y,"#fff2a14f",1.2);zd(t),t.restore(),this.texture??(this.texture=t.createPattern(this.paper,"repeat"));let p=this.texture;if(p.setTransform(new DOMMatrix().translate(c,d).scale(X(r,.35,1.8))),t.fillStyle=p,t.fillRect(0,0,o,i),t.save(),t.translate(c,d),t.scale(r,r),l.trees){let h=X((1.32-r)/.76,0,1);n.canopy&&(t.globalAlpha=1-.34*h,t.drawImage(n.canopy,G,G,ee*2,ee*2)),h&&(t.globalAlpha=h,t.drawImage(this.forest,G,G)),t.globalAlpha=1}if(l.camps){$e(t,Xa,"#4a452c",23),$e(t,Xa,"#a19a58",15),$e(t,Xa,"#443d2f",5),$e(t,yl,"#dbcb813f",13),$e(t,yl,"#27251f",8),$e(t,vl,"#482d28ad",5),$e(t,vl,"#f6cf83ac",2.8),$e(t,_s,"#4f3c24bd",10),$e(t,_s,"#cba359",7),t.setLineDash([3,8]),$e(t,_s,"#f7edc3",3.3),t.setLineDash([]),r>.34&&(t.globalAlpha=X(r*.3,.17,.45),Vd(t,n),t.globalAlpha=1);for(let[h,y]of Id)Ud(t,h,y,r);for(let h=0;h<We.length;h++)Gd(t,h,r)}t.restore(),l.labels&&l.camps&&Zd(t,n),t.restore()}};var or=2*Math.PI,Gs=420,Cl=(Xe-G)/Gs,Qd={text:[182,255,145],position:[120,230,255],relay:[255,191,87],other:[215,181,255]};function Yd(e){return e.wave>0?"relay":e.kind==="text"||e.kind==="dm"||e.kind==="probe"?"text":e.kind==="position"||e.kind==="privateFix"?"position":"other"}function Xd(e,t=0){let n=[];for(let[s,a]of e.entries())for(let r=Math.max(t,Math.floor(a.t));r<a.end;r++)(n[r]??(n[r]=[])).push(s);return s=>(n[Math.floor(s)]||[]).filter(a=>e[a].t<=s&&s<e[a].end)}function Rl(e,t){let n=X(t/60,0,e.length-1),s=Math.floor(n);return[e[s],e[s+1]||e[s],n-s]}function sr(e,t,n=new Float32Array(e[0].length*2)){let[s,a,r]=Rl(e,t);for(let o=0;o<s.length;o++)n[2*o]=s[o].x+(a[o].x-s[o].x)*r,n[2*o+1]=s[o].y+(a[o].y-s[o].y)*r;return n}var Us=256;function Jd(e,t){let n=new Float64Array(Math.ceil(e.length/Us)*8);for(let s=0,a=0;s<e.length;s+=Us,a+=8){let r=Math.min(s+Us,e.length);for(let o=0;o<4;o++){let i=o<2?e:t,l=1/0,c=-1/0;for(let d=s+o%2;d<r;d+=2)l=Math.min(l,i[d]),c=Math.max(c,i[d]);n[a+o*2]=l,n[a+o*2+1]=c}}return{a:e,b:t,bounds:n}}function fs(e,t,n,s,a,r,o=1){e.beginPath(),e.arc(t,n,s,0,or),e.fillStyle=a,e.fill(),r&&(e.lineWidth=o,e.strokeStyle=r,e.stroke())}function $l(e,t,n,s,a,r,o){let i=Yd(s),l=Qd[i],c="rgb("+l.join(",")+")",d=i==="text"?11:9,u=e.createRadialGradient(t,n,0,t,n,d*2.5);if(u.addColorStop(0,c),u.addColorStop(1,"rgba("+l.join(",")+",0)"),fs(e,t,n,d*2.5,u),o&&fs(e,t,n,d+4,"#310f28",Sn[4][0],2.5),fs(e,t,n,d,"#04111c","#f4f8ff75",1.4),e.beginPath(),e.arc(t,n,d,-Math.PI/2,or*(a-s.t)/(s.end-s.t)-Math.PI/2),e.strokeStyle=r,e.lineWidth=2.5,e.stroke(),e.fillStyle=c,i==="text")e.beginPath(),dn(e,t-6,n-5,12,8,2),e.moveTo(t-4,n+2),e.lineTo(t-4,n+6),e.lineTo(t+1,n+2),e.fill();else if(i==="relay"){e.strokeStyle=c,e.beginPath();for(let p of[-4,0])e.moveTo(t+p,n-4),e.lineTo(t+p+4,n),e.lineTo(t+p,n+4);e.lineWidth=1.8,e.stroke()}else i==="position"?(fs(e,t,n-1.5,4,c),e.beginPath(),e.moveTo(t-3.6,n),e.lineTo(t,n+6),e.lineTo(t+3.6,n),e.fill(),fs(e,t,n-1.5,1.6,"#04111c")):fs(e,t,n,4,c)}var Fo=class extends Hn{constructor({frames:t,load:n,people:s,heatmap:a=!1}){super({events:n.transmissions},n.margins),this.frames=t,this.load=n,this.people=s,this.heatmap=a,this.air=Xd(n.transmissions),this.xy=sr(t,0)}dispose(){super.dispose(),this.grid&&(this.grid.canvas.width=0),this.glow&&(this.glow.canvas.width=0)}packetPositions(t){if(this.frames.length===1)return this.xy;let n=this.rfPositions??(this.rfPositions=[]);return n[t]??(n[t]=si(this.frames[t]))}tile(t){let n=this.load.transmissions[t],s=this.frames[0].length,a=n.snapshot*s+n.from,r=this.tiles.get(a);if(r&&r.grid===this.grids?.get(n))return r;let o=this.fields[n.snapshot].subarray(n.from*s,(n.from+1)*s);return this.sampledTile(n,a,this.packetPositions(n.snapshot),o)}crowd(t,n,s,a,r,o){let[i,l,c]=Rl(this.people,this.time);if(a>2){let u=Math.max(.65,.14*a);t.fillStyle="#ffd3a262",(this.blocks?.a!==i||this.blocks.b!==l)&&(this.blocks=Jd(i,l));let{bounds:p}=this.blocks,h=y=>p[y]+(p[y+4]-p[y])*c;for(let y=0,g=0;y<i.length;y+=Us,g+=8){if(n(h(g))>r||n(h(g+1))<0||s(h(g+2))>=o||s(h(g+3))<0)continue;let f=Math.min(y+Us,i.length);for(let b=y;b<f;b+=2){let v=n(i[b]+(l[b]-i[b])*c);if(v<0||v>r)continue;let C=s(i[b+1]+(l[b+1]-i[b+1])*c);C>=0&&C<o&&t.fillRect(v-u,C-u,u*2,u*2)}}return}if(!this.grid){let u=document.createElement("canvas");u.width=u.height=Gs,this.grid=u.getContext("2d"),this.im=this.grid.createImageData(Gs,Gs)}let d=this.people.length>1?Math.floor(this.time*4):0;if(d!==this.tick){this.tick=d;let u=this.im.data;u.fill(0);for(let p=0;p<i.length;p+=2){let h=Math.floor((i[p]+(l[p]-i[p])*c-G)/Cl),y=Math.floor((i[p+1]+(l[p+1]-i[p+1])*c-G)/Cl),g=(h+y*Gs)*4;u[g]=255,u[g+1]=196,u[g+2]=129,u[g+3]=Math.min(120,u[g+3]+9)}this.grid.putImageData(this.im,0,0)}t.drawImage(this.grid.canvas,n(G),s(G),(Xe-G)*a,(Xe-G)*a)}queueField(t,n,s,a,r){if(!this.glow){let o=document.createElement("canvas");o.width=o.height=this.image.width,this.glow=o.getContext("2d")}if(this.glowSecond!==n.second){let o=this.frames.length>1?sr(this.frames,n.second,this.queueXY??(this.queueXY=new Float32Array(this.xy.length))):this.xy;ul(this.image.data,o,n.depth,this.scratch),this.glow.putImageData(this.image,0,0),this.glowSecond=n.second}t.drawImage(this.glow.canvas,s,a,r,r)}draw({effect:t,w:n,h:s,zoom:a,cx:r,cy:o,ratio:i,layers:l},c=!1){let d=this.time,u=this.air(d),p=this.frames.length===1&&!u.length,h=this.heatmap&&this.load.health,y=h?X(Math.floor(d),0,h.duration):-1;if(!c&&p&&this.idle&&this.healthSecond===y)return;this.idle=p,this.healthSecond=y,h&&this.sample?.second!==y&&(this.sample=dl(h,y));let g=h&&this.sample,f=k=>(k-r)*a+n/2,b=k=>(k-o)*a+s/2,v=this.frames.length>1?sr(this.frames,d,this.xy):this.xy;t.setTransform(i,0,0,i,0,0),t.clearRect(0,0,n,s),t.fillStyle="#050b1a52",t.fillRect(0,0,n,s),this.people?.length&&l.people&&this.crowd(t,f,b,a,n,s),g&&a<=2&&this.queueField(t,g,f(G),b(G),(Xe-G)*a),this.paint(t,u,d,f(G),b(G),(Xe-G)*a,n,s);let C=X(1.5+a,1.8,6),w=this.frames[0];for(let k=0;l.users&&k<(g?g.bands.length:1);k++){let x=g&&g.bands[k];if(x&&!x.length)continue;let T=g&&k?C+.8:C;t.beginPath();for(let D=0;D<(x?x.length:w.length);D++){let O=x?x[D]:D;if(w[O].beacon)continue;let M=f(v[2*O]),L=b(v[2*O+1]);M<-8||M>n+8||L<-8||L>s+8||(t.moveTo(M+T,L),t.arc(M,L,T,0,or))}t.fillStyle=g?Sn[k][0]:"#c8e0ea",t.fill(),t.lineWidth=1,t.strokeStyle="#0c2233ee",t.stroke()}for(let k=0;k<w.length;k++){if(!w[k].beacon)continue;let x=f(v[2*k]),T=b(v[2*k+1]);t.save(),t.translate(x,T),t.rotate(Math.PI/4),t.fillStyle=g?Sn[Co(g.depth[k])][0]:"#322b25",t.strokeStyle="#ffbf57",t.lineWidth=1.7,t.fillRect(-4,-4,8,8),t.strokeRect(-4,-4,8,8),t.restore()}g&&hl(t,g.lost,v,f,b,C,n,s,w,l.users);for(let k of u){let x=this.load.transmissions[k],T=this.packetPositions(x.snapshot),D=f(T[2*x.from]),O=b(T[2*x.from+1]);if(D<-28||D>n+28||O<-28||O>s+28)continue;let M=this.colors.get(x.from).hex,L=g&&h.drops[y*h.n+x.from]&&Math.hypot(f(v[2*x.from])-D,b(v[2*x.from+1])-O)<10;if(g&&a<1){t.save(),t.translate(D,O);let m=X(.65+a*.35,.7,1);t.scale(m,m),$l(t,0,0,x,d,M,L),t.restore()}else $l(t,D,O,x,d,M,L)}}};var kt=e=>document.getElementById(e),Il=2*Math.PI,Ks="#78e6ff",ft="#ffbf57",en="#b6ff91",Kn="#ff9bcb",ar="#9bacb7",ps="#ff9b8f",qo=(e,t=!1)=>e<0?t?ar:"#ff8b84":st(Math.max(0,e-1)),Ll="#85e9d6",Pl="#ffca6d",eu=[[396,866,"GA CAMPING"],[780,556,"HIGHER LOVE"],[746,846,"MAPLEWOODS"],[1490,679,"GOOD LIFE"],[786,996,"MAIN STREET"],[731,1492,"LUCKY LAKE"],[1324,957,"WILDWOOD LAKE"],[1196,632,"SHERWOOD FOREST"],[920,1369,"SOUTH ENTRANCE"]],Fl=e=>{let t=new Image;return t.src=e,t},rr=e=>{let t=document.createElement("canvas");return t.width=t.height=e,t};function ir(e,t){let n=rr(e),s=n.getContext("2d"),a=s.createImageData(e,e);for(let r=0;r<e*e;r++)t(a.data,4*r,r);return s.putImageData(a,0,0),n}function ql(e,t){let{ground:n}=e;return ir(ee,(s,a,r)=>{let o=n[r];if(t==="terrain"){let i=X((o-208)/30,0,1),l=X((n[r-1]-n[r+1]+(n[r-ee]-n[r+ee]))*22,-60,60);s[a]=25+i*167+l,s[a+1]=79+i*85+l,s[a+2]=110-50*i+l,s[a+3]=205}else(Math.floor(o/2)!==Math.floor(n[r+1]/2)||Math.floor(o/2)!==Math.floor(n[r+ee]/2))&&(s[a]=186,s[a+1]=223,s[a+2]=213,s[a+3]=100)})}function tu(e,t){return ir(Math.sqrt(e.length),(n,s,a)=>{let r=e[a]-t;if(r<-3)return;let o=X(r/34,0,1);n[s]=12+o**3*114,n[s+1]=144+96*o,n[s+2]=202-110*o,n[s+3]=(78+66*o)*X(1+r/3,0,1)})}function nu(e,t,n){let s=rr(n),a=s.getContext("2d");a.scale(n/2520,n/2520);let r;for(let o=0;o<e.length;o+=2){let i=t(o);i!==r&&(a.fillStyle=i+"90"),r=i,a.fillRect((e[o]-G)*vt,(e[o+1]-G)*vt,1.9,1.9)}return s}function he(e,t,n,s,a,r,o=1){e.beginPath(),e.arc(t,n,s,0,Il),a&&(e.fillStyle=a,e.fill()),r&&(e.strokeStyle=r,e.lineWidth=o,e.stroke())}function He(e,t,n,s,a=[]){e.beginPath(),e.moveTo(...t[0]);for(let r=1;r<t.length;r++)e.lineTo(...t[r]);e.strokeStyle=n,e.lineWidth=s,e.setLineDash(a),e.stroke(),e.setLineDash([])}function tn(e,t,n,s,a){let r=e.createRadialGradient(t,n,0,t,n,s);r.addColorStop(0,a+"a0"),r.addColorStop(1,a+"00"),e.fillStyle=r,e.fillRect(t-s,n-s,2*s,2*s)}function Io(e,t,n,{zoom:s,w:a,h:r,cx:o,cy:i}){let l=new Map,c=s<1.2?20:11,d=a/2-o*s,u=r/2-i*s;for(let p of t){let[h,y]=n(p);if(h<-24||y<-24||h>a+24||y>r+24)continue;let g=Math.floor((h-d)/c)+","+Math.floor((y-u)/c);l.has(g)||l.set(g,{x:h,y,id:p})}e.save();for(let{x:p,y:h}of l.values()){he(e,p,h,7.5,"#341926","#260f19",1),he(e,p,h,6.4,"#782942","#ff958a",1.6);for(let y of[-2.4,2.4])He(e,[[p-2.4,h-y],[p+2.4,h+y]],"#fff",1.6)}return e.restore(),[...l.values()]}var Eo=class{constructor(t){dt(this,"canvas",kt("map"));dt(this,"ctx",this.canvas.getContext("2d",{alpha:!1}));dt(this,"overlay",kt("waves"));dt(this,"effect",this.overlay.getContext("2d"));dt(this,"view","signal");dt(this,"signalVisible",!0);dt(this,"spotlight",-1);dt(this,"style","festival");dt(this,"friend",-1);dt(this,"audience",[]);dt(this,"layers",{labels:!0,users:!0,camps:!0,cars:!0,people:!0,trees:!0,lines:!0,links:!0});dt(this,"pointers",new Map);dt(this,"zoom",1);dt(this,"pending",0);dt(this,"target",-1);dt(this,"selected",0);this.actions=t,this.bind(),typeof ResizeObserver=="function"?new ResizeObserver(()=>this.size()).observe(this.canvas):(this.size(),window.addEventListener("resize",()=>this.size())),document.fonts?.ready?.then(()=>this.redraw())}setSite(t){this.site=t,this.canopy=this.terrain=this.lines=null,this.festival=new Po(t),this.redraw(),requestAnimationFrame(()=>setTimeout(()=>this.prepareLayers(t),0))}async prepareLayers(t){if(t===this.site){try{this.lines=ql(t,"lines");let n=await Ji(t);if(t!==this.site)return;this.canopy=n}catch(n){console.warn("Unable to draw terrain or canopy overlay",n)}this.redraw()}}size(){let t=this.canvas,n=Math.min(window.devicePixelRatio||1,2),s=t.clientWidth,a=t.clientHeight;this.ratio===n&&this.w===s&&this.h===a||(this.ratio=n,this.w=s,this.h=a,t.width=Math.round(this.w*this.ratio),t.height=Math.round(this.h*this.ratio),this.overlay.width=t.width,this.overlay.height=t.height,this.mobile=this.w<=760,this.fit())}setScene(t,n,s,a){let r=t!==this.scene;this.scene=t,this.c=n,this.selected=s,r&&this.cacheScene(t),this.result=null,this.heat=null,a||!this.cx?this.fit():this.redraw()}cacheScene(t){let n=At(this.c,!1),s=n.slice(0,4).reduce((i,l)=>i+2*l,0),a=s+2*n[4],r=a+2*n[5],o=[s,a,r].join(",");if(this.personCoords?.length===t.people.length&&this.colorKey===o){let i=0;for(;i<t.people.length&&this.personCoords[i]===t.people[i];)i++;if(i===t.people.length)return}this.personCoords=t.people.slice(),this.colorKey=o,this.peopleColor=i=>i<s||i>=r?"#ffbd90":i<a?Ll:Pl,this.people&&(this.people.width=0),this.people=null,this.peopleTiles=null,this.cloud=null}indexPeople(t){this.peopleTiles=new Map;for(let n=0;n<t.people.length;n+=2){let s=(t.people[n]>>6)+32*(t.people[n+1]>>6);this.peopleTiles.has(s)||this.peopleTiles.set(s,[]),this.peopleTiles.get(s).push(n)}}crowdRaster(t){return ir(ee,(n,s,a)=>{let r=t.density[a];r&&(n[s]=255,n[s+1]=X(190-100*r,55,185),n[s+2]=66+75*r,n[s+3]=Math.min(220,1e3*r))})}setResult(t){this.result=t.result,this.direct=t.direct,this.setHeat(t.heat)}setHeat(t){if(t){let n=gt(this.c).threshold;this.heat=tu(t,n),this.boundary=ml(t,n)}this.redraw()}padding(){if(this.live){let r=Math.min(kt("live").getBoundingClientRect().height+18,this.h-100),o=Math.max(kt("trafficLab").getBoundingClientRect().bottom,kt("legend").getBoundingClientRect().bottom,kt("surgeNote").getBoundingClientRect().bottom),i=Math.min(o-this.overlay.getBoundingClientRect().top+6,this.h-r-72);return{left:this.mobile||innerHeight<=520?0:316,top:i,bottom:r}}let t=this.mobile?0:kt("panel").getBoundingClientRect().right,n=this.h<500,s=n?52:this.mobile?109:70,a=Math.min(this.h-s-72,Math.max(this.mobile?248:184,(n?95:this.mobile?201:158)+(this.friend>=0?40:0)+(this.c.move?42:0)));return{left:t,top:s,bottom:a}}fit(){if(!this.scene||!this.w)return;let{left:t,top:n,bottom:s}=this.padding(),a=this.mobile?25:63,r=this.live?this.live.frames.flat():this.scene.nodes,o=r.map(y=>y.x),i=r.map(y=>y.y),l=Math.min(...o,240),c=Math.max(...o,1560),d=Math.min(...i,305),u=Math.max(...i,1315),p=Math.max(120,this.w-t-a*2),h=Math.max(72,this.h-n-s);this.zoom=Math.min(p/(c-l),h/(u-d)),this.cx=(l+c)/2-t/(2*this.zoom),this.cy=(d+u)/2+(s-n)/(2*this.zoom),this.minZoom=Math.min(this.zoom,.16),this.redraw()}fitPair(t,n,s,a){let r=a??[this.selected,...this.audience.length?this.audience:[this.friend]],o=r.map(C=>this.scene.nodes[C]).filter(Boolean);if(o.length<2)return this.fit();let i=o.map(C=>C.x),l=o.map(C=>C.y);if(t&&n){let C=(w,k)=>{let x=n.positions[k];x&&(i.push(x[w*2]),l.push(x[w*2+1]))};for(let w of t.events){if(w.t>=s)break;if(C(w.from,w.snapshot),w.end<=s)for(let k of w.received)C(k,w.snapshot)}if(this.c.move){for(let w of Object.keys(n.positions))if(w<=Math.round((t.at+s)/60))for(let k of r)C(k,w)}}let c=Math.min(...i),d=Math.max(...i),u=Math.min(...l),p=Math.max(...l),{left:h,top:y,bottom:g}=this.padding(),f=Math.min(this.h-y-72,g+(this.c.probeText?this.c.hops>3?100:50:0)),b=t?40:28,v=t?17:47.5;this.zoom=Math.min(9,Math.max(48,this.w-h-b-2*v)/(d-c+1),Math.max(48,this.h-y-f-32)/(p-u+1)),this.cx=(c+d)/2-(h-b)/(2*this.zoom),this.cy=(u+p)/2+(f-y)/(2*this.zoom),this.redraw()}frameReview(t,n){if(n<100||!this.scene)return;let{cx:s,cy:a,zoom:r,w:o,h:i}=this;this.beforeReview={cx:s,cy:a,zoom:r,w:o,h:i};let l=new Set([this.selected,...this.audience]),c=(b,v)=>{for(let C of Rs(t,b,1/0,v))l.add(C.from)};for(let b of this.audience)c(b,!1);t.backward&&c(this.selected,!0);let d=this.audience.length?[...l].map(b=>this.scene.nodes[b]):this.scene.nodes,u=d.map(b=>b.x),p=d.map(b=>b.y),h=Math.min(...u),y=Math.max(...u),g=Math.min(...p),f=Math.max(...p);this.zoom=Math.min(9,(o-72)/(y-h+1),(n-86)/(f-g+1)),this.cx=(h+y)/2,this.cy=(g+f)/2+(i-n)/(2*this.zoom),this.redraw()}restoreReview(){let t=this.beforeReview;t&&(this.beforeReview=null,!(t.w!==this.w||t.h!==this.h)&&(this.cx=t.cx,this.cy=t.cy,this.zoom=t.zoom,this.redraw()))}locate(t,n=this.scene.nodes){let s=n[t],{left:a,top:r,bottom:o}=this.padding();this.zoom=Math.max(this.zoom,2.8),this.cx=s.x-a/2/this.zoom,this.cy=s.y+(o-r)/2/this.zoom,this.redraw()}focus(t){let n=this.scene.nodes[t];this.zoom=65,this.cx=n.x-(this.mobile?0:kt("panel").getBoundingClientRect().right/2)/this.zoom,this.cy=n.y+25/this.zoom,this.redraw()}screen(t){return[(t.x-this.cx)*this.zoom+this.w/2,(t.y-this.cy)*this.zoom+this.h/2]}point(t,n){return{x:X(this.cx+(t-this.w/2)/this.zoom,G+.1,Xe-.1),y:X(this.cy+(n-this.h/2)/this.zoom,G+.1,Xe-.1)}}zoomAt(t,n,s){if(!this.cx)return;let a=X(this.zoom*t,this.minZoom,Math.max(118,this.w));this.cx+=(n-this.w/2)*(1/this.zoom-1/a),this.cy+=(s-this.h/2)*(1/this.zoom-1/a),this.zoom=a,this.bound(),this.redraw()}bound(){this.cx=X(this.cx,G-(this.mobile?0:160)/this.zoom,Xe),this.cy=X(this.cy,G,Xe)}redraw(){this.pending||(this.pending=requestAnimationFrame(t=>{this.pending=0,this.draw(t)}))}scale(){if(this.scaleZoom===this.zoom)return;this.scaleZoom=this.zoom;let t=Math.max(.3048,85*vt/this.zoom),n=[.3048,.6096,1.524,3.048,6.096,15.24,30.48,60.96,152.4,304.8,609.6,1524].filter(s=>s<=t).pop()||.3048;kt("scale").style.width=n*this.zoom/vt+"px",kt("scale").textContent=Math.round(n/.3048)+" ft"}draw(t){if(!this.scene||!this.w||!this.cx)return;let n=this.animation||this.live,s=this.live?"traffic":this.view,a=!n&&s==="signal"&&!this.drag?.preview&&this.preview?.depth[this.selected]===0?this.preview:null,r=!n&&this.inbound,o=this.ctx,i=this.zoom,l=this.w,c=this.h,d=w=>(w-this.cx)*i+l/2,u=w=>(w-this.cy)*i+c/2,p=w=>[d(w[0]),u(w[1])],h=this.drag?.preview?this.scene.nodes.slice():this.scene.nodes;this.drag?.preview&&(h[this.drag.id]=this.drag.preview);let y=(w,k,x=50)=>w>=-x&&w<=l+x&&k>=-x&&k<=c+x;o.setTransform(this.ratio,0,0,this.ratio,0,0),o.fillStyle="#0b2022",o.fillRect(0,0,l,c),o.imageSmoothingQuality="low";let g=(w,k=1,x=G,T=Xe-G)=>{!w||!w.width||(o.globalAlpha=k,o.drawImage(w,d(x),u(x),T*i,T*i),o.globalAlpha=1)},f=this.style==="festival",b=this.layers.trees?this.canopy:null;if(f?(this.festival.draw(o,{sx:d,sy:u,w:l,h:c,z:i,layers:this.layers,canopy:s==="terrain"?null:b}),o.fillStyle=s==="terrain"?"#0b191eb0":"#081d3355",o.fillRect(0,0,l,c)):(this.aerial||(this.aerial=Fl("data/aerial.jpg"),this.context=Fl("data/context.jpg"),this.context.onload=this.aerial.onload=()=>this.redraw()),g(this.context,.66,-1800,5400),this.aerial.naturalWidth&&(o.fillStyle="#0b2022",o.fillRect(d(0),u(0),1800*i,1800*i),g(this.aerial,.66,0,1800)),o.fillStyle=i>2?"#00142344":"#04162475",o.fillRect(0,0,l,c)),s==="terrain"&&g(this.terrain??(this.terrain=ql(this.site,"terrain"))),b&&(s==="terrain"||!f)&&g(b,s==="terrain"?.78:.36),this.layers.lines&&g(this.lines,s==="terrain"?.9:f?.16:.46),s==="signal"&&!n&&!r&&this.signalVisible&&this.heat&&!this.drag?.preview&&(g(this.heat),gl(o,this.boundary,d(G),u(G),(Xe-G)*i/this.heat.width)),s==="crowd"&&g(this.cloud??(this.cloud=this.crowdRaster(this.scene))),!f&&this.layers.camps){for(let[,w,k,x,T]of Lt)o.strokeStyle="#edcf925e",o.lineWidth=1,o.fillStyle="#f3c15a10",o.fillRect(d(w),u(k),(x-w)*i,(T-k)*i),o.strokeRect(d(w),u(k),(x-w)*i,(T-k)*i);for(let w of Er)He(o,w.map(p),"#f8e6b455",X(2.5*i,1,5));for(let w of os)He(o,w.map(p),"#f4dfbd95",X(i*2.7,1.2,5),[4,4])}let v=this.mobile&&i*this.ratio<=.6;if(this.layers.cars){let w=this.site.parking;if(i<1.4){let k=v?ee:2*ee;if(this.parking!==w||this.mini?.width!==k){this.parking=w,this.mini&&(this.mini.width=0),this.mini=rr(k);let x=this.mini.getContext("2d");x.scale(k/(2*ee),k/(2*ee)),w.draw(x,{sx:T=>T-G,sy:T=>T-G,z:1,w:2*ee,h:2*ee})}g(this.mini,X((1.4-i)*1.3,0,1))}w.draw(o,{sx:d,sy:u,z:i,w:l,h:c})}if(this.mini&&(i>=1.4||!this.layers.cars)&&(this.mini.width=0,this.mini=null),this.people&&(i>=2.7||!this.layers.people)&&(this.people.width=0,this.people=null),this.layers.people&&!this.live)if(i<2.7){let w=v?1260:2520;this.people?.width!==w&&(this.people&&(this.people.width=0),this.people=nu(this.scene.people,this.peopleColor,w)),g(this.people,s==="crowd"?1:.7)}else{let w=this.scene.people;this.peopleTiles||this.indexPeople(this.scene);for(let[k,x]of this.peopleTiles)if(y(d(k%32*64),u(Math.floor(k/32)*64),65*i))for(let T of x){let D=d(w[T]),O=u(w[T+1]);y(D,O)&&he(o,D,O,Math.max(.9,.16*i),this.peopleColor(T)+"9a","#391c1766",.5)}}if(!f&&this.layers.labels){o.textAlign="center",o.textBaseline="middle",o.lineJoin="round";for(let[w,k,x]of eu)x==="GOOD LIFE"&&i<.7||!y(d(w),u(k))||i<.36&&!["GA CAMPING","GOOD LIFE","LUCKY LAKE"].includes(x)||(o.font="800 "+X(12*i+3,9,14)+"px Manrope",o.letterSpacing="1.3px",o.lineWidth=3,o.strokeStyle="#071a22dd",o.strokeText(x,d(w),u(k)),o.fillStyle="#e2eddfcd",o.fillText(x,d(w),u(k)));o.letterSpacing="0px"}if(this.actions.placement()===-2||h[this.actions.placement()]?.beacon||this.drag?.preview?.beacon){o.save(),o.fillStyle="#ffc44b25",o.strokeStyle="#ffda7f",o.lineWidth=1.8,o.setLineDash([5,3]);for(let[,w,k,x,T]of Lt)o.fillRect(d(w),u(k),(x-w)*i,(T-k)*i),o.strokeRect(d(w),u(k),(x-w)*i,(T-k)*i);if(this.layers.labels){o.setLineDash([]),o.font="800 11px Manrope",o.textAlign="center",o.lineWidth=3,o.strokeStyle="#0e1c21",o.fillStyle="#ffe3a3";for(let[w,k,x,T,D]of Lt){if(i<.85&&!["Back 40","Kilowatt","Camp AC"].includes(w))continue;let O=X(d((k+T)/2),40,l-40),M=u(w==="Back 40"?D:x)+(w==="Back 40"?16:-7);y(d((k+T)/2),M)&&(o.strokeText(w,O,M),o.fillText(w,O,M))}}o.restore()}if(!n){for(let k=0;k<h.length;k++){let x=h[k],T=r?r.color(k):a?qo(a.depth[k],a.trial.truncated):Ks,[D,O]=this.screen(x);if(y(D,O)&&!(!this.layers.users&&!this.actions.selectingReceiver?.()&&!r&&!x.beacon&&k!==this.selected))if(x.beacon)o.save(),o.translate(D,O),tn(o,0,0,18,ft),o.rotate(Math.PI/4),o.fillStyle=a?"#0e1723":"#684322",o.strokeStyle=ft,o.lineWidth=2,o.fillRect(-5,-5,10,10),o.strokeRect(-5,-5,10,10),o.restore(),he(o,D,O,a?3.4:2,a?T:"#ffdb95");else{let M=r&&!r.members.has(k)?1.25:r||a?X(2+i,2.45,6):X(1.4+i*1.15,1.8,6);(i>1.7||x.group>=7)&&tn(o,D,O,10,T),he(o,D,O,M,T,a?"#061622ed":"#072a3dc0",.9),i>9&&(o.textAlign="center",o.font="800 11px Manrope",o.lineWidth=3,o.strokeStyle="#081b25",o.strokeText("#"+(k+1),D,O-16),o.fillStyle="white",o.fillText("#"+(k+1),D,O-16))}}let w=!this.signalVisible||r?[]:this.audience.length?this.audience:[this.friend];for(let k of w){if(!h[k])continue;let[x,T]=this.screen(h[k]);tn(o,x,T,33,"#ff8dc5"),he(o,x,T,17,"#f15fa533","#ff9bcb",1.5),he(o,x,T,10,"#3c1f35","#ff9bcb",2),he(o,x,T,5,a?qo(a.depth[k],a.trial.truncated):"#ffb9dc")}if(this.signalVisible){let[k,x]=this.screen(h[this.selected]),T=r?Kn:en;tn(o,k,x,36,T),he(o,k,x,19,T+"20",T+"ad",1.3),he(o,k,x,10,"#16222b",T,2),he(o,k,x,5,T)}!a&&this.target>=0&&h[this.target]&&he(o,...this.screen(h[this.target]),10,null,"#fff",2)}if(this.layers.labels){let w=i<.45;o.textAlign="center",o.textBaseline="middle",o.font="800 "+(w?11:12)+"px Manrope";let k=(T,D,O,M,L,m)=>{let q=o.measureText(T).width,P=q+30,F=w?22:26,H=X(D+M,P/2+6,l-P/2-6),I=O+L;He(o,[[D,O],[H,I]],m+"ac",1.25),he(o,D,O,3.2,m,"#181725",1.1),o.beginPath(),dn(o,H-P/2,I-F/2,P,F,6),o.fillStyle="#121827ef",o.fill(),o.lineWidth=1,o.strokeStyle=m+"99",o.stroke(),o.fillStyle="#f8faf7",o.fillText(T,H+7,I+.3);let W=H-P/2+8;for(let S=0;S<3;S++)He(o,[[W+S*3,I-[3,5,2][S]],[W+S*3,I+[3,5,2][S]]],m,1.8)};for(let[T,D]of We.entries()){if(T>2&&i<(T===4||T===5?.65:1.25))continue;let[O,M]=p(D.front);if(!y(O,M,5))continue;let L=[72,48,50,-50,66,58,-56][T],m=[-30,-29,30,-33,-18,25,-22][T],q=O>l-160&&M<230;k(D.name,O,M,q?-74:w?T===2?-45:40:L,w?T===0?-34:Math.sign(m)*23:m,T===4?Ll:T===5?Pl:"#dabaff")}let x=this.c.scene==="solo"&&h.find(T=>T.camper);if(x?.name==="Camp AC"&&!this.animation?.scenario){let[T,D]=this.screen(x);y(T,D)&&k("Lone camper",T,D,52,-28,Ks)}}if(this.missedMarkers=[],a&&!a.trial.truncated&&this.layers.users){let w=this.audience.length?this.audience:Array.from({length:this.c.users},(k,x)=>x);this.missedMarkers=Io(o,w.filter(k=>a.depth[k]<0),k=>this.screen(h[k]),this)}if(r){let w=[...r.members].filter(k=>r.rows[k]?.delivered===!1);if((w.length<=12||i>1.2)&&(this.missedMarkers=Io(o,w,k=>this.screen(h[k]),this)),r.members.size<=10)for(let k of r.members)he(o,...this.screen(h[k]),8,null,r.color(k),1.8);if(r.focus>=0){let k=r.focus,x=r.rows[k]?.path;x?.length&&this.layers.links?this.drawHopRoute(o,h,null,x):he(o,...this.screen(h[k]),12,null,"#fff",1.8)}}if(a&&h[a.focus]&&a.focus!==this.selected&&this.drawHopRoute(o,h,a),this.mobile){let w=o.createLinearGradient(0,c*.75,0,c);w.addColorStop(0,"#09131800"),w.addColorStop(1,"#091318ab"),o.fillStyle=w,o.fillRect(0,c*.75,l,c*.25)}if(this.drag?.preview?.beacon){let w=this.drag.preview,[k,x]=this.screen(w),T=this.actions.campLabel(w),D=!!T;o.save(),o.font="bold 12px Manrope",o.textBaseline="middle",o.textAlign="center";let O=T||"Outside camp",M=o.measureText(O).width+22,L=X(k,M/2+6,l-M/2-6),m=X(x-58,22,c-28),q=D?ft:ps;He(o,[[k,x],[L,m]],q,1.6),he(o,k,x,9,"#111c25",q,2),o.beginPath(),dn(o,L-M/2,m-15,M,30,9),o.fillStyle="#111c25",o.fill(),o.fillStyle=q,o.fillText(O,L,m),o.restore()}this.scale(),this.live?this.live.draw(this,!0):this.animation&&this.drawReplay()}drawHopRoute(t,n,s,a){let r=a?.at(-1)??s.focus,o=a?.[0]??this.selected,i=a??(this.layers.links?Hs(s,r):[]),l=c=>this.screen(n[c]);if(i.length){He(t,i.map(l),"#06131ef0",6);for(let c=1;c<i.length;c++){let d=i[c],u=l(i[c-1]),p=l(d),h=qo(c);He(t,[u,p],h,3);let y=p[0]-u[0],g=p[1]-u[1];if(Math.hypot(y,g)>48){t.save(),t.translate((p[0]+u[0])/2,(p[1]+u[1])/2),t.rotate(Math.atan2(g,y));let f=[[-4,-5],[2,0],[-4,5]];He(t,f,"#06131e",5),He(t,f,h,2.5),t.restore()}}he(t,...l(o),10,"#203a2e",en,2),he(t,...l(o),5,en)}t.textAlign="center",t.textBaseline="middle",t.font="800 11px Manrope";for(let[c,d]of(i.length?i.slice(1):[r]).entries()){let[u,p]=l(d),h=i.length?c+1:s.depth[d],y=a&&d===r?Kn:qo(h,s?.trial.truncated),g=d===r;if(n[d].beacon){let f=g?13:9;t.save(),t.translate(u,p),t.rotate(Math.PI/4),t.fillStyle="#0c1724",t.strokeStyle=ft,t.lineWidth=2,t.fillRect(-f,-f,2*f,2*f),t.strokeRect(-f,-f,2*f,2*f),t.restore()}g&&(tn(t,u,p,26,y),he(t,u,p,12,"#0c1724","#fff",1.8)),h<0&&s?.trial.truncated?(t.fillStyle=y,t.fillText("?",u,p+.4)):h<0?(He(t,[[u-4,p-4],[u+4,p+4]],y,2.6),He(t,[[u-4,p+4],[u+4,p-4]],y,2.6)):(he(t,u,p,g?9:8,y,"#0c1724",1.5),t.fillStyle="#06131e",t.fillText(String(h),u,p+.4))}}traffic(t,n){if(!this.live){this.animation&&this.stop();let{cx:s,cy:a,zoom:r,minZoom:o,w:i,h:l}=this;this.beforeTraffic={cx:s,cy:a,zoom:r,minZoom:o,w:i,h:l},this.drag=null,kt("tip").hidden=!0}(this.live?.load!==t.load||this.live?.frames!==t.frames)&&(this.live?.dispose(),this.live=new Fo(t),this.live.grids=this.waveWindow,this.fit()),this.live.time=n,this.waveWindow?.seek(n,t.load.transmissions),this.pending||this.live.draw(this)}stopTraffic(){if(!this.live)return;this.waveWindow?.stop(),this.live.dispose(),this.live=null,this.drag=null;let{cx:t,cy:n,zoom:s,minZoom:a,w:r,h:o}=this.beforeTraffic;r===this.w&&o===this.h?Object.assign(this,{cx:t,cy:n,zoom:s,minZoom:a}):this.fit(),this.effect.resetTransform(),this.effect.clearRect(0,0,this.overlay.width,this.overlay.height),this.redraw()}seek(t,n,s,a=this.audience,r=!1,o=null,i=o?.settle??0){this.live&&this.stopTraffic(),(!this.animation||this.animation.trial!==t||this.animation.fields!==n||this.animation.scenario!==r)&&(this.animation?.dispose(),this.animation=new Hn(t,n),this.animation.grids=this.waveWindow,this.animation.scenario=r,this.redraw());let l=this.animation,c=l.overview?.guide,d=l.overview!==o||l.highlight!==o?.highlight||l.settle!==i;l.overview=o,l.highlight=o?.highlight,l.settle=i,l.time=s,n&&this.waveWindow?.seek(s,t.events,!!n.raster);let u=l.audience===a;u||(l.audience=a,l.targets=new Set(a));let p=o?.guide;u&&p?.wait&&c?.wait&&p.step===c.step&&p.started===c.started||this.pending||!d&&u&&s>=l.idleFrom&&s<l.idleUntil||this.drawReplay()}refreshField({from:t,snapshot:n}){if(this.pending)return;let s=this.live??this.animation;if(!s)return;let a=s.time,r=o=>o.from===t&&o.snapshot===n&&o.t<=a&&o.end>a;s.trial.events.some(r)&&(this.live?this.live.draw(this,!0):this.drawReplay())}stop(){this.waveWindow?.stop(),this.spotlight=-1,this.animation?.dispose(),this.animation=null,this.effect.resetTransform(),this.effect.clearRect(0,0,this.overlay.width,this.overlay.height),this.redraw()}drawStep(t,n,s,a,r){let o=this.effect,i=this.zoom,{overview:l,trial:c,targets:d}=t,{model:u,index:p,done:h,active:y,trails:g,time:f,step:b}=l.guide,{nodes:v}=this.scene,{depth:C,steps:w}=u,k=this.selected,x=P=>fo(l.guide,P);this.missedMarkers=[],t.idleFrom=1/0;let T=t.recent??(t.recent=new Float32Array(v.length));if(T.fill(0),!h){t.paint(o,y,f,a(G),r(G),(Xe-G)*i,this.w,this.h,g);for(let P of g)for(let F of c.events[P.index].received)T[F]=Math.max(T[F],P.level)}let D=h&&p>=0&&p<u.lastHop?w[p+1]:void 0,O=new Set,M=P=>{let F=c.events[P];if(!F||F.parentTx<0||O.has(P))return;let H=c.events[F.parentTx];if(!H)return;O.add(P),M(F.parentTx);let I=[s(H.from,H.snapshot),s(F.from,H.snapshot)];He(o,I,(F.reply?ft:st(H.wave))+(F.wave<p?"3f":"9b"),1.55)};if(this.layers.links){for(let P=1;P<=p;P++)for(let F of w[P].packets)(P<p||c.events[F].t<=f)&&M(F);for(let P=0;P<=p;P++)for(let F of w[P].packets){let H=c.events[F];if(H.end>u.limit||P===p&&H.end>f)continue;let I=s(H.from,H.snapshot);for(let W of H.received){let S=H.reply?ft:st(H.wave);He(o,[I,s(W,H.snapshot)],S+(P<p?"20":"48"),1)}}for(let P of d)if(x(P))for(let F of Rs(c,P,1/0)){let H=c.events[F.tx].snapshot,I=s(F.from,H),W=s(F.to,H);He(o,[I,W],"#06121f",4),He(o,[I,W],Kn,2)}}let L=h&&p>=0&&l.comparison?.byHop,m=h&&p>=0&&p>=u.lastHop&&!c.truncated,q=[];for(let P=0;P<v.length;P++){if(P===k||d.has(P))continue;let[F,H]=n(P);if(F<-16||H<-16||F>this.w+16||H>this.h+16)continue;let I=v[P].beacon;if(!I&&!this.layers.users)continue;let W=x(P),S=W&&C[P]===p,A=m&&!d.size&&!I&&!W;A&&q.push(P);let B=D?.senders.has(P),E=L&&L.matched[P];L&&E!=null&&E<=Math.min(p,u.lastHop)!==W&&he(o,F,H,4,null,W?$s:Cs,1.2),I&&(o.save(),o.translate(F,H),o.rotate(Math.PI/4),o.strokeStyle=ft,o.lineWidth=1.5,o.strokeRect(-4.5,-4.5,9,9),o.restore());let z=T[P],U=b?.ack&&z?ft:W?st(C[P]):A?ps:"#c3daee",se=X(1+i,1.2,4.5);z&&he(o,F,H,se+3*z,U+"40"),o.globalAlpha=B?1:S?.5+.46*z:W?.32:A?.8:.15,he(o,F,H,se+(S||A?.55:0)+z,U),o.globalAlpha=1}o.globalAlpha=1,q.length&&(q.length<=12||i>1.2)&&(this.missedMarkers=Io(o,q,n,this));for(let P of D?.senders??[]){if(P===k||d.has(P))continue;let[F,H]=n(P);he(o,F,H,3.5,"#102029",st(p+1),1.2)}for(let P of y){let F=c.events[P];if(F.from===k||d.has(F.from))continue;let[H,I]=s(F.from,F.snapshot),W=b.ack?ft:st(p);o.globalAlpha=1,tn(o,H,I,22,W),he(o,H,I,8,"#0a1822",W,1.8),o.save(),o.fillStyle=W,o.textAlign="center",o.textBaseline="middle",o.font="800 11px Manrope",o.fillText(b.ack?"✓":String(p),H,I),o.restore(),o.globalAlpha=1}for(let P of[k,...d]){if(!v[P])continue;let[F,H]=n(P),I=P===k,W=I?en:Kn,S=!I&&!x(P)&&m;if(tn(o,F,H,24,W),he(o,F,H,10,"#0d1721",W,2.1),S)for(let A of[-3.5,3.5])He(o,[[F-3.5,H-A],[F+3.5,H+A]],ps,2);else he(o,F,H,5.6,I||x(P)?en:ar);if(I||d.size===1){let A=I?"You":v[P].camper?"Lone camper":"Friend",B=A==="Lone camper"?92:I?40:54,E=X(F-B/2,4,this.w-B-4),z=H+(I?-37:15);o.save(),o.fillStyle="#0a1620ed",o.beginPath(),dn(o,E,z,B,20,6),o.fill(),o.font="800 11px Manrope",o.textAlign="center",o.textBaseline="middle",o.fillStyle=W,o.fillText(A,E+B/2,z+10),o.restore()}}for(let P of y){let F=c.events[P];(F.from===k||d.has(F.from))&&he(o,...s(F.from,F.snapshot),14,null,b.ack?ft:st(p),2.5)}this.spotlight>=0&&v[this.spotlight]&&he(o,...n(this.spotlight),15,null,"#fff",2)}drawReplay(){let t=this.animation,{trial:n,fields:s,time:a,targets:r}=t,{events:o,forward:i,backward:l}=n,c=t.overview?.guide?{snapshot:t.overview.guide.snapshot??n.snapshot}:ai(n,a),{overview:d}=t;d&&!d.guide&&a>=d.duration&&(c.done=!0,c.active=[]);let u=d?.highlight??-1,p=u<0?d?.comparison:null,h=S=>u<0||!S.reply&&!S.receipt&&S.wave===u,y=a+(t.settle??0),{nodes:g}=this.scene,f=this.effect,b=this.zoom,v=this.selected,C=S=>(S-this.cx)*b+this.w/2,w=S=>(S-this.cy)*b+this.h/2,k=t.scenario&&r.size>0,x=t.scenario&&this.c.move&&!d?.guide?X(Math.round((n.at+a)/60),0,4):c.snapshot;t.waypoint=s?.positions[x]?x:s?.positions[c.snapshot]?c.snapshot:void 0;let T=s?.positions[t.waypoint];t.positions=T;let D=t.projection??(t.projection=g.map(()=>[0,0]));if(t.xy!==T||t.z!==b||t.cx!==this.cx||t.cy!==this.cy||t.w!==this.w||t.h!==this.h){for(let S=0;S<g.length;S++)D[S][0]=C(T?T[2*S]:g[S].x),D[S][1]=w(T?T[2*S+1]:g[S].y);Object.assign(t,{xy:T,z:b,cx:this.cx,cy:this.cy,w:this.w,h:this.h})}let O=S=>D[S],M=(S,A)=>{let B=s?.positions[A];return B&&B!==T?[C(B[2*S]),w(B[2*S+1])]:O(S)},L=({from:S,to:A,tx:B})=>{let E=o[B].snapshot;return[M(S,E),M(A,E)]};if(f.setTransform(this.ratio,0,0,this.ratio,0,0),f.clearRect(0,0,this.w,this.h),f.fillStyle="#040c1a57",f.fillRect(0,0,this.w,this.h),d?.guide)return this.drawStep(t,O,M,C,w);let m=[],q=t.recent??(t.recent=new Float32Array(g.length));q.fill(0);let P=c.active.length||p?1/0:-1/0,F=1/0;for(let S=0;S<o.length;S++){let A=o[S];if(A.t>a){F=A.t;break}if(A.end>a)continue;let B=ya(y-A.end);if(P=B?1/0:Math.max(P,A.end+wn),!(!B||!h(A))){for(let E of A.received)q[E]=Math.max(q[E],B);m.push({index:S,level:B})}}if(t.paint(f,c.active,a,C(G),w(G),(Xe-G)*b,this.w,this.h,m),this.layers.links){for(let A of o){if(A.t>a)break;if(A.end>a||!A.received.length||!h(A))continue;let B=M(A.from,A.snapshot);f.beginPath();for(let z of A.received){let U=M(z,A.snapshot);f.moveTo(B[0],B[1]),f.lineTo(U[0],U[1])}let E=ya(y-A.end);f.strokeStyle=A.reply?ft:st(A.wave),f.globalAlpha=(u<0?.22:.54)+E*.45,f.lineWidth=(u<0?.95:1.35)+E*.7,f.setLineDash(A.reply?[4,4]:[]),f.stroke()}f.setLineDash([]),f.globalAlpha=1;for(let A of c.relays){let B=o[A.parentTx];if(!B||!h(B))continue;let E=(A.reply?l:i)?.[A.from];if(A.end<=a&&E?.receivedTx===A.parentTx)continue;let z=M(A.parent,B.snapshot),U=M(A.from,B.snapshot),se=A.reply?ft:st(B.wave);He(f,[z,U],se+(A.end>a?"ef":"72"),A.end>a?2:1.2,[4,4])}let S=(A,B=!1)=>{for(let E of Rs(n,A,a,B)){if(!h(o[E.tx]))continue;let z=L(E);He(f,z,"#142331d9",5),He(f,z,B?ft:"#ffe7f1",2.5,B?[5,4]:[])}};for(let A of r)S(A);l&&S(v,!0)}let H=X(1.6+b,2,6),I=t.onAir??(t.onAir=new Uint8Array(g.length));I.fill(0);for(let S of c.active)h(o[S])&&(I[o[S].from]=1);t.scenario&&this.c.move&&(P=Math.max(P,x*60-30-n.at),x<4&&(F=Math.min(F,x*60+30-n.at))),t.idleFrom=P,t.idleUntil=F;let W=S=>va(l?.[S],o,a)||S===v&&ls(l?.[S],a)?ft:va(i[S],o,a)?S===v?en:Ks:ls(i[S],a)?en:c.done&&!n.truncated?ps:ar;for(let S=0;S<g.length;S++){let[A,B]=O(S);if(A<-25||A>this.w+25||B<-25||B>this.h+25||!this.layers.users&&!g[S].beacon&&!I[S]&&!r.has(S)&&S!==v)continue;let E=ls(i[S],a)?o[i[S].receivedTx]:null,z=p?.matched[S];if(z!=null&&a<=p.cutoff&&z<=a!=!!E){let Ee=E?$s:Cs,De=r.has(S)||b>1,Ue=r.has(S)?14:H+(De?2.5:1.4);he(f,A,B,Ue,null,De?Ee:Ee+"b8",De?1.6:1.15)}let U=o[i[S]?.tx],se=U?.wave&&U.t<=a,J=U?.wave&&U.t>a&&U.t<(d?.duration??1/0),ne=u<0||E?.wave===u||se&&U.wave===u,ue=(k||u>=0)&&!I[S]&&S!==v&&!r.has(S)&&(!E||!ne);if(ue&&!g[S].beacon&&b<=9){he(f,A,B,H*.72,"#c3daee54");continue}let Me=!ue&&ls(l?.[S],a)&&(b>=1.25||a<l[S].at+.12),Ce=q[S],Ie=ue?"#b7cbdd85":d?u>=0&&E?st(u):se?st(U.wave):E?st(E.wave):W(S):W(S),ye=ue?H*.8:H+(se?1:0)+Ce*2.5;g[S].beacon&&(f.save(),f.translate(A,B),f.rotate(Math.PI/4),f.fillStyle="#23201c",f.fillRect(-5,-5,10,10),f.strokeStyle=ft,f.lineWidth=1.6,f.strokeRect(-5,-5,10,10),f.restore()),Ce>.05&&ne&&!ue&&he(f,A,B,ye+1+4*Ce,Ie+"36"),E&&!ue&&!se&&!J&&u<0&&(f.globalAlpha=.4+.6*Ce),he(f,A,B,ye,Ie,Me?ft:"#061619d9",Me?1.4:.95),f.globalAlpha=1,b>9&&(f.textAlign="center",f.font="800 11px Manrope",f.lineWidth=3,f.strokeStyle="#081b25",f.strokeText("#"+(S+1),A,B-17),f.fillStyle="white",f.fillText("#"+(S+1),A,B-17))}if(b<1.25&&this.layers.users)for(let S of c.relays)h(S)&&he(f,...O(S.from),H+.9,S.reply?ft:d?st(S.wave):Ks,"#0d2330",1);for(let S of[v,...r]){if(!g[S])continue;let[A,B]=O(S),E=S===v?en:Kn,z=W(S);tn(f,A,B,28,E),he(f,A,B,10,"#0e1723",E,2.2),z===ps?(He(f,[[A-4,B-4],[A+4,B+4]],z,2.4),He(f,[[A-4,B+4],[A+4,B-4]],z,2.4)):he(f,A,B,5.5,z)}if(this.missedMarkers=[],c.done&&this.layers.users&&u<0){let A=(r.size?[...r]:Array.from({length:this.c.users},(B,E)=>E)).filter(B=>B!==v&&W(B)===ps);(!d||r.size||A.length<=12||b>1.2)&&(this.missedMarkers=Io(f,A,O,this))}if(this.spotlight>=0&&g[this.spotlight]){let S=this.spotlight;if(this.layers.links)for(let A of Rs(n,S,a)){let B=L(A);He(f,B,"#09161e",5),He(f,B,"#e8fff1",2.2)}he(f,...O(S),15,null,"#fff",2)}for(let S of c.active){let A=o[S],[B,E]=M(A.from,A.snapshot);if(B<-32||B>this.w+32||E<-32||E>this.h+32||!h(A))continue;let z=d?t.ink(A).hex:t.colors.get(A.from).hex,U=A.from===v||r.has(A.from)?15:10;tn(f,B,E,31,z),he(f,B,E,U,null,"#0b171fa8",3),f.beginPath(),f.arc(B,E,U,-Math.PI/2,Il*(a-A.t)/(A.end-A.t)-Math.PI/2),f.strokeStyle=z,f.lineWidth=2.8,f.stroke(),A.wave&&!A.reply?(he(f,B,E,8,"#0a1822",z,1.4),f.save(),f.fillStyle=st(A.wave),f.textAlign="center",f.textBaseline="middle",f.font="850 11px Manrope",f.fillText(String(A.wave),B,E),f.restore()):he(f,B,E,5,z,"white",1.6)}if(t.scenario){f.save(),f.font="800 11px Manrope",f.textAlign="center",f.textBaseline="middle";let S=r.size===1?[v,...r]:[v];for(let A of S){let[B,E]=O(A);if(B<0||E<0||B>this.w||E>this.h)continue;let z=A===v,U=S.length===1||O(S[+z])[1]>=E?-1:1,se=(S.length>1&&O(S[+z])[1]===E?z?-1:1:U)*28,J=z?38:53,ne=X(B-J/2,3,this.w-J-3);f.beginPath(),dn(f,ne,E+se-10,J,20,7),f.fillStyle="#07141cf2",f.fill(),f.fillStyle=z?en:Kn,f.fillText(z?"You":"Friend",ne+J/2,E+se)}f.restore()}if(this.drag?.preview){let{id:S,preview:A}=this.drag,B=this.screen(A),E=S===v?en:r.has(S)?Kn:A.beacon?ft:Ks;He(f,[O(S),B],"#15202c",3),He(f,[O(S),B],E,2,[4,4]),tn(f,...B,22,E),he(f,...B,10,"#0e1723",E,2),he(f,...B,4,"#fff")}}nearest(t,n,s,a=!1){let r,o=1/0;for(let h of this.missedMarkers??[]){let y=Math.hypot(t-h.x,n-h.y);y<=(a?10:8)&&y<o&&(r=h.id,o=y)}if(r!=null&&this.scene?.nodes[r])return r;let i=this.animation?.positions;if(this.animation?.scenario){let h=-1,y=a?14:11;for(let g of[this.selected,...this.animation.targets]){let f=this.scene.nodes[g];if(!f)continue;let b=i?i[2*g]:f.x,v=i?i[2*g+1]:f.y,C=Math.hypot(t-((b-this.cx)*this.zoom+this.w/2),n-((v-this.cy)*this.zoom+this.h/2));C<y&&(h=g,y=C)}if(h>=0)return h}let l=-1,c=-1,d=22,u=s,p=this.scene?.nodes;for(let h=0;h<p?.length;h++){let y=p[h],g=a&&y.beacon?Math.max(u,d):u,f=i?i[h*2]:y.x,b=t-((f-this.cx)*this.zoom+this.w/2);if(Math.abs(b)>=g)continue;let v=i?i[h*2+1]:y.y,C=n-((v-this.cy)*this.zoom+this.h/2);if(Math.abs(C)>=g)continue;let w=Math.hypot(b,C);a&&y.beacon&&w<d&&(d=w,c=h),w<u&&(l=h,u=w)}return c>=0&&(l<0||u>7||d<u+3)?c:l}bind(){let t=this.canvas,n=a=>[a.clientX,a.clientY-t.getBoundingClientRect().top],s=a=>{if(!this.scene)return;let{left:r,top:o,bottom:i}=this.padding();this.zoomAt(a,(this.w+r)/2,this.live?(this.h+o-i)/2:this.h/2-28)};kt("plus").onclick=()=>s(1.8),kt("minus").onclick=()=>s(1/1.8),kt("fit").onclick=()=>this.fit(),t.onwheel=a=>{a.preventDefault(),this.cx&&this.zoomAt(Math.exp(-X(a.deltaY,-220,220)*.0025),...n(a))},t.onkeydown=a=>{(a.key==="+"||a.key==="=")&&s(1.8),a.key==="-"&&s(1/1.8),a.key==="0"&&this.fit()},t.addEventListener("touchstart",a=>{a.cancelable&&a.preventDefault()},{passive:!1}),t.ondblclick=a=>this.zoomAt(2.8,...n(a)),t.onpointerdown=a=>{if(!this.scene||this.actions.dismiss())return;t.setPointerCapture(a.pointerId);let[r,o]=n(a);if(this.pointers.set(a.pointerId,[r,o]),kt("tip").hidden=!0,this.pointers.size===1){let i=this.live||document.body.classList.contains("monitoring"),l=a.pointerType==="touch",c=i?-1:this.nearest(r,o,l?13:8,l),d=this.scene.nodes[c],u=d?.beacon,p=this.actions.placement(),[h,y]=d?this.screen(d):[r,o];this.drag={x:r,y:o,cx:this.cx,cy:this.cy,id:c,px:h,py:y,touch:l,moved:!1,allowed:!i&&!this.inbound&&!this.actions.selectingReceiver?.()&&(p!==-1?c===p:u?this.actions.canDragBeacon(c):!l||this.zoom>=1.4)}}else if(this.pointers.size===2){let[[i,l],[c,d]]=[...this.pointers.values()];this.drag=null,this.redraw(),this.pinch={x:(i+c)/2,y:(l+d)/2,d:Math.max(1,Math.hypot(c-i,d-l))}}},t.onpointermove=a=>{let[r,o]=n(a);if(!this.pointers.has(a.pointerId)){if(a.pointerType==="mouse"){let i=this.live?-1:this.nearest(r,o,9);t.style.cursor=i>=0?"pointer":"grab",this.live||this.actions.tip(i,r,a.clientY)}return}if(this.pointers.set(a.pointerId,[r,o]),this.pointers.size===2&&this.pinch){let[[i,l],[c,d]]=[...this.pointers.values()],u=(i+c)/2,p=(l+d)/2,h=Math.max(1,Math.hypot(i-c,l-d));this.cx-=(u-this.pinch.x)/this.zoom,this.cy-=(p-this.pinch.y)/this.zoom,this.zoomAt(h/this.pinch.d,u,p),this.pinch={x:u,y:p,d:h}}else if(this.drag){let i=this.drag,l=r-i.x,c=o-i.y;if(!i.moved&&Math.hypot(l,c)<(i.touch?8:5))return;i.moved=!0,i.id>=0&&i.allowed?i.preview={...this.scene.nodes[i.id],...this.point(i.px+l,i.py+c)}:(this.cx=i.cx-l/this.zoom,this.cy=i.cy-c/this.zoom,this.bound()),this.redraw()}},t.onpointerup=a=>{let r=this.drag;if(!this.live&&r&&this.pointers.size===1)if(r.moved&&r.id>=0&&r.allowed){let[o,i]=n(a);this.drag=null,this.actions.move(r.id,this.point(r.px+o-r.x,r.py+i-r.y))}else r.moved||this.actions.choose(r.id,this.point(...n(a)));this.drag=null,this.pointers.delete(a.pointerId)},t.onpointercancel=a=>{this.drag=null,this.pointers.delete(a.pointerId),this.redraw()},t.onpointerleave=()=>{kt("tip").hidden=!0}}};var El={back40:"Just got to Back 40. Are you still in GA?",cars:"Which row are you in? I’m by the blue flag.",gate:"Made it through the gate. Meet at Tripolee in 15?",woods:"Still at Honeycomb. Where did you go?",jacket:"Can you bring my jacket? I’m at Sherwood Court.",return:"Got your jacket. Meet me at the back of Sherwood?",exit:"Leaving Ranch now. Are you still at Tripolee?"},lr=[["back40","route","Back 40 to GA","Send a DM from Back 40 to a friend in Kilowatt in the afternoon. Test a camp beacon and check the reply path."],["cars","tent","Find the car","Two friends are in different parts of Kilowatt. Find out if the parked rows block their backpack radios."],["gate","people","Meet at the gate","One afternoon broadcast to four friends at Tripolee, Honeycomb, the Observatory and GA camping."],["woods","moon","Split up in the forest","Send a DM from Honeycomb to Tripolee. Look for a relay out of the trees and an ACK back."],["jacket","radio","Left my jacket at camp","Message a friend in Kilowatt from the middle of the Sherwood Court crowd."],["return","route","Back from camp","Reverse the jacket trip. The same two radios trade places as sender and receiver."],["exit","walk","Ranch lets out","Only Ranch heads toward Sherwood. One in five departing radios texts over the first minute. Reach a friend staying at Tripolee."],["group","people","Find your group","Broadcast from Ranch Arena to four friends picked from the night crowd. See who can reply."],["lone","tent","Lone camper","Broadcast from Ranch Arena to a friend at Camp AC. Everyone else is at the stage."],["back","radio","Can camp reply?","Send a direct message from that camper back to the stage. Wait for an acknowledgment."],["across","route","Opposite corners","Try a direct message from the far side of GA camping to Good Life across the grounds."],["stages","moon","Sherwood to Tripolee","Send a DM between stages while the three headliners draw most of the night crowd."],["turnover","walk","Walk between stages","All stage crowds leave together. Two minutes in, a friend leaving Sherwood broadcasts to one leaving Tripolee."],["lane","route","Down a camp lane","Try a 108 m broadcast along a clear aisle in Camp Kilowatt."],["rows","route","Across parked rows","Turn 90° and check roof obstruction over the same 108 m distance."],["day","sun","Afternoon broadcast","Test a message to everyone from the entrance with people spread across seven stages, paths and camps."]];function Vn(e,t,n,s){let a=e.nodes[t];if(a.beacon&&(s=ht(n.x,n.y),!s))throw Error("Camp beacons must stay inside a campground");Object.assign(a,n,{name:s,moved:!0}),a.beacon||(e.people[2*a.person]=n.x,e.people[2*a.person+1]=n.y)}function su(e,t,n){let s=At(t,!1),a=new Set,r=new Set(e.nodes.slice(0,t.users).map(o=>o.person));return(o,i=We[o],l=i.name,c=!1)=>{let d=We[o],u=f=>{let b=n?.canopy?.[(Math.floor(f.y)-G)*2*ee+Math.floor(f.x)-G],v=o===7&&ht(f.x,f.y)!==l;return As(f,i)+(v||c&&n?.canopy&&!b?1e4:0)},p=1/0,h=-1;for(let f=0;f<t.users;f++){let b=e.nodes[f];if(b.group!==o||a.has(f))continue;let v=u(b);v<p&&(p=v,h=f)}if(p>(d?32:15)){let f,b=s.slice(0,o).reduce((v,C)=>v+C,0);for(let v=b;v<b+s[o];v++){if(r.has(v))continue;let C={person:v,x:e.people[v*2],y:e.people[v*2+1]},w=u(C);w<p&&(p=w,f=C)}if(f){if(h<0){let C=Array(9).fill(0);for(let w=0;w<t.users;w++)a.has(w)||C[e.nodes[w].group]++;h=e.nodes.findIndex((w,k)=>!w.beacon&&!a.has(k)&&C[w.group]===Math.max(...C))}let v=e.nodes[h];if(r.delete(v.person),r.add(f.person),Object.assign(v,f,{group:o}),d){let C=Math.atan2(d.front[1]-v.y,d.front[0]-v.x);v.fx=Math.cos(C),v.fy=Math.sin(C)}}}if(h<0)throw Error("No attendee available in the selected area");let g=e.nodes[h];return g.name=o===7?ht(g.x,g.y):l,a.add(h),h}}function Dl(e,t,n){El[t]&&(e={...e,festivalLayout:!0});let s=["gate","day","cars","back40"].includes(t)?"day":t==="lone"||t==="back"?"solo":"night",{stage:a,camp:r,split:o}=(e.festivalLayout?on:ss)[s],i={...e,scene:s,stage:a,camp:r,split:[...o],focus:0,move:t==="turnover"||t==="exit",probeText:El[t]||"",departureShare:t==="exit"?20:0},l=Ft(i,n),c=f=>l.nodes.findIndex(b=>b.group===f),d=0,u=-1,p=!1,h=[],y=su(l,i,n),g=(f=1146)=>y(7,{x:765,y:f},"Kilowatt");switch(t){case"back40":d=y(7,{x:1434,y:1233},"Back 40"),u=g(),p=!0;break;case"cars":d=g(1074),u=g(),p=!0;break;case"gate":d=y(8,{x:904,y:968},"Main entrance"),h=[y(2),y(5),y(4),g()];break;case"woods":d=y(5,We[5],We[5].name,!0),u=y(2),p=!0;break;case"jacket":case"return":d=y(1),u=g(),t==="return"&&([d,u]=[u,d]),p=!0;break;case"exit":l.departingStage=0,d=y(0),u=y(2),p=!0;break;case"group":break;case"lone":u=e.users-1;break;case"back":d=e.users-1,u=0,p=!0;break;case"across":d=e.users-1,u=e.users-2,p=!0,Vn(l,d,{x:175,y:796},"Camp AC"),Vn(l,u,{x:1586,y:585},"Good Life");break;case"stages":case"turnover":d=c(1),u=c(2),p=t==="stages";break;case"lane":case"rows":d=e.users-1,u=e.users-2,Vn(l,d,{x:765,y:1074},"Kilowatt"),Vn(l,u,t==="lane"?{x:837,y:1074}:{x:765,y:1146},"Kilowatt");for(let f of[d,u])delete l.nodes[f].fx,delete l.nodes[f].fy;break;case"day":Vn(l,d,{x:894,y:984},"Main entrance");break;default:throw Error("Unknown journey")}return{config:i,base:l,source:d,friend:u,dm:p,group:h}}var Bo={attendees:[1e4,8e4,1e3],users:[10,1e3],handheld:[.5,3,.01],cardGain:[-15,6,.5],wear:[0,15,.5],crowdSlope:[0,4,.05],crowdCap:[1,60,.5],relay:[0,100],extraNoise:[0,30],shadow:[0,15,.5],forest:[0,3,.1],bodies:[0,3,.1],occupancy:[0,100],mast:[1,10,.1],beaconPower:[1,30,.5],beaconGain:[-10,8,.5],campBattery:[200,1e5,100],campIdle:[12,500,.5],beaconInterval:[30,86400],packetSize:[24,240],traffic:[0,30,.5],smartTime:[15,1800],smartDistance:[10,1e3],keepalive:[900,14400],x1Share:[0,100],gpsSeconds:[0,86400],battery:[200,5e4],idle:[1,500,.01],tx:[10,1e3,.01],x1Battery:[200,5e4],x1Idle:[1,500,.01],x1Tx:[10,1e3,.01],seed:[1,9999999],beaconSeed:[1,9999999],stage:[0,100],camp:[0,100],focus:[0,2],beacons:[0,20],power:[1,22],hops:[0,7],chatSize:[0,1e3],burst:[0,100],burstWindow:[0,60]},ou={scene:Object.keys(on),preset:Object.keys(Dn),routing:Object.keys(Bs),positionProfile:["full","flagsOff","compact"]},au=["flow","deviceTelemetry","eventMode","move","smartEnabled","positionGate","mixedTraffic","broadcastAck"];function ur(e,[t,n,s=1]){if(!Number.isFinite(e))return!1;let a=(e-t)/s;return e>=t&&e<=n&&Math.abs(a-Math.round(a))<1e-7}function Do(e){if(!e||typeof e!="object")return null;let t={};for(let[s,a]of Object.entries(Bo)){let r=s==="beaconSeed"?e.beaconSeed??e.seed:e[s];if(!ur(r,a))return null;t[s]=r}for(let[s,a]of Object.entries(ou)){if(!a.includes(e[s]))return null;t[s]=e[s]}for(let s of au){if(typeof e[s]!="boolean")return null;t[s]=e[s]}if(e.tx<e.idle||e.x1Tx<e.x1Idle||e.chatSize>e.users||e.chatSize===1||e.stage+e.camp>100||!Array.isArray(e.split)||e.split.length!==We.length||!e.split.every(s=>ur(s,[0,1e3]))||!e.split.some(Boolean))return null;t.split=[...e.split];let n=At(t,!1);return At(t).some((s,a)=>s>n[a])?null:t}function ms(e){return e?.nodes.filter(t=>t.beacon).map(({x:t,y:n,radioHeight:s})=>({x:t,y:n,radioHeight:s}))}function hr(e,t,n){if(!Array.isArray(n))return;let s=e.nodes.filter(a=>a.beacon);n.length===s.length&&s.forEach((a,r)=>{let o=n[r];if(!Number.isFinite(o?.x)||!Number.isFinite(o?.y))return;let i=ht(o.x,o.y);!i||Pt(t,o)||(Object.assign(a,{x:o.x,y:o.y,name:i}),ur(o.radioHeight,Bo.mast)&&(a.radioHeight=o.radioHeight))})}var cr="forest-mesh.current.v1",dr="forest-mesh.presets.v1",Bl=e=>typeof e=="string"&&e.trim()&&e.length<=48,ru=(e,t)=>e.toLowerCase()===t.toLowerCase(),iu=[["scene","stage","camp","focus","split"],["burst","burstWindow","move"],["mixedTraffic","chatSize"],["traffic"]];function Nl(e,t=()=>localStorage){let n=["scenario","source","inspect"].some(u=>e.has(u)),s="",a,r;function o(u){try{return JSON.parse(t().getItem(u))}catch(p){return p instanceof SyntaxError||(s="Local storage is blocked in this browser."),null}}function i(u,p){try{return p==null?t().removeItem(u):t().setItem(u,p),s="",!0}catch{return s="Couldn’t save changes. Check browser storage permissions and free space.",!1}}function l(){let u=o(dr);return Array.isArray(u)?u.flatMap(p=>{let h=Bl(p?.name)&&Do(p.settings);return h?[{name:p.name,settings:h,camp:p.camp}]:[]}):[]}let c=!n&&o(cr),d=Do(c?.settings);return{linked:n,current:d&&{settings:d,camp:c.camp},get error(){return s},list:l,remember(u,p,h="edit"){if(n)return;let y=Do(u);if(!y)return;let g={settings:y,camp:ms(p)},f=a;if(a=g,!f||h==="reset"){r=y,h==="reset"&&i(cr,null);return}if(h==="scenario")return;let b={...y};if(h==="edit"){if(JSON.stringify(f)===JSON.stringify(g))return;for(let v of iu)if(v.every(C=>JSON.stringify(f.settings[C])===JSON.stringify(y[C])))for(let C of v)b[C]=r[C];b.chatSize=Math.min(b.chatSize,b.users)}r=b,i(cr,JSON.stringify({settings:b,camp:g.camp}))},save(u,p,h,y=!1){if(typeof u!="string")return!1;u=u.trim();let g=Do(p);if(!Bl(u)||!g)return!1;let f=l(),b=f.filter(v=>!ru(v.name,u));return b.length!==f.length&&!y?"duplicate":i(dr,JSON.stringify([{name:u,settings:g,camp:ms(h)},...b]))},remove(u){return i(dr,JSON.stringify(l().filter(p=>p.name!==u)))}}}function Hl(e,t,n,s,a){let r=d=>document.getElementById(d),o=e.linked?"This shared example opens with fixed settings. Save a preset here to keep edits.":"This browser remembers your last settings. Name a preset to keep a separate copy.";s("Saved presets",`<p>${o}</p>
+    <form id="savePreset">
+      <input id="presetName" type="text" required maxlength="48" aria-label="Preset name" placeholder="Preset name" autocomplete="off">
+      <button class="accent">Save</button>
+    </form>
+    <p id="presetNotice" role="status"></p>
+    <div id="presetList"></div>`,!1,`<h3>What gets saved?</h3>
+    <p>A named preset includes radio, crowd and traffic settings, camp beacon positions and individual heights. Loading it starts a fresh simulation. Replay progress and individual handheld moves are temporary.</p>
+    <h3>Keeping a setup</h3>
+    <p>Use a different name to keep both versions. Saving under an existing name asks before replacing it. Reset clears current settings and keeps named presets.</p>
+    <p>Settings stay in this browser. Clearing site data removes them. A shared example starts with its own settings each time you open it.</p>`);let i=r("presetName"),l=r("presetNotice");function c(d=""){let u=r("presetList");u.replaceChildren();for(let p of e.list()){let h=document.createElement("div");h.className="preset-item",h.innerHTML="<div><b></b><small></small></div><button>Load</button><button>Delete</button>",h.querySelector("b").textContent=p.name;let{preset:y,users:g,hops:f,beacons:b}=p.settings;h.querySelector("small").textContent=`${y} · ${f} hop${f===1?"":"s"} · ${g} radios · ${b} beacon${b===1?"":"s"}`;let[v,C]=h.querySelectorAll("button");v.setAttribute("aria-label","Load "+p.name),C.setAttribute("aria-label","Delete "+p.name),v.onclick=()=>a(p),C.onclick=()=>{confirm("Delete “"+p.name+"” from this browser?")&&(e.remove(p.name),c("Preset deleted."))},u.append(h)}l.textContent=e.error||d,r("presetHint").textContent=e.error?"Storage unavailable":"Save & load"}r("savePreset").onsubmit=d=>{d.preventDefault();let u=i.value.trim();if(!u){l.textContent="Enter a name for this preset.";return}let p=e.save(u,t,n);if(p==="duplicate"){if(!confirm("Replace “"+u+"” with the current settings?"))return;p=e.save(u,t,n,!0)}p&&(i.value=""),c(p?"Saved “"+u+"”.":"Check the preset name and settings.")},c()}var $=e=>document.getElementById(e),re=$("dialog"),Tn=e=>e.toLocaleString("en-US"),Zn=e=>e==null?"—":e.toFixed(1)+"%",An={...Dr,mixedTraffic:!0,broadcastAck:!0},Xn=Nl(new URLSearchParams(location.search)),Gl=()=>({...An,split:[...An.split]}),R={...Gl(),...Xn.current?.settings},Y=-1,Re=!1,be=0,bs=!1,zl="",Go,me,Uo,K,Ze,oe,Qe=0,Se=0,V=0,qe=0,Te="",Ol,ge,Je=!1,ke,bt=!0,xe=()=>ge?.quiet??ge?.result,ie=[],ws=R.seed,Ke="",ot=!1,Pe,ys,Vs,Ko,nn,pr,qt=()=>Y>=0?[Y]:ie,Xs,Rn,Qn,Oo,Wo,Zs=[],Ge=()=>!!Ke&&Xs!=null&&!ke,Fn=()=>({...R,probeGroup:Y<0?ie:[],...Ge()&&{probeAt:Xs,burstStart:Xs-10}}),fr=e=>e!==V&&(Re?e!==Y:ie.length>0&&!ie.includes(e)),we=e=>e>=R.users?"Beacon "+(e-R.users+1):K.nodes[e].camper?"Lone camper":"Node "+String(e+1).padStart(3,"0"),Ln=(e,t)=>document.querySelectorAll(e).forEach(n=>n.setAttribute("aria-pressed",String(n===t))),Ve=(e="",t=0)=>{clearTimeout(Ol),$("status").textContent=e,$("status").hidden=!e,$("feedback")&&($("feedback").hidden=!e),!e&&$("retryLoad")&&($("retryLoad").hidden=!0),t&&(Ol=setTimeout(()=>Ve(),t))};function Xo(e,t){t&&console.error(e,t),Ve(e),$("retryLoad")&&($("retryLoad").hidden=!1)}function jo(e){e.style.setProperty("--value",(e.value-e.min)/(e.max-e.min)*100+"%")}var Wl=0;function No(e){e&&(Wl=re.scrollTop),$("body").hidden=e,$("dialogGuide").hidden=!e,$("dialogHelp").setAttribute("aria-expanded",String(e)),re.scrollTop=e?0:Wl,$(e?"guideBack":"dialogHelp").focus({preventScroll:!0})}function Ye(e,t,n=!1,s="",a=!1){a||fn(),N.restoreReview(),yr(),Cn(),bs=!1,ke?.pause(),Pe?.pause(),$("dialogTitle").textContent=e,$("dialogHelp").hidden=!s,$("dialogHelp").setAttribute("aria-expanded","false"),$("dialogGuide").hidden=!0,$("guideText").innerHTML=s,$("body").hidden=!1,$("body").innerHTML=t,re.classList.toggle("wide",n),re.open||re.showModal(),$("dialogTitle").focus({preventScroll:!0}),re.scrollTop=0}function Yn(e){e&&(Cn(),Pe?.pause()),$("panel").classList.toggle("open",e),$("sheet").setAttribute("aria-expanded",String(e))}function Cn(e){for(let t of[$("layers"),$("basemap")]){let n=$(t.getAttribute("aria-controls"));n.hidden=t.id!==e||!n.hidden,t.setAttribute("aria-expanded",String(!n.hidden))}}function pt(){let e=$("panel").classList.contains("open")||!$("layerbox").hidden||!$("mapbox").hidden;return Yn(!1),Cn(),e}function lu(e){return We.find(n=>Math.hypot((e.x-n.x)/n.rx,(e.y-n.y)/n.ry)<1)?.name||ht(e.x,e.y)||"Manual placement"}var N=new Eo({dismiss:pt,placement:()=>Te==="place"?-2:Te==="move"?pr:-1,selectingReceiver:()=>Te==="recipient",canDragBeacon:e=>!Te&&!Je&&N.signalVisible&&e===V,campLabel:e=>ht(e.x,e.y),choose(e,t){if(!ke){if(N.inbound)if(e<0||e===V)fn();else{N.inbound.choose(e)||Ve("Choose a sender in this test.",2e3);return}if(Te==="place"){let n=Qi(me,t);if(!n)return Ve("Tap inside a highlighted camp, clear of vehicles.",2400);let s=nn?.scope;return vs(),Mr(n,s)}if(Te==="move")return jl(pr,t);if(Te==="recipient"&&nn){let n=nn.select(e);if(n){$("mapPickPrompt").textContent=n;return}if(!nn)return;nn=null,Te="",N.audience=qt(),N.redraw(),Kt();return}if(Te==="link")return e===V?Ve("Choose another radio or a point on the map",2200):e>=0&&N.preview?Vl(e):(vs(),ra(e,t));if(e>=0){if(Je)return no(e);if(e===V){N.signalVisible=!0,Kt(),N.redraw();return}eo(e),be=0,ot=!1,_e()}else Je||(N.signalVisible=!1,N.target=-1,N.preview&&(N.preview.focus=-1),Kt(),N.redraw(),Ve())}},move:jl,done:()=>sn(),tip(e,t,n){if($("tip").hidden=e<0||!!ke,ke||e<0)return;if(N.inbound){$("tip").textContent=we(e)+" · "+N.inbound.label(e),$("tip").style.left=Math.min(innerWidth-209,t+18)+"px",$("tip").style.top=Math.min(innerHeight-94,n+12)+"px";return}let s=Ze.nodes[e],a=N.signalVisible?ge?.direct[e]:null;$("tip").innerHTML="<b>"+we(e)+"</b> · "+s.name+"<br>"+(Je?Ul(e):N.signalVisible?e===V?"Transmitter":a!=null?Math.round(a)+" dBm · "+(N.preview?Jo(N.preview,e):xe().reach[e]+"/"+xe().probes+" received"):"Computing…":"Tap to select")+(Te==="recipient"?e===V?"":"<br>Tap to choose":Je?"<br>Tap for delivery details":s.beacon&&(!N.signalVisible||e!==V)?"<br>Select before dragging":"<br>Drag to move"),$("tip").style.left=Math.min(innerWidth-209,t+18)+"px",$("tip").style.top=Math.min(innerHeight-94,n+12)+"px"}});N.waveWindow=new vo(e=>{oe&&(oe.geo===Se||oe.displayVersion===Qe)&&oe.postMessage({id:Qe,key:Se,c:R,waveRequests:e})});function Jo(e,t){return e.depth[t]<0&&e.trial.truncated?"Unresolved":nl(e.depth[t])}function Ul(e){let t=xe().trials[be],n=t.forward[e],s=Pe?.time??0,a=Pe?.overview?.guide,r=a?a.active.map(o=>t.events[o]).find(o=>o.from===e):t.events.find(o=>o.from===e&&o.t<=s&&s<o.end);if(r?.receipt)return"Sending the ACK of ACK";if(r?.reply)return r.wave?"Forwarding the ACK":r.retry?"Retrying the ACK":"Sending the ACK";if(a)return r?e===V?"Sending the message":"Forwarding the message":e===V?"Sender":fo(a,e)?(n.opaque?"Encrypted copy via ":"Received via ")+we(n.parent)+" at "+n.at.toFixed(3)+" s":a.done&&a.index>=0&&a.index===a.model.steps.length-1?t.truncated?"Unresolved at cutoff":"Missed the message":"Waiting for a copy";if(e===V){if(r)return r.retry?"Retrying the message":"Sending the message";let o=t.backward?.[e].at;if(o!=null&&o<=s)return"ACK received";let i=t.routing?.echo;return i!=null&&i<=s?"Overheard a relay · awaiting ACK":"Sender"}return n.tx>=0&&t.events[n.tx].t<=s?n.opaque?"Forwarded an encrypted packet":"Relayed the message":n.at!==null&&n.at<=s?(n.opaque?"Encrypted copy via ":"Received via ")+we(n.parent)+" at "+n.at.toFixed(3)+" s":Pe?.overview&&s>=Pe.duration&&n.at>s?"Heard a later copy at "+n.at.toFixed(2)+" s":Pe&&s>=Pe.duration?t.truncated?"Unresolved at cutoff":"Missed the message":"Waiting for a copy"}function jl(e,t){let n=K.nodes[e];if(n.beacon&&Te!=="move"&&(!N.signalVisible||e!==V))return;let s=n.beacon?ht(t.x,t.y):lu(t),a=n.beacon&&s&&Pt(me,t);if(a&&(t=yn(me,t,3)??t),Pt(me,t))return N.redraw(),Ve("Choose a spot beside the vehicle or in the lane.",Te?0:3e3);if(!s)return N.redraw(),Ve("Beacons must stay in camp. Choose the interior of a camp block.",Te?0:3e3);Te="",Vn(K,e,t,s),N.target=-1,Se++,_e(),n.beacon&&Ve(we(e)+" · "+s+(a?" · Placed beside the vehicle":""),2400)}var cu=[["#b6ff91","Direct"],["#61dfff","1 relay"],["#cca0ff","2"],["#ffbf57","3+"],["#ff8b84","Missed"]];function Kl(){if(N.inbound)return;let e=N.signalVisible&&!ke&&!Je&&N.view==="signal"&&(!Te||Te==="link"),t=N.preview,n=xe(),s=e&&n?wr():-1,a=s>=0&&n.trials[s].snapshot===qe;a&&ge.preview?.testIndex!==s&&(ge.preview={...tl(n.trials[s],V,R.users),testIndex:s}),N.preview=a?ge.preview:null,N.preview&&!Te&&Y>=0&&(N.preview.focus=Y),t!==N.preview&&N.redraw();let r=$("reachCard");r.hidden=!N.preview||!!Te,r.hidden||(r.innerHTML=Ki(N.preview,R.users,qt(),ot),r.setAttribute("aria-label","Reach by area for next send. "+r.innerText)),$("showProfile").hidden=$("tryReceiver").hidden=Te!=="link"||!N.preview||N.preview.focus<0,$("legend").classList.toggle("hop-key",!!N.preview),$("legend").hidden=!N.signalVisible&&N.view==="signal"&&!ke&&!Je}function Vl(e){let t=N.preview;if(!t||e===V||e<0)return Ve("Tap another radio to trace a route",1500);let n=Hs(t,e);t.focus=e;let s=t.trial.forward[e],a=Ze.nodes[e].beacon,r=n.length?n.map(we).join(" → "):_n(t.trial,e,we);!n.length&&s.reason==="weak"&&Number.isFinite(s.best)&&(r="Best copy "+(gt(R).threshold-s.best).toFixed(1)+" dB below sensitivity"),a&&n.length?r+=" · "+_n(t.trial,e,we):xe().probes>1&&(r+=" · Heard in "+xe().reach[e]+" of "+xe().probes+" sends");let o=(n.length?"":we(V)+" → ")+we(e)+" · "+Jo(t,e);$("mapPickPrompt").innerHTML=`<b class="${!n.length&&!t.trial.truncated?"gap":""}">${o}</b><small>${r}</small>`,$("tryReceiver").hidden=$("showProfile").hidden=!1,$("showProfile").onclick=()=>ra(e,null,{preview:t}),$("tryReceiver").onclick=()=>{vs(),Y=e,Re=!0,ie=[],Ut(),ot=!0,_e(!1,!0)},N.redraw()}function ea(){if(N.inbound)return;if(Kl(),ke){ke.controls();return}if(Je)return;if(R.move&&N.signalVisible&&N.view==="signal"&&xe()){let a=xe().trials[wr()];if(a.snapshot!==qe){$("legend").textContent="Queued · sends on the "+a.snapshot+" min snapshot";return}}if(N.preview){$("legend").innerHTML=cu.map(([a,r])=>'<span><em class="dot" style="background:'+(r==="Missed"&&N.preview.trial.truncated?"#9bacb7":a)+';box-shadow:none"></em>'+(r==="Missed"&&N.preview.trial.truncated?"Unresolved":r)+"</span>").join("")+(N.heat?'<span class="rf-edge">Median edge · '+gt(R).threshold.toFixed(1)+" dBm</span>":'<span class="rf-edge pending-edge">Drawing coverage…</span>');return}let e=gt(R).threshold,[t,n,s]=N.view==="signal"?[e.toFixed(1)+" dBm",(e+34).toFixed(1)+"+","#0c90ca,#1ac093,#7ef05c"]:N.view==="terrain"?["208 m","238 m","#194f6e,#6c7a55,#c0a438"]:["Sparse","Dense","#d38638,#ffae57,#ff548d"];$("legend").innerHTML='<span><em class="dot"></em>Node</span><span><em class="dot beacon"></em>Beacon</span><div><div class="gradient" style="background:linear-gradient(90deg,'+s+')"></div><small><b>'+t+"</b><b>"+n+"</b></small></div>"}function Zl(e){$("hopVal").textContent=e,$("hopHint").textContent=e===0?"Direct only · simulation test":e>3?"Hypothetical · EF27 caps the network at 3":e===3?"EF27 default · up to three relays per path":"Up to "+e+" relay"+(e===1?"":"s")+" per path",$("hopHint").classList.toggle("gap",e>3)}function Ql(){$("presetHint").textContent=Xn.error?"Storage unavailable":"Save & load";let e=on[R.scene],t=R.scene==="solo",n=At(R);$("sceneName").textContent="Crowd & radios",$("summary").textContent=R.users+" nodes · "+R.beacons+" beacon"+(R.beacons===1?"":"s"),$("time").textContent=e.time,$("peopleVal").textContent=Tn(R.attendees),$("usersVal").textContent=Tn(R.users),Ln("#scenes button",document.querySelector('[data-scene="'+R.scene+'"]')),$("stageRow").hidden=t,$("focusRow").hidden=!t,$("focus").value=R.focus,$("stage").value=R.stage,$("stageVal").textContent=R.stage+"%",$("beacons").value=R.beacons,$("beaconVal").textContent=R.beacons,$("splits").innerHTML=t?"<span><b>"+(R.users-1)+"</b>at stage · <b>1</b>at Camp AC</span>":["Ranch","Sherwood","Tripolee","Carousel","Observatory","Honeycomb","Artique"].map((s,a)=>n[a]?"<span><b>"+n[a]+"</b>"+s+"</span>":"").join(""),K?.nodes.some(s=>!s.beacon&&s.moved)&&($("splits").innerHTML="<span>Manual placements · Edit distribution</span>"),$("power").value=R.power,$("powerVal").textContent=R.power+" dBm",$("preset").value=R.preset,$("hops").value=R.hops,Zl(R.hops),$("placeCamp").disabled=R.beacons>=20||!ge,document.querySelectorAll("#panel input[type=range]").forEach(jo),K&&($("sourceText").textContent=we(V)),$("friendText").textContent=Y>=0?we(Y):ie.length?"Group of "+(ie.length+1):"Everyone",$("modeName").textContent=Re?"Direct":ie.length?"Group chat":"Broadcast",ao(!!N.inbound,Y>=0,ie),N.friend=Y,N.audience=qt(),ea()}var Ho=new Map;function zo(e){return Ho.has(e)||Ho.set(e,Ts(e+".bin").catch(()=>null).finally(()=>Ho.delete(e))),Ho.get(e)}var Vo,Qs,Pn;function mr(){let e=new Worker("./engine.mjs",{type:"module"});oe=e,e.onmessageerror=e.onerror=t=>{if(e===oe){if(oe.terminate(),oe=null,Qn?.version===Qe&&re.close(),Pn){Pn(null),Pn=null;return}Xo("The radio simulator couldn’t start.",t)}},e.onmessage=t=>{if(e!==oe)return;let n=t.data;if(e.busy===n.id&&(n.direct||n.timing||n.error)){e.busy=null;let s=e.next;if(e.next=null,s?.id===Qe)return ta(s.timing)}Jl(t)}}var br=Bi();function ta(e=!1){let t=Qe;du(t,e).catch(n=>{t===Qe&&Xo("Couldn’t start the radio calculation.",n)})}async function du(e,t){if(Qs&&(await Qs,e!==Qe))return;if(ke&&!t){let c=br.get(R,K,V,qe);if(c){if(oe?.busy!=null&&oe.geo!==Se&&(oe?.terminate(),oe=null),oe||(mr(),oe.postMessage({id:e,prepare:!0,buffer:Uo,fine:Go,paths:Vo,c:R})),oe.geo!==Se){oe.displayVersion=e;let d=[{nodes:K.nodes,people:K.people},...c.motion];oe.postMessage({id:e,key:Se,c:R,displayFrames:d})}queueMicrotask(()=>Jl({data:c,versionId:e,cached:!0}));return}}if(oe?.busy!=null&&oe.geo===Se&&oe.busy!==e){oe.next={id:e,timing:t};return}if(!me)return;(!oe||oe.busy!=null&&oe.geo!==Se)&&(oe?.terminate(),mr(),oe.postMessage({id:e,prepare:!0,buffer:Uo,fine:Go,paths:Vo,c:R}));let n=oe,s=!R.move&&R.scene==="day"&&R.users===An.users&&R.seed===An.seed?K.pathSet:void 0,a,r,o,i;if(s&&oe.dayKey!==s&&(a=await zo(s)),R.seed===An.seed&&R.scene===An.scene){let c=K.departingStage===0?"exit":R.users===800?"growth":"walk";if(R.move&&(R.users===An.users||c==="growth")&&oe.walk!==c){o=c;let d=c==="growth"?[1,2,3,4,0]:[1,2,3,4];r=await Promise.all(d.map(u=>zo(c+"-"+u)))}else if(!R.move&&c==="growth"&&oe.walk!=="growth"&&oe.walk!=="static800")o="static800",r=[null,null,null,null,await zo("growth-0")];else if(R.users===1e3&&[500,800].includes(oe.users)&&c==="walk"&&R.crowdSeed===An.crowdSeed&&!K.nodes.some(d=>!d.beacon&&d.moved)){let d=oe.users;i=await Promise.all(Array.from({length:R.move&&oe.moving?5:1},(u,p)=>zo("extend-"+d+"-"+p)))}}if(e!==Qe||oe!==n)return;let l=[a,...r??[],...i??[]].filter(Boolean);oe.postMessage({id:e,c:Fn(),source:V,friend:Y,dm:Re,frame:qe,key:Se,base:oe.geo===Se?null:K,isolated:bt,live:!!ke,dayKey:s,dayCache:a,walkCache:r,extensions:i,timing:t},l),r&&(oe.walk=o),s&&(oe.dayKey=s),oe.geo=Se,oe.users=R.users,oe.moving=R.move,oe.busy=e}function Yl(e){zl!==Se+":"+qe&&(zl=Se+":"+qe,Ze={...an(K,R,60*qe)},Ze.density=Bn(Ze.people)),Ql(),N.setScene(Ze,R,V,e)}function Kt(){if(Kl(),$("swap").disabled=Y<0&&!ge,$("caseUpdate").hidden=!Ge(),$("caseUpdate").disabled=!xe(),$("caseUpdate").textContent=xe()?Rn?"Play changes":"Replay":"Computing…",$("panel").classList.toggle("comparing",Ge()),$("leaveStory").hidden=!Ge(),$("optimizeCamp").disabled=!!ke||!ge||!R.beacons,$("undoPlacement").hidden=Zo?.geo!==Se,$("undoPlacement").disabled=!!ke,ke){$("editor").hidden=$("replay").hidden=$("mapPick").hidden=!0,ke.controls();return}$("replay").hidden=!Je,$("mapPick").hidden=!Te,$("editor").hidden=Je||!!Te,$("playAgain").hidden=!(ot&&ge),$("outcome").hidden=!(ot&&ge),$("outcome").lastChild.textContent=Ge()?"Review":"Delivery";let e=N.signalVisible&&!!K?.nodes[V]?.beacon;$("moveBeacon").hidden=$("checkBeacon").hidden=!e||ot,$("checkBeacon").disabled=$("campReport").disabled=!ge||!R.beacons,$("senderHint").hidden=ot&&!!ge,$("playAgain").querySelector("span").textContent=Ke?"Replay scenario":"Replay",$("senderHint").textContent=N.signalVisible?ge?Y>=0&&N.preview?Jo(N.preview,Y):Ze.nodes[V].name+(e?"":" · "+R.preset):"Computing radio paths…":"Tap a radio to see its signal",document.body.classList.toggle("playing",Je),Je&&Ge()?$("legend").innerHTML='<span id="heardSignal">Listening…</span>'+(ie.length?'<span><em class="dot" style="background:#ff9bcb"></em>Friends</span>':""):Je?$("legend").innerHTML=[["#9bacb7","Waiting"],["#b6ff91","Heard"],["#78e6ff","Forwarded"],...Re?[["#ffbf57","ACK"]]:[],xe()?.trials[be]?.truncated?["#9bacb7","Unresolved"]:["#ff9b8f","Missed"]].map(([t,n])=>`<span><em class="dot" style="background:${t};box-shadow:none"></em>${n}</span>`).join(""):ea()}function _e(e=!1,t=!1,n=null){fn(!1),!t&&!Ke&&(be=0,ot=!1),N.waveWindow.reset(),Qe++,Rn=n,Pn=null,Te="",nn=null,ge=null,sn(),!(!K||!me)&&(Xn.remember(R,K),bs=t,ke?.wait(),To(R,null),Yl(e),Kt(),$("metrics").disabled=!0,$("pulse").disabled=$("path").disabled=$("placeCamp").disabled=!0,ke||Ve(R.move?"Computing the crowd movement…":"Computing radio paths…"),ta())}function Ut(){Xs=void 0,Ke="",R.probeText=""}function uu(){K?.departingStage!=null&&(delete K.departingStage,R.departureShare=0,Ke==="exit"&&Ut(),Se++)}function $n({groupSize:e=0,initialSource:t=0,camp:n=ms(K),action:s}={}){N.signalVisible=!0,R.departureShare=0,bt=!0,V=t,Y=R.scene==="solo"&&!e?R.users-1:-1,ws=R.seed,ie=e?cs(R.users,V,e,ws):[],Ut(),be=0,ot=!1,Re=!1,N.target=-1,Se++,qe=0,K=Ft(R,me),hr(K,me,n),R.scene==="day"&&(K.pathSet="afternoon"),s&&Xn.remember(R,K,s),_e(!0)}var gr=0,un;function yr(){un&&(un=null,oe?.postMessage({cancelCheck:!0}))}function Js(e,t){un=t,oe.postMessage({id:Qe,check:++gr,c:Fn(),source:V,friend:Y,dm:Re,isolated:bt,frame:qe,audience:qt(),...e})}var Zo;function Xl(e,t=!1){let n=Ge()?to():null,s=K.nodes.slice(R.users);Zo=t?null:{geo:Se+1,places:s.map(a=>({...a}))},e.forEach(({x:a,y:r,name:o,moved:i},l)=>{let c=s[l];a===c.x&&r===c.y||(Object.assign(c,{x:a,y:r,name:o}),!t||i?c.moved=!0:delete c.moved)}),Se++,_e(!1,!1,n)}function hu(){if(!ge||!R.beacons||ke)return;let e=Qe;Pe?.pause();let t=N.animation?.waypoint??qe;Yi({open:Ye,request:Js,dialog:re,c:R,dm:Re,isolated:bt,frame:t,source:V,friend:Y,nodes:t===qe?Ze.nodes:an(K,R,t*60).nodes,festival:N.festival,apply(n){e===Qe&&(qe=t,Xl(n),Ge()||N.fit())}})}var _o;function vr(e){if(!ge||!R.beacons)return;let t=Ze.nodes,n=t.findIndex(s=>s.beacon&&s.name==="Higher Love");e??(e=V>=R.users?V:n>=0?n:R.users),Gi({open:Ye,request:Js,c:R,nodes:t,beacon:e,frame:qe,radioName:we,select:vr,adjustHeight:(s,a)=>{let r=K.nodes[s];a===R.mast?delete r.radioHeight:r.radioHeight=a,_o=s,Se++,_e(),Ye("Camp coverage","<p>Updating paths at "+a+" m…</p>")},move:aa,settings:ia,send:s=>{re.close(),pt(),eo(s),ie=[],Y=-1,Re=!1,bt=!0,be=sa(0),ot=!0,_e(!1,!0)}})}function Jl({data:e,versionId:t,cached:n}){if((t??e.id)===Qe){if(e.grid){N.waveWindow.save(e),N.refreshField(e);return}if(e.timing||e.error&&Pn){Pn?.(e.timing??null),Pn=null;return}if(e.networkReport){ge.result=e.networkReport,re.open&&$("reportWait")&&oc();return}if(e.check&&N.inbound){if(e.check!==gr||!un)return;e.error?(fn(),Ve(e.error,5e3)):e.done?un=null:un(e.row);return}if(e.check){if(e.check!==gr||!un||!$("checkStatus"))return;e.done||e.error?(un=null,$("checkStatus").textContent=e.error||"Comparison complete"):$("checkStatus").textContent=un(e.row);return}if(e.error){Qn?.version===Qe&&re.close(),re.open&&$("reportWait")&&($("reportWait").textContent=e.error),sn(),ke?ke.progress(e.error):ge?Ve(e.error):Xo("Couldn’t calculate radio paths.",e.error);return}if(e.step){let s="Walking · map snapshot "+e.step+" / 5";ke?ke.progress(s):Ve(s);return}if(e.heatReady){ge&&(N.setHeat(e.heatReady),!Je&&!ke&&ea());return}if(e.fields){if(!Je||be!==e.trial)return;let s=xe().trials[be];if(Pe){ys=e.fields,N.seek(s,ys,Pe.time,qt(),!!Ke,Pe.overview);return}ec(s,e.fields);return}if(ge=e,!ke&&!bs&&(be=sa(be)),$("pulse").disabled=$("path").disabled=!1,$("placeCamp").disabled=R.beacons>=20,N.setResult(e),ke&&e.traffic&&(n||br.save(R,K,V,qe,e),ke.ready(e.traffic,e.motion)),To(R,e.traffic??e.result),$("metrics").disabled=!1,document.dispatchEvent(new Event("forest-ready")),Kt(),!Te&&!Je&&Ve(),Wo?.version===Qe&&N.preview&&!re.open&&!Te){let s=Wo.id;Wo=void 0,Sr(s)}if(Qn?.version===Qe&&re.open&&$("caseCompare")&&Ge()&&(oa().comparedBeacons=Qn.addedBeacons,Qn=void 0,re.close(),hn()),_o!=null){let s=_o;_o=null,re.open&&K.nodes[s]?.beacon&&vr(s)}bs&&(bs=!1,!re.open&&!Te&&hn())}}function sn(){bs=!1,Pe?.destroy(),Pe=null,ys=null,Vs=Ko=void 0,N.stop(),Je=!1,Ve(),Kt()}function fu(e,t,n){if(!e.classList.contains("paired-reach")){e.className="paired-reach",e.innerHTML="<strong>Handhelds<small>"+(t.grouped?"By hop":"So far")+"</small><small>Full run</small></strong>"+[Cs,$s].map(r=>`<span style="--run:${r}"><span><em></em><span></span></span><b></b><small></small><i></i></span>`).join("");for(let[r,o]of t.labels.entries()){let i=e.children[r+1],l=t.runs[r];i.querySelector("em + span").textContent=(r?"Now":"Before")+(o?" · "+o:""),i.querySelector("small").textContent=l.times.length,i.style.setProperty("--total",100*l.times.length/Math.max(1,l.total)+"%")}}let s=e.querySelector("strong small"),a=t.grouped?"By hop":"So far";s.textContent!==a&&(s.textContent=a);for(let[r,o]of t.runs.entries()){let i=e.children[r+1],l=Dt(o.times,Math.min(n,o.cutoff)),c=(n>o.cutoff?"≥":"")+l;i.lastValue!==c&&(i.lastValue=c,i.querySelector("b").textContent=c,i.querySelector("i").style.transform="scaleX("+l/Math.max(1,o.total)+")")}}function ec(e,t){ys=t,Ve();let n=qt(),s=lr.find(i=>i[0]===Ke)?.[2]||we(V)+" → "+$("friendText").textContent,a=Ge(),r=a&&Rn?.signal&&Rn.key===Ke?ei(Rn,ba(e,K.nodes,R.users,V),K.nodes,oa().changes):null,o=()=>{a&&!re.open&&!Te&&nc()};if(Pe=ki($("replay"),{trial:e,scenario:!!Ke,story:Ke,review:a,onFinish:o,nodes:Ze.nodes,users:R.users,source:V,audience:n,radioName:we,friend:Y,hops:R.hops,comparison:r,title:a?Ra(Ke):s+" · "+(be+1)+"/"+xe().trials.length,onReach:(i,l,c,d,u)=>{let p=$("heardSignal");if(!p)return;if(d)return fu(p,d,c);p.className&&(p.className="");let h=u?.index===-1?"Ready to send":i===1?"1 radio heard the signal":i+" radios heard the signal",y=l?i-l+" handhelds + "+l+(l===1?" beacon":" beacons"):h;p.textContent!==y&&(p.textContent=y)},onSeek:(i,l,c)=>N.seek(e,ys,i,n,!!Ke,l,c),onDetails:a?o:()=>no(),onClose:sn}),Oo?.version===Qe&&Pe.overview){let{cx:i,cy:l,zoom:c}=Oo;N.cx===i&&N.cy===l&&N.zoom===c&&N.fitPair(e,ys,Pe.duration),Oo=void 0}Vs!=null?Pe.seek(Vs,Ko):!Ke&&!re.open&&!Te&&Pe.play(),Vs=Ko=void 0}function hn(e=be,t,n){if(!xe())return;if(N.signalVisible=!0,pt(),Je&&e===be&&Pe){t==null?Pe.restart():Pe.seek(t,n);return}sn(),Te="",N.target=-1,be=e,Vs=t,Ko=n;let s=xe().trials[be];if(qe!==s.snapshot&&(qe=s.snapshot,Yl(!1),ta()),Je=!0,ot=!0,Kt(),N.seek(s,null,0,qt(),!!Ke),!s.events.length&&!Ge())return ec(s,null);Ve("Preparing transmission…"),oe.postMessage({id:Qe,c:R,pulse:!0,trial:be,source:V,frame:qe,isolated:bt})}function na(e,t,n=null){fn(),re.close(),pt(),sn(),Te=e,nn=n,$("mapPickPrompt").textContent=t,$("mapPick").classList.toggle("choosing-recipient",e==="recipient"),N.audience=n?.members??qt(),N.redraw(),Kt()}function vs(){N.preview&&(N.preview.focus=-1);let e=nn?.cancel;nn=null,Te="",N.audience=qt(),N.redraw(),Ve(),Kt(),e?.()}function eo(e){N.signalVisible=!0,Y===e&&(Y=V),ie=xi(ie,V,e,R.users),V=e,Ut(),N.target=-1}function pu(){!K||ke||(sn(),pt(),Mi({users:R.users,nodes:Ze.nodes,source:V,friend:Y,dm:Re,routing:R.routing,broadcastAck:R.broadcastAck,group:ie,seed:ws,isolated:bt,radioName:we,icons:Lo,open:Ye,chooseOnMap:e=>{N.signalVisible=!0,N.view="signal",Ln("#views button",$("views").children[0]),na("recipient",e.text,e)},apply:e=>{re.close(),!(bt===e.isolated&&Y===e.friend&&Re===e.dm&&(R.routing??"auto")===e.routing&&!!R.broadcastAck===e.broadcastAck&&ie.join()===e.group.join())&&(Ut(),be=sa(0),{friend:Y,dm:Re,group:ie,seed:ws,isolated:bt}=e,R.routing=e.routing,R.broadcastAck=e.broadcastAck,N.target=-1,N.signalVisible=!0,ot=!1,_e())}}))}function wr(){return ot?sa((be+1)%xe().trials.length):be}function sa(e){let t=xe()?.trials;return t?el(t,e,qe):e}function tc(){Pi({open:Ye,icons:Lo,start:sc})}function oa(){return ge.review||(ge.review=Fi({key:Ke,c:R,trial:xe().trials[be],nodes:Ze.nodes,source:V,friend:Y,group:ie,dm:Re}),Zs.unshift(ge.review),Zs.length=Math.min(Zs.length,12)),ge.review}function nc(){if(!Ge()||!xe())return;let e=oa();if(Je||hn(be,e.cutoff??e.end),qi({r:e,prior:Rn,history:Zs,open:Ye,replay:()=>{re.close(),hn()},inspect:()=>no(),choose:tc,compare:t=>{let n=$("caseCompare");n.textContent="Testing…";for(let a of $("body").querySelectorAll("button"))a.disabled=!0;$("body").querySelector(".case-review").setAttribute("aria-busy","true");let s=t.beacons>R.beacons;N.restoreReview(),Ys(t),Qn={version:Qe,addedBeacons:s}},adjust:()=>{re.close(),Yn(!0),$("controls").scrollTop=0,$("preset").focus({preventScroll:!0})}}),matchMedia("(max-width: 700px)").matches){let t=re.getBoundingClientRect().top-N.overlay.getBoundingClientRect().top;N.frameReview(xe().trials[be],t)}}function to(){return Rn&&!ge?.review?Rn:!Ge()||!xe()?null:{...oa(),signal:ba(xe().trials[be],K.nodes,R.users,V)}}function Ys(e){let t=Ge()?to():null,n={...R,...e};(n.users!==R.users||n.beacons!==R.beacons)&&({source:V,friend:Y,group:ie}=La(K,R,n,me,V,Y,ie),Se++),Object.assign(R,n),R.chatSize=Math.min(R.chatSize,R.users),be=0,_e(!1,!1,t)}function sc(e,t=new URLSearchParams(location.search).get("series")==="8"){R.chatSize=Math.min(R.chatSize,R.users),Xs=t?void 0:e==="exit"?10:130,bt=!1,N.signalVisible=!0,Ke=e;let n=Dl(t?R:Li(R),Ke,me);hr(n.base,me,ms(K)),Object.assign(R,n.config),Xn.remember(R,n.base,"scenario"),t||(R.probeText=Ri(e,R)),{base:K,source:V,friend:Y,dm:Re}=n,e==="back40"&&(K.pathSet=e),ie=Ke==="group"?cs(R.users,V,5,++ws):n.group,be=t&&Ke==="turnover"?4:0,ot=!0,qe=Ke==="turnover"?2:0,Se++,N.target=-1,re.close(),pt(),N.view="signal",Ln("#views button",$("views").children[0]),_e(!0,!0),(!t&&qt().length||["lane","rows","cars"].includes(Ke))&&N.fitPair(),!t&&qt().length&&(Oo={version:Qe,cx:N.cx,cy:N.cy,zoom:N.zoom})}function Qo(e){return e.map(([t,n])=>'<div class="data"><span>'+t+"</span><b>"+n+"</b></div>").join("")}function oc(){if(!ge)return;if(!ge.result){Ye("Network & battery report",'<p id="reportWait" role="status">Simulating four minutes of competing traffic…</p>'),oe.postMessage({id:Qe,metrics:!0,c:Fn(),source:V,friend:Y,dm:Re});return}let e=ge.result,t=gt(R);Ye("Network & battery report",(bt?"<p><strong>With traffic</strong> · This report runs a separate test with background traffic. The map stays on Propagation only.</p>":"")+"<p>After a minute of warm-up, the four-minute run includes "+e.probes+" "+(Re?"direct message":ie.length?"private group broadcast":"public broadcast")+(e.probes===1?"":"s")+" from "+we(V)+". RF reception counts other handhelds that demodulated each packet, including those without the key.</p>"+Qo([["Direct RF reach · current snapshot",Zn(100*ge.direct.slice(0,R.users).filter(n=>n>=t.threshold).length/(R.users-+(V<R.users)))],["RF reception · all handhelds",Zn(e.mesh)],...ie.length?[["Group members reached",Zn(oi(e,ie,Y))]]:[],[R.mixedTraffic?"Public and group delivery":R.chatSize?"Background group delivery":"Background broadcast delivery",Zn(e.text)],...Y>=0?[[we(Y)+" received",e.delivered+" / "+e.probes]]:[],...Re?[["Test ACKs returned",e.confirmed+" / "+e.probes]]:[],["Channel busy · median / p95",Zn(e.busy)+" / "+Zn(e.busy95)],["Background DMs received / requested",e.dmHits+" / "+e.dm],["Background ACKs returned",e.ack],["Position requests after load check / due",e.sentPos+" / "+e.offeredPos],["Held by polite gate",e.gated],["Position starts by 4:00",e.positionStartsInWindow],["Position starts by 5:00",e.onAirPos],["Queued fixes replaced by fresher positions",e.stalePositions],["Forest fixes reaching camp",R.beacons?Zn(e.positions):"No beacons"],["Distinct Forest senders heard at camp",e.heardOrigins+" / "+e.publicOrigins],["On-air transmissions",Tn(e.attempts)],["Relays",Tn(e.relays)],["Carrier-sense deferrals",Tn(e.deferrals)],["Queue rejects and evictions by 5:00",Tn(e.queueDrops)],["Receiver threshold",t.threshold.toFixed(1)+" dBm"],["Text airtime · "+kn(R,Re)+" B",Math.round(t.air(kn(R,Re))*1e3)+" ms"],["Position airtime · "+On(R.positionProfile)+" B",Math.round(t.air(On(R.positionProfile))*1e3)+" ms"],["Parked vehicles",Tn(me.parking.count)]])+'<p class="sub">Battery and busy time cover four minutes. Delivery and queue drops include an extra minute to finish requests from those four minutes.</p><h3>Handheld battery projection</h3>'+Qo([...e.oldCount?[[e.oldCount+" × T1000-E · median",e.oldLife.toFixed(1)+" h"]]:[],...e.newCount?[[e.newCount+" × MeshTracker X1 · median",e.newLife.toFixed(1)+" h"]]:[],["Fleet median / lower 10th percentile",e.life.toFixed(1)+" / "+e.life10.toFixed(1)+" h"],["Under 48 hours",e.below48+" / "+R.users]])+'<p class="sub">Extrapolates four minutes of radio activity, 85% usable capacity and '+(R.gpsSeconds?"a GPS fix every "+R.gpsSeconds+" seconds":"GPS off")+'. The two models have different batteries and currents. The fleet median may fall between them. Adjust board currents for other hardware or TX power.</p><button id="tune" class="outline">Change assumptions</button>'),$("tune").onclick=ia}function mu(){if(!Ze)return;sn();let e=Ze.nodes.map((t,n)=>`<option value="${n}">${we(n)} · ${t.name}</option>`).join("");Ye("Choose a sender",`
     <p>Tap a radio or choose one below. To drag a gold camp beacon, select it first.</p>
-    <select aria-label="Radio" id="nodeChoice" style="width:100%">${options}</select>
+    <select aria-label="Radio" id="nodeChoice" style="width:100%">${e}</select>
     <button class="accent" id="use">Use as sender</button>
     <button class="outline" id="zoomTo">Zoom to node · 5 ft scale</button>
-    <button class="outline" id="relocate">Move to map point</button>`,
-  );
-  $('nodeChoice').value = source;
-  for (const id of ['use', 'zoomTo', 'relocate'])
-    $(id).onclick = () => {
-      const n = +$('nodeChoice').value;
-      dialog.close();
-      dismiss();
-      if (source !== n || !map.signalVisible) {
-        setSource(n);
-        hasMessage = false;
-        trial = 0;
-        run();
-      }
-      if (id === 'zoomTo') map.focus(n);
-      if (id === 'relocate') relocateMode(n);
-    };
-}
-function relocateMode(id) {
-  movingId = id;
-  chooseMap(
-    'move',
-    base.nodes[id].beacon
-      ? radioName(id) + ' · Tap inside a gold camp outline. Pan or pinch to aim.'
-      : 'Tap a new location for ' + radioName(id),
-  );
-}
-function details(focus = -1, selectedTest = trial) {
-  if (!latest) return;
-  replay?.pause();
-  const lossAt = (from, to, snapshot) => {
-    const moment = snapshot === frame ? shown : movement(base, c, snapshot * 60);
-    const density = moment.density ?? densityOf(moment.people);
-    return pathLoss({ ...site, density }, c, moment.nodes[from], moment.nodes[to], []);
-  };
-  deliveryReport({
-    result: packet(),
-    index: selectedTest,
-    source,
-    friend,
-    dm,
-    group,
-    config: packetConfig(),
-    nodes: shown.nodes,
-    radioName,
-    isolated,
-    open,
-    focus,
-    lossAt,
-    nodesAt: (snapshot) => (snapshot === frame ? shown.nodes : movement(base, c, snapshot * 60).nodes),
-    check: (i, selected) => {
-      const t = packet().trials[i];
-      const moment = t.snapshot === frame ? shown : movement(base, c, t.snapshot * 60);
-      showChecks({
-        open,
-        request,
-        c: packetConfig(),
-        dm,
-        source,
-        friend,
-        group,
-        radioName,
-        selected,
-        nodes: moment.nodes,
-        at: t.at,
-        site: { ...site, density: moment.density ?? densityOf(moment.people) },
-        back: () => details(selected, i),
-      });
-    },
-    playhead:
-      replay && !replay.guided && replay.time < replay.duration
-        ? { time: replay.time, index: trial, status: currentStatus }
-        : null,
-    locate: (id, i) => {
-      dialog.close();
-      const selected = packet().trials[i];
-      const end =
-        i === trial && replay?.overview ? replay.duration : (selected.observationEnd ?? selected.end);
-      pulse(i, end);
-      map.spotlight = id;
-      const minute =
-        isScenario() && c.move
-          ? Math.min(4, Math.round((selected.at + end) / 60))
-          : (selected.events.at(-1)?.snapshot ?? frame);
-      map.locate(id, minute === frame ? shown.nodes : movement(base, c, minute * 60).nodes);
-    },
-    link: (id, context) => link(id, null, context),
-    move: relocateMode,
-    play: (i, at, eventIndex) => {
-      dialog.close();
-      pulse(i, at, eventIndex);
-    },
-    inspect: (i) => {
-      trial = i;
-      dm = !dm;
-      dialog.close();
-      run(false, true);
-    },
-    asSender: (id, reply, i) => {
-      dialog.close();
-      setSource(id);
-      if (!reply) {
-        friend = -1;
-        group = [];
-        dm = false;
-      }
-      hasMessage = reply;
-      trial = reply ? (i + 1) % 8 : 0;
-      run(false, reply);
-    },
-  });
-}
-function link(id, point, { from = source, snapshot = frame, level, back, preview } = {}) {
-  const direct = from === source && snapshot === frame;
-  map.target = friend === id || !direct ? -1 : id;
-  map.redraw();
-  const scene = snapshot === frame ? shown : movement(base, c, snapshot * 60);
-  const dest = id >= 0 ? scene.nodes[id] : clearSpot(site, point, 3);
-  if (!dest) return status('Choose a point clear of parked vehicles.', 2500);
-  const adjusted = id < 0 && point !== dest;
-  const origin = scene.nodes[from],
-    samples = [];
-  const d = pathLoss(
-    { ...site, density: scene.density ?? densityOf(scene.people) },
-    c,
-    origin,
-    dest,
-    samples,
-  );
-  const m = modem(c),
-    margin = d.rssi - m.threshold;
-  const loss = (v) => v.toFixed(1) + ' dB';
-  const crowns = canopyStats(site, dest.x, dest.y);
-  const steps = preview ? chain(preview, id) : [];
-  const sample = preview ? packet().trials[preview.testIndex].forward[id] : null;
-  const context = preview
-    ? '<div class="link-brief"><strong>' +
-      radioName(id) +
-      ' · ' +
-      reachLabel(preview, id) +
-      '</strong><p>' +
-      (steps.length ? steps.map(radioName).join(' → ') : explainReason(sample)) +
-      (steps.length && dest.beacon ? '<br>' + relayAction(preview.trial, id, radioName) : '') +
-      '</p><p class="sub">' +
-      (outsideAudience(id) ? 'Encrypted packet only. Radio reception in ' : 'Received ') +
-      packet().reach[id] +
-      ' of ' +
-      packet().probes +
-      (packet().probes === 1 ? ' send' : ' sends') +
-      ' via the mesh. The profile below measures the direct path.</p></div>'
-    : '';
-  open(
-    'Link details',
-    (back ? '<button class="outline" id="backDelivery">‹ Delivery</button>' : '') +
-      context +
-      ((preview || back) && !outsideAudience(id)
-        ? '<div class="link-actions"><button class="outline" id="linkSettings">Test settings</button>' +
-          (c.beacons < 20 ? '<button class="outline" id="linkCamp">Test a camp beacon</button>' : '') +
-          '</div>'
-        : '') +
-      '<p>' +
-      radioName(from) +
-      ' → ' +
-      (id >= 0 ? radioName(id) : adjusted ? 'Map point · moved beside vehicle' : 'Map point') +
-      ' · ' +
-      Math.round(d.d) +
-      ' m · ' +
-      d.timeUs.toFixed(2) +
-      ' μs flight' +
-      (c.move ? ' · ' + snapshot + ' min snapshot' : '') +
-      '</p><canvas id="profile" width="850" height="328"></canvas>' +
-      '<p class="sub">Green trees · amber roofs · dashed Fresnel boundary. ' +
-      (d.blocked
-        ? 'The direct ray is blocked. The white dashes trace an equivalent diffraction edge. Its mathematical peak can extend above the chart.'
-        : d.canReflect
-          ? 'The dashed gold ray is an ideal ground reflection at a mapped surface.'
-          : 'The direct ray clears the ground. No supported reflection is shown.') +
-      ' Heights exaggerated.</p>' +
-      rows([
-        ['Median RSSI', d.rssi.toFixed(1) + ' dBm'],
-        ['Direct margin vs. sensitivity', loss(margin)],
-        ...(id >= 0
-          ? [['Return margin · same path', loss(margin + txPower(c, dest) - txPower(c, origin))]]
-          : []),
-        ['Free-space path loss', loss(d.fs)],
-        ['Antenna gain · both ends', loss(d.gain)],
-        ['Smooth-ground reference', loss(d.bounce)],
-        ['Terrain diffraction', loss(d.terrain)],
-        ['Vehicles · ' + d.roofs + ' roof crossings', loss(d.vehicle)],
-        ['Vegetation · ' + Math.round(d.canopy) + ' m', loss(d.forest)],
-        ['Crowd in path', loss(d.crowd)],
-        ['Carriers’ bodies', loss(d.body)],
-      ]) +
-      (id >= 0 && latest && (direct || level != null)
-        ? rows([
-            [
-              level == null ? 'Sampled direct signal' : 'Signal on this attempt',
-              (level ?? latest.direct[id]).toFixed(1) + ' dBm',
-            ],
-            [
-              outsideAudience(id) ? 'Encrypted packets heard' : 'Packets received over mesh',
-              packet().reach[id] + ' / ' + packet().probes,
-            ],
-          ])
-        : '') +
-      '<p class="sub">Margins compare median signal with the receiver threshold before random shadowing or traffic. The ground term assumes a smooth plane. Roof and woodland losses need field calibration.</p>' +
-      '<p class="sub">Within 15 m × 15 m at the receiver, mapped tree crowns cover ' +
-      Math.round(100 * crowns.cover) +
-      '%' +
-      (crowns.cover ? ' with an average height of ' + crowns.height.toFixed(1) + ' m' : '') +
-      '.</p>' +
-      (direct && id >= 0 && friend !== id && !preview
-        ? '<button id="trackFriend" class="accent">Send to ' + radioName(id) + '</button>'
-        : '') +
-      heightTable({ ...site, density: scene.density ?? densityOf(scene.people) }, c, origin, dest) +
-      '<p class="sub">Roof crossings count separate obstructed runs. The model uses roof clearance and diffraction, so a row of cars does not incur a fixed penalty per car. The map uses the median signal. The packet engine adds random shadowing. A negative margin indicates that the median signal is below sensitivity.</p>',
-  );
-  if ($('backDelivery')) $('backDelivery').onclick = back;
-  if ($('linkCamp')) $('linkCamp').onclick = () => startPlacement([id]);
-  if ($('linkSettings')) $('linkSettings').onclick = () => study(null, [id]);
-  if ($('trackFriend'))
-    $('trackFriend').onclick = () => {
-      friend = id;
-      group = [];
-      clearStory();
-      hasMessage = true;
-      trial = 0;
-      dm = true;
-      dialog.close();
-      map.target = -1;
-      run(false, true);
-    };
-  const ctx = $('profile').getContext('2d');
-  const bottom = Math.min(...samples.map((p) => Math.min(p.earth, p.ray - p.r)), d.za, d.zb) - 1;
-  const top =
-    Math.max(...samples.map((p) => Math.max(p.ray + p.r, p.earth + Math.max(p.top, p.car))), d.za, d.zb) + 1;
-  const y = (z) => 305 - ((z - bottom) * 280) / (top - bottom),
-    x = (u) => 20 + 810 * u;
-  ctx.lineWidth = 4;
-  ctx.fillStyle = '#0a1216';
-  ctx.fillRect(0, 0, 850, 328);
-  for (const p of samples) {
-    ctx.fillStyle = '#367053';
-    ctx.fillRect(
-      x(p.u),
-      y(p.earth + p.top),
-      Math.max(2, 810 / samples.length + 1),
-      (p.top * 280) / (top - bottom),
-    );
-    if (p.car) {
-      ctx.fillStyle = '#f4ad51';
-      ctx.fillRect(
-        x(p.u),
-        y(p.earth + p.car),
-        Math.max(2, 810 / samples.length + 1),
-        (p.car * 280) / (top - bottom),
-      );
-    }
-    ctx.fillStyle = '#445151';
-    ctx.fillRect(x(p.u), y(p.earth), Math.max(2, 810 / samples.length + 1), 330);
-  }
-  function line(points, style, dash = []) {
-    ctx.strokeStyle = style;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
-    for (const [u, z] of points) ctx.lineTo(x(u), y(z));
-    ctx.stroke();
-  }
-  for (const sign of [-1, 1])
-    line(
-      samples.map((p) => [p.u, p.ray + sign * p.r]),
-      '#7eb9c5',
-      [9, 8],
-    );
-  const u = d.ha / (d.ha + d.hb);
-  const bounceZ = (d.za - d.ha) * (1 - u) + (d.zb - d.hb) * u;
-  if (d.canReflect)
-    line(
-      [
-        [0, d.za],
-        [u, bounceZ],
-        [1, d.zb],
-      ],
-      '#f8b753',
-      [4, 5],
-    );
-  line(
-    [
-      [0, d.za],
-      [1, d.zb],
-    ],
-    d.blocked ? '#fd8987' : '#aeef99',
-  );
-  if (d.blocked) {
-    // The equivalent diffraction vertex can be far above the actual skyline.
-    // Clip the construction line, retaining the terrain and antenna scales.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 25, 850, 280);
-    ctx.clip();
-    line([[0, d.za], ...samples.map((p) => [p.u, p.envelope ?? p.path]), [1, d.zb]], '#f7fbfc', [5, 6]);
-    ctx.restore();
-  }
-  for (const [u, z] of [
-    [0, d.za],
-    [1, d.zb],
-  ]) {
-    ctx.fillStyle = 'white';
-    ctx.beginPath();
-    ctx.arc(x(u), y(z), 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (d.canReflect && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    // Animate equal travel distances on the two ideal smooth-plane rays.
-    // Height exaggeration on the chart has no bearing on propagation time.
-    const background = document.createElement('canvas');
-    background.width = 850;
-    background.height = 328;
-    background.getContext('2d').drawImage(ctx.canvas, 0, 0);
-    const direct = Math.hypot(d.d, d.ha - d.hb),
-      reflected = Math.hypot(d.d, d.ha + d.hb);
-    function pulseAt(f, z, color) {
-      if (f > 1) return;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(x(f), y(z), 8, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-    const start = performance.now();
-    function paint(now) {
-      if (!dialog.open || !ctx.canvas.isConnected) return;
-      ctx.drawImage(background, 0, 0);
-      const f = (Math.max(0, now - start) % 2400) / 2000,
-        g = (f * reflected) / direct;
-      pulseAt(g, d.za + g * (d.zb - d.za), '#aeef99');
-      pulseAt(
-        f,
-        f < u ? d.za + ((bounceZ - d.za) * f) / u : bounceZ + ((d.zb - bounceZ) * (f - u)) / (1 - u),
-        '#f8b753',
-      );
-      requestAnimationFrame(paint);
-    }
-    requestAnimationFrame(paint);
-  }
-}
-
-function input(key, label, value = c[key] ?? c.seed) {
-  const [min, max, step = 1] = ranges[key] ?? [0, 1000];
-  return (
-    '<label>' +
-    label +
-    '<input type="number" name="' +
-    key +
-    '" min="' +
-    min +
-    '" max="' +
-    max +
-    '" step="' +
-    step +
-    '" value="' +
-    value +
-    '" required></label>'
-  );
-}
-// The two population buttons should edit just the count that was tapped.
-function population(key) {
-  if (!isScenario()) return advanced();
-  const radios = key === 'users';
-  open(
-    radios ? 'Mesh nodes' : 'People on site',
-    '<form id="casePopulation">' +
-      input(key, radios ? 'Handhelds' : 'Attendees') +
-      '<button class="accent">Update</button></form>',
-  );
-  $('casePopulation').onsubmit = (event) => {
-    event.preventDefault();
-    const count = Number(new FormData(event.target).get(key));
-    dialog.close();
-    if (count !== c[key]) (radios ? changeSettings : changeCrowd)({ [key]: count });
-  };
-}
-function advanced() {
-  open(
-    'Simulation settings',
-    '<form id="tuning"><h3>Population</h3>' +
-      input('attendees', 'People on site') +
-      input('users', 'Handhelds') +
-      '<h3>Radio & propagation</h3>' +
-      '<p>Cards hang on the back of a pack at about four feet. Stagegoers usually face the stage. A heading adjustment makes the loss larger when the wearer is in the way.</p>' +
-      input('handheld', 'Card height (m)') +
-      input('cardGain', 'Card antenna gain (dBi)') +
-      input('wear', 'Mean body loss per card (dB)') +
-      input('crowdSlope', 'Crowd slope (dB · m / person)') +
-      input('crowdCap', 'Crowd loss cap (dB)') +
-      input('relay', 'Handhelds relaying (%)') +
-      input('extraNoise', 'Extra noise floor (dB)') +
-      input('shadow', 'Shadowing σ (dB)') +
-      input('forest', 'Tree loss multiplier') +
-      input('bodies', 'Crowd and body loss multiplier') +
-      '<label>Slow walkers in dense crowds<input type="checkbox" name="flowControl" ' +
-      (c.flow ? 'checked' : '') +
-      '></label>' +
-      '<h3>Campgrounds</h3><p>' +
-      fmt(site.parking.count) +
-      ' parked vehicles. Parking fills from the venue out, with empty spaces at the perimeter. 0% removes vehicle obstructions. Beacons are elevated camp clients modeled on the <a target="_blank" href="https://efmesh.com/docs/camp-nodes.html">PeakMesh High Power recommendation</a>. RAK lists about 24.5 dBm for its current US kit. Higher values are hypothetical. This is output at the antenna connector, not a firmware setting. Changing the overall height replaces individual beacon heights.</p>' +
-      input('occupancy', 'Parking filled from venue (%)') +
-      input('mast', 'All camp heights above ground (m)') +
-      input('beaconPower', 'Camp RF output (dBm)') +
-      input('beaconGain', 'Net camp antenna gain (dBi)') +
-      input('campBattery', 'Camp battery at 3.7 V (mAh)') +
-      input('campIdle', 'Whole camp node listening at 5 V (mA)') +
-      input('beaconInterval', 'Camp node info interval (s)') +
-      '<h3>Packet load</h3><label>Event mode scaling<input type="checkbox" name="event" ' +
-      (c.eventMode ? 'checked' : '') +
-      '></label>' +
-      '<label>Send device telemetry<input type="checkbox" name="telemetry" ' +
-      (c.deviceTelemetry ? 'checked' : '') +
-      '></label>' +
-      input('packetSize', 'Text frame size (B)') +
-      input('traffic', 'Text rate multiplier') +
-      '<p class="sub">EF27 event mode enforces at least 300 seconds between smart sends. Disable event mode to test shorter intervals.</p>' +
-      input('smartTime', 'Smart position minimum (s)') +
-      input('smartDistance', 'Movement threshold (m)') +
-      input('keepalive', 'Forest keepalive (s)') +
-      '<h3>Handheld fleet</h3><p>Set X1 share to 0% for an all T1000-E fleet. Defaults use Seeed US915 currents with separate GPS consumption. Both cards use the same assumed antenna gain.</p>' +
-      input('x1Share', 'MeshTracker X1 share (%)') +
-      input('gpsSeconds', 'GPS interval (s, 0 for off)') +
-      '<h3>SenseCAP T1000-E</h3>' +
-      input('battery', 'Battery (mAh)') +
-      input('idle', 'Listening (mA)') +
-      input('tx', 'Transmitting (mA)') +
-      '<h3>MeshTracker X1</h3>' +
-      input('x1Battery', 'Battery (mAh)') +
-      input('x1Idle', 'Listening (mA)') +
-      input('x1Tx', 'Transmitting (mA)') +
-      '<h3>Reproducibility</h3>' +
-      input('seed', 'Placement & traffic seed') +
-      input('beaconSeed', 'Beacon seed') +
-      '<p class="sub">A new seed or population replaces manual placements. When a new car covers a radio, the radio shifts to the nearest free area beside the car.</p><button class="accent">Apply settings</button></form>',
-  );
-  $('tuning').onsubmit = (e) => {
-    e.preventDefault();
-    const data = new FormData(e.target);
-    const flow = data.has('flowControl');
-    data.delete('flowControl');
-    const restore = isScenario();
-    const before = restore ? baseline() : null;
-    c.deviceTelemetry = data.has('telemetry');
-    data.delete('telemetry');
-    const change = [...data.keys()].filter((k) => k !== 'event' && Number(data.get(k)) !== (c[k] ?? c.seed));
-    if (+data.get('tx') < +data.get('idle') || +data.get('x1Tx') < +data.get('x1Idle')) {
-      alert('Transmitting current must be at least the listening current.');
-      return;
-    }
-    if (flow !== c.flow) {
-      c.flow = flow;
-      geo++;
-    }
-    if (change.includes('mast')) clearHeights();
-    if (restore && change.includes('users')) {
-      ({ source, friend, group } = resizeScenario(
-        base,
-        c,
-        { ...c, users: +data.get('users') },
-        site,
-        source,
-        friend,
-        group,
-      ));
-      geo++;
-    }
-    c.eventMode = data.has('event');
-    for (const [k, v] of data) if (k !== 'event') c[k] = +v;
-    c.chatSize = Math.min(c.chatSize, c.users);
-    dialog.close();
-    sheet(restore);
-    updateParking();
-    if (restore && (change.includes('attendees') || change.includes('seed'))) {
-      base = redistribute(base, c, site, [source, friend, ...group]);
-      geo++;
-    }
-    if (restore && change.includes('beaconSeed')) {
-      base.nodes = base.nodes.slice(0, c.users).concat(generate(c, site).nodes.slice(c.users));
-      geo++;
-    }
-    if (!restore && change.some((k) => ['seed', 'attendees', 'users', 'beaconSeed'].includes(k)))
-      populate({ camp: change.includes('beaconSeed') ? null : campLayout(base) });
-    else {
-      if (
-        change.some((k) =>
-          [
-            'handheld',
-            'mast',
-            'shadow',
-            'forest',
-            'bodies',
-            'wear',
-            'crowdSlope',
-            'crowdCap',
-            'cardGain',
-            'beaconGain',
-            'occupancy',
-          ].includes(k),
-        )
-      )
-        geo++;
-      run(false, false, before);
-    }
-  };
-}
-function changeCrowd(patch) {
-  const before = isScenario() ? baseline() : null;
-  Object.assign(c, patch);
-  if (!isScenario()) return populate();
-  base = redistribute(base, c, site, [source, friend, ...group]);
-  geo++;
-  run(false, false, before);
-}
-function adjust() {
-  if (c.scene === 'solo')
-    return open(
-      'Lone camper',
-      '<p>This stress test puts one mesh user at the northwest edge of Camp AC and all other radios at the selected stage. The wider festival audience stays distributed across the site. Exit the scenario before selecting a different stage in Crowd layout.</p>',
-    );
-  open(
-    'Node distribution',
-    '<p>Choose the percentage of the crowd at stages and camp. Everyone else goes to paths and gates. Radios follow the same shares.</p><form id="weights">' +
-      input('stage', 'Stages (%)') +
-      input('camp', 'Campgrounds (%)') +
-      '<h3>Stage weights</h3><p>Higher weights draw a larger share of stagegoers. Weights are normalized automatically.</p>' +
-      stages.map((s, i) => input('s' + i, s.name, c.split[i])).join('') +
-      '<p id="warning" class="sub"></p><button class="accent">Redistribute</button></form>',
-  );
-  $('weights').onsubmit = (e) => {
-    e.preventDefault();
-    const d = new FormData(e.target),
-      weights = stages.map((_, i) => +d.get('s' + i));
-    if (+d.get('stage') + Number(d.get('camp')) > 100 || !weights.some(Boolean)) {
-      $('warning').textContent = 'Use at most 100% combined and at least one nonzero weight.';
-      return;
-    }
-    dialog.close();
-    if (!isScenario()) dismiss();
-    changeCrowd({ stage: +d.get('stage'), camp: +d.get('camp'), split: weights });
-  };
-}
-function clearHeights() {
-  for (const p of base.nodes) if (p.beacon) delete p.radioHeight;
-}
-function startPlacement(scope) {
-  if (!packet() || c.beacons >= 20) return;
-  map.signalVisible = true;
-  if (map.zoom > 1.2) map.fit();
-  chooseMap('place', 'Tap inside a gold camp outline to test a new beacon.', { scope });
-}
-function study(candidate = null, scope) {
-  if (!packet()) return;
-  experiment({
-    open,
-    request,
-    c: packetConfig(),
-    source,
-    radioName,
-    isolated,
-    dm,
-    audience: audience(),
-    nodes: shown.nodes,
-    scope,
-    candidate,
-    apply: (r) => {
-      dialog.close();
-      dismiss();
-      if (candidate) {
-        base.nodes.push({ ...candidate, radioId: c.beacons, radioHeight: r.radioHeight });
-        c.beacons++;
-        geo++;
-      } else {
-        c.preset = r.preset;
-        c.hops = r.hops;
-      }
-      run();
-    },
-  });
-}
-function endIncoming(redraw = true) {
-  if (!map.inbound) return;
-  cancelCheck();
-  map.inbound = null;
-  inboundMode(false, friend >= 0, group);
-  if (redraw) {
-    editorState();
-    map.redraw();
-  }
-}
-function testIncoming() {
-  if (!latest || friend >= 0 || pulsing || live) return;
-  dismiss();
-  map.signalVisible = true;
-  map.view = 'signal';
-  pressed('#views button', $('views').children[0]);
-  map.preview = null;
-  map.target = -1;
-  const target = source;
-  const view = incoming({
-    target,
-    users: c.users,
-    group,
-    nodes: shown.nodes,
-    radioName,
-    dialog,
-    map,
-    open: (title, html, wide, help) => open(title, html, wide, help, true),
-    select(id) {
-      endIncoming(false);
-      source = id;
-      friend = target;
-      group = [];
-      dm = true;
-      isolated = true;
-      clearStory();
-      trial = 0;
-      hasMessage = false;
-      run();
-    },
-  });
-  map.inbound = view;
-  inboundMode(true, false, group);
-  view.render();
-  map.redraw();
-  request({ inbound: true, senders: group.length ? [...group] : undefined }, view.update);
-}
-function inspectRadio(id) {
-  map.signalVisible = true;
-  map.view = 'signal';
-  pressed('#views button', $('views').children[0]);
-  chooseMap('link', 'Tap another radio for its route or any point for direct signal.');
-  if (id != null && id >= 0) focusReach(id);
-}
-function coverage() {
-  if (map.inbound) return map.inbound.report();
-  if (!map.preview) return;
-  areaReport({
-    open,
-    preview: map.preview,
-    c: packetConfig(),
-    nodes: shown.nodes,
-    audience: audience(),
-    radioName,
-    inspect: (id) => {
-      inspectRadio(id);
-      map.locate(id);
-    },
-    study,
-    place: startPlacement,
-    isolated,
-  });
-}
-function notes() {
-  open(
-    'Help',
-    `
+    <button class="outline" id="relocate">Move to map point</button>`),$("nodeChoice").value=V;for(let t of["use","zoomTo","relocate"])$(t).onclick=()=>{let n=+$("nodeChoice").value;re.close(),pt(),(V!==n||!N.signalVisible)&&(eo(n),ot=!1,be=0,_e()),t==="zoomTo"&&N.focus(n),t==="relocate"&&aa(n)}}function aa(e){pr=e,na("move",K.nodes[e].beacon?we(e)+" · Tap inside a gold camp outline. Pan or pinch to aim.":"Tap a new location for "+we(e))}function no(e=-1,t=be){if(!ge)return;Pe?.pause();let n=(s,a,r)=>{let o=r===qe?Ze:an(K,R,r*60),i=o.density??Bn(o.people);return Nn({...me,density:i},R,o.nodes[s],o.nodes[a],[])};sl({result:xe(),index:t,source:V,friend:Y,dm:Re,group:ie,config:Fn(),nodes:Ze.nodes,radioName:we,isolated:bt,open:Ye,focus:e,lossAt:n,nodesAt:s=>s===qe?Ze.nodes:an(K,R,s*60).nodes,check:(s,a)=>{let r=xe().trials[s],o=r.snapshot===qe?Ze:an(K,R,r.snapshot*60);_i({open:Ye,request:Js,c:Fn(),dm:Re,source:V,friend:Y,group:ie,radioName:we,selected:a,nodes:o.nodes,at:r.at,site:{...me,density:o.density??Bn(o.people)},back:()=>no(a,s)})},playhead:Pe&&!Pe.guided&&Pe.time<Pe.duration?{time:Pe.time,index:be,status:Ul}:null,locate:(s,a)=>{re.close();let r=xe().trials[a],o=a===be&&Pe?.overview?Pe.duration:r.observationEnd??r.end;hn(a,o),N.spotlight=s;let i=Ge()&&R.move?Math.min(4,Math.round((r.at+o)/60)):r.events.at(-1)?.snapshot??qe;N.locate(s,i===qe?Ze.nodes:an(K,R,i*60).nodes)},link:(s,a)=>ra(s,null,a),move:aa,play:(s,a,r)=>{re.close(),hn(s,a,r)},inspect:s=>{be=s,Re=!Re,re.close(),_e(!1,!0)},asSender:(s,a,r)=>{re.close(),eo(s),a||(Y=-1,ie=[],Re=!1),ot=a,be=a?(r+1)%8:0,_e(!1,a)}})}function gu(e,t,n){let s=e.trial,a=bt?"Propagation only":"With traffic",r="Test "+(e.testIndex+1)+" of "+xe().probes,o=y=>y<1?Math.round(y*1e3)+" ms":y.toFixed(2)+" s",i=y=>Number.isFinite(y)?y.toFixed(1)+" dBm":"Unknown",l=s.forward[n],c=y=>y.map(g=>{let f=R.move?" · "+s.events[g.tx].snapshot+" min snapshot":"";return"<li>"+we(g.from)+" → "+we(g.to)+"<small>"+o(g.t)+" · "+i(g.dbm)+f+"</small></li>"}).join(""),d=s.events.find(y=>!y.wave&&!y.reply&&!y.receipt),u=d?d.via>=0?"The first send requested "+we(d.via)+" as the next hop.":"The first send used flooding. Eligible radios can relay it.":"The sender never got on air.",p=Number.isFinite(l.best)&&l.via>=0?"<p>Strongest attempt from "+we(l.via)+" · "+i(l.best)+"</p>":"",h=Re&&n===Y&&t.length?s.reply?.length?"<b>ACK returned</b><ol>"+c(s.reply)+"</ol>":"<p>"+(s.truncated?"No ACK by cutoff.":"No ACK returned.")+"</p>":"";return'<details class="packet-evidence"><summary>Packet trace · '+r+"</summary><p>"+a+" · "+u+"</p>"+(t.length?"<p>First decoded copy. Times start at the send request.</p><ol>"+c(t)+"</ol>":p)+h+"</details>"}function ra(e,t,{from:n=V,snapshot:s=qe,level:a,back:r,preview:o}={}){let i=n===V&&s===qe;N.target=Y===e||!i?-1:e,N.redraw();let l=s===qe?Ze:an(K,R,s*60),c=e>=0?l.nodes[e]:yn(me,t,3);if(!c)return Ve("Choose a point clear of parked vehicles.",2500);let d=e<0&&t!==c,u=l.nodes[n],p=[],h=Nn({...me,density:l.density??Bn(l.people)},R,u,c,p),y=gt(R),g=h.rssi-y.threshold,f=P=>P.toFixed(1)+" dB",b=Xi(me,c.x,c.y),v=o?Hs(o,e):[],C=o?.trial.forward[e],w=o?Yt(o.trial,e):[],k=o?'<div class="link-brief"><strong>Preview · '+we(e)+" · "+Jo(o,e)+"</strong><p>"+(v.length?v.map(we).join(" → "):jn(C))+(v.length&&c.beacon?"<br>"+_n(o.trial,e,we):"")+"</p>"+gu(o,w,e)+'<p class="sub">'+(fr(e)?"Encrypted packet only. Heard in ":"Received in ")+xe().reach[e]+" of "+xe().probes+(xe().probes===1?" simulation.":" simulated sends.")+" The graph below shows the direct path only.</p></div>":"";Ye("Link details",(r?'<button class="outline" id="backDelivery">‹ Delivery</button>':"")+k+((o||r)&&!fr(e)?'<div class="link-actions"><button class="outline" id="linkSettings">Test settings</button>'+(R.beacons<20?'<button class="outline" id="linkCamp">Test a camp beacon</button>':"")+"</div>":"")+"<p>"+we(n)+" → "+(e>=0?we(e):d?"Map point · moved beside vehicle":"Map point")+" · "+Math.round(h.d)+" m · "+h.timeUs.toFixed(2)+" μs flight"+(R.move?" · "+s+" min snapshot":"")+'</p><canvas id="profile" width="850" height="328"></canvas><p class="sub">Green trees · amber roofs · dashed Fresnel boundary. '+(h.blocked?"The direct ray is blocked. The white dashes trace an equivalent diffraction edge. Its mathematical peak can extend above the chart.":h.canReflect?"The dashed gold ray is an ideal ground reflection at a mapped surface.":"The direct ray clears the ground. No supported reflection is shown.")+" Heights exaggerated.</p>"+Qo([["Median RSSI",h.rssi.toFixed(1)+" dBm"],["Direct margin vs. sensitivity",f(g)],...e>=0?[["Return margin · same path",f(g+vn(R,c)-vn(R,u))]]:[],["Free-space path loss",f(h.fs)],["Antenna gain · both ends",f(h.gain)],["Smooth-ground reference",f(h.bounce)],["Terrain diffraction",f(h.terrain)],["Vehicles · "+h.roofs+" roof crossings",f(h.vehicle)],["Vegetation · "+Math.round(h.canopy)+" m",f(h.forest)],["Crowd in path",f(h.crowd)],["Carriers’ bodies",f(h.body)]])+(e>=0&&ge&&(i||a!=null)?Qo([[a==null?"Modeled direct signal":"Signal on this attempt",(a??ge.direct[e]).toFixed(1)+" dBm"],[fr(e)?"Encrypted packets heard":"Packets received over mesh",xe().reach[e]+" / "+xe().probes]]):"")+'<p class="sub">Margins compare median signal with the receiver threshold before random shadowing or traffic. The ground term assumes a smooth plane. Roof and woodland losses need field calibration.</p><p class="sub">Within 15 m × 15 m at the receiver, mapped tree crowns cover '+Math.round(100*b.cover)+"%"+(b.cover?" with an average height of "+b.height.toFixed(1)+" m":"")+".</p>"+(i&&e>=0&&Y!==e&&!o?'<button id="trackFriend" class="accent">Send to '+we(e)+"</button>":"")+qa({...me,density:l.density??Bn(l.people)},R,u,c)+'<p class="sub">Roof crossings count separate obstructed runs. The model uses roof clearance and diffraction, so a row of cars does not incur a fixed penalty per car. The map uses the median signal. The packet engine adds random shadowing. A negative margin indicates that the median signal is below sensitivity.</p>'),$("backDelivery")&&($("backDelivery").onclick=r),$("linkCamp")&&($("linkCamp").onclick=()=>xr([e])),$("linkSettings")&&($("linkSettings").onclick=()=>Mr(null,[e])),$("trackFriend")&&($("trackFriend").onclick=()=>{Y=e,ie=[],Ut(),ot=!0,be=0,Re=!0,re.close(),N.target=-1,_e(!1,!0)});let x=$("profile").getContext("2d"),T=Math.min(...p.map(P=>Math.min(P.earth,P.ray-P.r)),h.za,h.zb)-1,D=Math.max(...p.map(P=>Math.max(P.ray+P.r,P.earth+Math.max(P.top,P.car))),h.za,h.zb)+1,O=P=>305-(P-T)*280/(D-T),M=P=>20+810*P;x.lineWidth=4,x.fillStyle="#0a1216",x.fillRect(0,0,850,328);for(let P of p)x.fillStyle="#367053",x.fillRect(M(P.u),O(P.earth+P.top),Math.max(2,810/p.length+1),P.top*280/(D-T)),P.car&&(x.fillStyle="#f4ad51",x.fillRect(M(P.u),O(P.earth+P.car),Math.max(2,810/p.length+1),P.car*280/(D-T))),x.fillStyle="#445151",x.fillRect(M(P.u),O(P.earth),Math.max(2,810/p.length+1),330);function L(P,F,H=[]){x.strokeStyle=F,x.setLineDash(H),x.beginPath();for(let[I,W]of P)x.lineTo(M(I),O(W));x.stroke()}for(let P of[-1,1])L(p.map(F=>[F.u,F.ray+P*F.r]),"#7eb9c5",[9,8]);let m=h.ha/(h.ha+h.hb),q=(h.za-h.ha)*(1-m)+(h.zb-h.hb)*m;h.canReflect&&L([[0,h.za],[m,q],[1,h.zb]],"#f8b753",[4,5]),L([[0,h.za],[1,h.zb]],h.blocked?"#fd8987":"#aeef99"),h.blocked&&(x.save(),x.beginPath(),x.rect(0,25,850,280),x.clip(),L([[0,h.za],...p.map(P=>[P.u,P.envelope??P.path]),[1,h.zb]],"#f7fbfc",[5,6]),x.restore());for(let[P,F]of[[0,h.za],[1,h.zb]])x.fillStyle="white",x.beginPath(),x.arc(M(P),O(F),7,0,Math.PI*2),x.fill();if(h.canReflect&&!matchMedia("(prefers-reduced-motion: reduce)").matches){let I=function(A,B,E){A>1||(x.fillStyle=E,x.beginPath(),x.arc(M(A),O(B),8,0,2*Math.PI),x.fill())},S=function(A){if(!re.open||!x.canvas.isConnected)return;x.drawImage(P,0,0);let B=Math.max(0,A-W)%2400/2e3,E=B*H/F;I(E,h.za+E*(h.zb-h.za),"#aeef99"),I(B,B<m?h.za+(q-h.za)*B/m:q+(h.zb-q)*(B-m)/(1-m),"#f8b753"),requestAnimationFrame(S)},P=document.createElement("canvas");P.width=850,P.height=328,P.getContext("2d").drawImage(x.canvas,0,0);let F=Math.hypot(h.d,h.ha-h.hb),H=Math.hypot(h.d,h.ha+h.hb),W=performance.now();requestAnimationFrame(S)}}function pe(e,t,n=R[e]??R.seed){let[s,a,r=1]=Bo[e]??[0,1e3];return"<label>"+t+'<input type="number" name="'+e+'" min="'+s+'" max="'+a+'" step="'+r+'" value="'+n+'" required></label>'}function _l(e){if(!Ge())return ia();let t=e==="users";Ye(t?"Mesh nodes":"People on site",'<form id="casePopulation">'+pe(e,t?"Handhelds":"Attendees")+'<button class="accent">Update</button></form>'),$("casePopulation").onsubmit=n=>{n.preventDefault();let s=Number(new FormData(n.target).get(e));re.close(),s!==R[e]&&(t?Ys:kr)({[e]:s})}}function ia(){Ye("Simulation settings",'<form id="tuning"><h3>Population</h3>'+pe("attendees","People on site")+pe("users","Handhelds")+"<h3>Radio & propagation</h3><p>Cards hang on the back of a pack at about four feet. Stagegoers usually face the stage. A heading adjustment makes the loss larger when the wearer is in the way.</p>"+pe("handheld","Card height (m)")+pe("cardGain","Card antenna gain (dBi)")+pe("wear","Mean body loss per card (dB)")+pe("crowdSlope","Crowd slope (dB · m / person)")+pe("crowdCap","Crowd loss cap (dB)")+pe("relay","Handhelds relaying (%)")+pe("extraNoise","Extra noise floor (dB)")+pe("shadow","Shadowing σ (dB)")+pe("forest","Tree loss multiplier")+pe("bodies","Crowd and body loss multiplier")+'<label>Slow walkers in dense crowds<input type="checkbox" name="flowControl" '+(R.flow?"checked":"")+"></label><h3>Campgrounds</h3><p>"+Tn(me.parking.count)+' parked vehicles. Parking fills from the venue out, with empty spaces at the perimeter. 0% removes vehicle obstructions. Beacons are elevated camp clients modeled on the <a target="_blank" href="https://efmesh.com/docs/camp-nodes.html">PeakMesh High Power recommendation</a>. RAK lists about 24.5 dBm for its current US kit. Higher values are hypothetical. This is output at the antenna connector, not a firmware setting. Changing the overall height replaces individual beacon heights.</p>'+pe("occupancy","Parking filled from venue (%)")+pe("mast","All camp heights above ground (m)")+pe("beaconPower","Camp RF output (dBm)")+pe("beaconGain","Net camp antenna gain (dBi)")+pe("campBattery","Camp battery at 3.7 V (mAh)")+pe("campIdle","Whole camp node listening at 5 V (mA)")+pe("beaconInterval","Camp node info interval (s)")+'<h3>Packet load</h3><label>Event mode scaling<input type="checkbox" name="event" '+(R.eventMode?"checked":"")+'></label><label>Send device telemetry<input type="checkbox" name="telemetry" '+(R.deviceTelemetry?"checked":"")+"></label>"+pe("packetSize","Text frame size (B)")+pe("traffic","Text rate multiplier")+'<p class="sub">EF27 event mode enforces at least 300 seconds between smart sends. Disable event mode to test shorter intervals.</p>'+pe("smartTime","Smart position minimum (s)")+pe("smartDistance","Movement threshold (m)")+pe("keepalive","Forest keepalive (s)")+"<h3>Handheld fleet</h3><p>Set X1 share to 0% for an all T1000-E fleet. Defaults use Seeed US915 currents with separate GPS consumption. Both cards use the same assumed antenna gain.</p>"+pe("x1Share","MeshTracker X1 share (%)")+pe("gpsSeconds","GPS interval (s, 0 for off)")+"<h3>SenseCAP T1000-E</h3>"+pe("battery","Battery (mAh)")+pe("idle","Listening (mA)")+pe("tx","Transmitting (mA)")+"<h3>MeshTracker X1</h3>"+pe("x1Battery","Battery (mAh)")+pe("x1Idle","Listening (mA)")+pe("x1Tx","Transmitting (mA)")+"<h3>Reproducibility</h3>"+pe("seed","Placement & traffic seed")+pe("beaconSeed","Beacon seed")+'<p class="sub">A new seed or population replaces manual placements. When a new car covers a radio, the radio shifts to the nearest free area beside the car.</p><button class="accent">Apply settings</button></form>'),$("tuning").onsubmit=e=>{e.preventDefault();let t=new FormData(e.target),n=t.has("flowControl");t.delete("flowControl");let s=Ge(),a=s?to():null;R.deviceTelemetry=t.has("telemetry"),t.delete("telemetry");let r=[...t.keys()].filter(o=>o!=="event"&&Number(t.get(o))!==(R[o]??R.seed));if(+t.get("tx")<+t.get("idle")||+t.get("x1Tx")<+t.get("x1Idle")){alert("Transmitting current must be at least the listening current.");return}n!==R.flow&&(R.flow=n,Se++),r.includes("mast")&&ac(),s&&r.includes("users")&&({source:V,friend:Y,group:ie}=La(K,R,{...R,users:+t.get("users")},me,V,Y,ie),Se++),R.eventMode=t.has("event");for(let[o,i]of t)o!=="event"&&(R[o]=+i);R.chatSize=Math.min(R.chatSize,R.users),re.close(),Yn(s),Yo(),s&&(r.includes("attendees")||r.includes("seed"))&&(K=Pa(K,R,me,[V,Y,...ie]),Se++),s&&r.includes("beaconSeed")&&(K.nodes=K.nodes.slice(0,R.users).concat(Ft(R,me).nodes.slice(R.users)),Se++),!s&&r.some(o=>["seed","attendees","users","beaconSeed"].includes(o))?$n({camp:r.includes("beaconSeed")?null:ms(K)}):(r.some(o=>["handheld","mast","shadow","forest","bodies","wear","crowdSlope","crowdCap","cardGain","beaconGain","occupancy"].includes(o))&&Se++,_e(!1,!1,a))}}function kr(e){let t=Ge()?to():null;if(Object.assign(R,e),!Ge())return $n();K=Pa(K,R,me,[V,Y,...ie]),Se++,_e(!1,!1,t)}function bu(){if(R.scene==="solo")return Ye("Lone camper","<p>This stress test puts one mesh user at the northwest edge of Camp AC and all other radios at the selected stage. The wider festival audience stays distributed across the site. Exit the scenario before selecting a different stage in Crowd layout.</p>");Ye("Node distribution",'<p>Choose the percentage of the crowd at stages and camp. Everyone else goes to paths and gates. Radios follow the same shares.</p><form id="weights">'+pe("stage","Stages (%)")+pe("camp","Campgrounds (%)")+"<h3>Stage weights</h3><p>Higher weights draw a larger share of stagegoers. Weights are normalized automatically.</p>"+We.map((e,t)=>pe("s"+t,e.name,R.split[t])).join("")+'<p id="warning" class="sub"></p><button class="accent">Redistribute</button></form>'),$("weights").onsubmit=e=>{e.preventDefault();let t=new FormData(e.target),n=We.map((s,a)=>+t.get("s"+a));if(+t.get("stage")+Number(t.get("camp"))>100||!n.some(Boolean)){$("warning").textContent="Use at most 100% combined and at least one nonzero weight.";return}re.close(),Ge()||pt(),kr({stage:+t.get("stage"),camp:+t.get("camp"),split:n})}}function ac(){for(let e of K.nodes)e.beacon&&delete e.radioHeight}function xr(e){!xe()||R.beacons>=20||(N.signalVisible=!0,N.zoom>1.2&&N.fit(),na("place","Tap inside a gold camp outline to test a new beacon.",{scope:e}))}function Mr(e=null,t){xe()&&Zi({open:Ye,request:Js,c:Fn(),source:V,radioName:we,isolated:bt,dm:Re,audience:qt(),nodes:Ze.nodes,scope:t,candidate:e,apply:n=>{re.close(),pt(),e?(K.nodes.push({...e,radioId:R.beacons,radioHeight:n.radioHeight}),R.beacons++,Se++):(R.preset=n.preset,R.hops=n.hops),_e()}})}function fn(e=!0){N.inbound&&(yr(),N.inbound=null,ao(!1,Y>=0,ie),e&&(Kt(),N.redraw()))}function yu(){if(!ge||Y>=0||Je||ke)return;pt(),N.signalVisible=!0,N.view="signal",Ln("#views button",$("views").children[0]),N.preview=null,N.target=-1;let e=V,t=Fr({target:e,users:R.users,group:ie,nodes:Ze.nodes,radioName:we,dialog:re,map:N,open:(n,s,a,r)=>Ye(n,s,a,r,!0),select(n){fn(!1),V=n,Y=e,ie=[],Re=!0,bt=!0,Ut(),be=0,ot=!1,_e()}});N.inbound=t,ao(!0,!1,ie),t.render(),N.redraw(),Js({inbound:!0,senders:ie.length?[...ie]:void 0},t.update)}function Sr(e){N.signalVisible=!0,N.view="signal",Ln("#views button",$("views").children[0]),na("link","Tap another radio for its route or any point for direct signal."),e!=null&&e>=0&&Vl(e)}function vu(){if(N.inbound)return N.inbound.report();N.preview&&Vi({open:Ye,preview:N.preview,c:Fn(),nodes:Ze.nodes,audience:qt(),radioName:we,inspect:e=>{Sr(e),N.locate(e)},study:Mr,place:xr,isolated:bt})}function wu(){Ye("Help",`
   <h3>Test a connection</h3>
   <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
-  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Private group messages travel as one encrypted broadcast. Only group members read it. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
-  <p>The thin blue line marks estimated direct reception at the modem’s sensitivity for a typical backpack radio. Green shading is stronger. A real receiver can miss inside this boundary or hear outside it. Dots show simulated delivery, including other radios forwarding the packet. A red × marks one or more nearby misses. Zoom in to separate them.</p>
+  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes members have set a private key in place of the public EF27 squad placeholder. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
+  <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
+  <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The thin blue line marks the modem’s sensitivity. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
   <p>Open Camp beacons in Reach by area or Delivery for each beacon’s decision on that send. Client mode with rebroadcast ALL lets beacons relay eligible packets. A beacon can hear another copy while it waits and cancel its own transmission. A packet with no hops left stops there.</p>
   <p>Tap the pie chart for reach by area on the next send. Replay repeats the last send. Link details traces the first copy a receiver decoded and shows terrain, trees, cars and signal strength. A relay forwards a copy. Three relay hops allow up to four radio links. A direct message also requests an acknowledgment.</p>
   <details><summary>How direct messages find a route</summary>
   <p>Choose Direct and tap the receiver. Tap Direct again to adjust routing. Both radios must already have each other’s public keys in this test. Automatic models EF27 choosing a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
+  <p>The model checks which neighbors are in range now to decide whether a learned next hop is usable. EF27 checks the radio’s own recent neighbor history. The choices can differ after people move.</p>
   <p>With Test eight send times, the eight sends form one sequence. Only evidence available before a send can guide it. Changing the setup resets route memory. Forget between sends clears that memory for each DM. Traceroute first tries one readable request and reply before the sequence. These comparisons happen in the simulator. They do not change your firmware.</p>
   <p>Direct requests an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open the radio details to see the first routing choice and what the radios learned.</p></details>
   <h3>Plan the network</h3><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
   <p>Network load starts with mixed traffic. Android and Apple clients can request another attempt if they hear no relay echo. Switch Phone app retries off in Settings to repeat the single-attempt study. Under Results, open “How much does radio timing matter?” to compare two receive timer models with identical crowd movement and text demand.</p>
-  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
+  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage in the simulator. When a phone requests an ACK with zero hops, EF27 uses the configured hop limit. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
@@ -2112,420 +513,5 @@ function notes() {
   </details><details><summary>Radio model and limitations</summary>
   <p>915 MHz smooth-ground two-ray propagation, terrain and roof diffraction, woodland attenuation and adjustable crowd and body losses. A radio wave crosses 1 km in 3.34 μs. The highlight stretches an outward sweep over packet airtime so you can follow the transmission. It cannot show physical wave travel at this timescale. Radio markers change on actual simulated decode or send events, with shadowing and packet overlaps included. Ground interference is included in the link budget.</p>
   <p>This is an experimental model of <a target="_blank" href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27</a> behavior. The app runs on your device without radio or firmware access. Verify the predictions with measurements before adopting settings.</p>
-  <p>Packet airtime follows the EF27 modem settings. The simulation approximates hardware timing, priority queues, DM retries and route learning. It cannot predict every collision or reflected ray.</p>
-  </details><button class="outline" id="save">Download scenario and results</button>`,
-  );
-  $('save').onclick = () => {
-    const a = document.createElement('a');
-    const object = {
-      config: packetConfig(),
-      source,
-      friend,
-      dm,
-      frame,
-      trial,
-      group,
-      groupSeed,
-      story,
-      nodes: base.nodes,
-      results: latest?.result ?? null,
-      isolated,
-      propagationOnly: latest?.quiet,
-      traffic: latest?.traffic,
-    };
-    a.href = URL.createObjectURL(scenarioBlob(object));
-    a.download = 'forest-mesh-' + c.seed + '.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  };
-}
-function exitTraffic() {
-  if (!live) return;
-  live.destroy();
-  previousTraffic.clear();
-  live = null;
-  status();
-  editorState();
-  if (!latest?.result) {
-    run();
-  }
-}
-function wire() {
-  dialog.addEventListener('close', () => {
-    if (!dialog.open) {
-      cancelCheck();
-      map.restoreReview();
-      quickComparison = undefined;
-    }
-  });
-  icons();
-  $('dialogHelp').onclick = () => showGuide($('dialogGuide').hidden);
-  $('guideBack').onclick = () => showGuide(false);
-  dialog.addEventListener('cancel', (event) => {
-    if (!$('dialogGuide').hidden) {
-      event.preventDefault();
-      showGuide(false);
-    }
-  });
-  const closeDialog = () => ($('dialogGuide').hidden ? dialog.close() : showGuide(false));
-  $('close').onclick = closeDialog;
-  dialog.onclick = (e) => {
-    const r = dialog.getBoundingClientRect();
-    if (
-      e.target === dialog &&
-      (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-    )
-      closeDialog();
-  };
-  $('loadTest').onclick = () => {
-    if (live) return exitTraffic();
-    if (map.preview) map.preview.focus = -1;
-    dismiss();
-    stopPulse();
-    intent = '';
-    mapPicker = null;
-    $('tip').hidden = true;
-    live = trafficMode({
-      map,
-      c,
-      base,
-      track,
-      open,
-      exit: exitTraffic,
-      checkTiming(complete) {
-        onTiming = complete;
-        dispatch(true);
-      },
-      apply: (patch) => {
-        if (patch.users != null || patch.beacons != null) {
-          const old = base.nodes;
-          if (patch.users != null) {
-            const keep = story
-              ? [source, friend, ...group].filter((id) => id >= 0 && id < c.users).map((id) => old[id])
-              : [];
-            const resized = grow(base, c, site, patch.users, keep.length <= patch.users ? keep : []);
-            base.nodes = resized.nodes;
-          } else {
-            const keep = old.slice(0, c.users + patch.beacons);
-            base.nodes = keep.concat(
-              patch.beacons > c.beacons ? generate({ ...c, ...patch }, site).nodes.slice(keep.length) : [],
-            );
-          }
-          // Pole IDs move as handhelds are added. Track identities before
-          // falling back to a new sender if an edited radio disappeared.
-          const lookup = (id) => base.nodes.indexOf(old[id]);
-          const from = lookup(source),
-            to = lookup(friend);
-          const kept = group.map(lookup).filter((id) => id >= 0);
-          if (from < 0 || (friend >= 0 && to < 0) || kept.length !== group.length) {
-            source = Math.max(0, from);
-            friend = -1;
-            group = [];
-            dm = false;
-            hasMessage = false;
-            clearStory();
-          } else {
-            source = from;
-            friend = to;
-            group = kept;
-          }
-          map.target = -1;
-          geo++;
-        }
-        if (patch.mast != null) {
-          clearHeights();
-          geo++;
-        }
-        if (patch.move !== undefined) leaveRanchMode();
-        if (patch.move !== undefined && c.move !== patch.move) {
-          if (story === 'turnover') clearStory();
-          geo++;
-          frame = 0;
-          trial = 0;
-        }
-        Object.assign(c, patch);
-        c.chatSize = Math.min(c.chatSize, c.users);
-        run();
-      },
-    });
-    run();
-  };
-  $('stories').onclick = () => {
-    exitTraffic();
-    stories();
-  };
-  $('outcome').onclick = () => (isScenario() ? reviewScenario() : details());
-  $('playAgain').onclick = () => pulse();
-  $('cancelPick').onclick = cancelPick;
-  document.addEventListener('keydown', (event) => {
-    if (!dialog.open && event.key === 'Escape') {
-      if (!$('mapbox').hidden || !$('layerbox').hidden) {
-        const button = $('mapbox').hidden ? $('layers') : $('basemap');
-        mapMenu();
-        button.focus();
-      } else if (live) exitTraffic();
-      else if (map.inbound) endIncoming();
-      else if (intent) cancelPick();
-      else if (pulsing) stopPulse();
-      else dismiss();
-    }
-  });
-  $('layers').onclick = () => mapMenu('layers');
-  $('basemap').onclick = () => mapMenu('basemap');
-  for (const b of $('mapStyles').children)
-    b.onclick = () => {
-      map.style = b.dataset.style;
-      pressed('#mapStyles button', b);
-      mapMenu();
-      map.redraw();
-    };
-  $('notes').onclick = notes;
-  $('metrics').onclick = metrics;
-  $('reachCard').onclick = coverage;
-  $('placeCamp').onclick = () => startPlacement();
-  $('optimizeCamp').onclick = optimizeCamp;
-  $('undoPlacement').onclick = () => {
-    if (placementUndo?.geo === geo && !live) changePlacement(placementUndo.places, true);
-  };
-  $('sheet').onclick = () => sheet(!$('panel').classList.contains('open'));
-  let start = 0;
-  $('sheet').onpointerdown = (e) => {
-    start = e.clientY;
-    $('sheet').setPointerCapture(e.pointerId);
-  };
-  $('sheet').onpointerup = (e) => {
-    if (Math.abs(e.clientY - start) > 15) {
-      sheet(e.clientY < start);
-      $('sheet').onclick = null;
-      setTimeout(() => ($('sheet').onclick = () => sheet(!$('panel').classList.contains('open'))), 200);
-    }
-  };
-  $('reset').onclick = () => {
-    if (!site) return;
-    open(
-      'Reset simulation?',
-      '<p>Restore the starting crowd, radios and settings? This clears your placements, traffic history and current replay. Saved presets stay on this device.</p><div class="link-actions"><button class="outline" id="keepSetup">Cancel</button><button id="confirmReset" class="accent">Reset simulation</button></div>',
-    );
-    $('keepSetup').onclick = () => dialog.close();
-    $('confirmReset').onclick = () => {
-      dialog.close();
-      exitTraffic();
-      caseHistory.length = 0;
-      Object.assign(c, structuredClone(defaults));
-      delete c.beaconSeed;
-      updateParking();
-      Object.keys(map.layers).forEach((k) => {
-        map.layers[k] = true;
-        $('layer-' + k).checked = true;
-      });
-      if (map.style !== 'festival') $('mapStyles').children[0].click();
-      dismiss();
-      $('views').children[0].click();
-      populate({ camp: null, action: 'reset' });
-    };
-  };
-  $('users').onclick = () => population('users');
-  $('people').onclick = () => population('attendees');
-  $('advanced').onclick = advanced;
-  $('savedPresets').onclick = () =>
-    showPresets(saved, c, base, open, ({ settings, camp }) => {
-      dialog.close();
-      exitTraffic();
-      Object.assign(c, settings);
-      updateParking();
-      populate({ camp: camp ?? null, action: 'load' });
-      sheet(true);
-    });
-  $('moveBeacon').onclick = () => relocateMode(source);
-  $('campReport').onclick = $('checkBeacon').onclick = () => campReport();
-  $('sender').onclick = $('select').onclick = () => pick(false);
-  $('recipient').onclick = editAudience;
-  $('swap').onclick = () => {
-    if (map.inbound) return endIncoming();
-    if (friend < 0) return testIncoming();
-    if (friend >= 0) {
-      [source, friend] = [friend, source];
-      map.signalVisible = true;
-      map.view = 'signal';
-      pressed('#views button', $('views').children[0]);
-      clearStory();
-      trial = 0;
-      map.target = -1;
-      run();
-    }
-  };
-  $('pulse').onclick = () => {
-    if (!packet()) return;
-    pulse(nextSend());
-  };
-  $('path').onclick = () => {
-    if (friend >= 0) return link(friend, null, { preview: map.preview });
-    inspectRadio();
-  };
-  $('preset').innerHTML = Object.keys(presets)
-    .map((p) => '<option>' + p + '</option>')
-    .join('');
-  $('preset').onchange = (e) => changeSettings({ preset: e.target.value });
-  $('caseUpdate').onclick = () => {
-    dismiss();
-    pulse();
-  };
-  $('leaveStory').onclick = () => {
-    dismiss();
-    clearStory();
-    hasMessage = false;
-    trial = 0;
-    run();
-  };
-  $('focus').innerHTML = stages
-    .slice(0, 3)
-    .map((s, i) => '<option value="' + i + '">' + s.name + '</option>')
-    .join('');
-  $('focus').onchange = (e) => {
-    c.focus = +e.target.value;
-    populate();
-  };
-  $('distribution').onclick = adjust;
-  $('hops').oninput = (e) => {
-    track(e.target);
-    hopHint(+e.target.value);
-  };
-  $('hops').onchange = (e) => changeSettings({ hops: +e.target.value });
-  for (const b of $('scenes').children)
-    b.onclick = () => {
-      const scene = b.dataset.scene,
-        s = scenarios[scene];
-      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: false });
-      populate();
-      dismiss();
-    };
-  for (const b of $('views').children)
-    b.onclick = () => {
-      endIncoming();
-      if (intent) cancelPick();
-      mapMenu();
-      if (b.dataset.v === 'signal') map.signalVisible = true;
-      map.view = b.dataset.v;
-      pressed('#views button', b);
-      map.redraw();
-      legend();
-    };
-  for (const [k, v] of Object.entries({
-    labels: 'Venue labels',
-    cars: 'Vehicles',
-    users: 'Handhelds',
-    people: 'People',
-    camps: 'Camps & paths',
-    trees: 'Canopy',
-    lines: 'Contours',
-    links: 'Relay paths',
-  })) {
-    $('layerbox').insertAdjacentHTML(
-      'beforeend',
-      '<label>' + v + '<input type="checkbox" id="layer-' + k + '" checked></label>',
-    );
-    $('layer-' + k).onchange = (e) => {
-      map.layers[k] = e.target.checked;
-      map.redraw();
-    };
-  }
-  for (const [k, key, unit] of [
-    ['beacons', 'beaconVal', ''],
-    ['stage', 'stageVal', '%'],
-    ['power', 'powerVal', ' dBm'],
-  ]) {
-    $(k).oninput = (e) => {
-      $(key).textContent = e.target.value + unit;
-      track(e.target);
-    };
-    $(k).onchange = (e) => {
-      const next = +e.target.value;
-      if (k === 'stage') {
-        const share = c.stage === 100 ? 0.6 : c.camp / (100 - c.stage);
-        changeCrowd({ stage: next, camp: Math.round((100 - next) * share) });
-      } else if (k === 'power' || isScenario()) {
-        changeSettings({ [k]: next });
-      } else {
-        const keep = base.nodes.slice(0, c.users + next);
-        c.beacons = next;
-        const additional = generate(c, site).nodes.slice(keep.length);
-        base.nodes = keep.concat(additional);
-        if (source >= base.nodes.length) setSource(friend === 0 ? 1 : 0);
-        if (friend >= base.nodes.length) {
-          friend = -1;
-          dm = false;
-        }
-        map.target = -1;
-        geo++;
-        run(true);
-      }
-    };
-  }
-  $('shuffle').onclick = () => {
-    c.seed = (c.seed % 9999999) + 1;
-    c.beaconSeed = c.seed;
-    populate({ groupSize: group.length ? group.length + 1 : 0, camp: null });
-    dismiss();
-  };
-  $('reroll').onclick = () => {
-    const before = isScenario() ? baseline() : null;
-    c.beaconSeed = ((c.beaconSeed ?? c.seed) % 9999999) + 1;
-    base.nodes = base.nodes.slice(0, c.users).concat(generate(c, site).nodes.slice(c.users));
-    geo++;
-    run(!isScenario(), false, before);
-    if (!isScenario()) dismiss();
-  };
-}
-function updateParking() {
-  if (site && site.occupancy !== c.occupancy) {
-    site.parking = vehicles(c.occupancy, c.crowdSeed);
-    site.cars = site.parking.heights;
-    if (base && site.occupancy < c.occupancy) clearParking(base, site);
-    site.occupancy = c.occupancy;
-  }
-}
-async function load(name) {
-  const file = await fetch('./data/' + name + '.gz');
-  if (!file.ok) throw Error('Site data unavailable');
-  const bytes = await file.arrayBuffer();
-  if (new Uint8Array(bytes)[0] !== 31) return bytes;
-  const decoded = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
-  return new Response(decoded).arrayBuffer();
-}
-
-async function init() {
-  // Compile the radio worker while maps and styles are in flight.
-  startWorker();
-  wire();
-  controls();
-  $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = true;
-  $('pulse').disabled = $('metrics').disabled = true;
-  [buffer, fine, paths] = await Promise.all([
-    load('site.bin'),
-    load('canopy.bin'),
-    load('paths.bin').catch(() => null),
-  ]);
-  // Start site decompression and RF preparation in parallel with map
-  // construction. Messages to this worker retain their enqueue order.
-  worker.postMessage({ id: version, prepare: true, buffer, fine, paths, c });
-  site = readSite(buffer, fine);
-  updateParking();
-  map.setSite(site);
-  const params = new URLSearchParams(location.search);
-  const entry = params.get('scenario');
-  if (journeys.some(([id]) => id === entry)) startStory(entry);
-  else {
-    // Optional one-based handheld numbers open a reproducible broadcast
-    // preview. Inspecting the other end doesn't turn it into a DM.
-    const handheld = (key) => {
-      const number = Number(params.get(key));
-      return Number.isInteger(number) && number > 0 && number <= c.users ? number - 1 : null;
-    };
-    const from = handheld('source') ?? 0;
-    const to = handheld('inspect');
-    populate({ initialSource: from, camp: saved.current?.camp });
-    if (to != null && to !== from) openingLink = { version, id: to };
-  }
-  $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = false;
-}
-init().catch((e) => status('Unable to load the site · ' + e.message));
+  <p>Packet airtime follows the EF27 modem settings. All presets use 915 MHz as a reference and the same receiver sensitivity for every device on a given preset. During a collision the desired signal must beat each overlapping signal by 6 dB. The model does not add their powers together or simulate receiver lock in detail. Crowd locations, parked cars and body losses are estimates.</p>
+  </details><button class="outline" id="save">Download scenario and results</button>`),$("save").onclick=()=>{let e=document.createElement("a"),t={config:Fn(),source:V,friend:Y,dm:Re,frame:qe,trial:be,group:ie,groupSeed:ws,story:Ke,nodes:K.nodes,results:ge?.result??null,isolated:bt,propagationOnly:ge?.quiet,traffic:ge?.traffic};e.href=URL.createObjectURL(Ni(t)),e.download="forest-mesh-"+R.seed+".json",e.click(),setTimeout(()=>URL.revokeObjectURL(e.href),2e3)}}function gs(){ke&&(ke.destroy(),br.clear(),ke=null,Ve(),Kt(),ge?.result||_e())}function ku(){re.addEventListener("close",()=>{re.open||(yr(),N.restoreReview(),Qn=void 0)}),Lo(),$("dialogHelp").onclick=()=>No($("dialogGuide").hidden),$("guideBack").onclick=()=>No(!1),re.addEventListener("cancel",n=>{$("dialogGuide").hidden||(n.preventDefault(),No(!1))});let e=()=>$("dialogGuide").hidden?re.close():No(!1);$("close").onclick=e,re.onclick=n=>{let s=re.getBoundingClientRect();n.target===re&&(n.clientX<s.left||n.clientX>s.right||n.clientY<s.top||n.clientY>s.bottom)&&e()},$("loadTest").onclick=()=>{if(ke)return gs();N.preview&&(N.preview.focus=-1),pt(),sn(),Te="",nn=null,$("tip").hidden=!0,ke=fl({map:N,c:R,base:K,track:jo,open:Ye,exit:gs,checkTiming(n){Pn=n,ta(!0)},apply:n=>{if(n.users!=null||n.beacons!=null){let s=K.nodes;if(n.users!=null){let l=Ke?[V,Y,...ie].filter(d=>d>=0&&d<R.users).map(d=>s[d]):[],c=yo(K,R,me,n.users,l.length<=n.users?l:[]);K.nodes=c.nodes}else{let l=s.slice(0,R.users+n.beacons);K.nodes=l.concat(n.beacons>R.beacons?Ft({...R,...n},me).nodes.slice(l.length):[])}let a=l=>K.nodes.indexOf(s[l]),r=a(V),o=a(Y),i=ie.map(a).filter(l=>l>=0);r<0||Y>=0&&o<0||i.length!==ie.length?(V=Math.max(0,r),Y=-1,ie=[],Re=!1,ot=!1,Ut()):(V=r,Y=o,ie=i),N.target=-1,Se++}n.mast!=null&&(ac(),Se++),n.move!==void 0&&uu(),n.move!==void 0&&R.move!==n.move&&(Ke==="turnover"&&Ut(),Se++,qe=0,be=0),Object.assign(R,n),R.chatSize=Math.min(R.chatSize,R.users),_e()}}),_e()},$("stories").onclick=()=>{gs(),tc()},$("outcome").onclick=()=>Ge()?nc():no(),$("playAgain").onclick=()=>hn(),$("cancelPick").onclick=vs,document.addEventListener("keydown",n=>{if(!re.open&&n.key==="Escape")if(!$("mapbox").hidden||!$("layerbox").hidden){let s=$("mapbox").hidden?$("layers"):$("basemap");Cn(),s.focus()}else ke?gs():N.inbound?fn():Te?vs():Je?sn():pt()}),$("layers").onclick=()=>Cn("layers"),$("basemap").onclick=()=>Cn("basemap");for(let n of $("mapStyles").children)n.onclick=()=>{N.style=n.dataset.style,Ln("#mapStyles button",n),Cn(),N.redraw()};$("notes").onclick=wu,$("metrics").onclick=oc,$("reachCard").onclick=vu,$("placeCamp").onclick=()=>xr(),$("optimizeCamp").onclick=hu,$("undoPlacement").onclick=()=>{Zo?.geo===Se&&!ke&&Xl(Zo.places,!0)},$("sheet").onclick=()=>Yn(!$("panel").classList.contains("open"));let t=0;$("sheet").onpointerdown=n=>{t=n.clientY,$("sheet").setPointerCapture(n.pointerId)},$("sheet").onpointerup=n=>{Math.abs(n.clientY-t)>15&&(Yn(n.clientY<t),$("sheet").onclick=null,setTimeout(()=>$("sheet").onclick=()=>Yn(!$("panel").classList.contains("open")),200))},$("reset").onclick=()=>{me&&(Ye("Reset simulation?",'<p>Restore the starting crowd, radios and settings? This clears your placements, traffic history and current replay. Saved presets stay on this device.</p><div class="link-actions"><button class="outline" id="keepSetup">Cancel</button><button id="confirmReset" class="accent">Reset simulation</button></div>'),$("keepSetup").onclick=()=>re.close(),$("confirmReset").onclick=()=>{re.close(),gs(),Zs.length=0,Object.assign(R,Gl()),delete R.beaconSeed,Yo(),Object.keys(N.layers).forEach(n=>{N.layers[n]=!0,$("layer-"+n).checked=!0}),N.style!=="festival"&&$("mapStyles").children[0].click(),pt(),$("views").children[0].click(),$n({camp:null,action:"reset"})})},$("users").onclick=()=>_l("users"),$("people").onclick=()=>_l("attendees"),$("advanced").onclick=ia,$("savedPresets").onclick=()=>Hl(Xn,R,K,Ye,({settings:n,camp:s})=>{re.close(),gs(),Object.assign(R,n),Yo(),$n({camp:s??null,action:"load"}),Yn(!0)}),$("moveBeacon").onclick=()=>aa(V),$("campReport").onclick=$("checkBeacon").onclick=()=>vr(),$("sender").onclick=$("select").onclick=()=>mu(!1),$("recipient").onclick=pu,$("swap").onclick=()=>{if(N.inbound)return fn();if(Y<0)return yu();Y>=0&&([V,Y]=[Y,V],N.signalVisible=!0,N.view="signal",Ln("#views button",$("views").children[0]),Ut(),be=0,N.target=-1,_e())},$("pulse").onclick=()=>{xe()&&hn(wr())},$("path").onclick=()=>{if(Y>=0)return ra(Y,null,{preview:N.preview});Sr()},$("preset").innerHTML=Object.keys(Dn).map(n=>"<option>"+n+"</option>").join(""),$("preset").onchange=n=>Ys({preset:n.target.value}),$("caseUpdate").onclick=()=>{pt(),hn()},$("leaveStory").onclick=()=>{pt(),Ut(),ot=!1,be=0,_e()},$("focus").innerHTML=We.slice(0,3).map((n,s)=>'<option value="'+s+'">'+n.name+"</option>").join(""),$("focus").onchange=n=>{R.focus=+n.target.value,$n()},$("distribution").onclick=bu,$("hops").oninput=n=>{jo(n.target),Zl(+n.target.value)},$("hops").onchange=n=>Ys({hops:+n.target.value});for(let n of $("scenes").children)n.onclick=()=>{let s=n.dataset.scene,a=on[s];Object.assign(R,{scene:s,stage:a.stage,camp:a.camp,split:[...a.split],move:!1}),$n(),pt()};for(let n of $("views").children)n.onclick=()=>{fn(),Te&&vs(),Cn(),n.dataset.v==="signal"&&(N.signalVisible=!0),N.view=n.dataset.v,Ln("#views button",n),N.redraw(),ea()};for(let[n,s]of Object.entries({labels:"Venue labels",cars:"Vehicles",users:"Handhelds",people:"People",camps:"Camps & paths",trees:"Canopy",lines:"Contours",links:"Relay paths"}))$("layerbox").insertAdjacentHTML("beforeend","<label>"+s+'<input type="checkbox" id="layer-'+n+'" checked></label>'),$("layer-"+n).onchange=a=>{N.layers[n]=a.target.checked,N.redraw()};for(let[n,s,a]of[["beacons","beaconVal",""],["stage","stageVal","%"],["power","powerVal"," dBm"]])$(n).oninput=r=>{$(s).textContent=r.target.value+a,jo(r.target)},$(n).onchange=r=>{let o=+r.target.value;if(n==="stage"){let i=R.stage===100?.6:R.camp/(100-R.stage);kr({stage:o,camp:Math.round((100-o)*i)})}else if(n==="power"||Ge())Ys({[n]:o});else{let i=K.nodes.slice(0,R.users+o);R.beacons=o;let l=Ft(R,me).nodes.slice(i.length);K.nodes=i.concat(l),V>=K.nodes.length&&eo(Y===0?1:0),Y>=K.nodes.length&&(Y=-1,Re=!1),N.target=-1,Se++,_e(!0)}};$("shuffle").onclick=()=>{R.seed=R.seed%9999999+1,R.beaconSeed=R.seed,$n({groupSize:ie.length?ie.length+1:0,camp:null}),pt()},$("reroll").onclick=()=>{let n=Ge()?to():null;R.beaconSeed=(R.beaconSeed??R.seed)%9999999+1,K.nodes=K.nodes.slice(0,R.users).concat(Ft(R,me).nodes.slice(R.users)),Se++,_e(!Ge(),!1,n),Ge()||pt()}}function Yo(){me&&me.occupancy!==R.occupancy&&(me.parking=pl(R.occupancy,R.crowdSeed),me.cars=me.parking.heights,K&&me.occupancy<R.occupancy&&Nr(K,me),me.occupancy=R.occupancy)}async function xu(){Ve("Loading terrain and trees…");try{mr()}catch(s){console.error("Could not start radio worker",s)}let e=Promise.all([Ts("site.bin",{onRetry:()=>Ve("Retrying terrain download…")}),Ts("canopy.bin",{onRetry:()=>Ve("Retrying tree data…")})]);Qs=Promise.all([e,Ts("paths.bin")]).then(([[s,a],r])=>{Vo=r,Qs=null,oe?.postMessage({id:Qe,prepare:!0,buffer:s,fine:a,paths:Vo,c:R})}).catch(s=>{Qs=null,oe?.terminate(),oe=null,console.error("Could not prepare radio worker",s)}),ku(),Ql(),$("loadTest").disabled=$("stories").disabled=$("panel").inert=$("editor").inert=!0,$("pulse").disabled=$("metrics").disabled=!0,[Uo,Go]=await e,me=Qr(Uo,Go),Yo(),N.setSite(me);let t=new URLSearchParams(location.search),n=t.get("scenario");if(lr.some(([s])=>s===n))sc(n);else{let s=o=>{let i=Number(t.get(o));return Number.isInteger(i)&&i>0&&i<=R.users?i-1:null},a=s("source")??0,r=s("inspect");$n({initialSource:a,camp:Xn.current?.camp}),r!=null&&r!==a&&(Wo={version:Qe,id:r})}$("loadTest").disabled=$("stories").disabled=$("panel").inert=$("editor").inert=!1}xu().catch(e=>Xo("Couldn’t open the festival map.",e));export{Hn as PulseLayer};

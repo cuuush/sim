@@ -188,6 +188,7 @@ body:not(.monitoring) .map-info {
 }
 #dialogTitle {
   margin-right: auto;
+  outline: none;
 }
 .dialogTitle button {
   flex-shrink: 0;
@@ -274,7 +275,7 @@ body:not(.monitoring) .map-info {
   width: 25px;
   height: 6px;
   border-radius: 1px;
-  background: linear-gradient(90deg, #1582ae, #369e9b, #8ada74);
+  background: linear-gradient(90deg, #0c90ca, #1ac093, #7ef05c);
   border-left: 2px solid #8dedf3;
 }
 #mapPick #showProfile {
@@ -369,6 +370,22 @@ body:not(.monitoring) .map-info {
 }
 #body .link-brief strong {
   color: var(--lime);
+}
+#body .packet-evidence {
+  margin: 6px 0;
+  font-size: 13px;
+}
+#body .packet-evidence ol {
+  padding-left: 22px;
+  margin: 8px 0;
+}
+#body .packet-evidence li {
+  margin-bottom: 6px;
+}
+#body .packet-evidence small {
+  color: var(--muted);
+  display: block;
+  font-variant-numeric: tabular-nums;
 }
 #body .link-brief p {
   line-height: 1.6;

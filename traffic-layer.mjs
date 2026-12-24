@@ -1,8 +1,9 @@
-// Movement is interpolated for display. Reception still uses the discrete
-// snapshot chosen by the radio engine when each frame went on air.
+// Walkers move between waypoints. Packet fields, transmitter badges and
+// receiver samples all use the RF snapshot chosen at the start of the frame.
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
-import { PulseLayer } from './pulse.mjs';
+import { PulseLayer, pulsePositions } from './pulse.mjs';
+import { roundedRect } from './canvas.mjs';
 
 const turn = 2 * Math.PI,
   size = 420,
@@ -104,7 +105,7 @@ function emitter(ctx, x, y, event, t, wave, dropping) {
   ctx.fillStyle = color;
   if (kind === 'text') {
     ctx.beginPath();
-    ctx.roundRect(x - 6, y - 5, 12, 8, 2);
+    roundedRect(ctx, x - 6, y - 5, 12, 8, 2);
     ctx.moveTo(x - 4, y + 2);
     ctx.lineTo(x - 4, y + 6);
     ctx.lineTo(x + 1, y + 2);
@@ -139,24 +140,27 @@ export class TrafficLayer extends PulseLayer {
     this.heatmap = heatmap;
     this.air = airtimeIndex(load.transmissions);
     this.xy = radioPositions(frames, 0);
-    // A frame's start positions are sampled separately from the current
-    // playhead. The footprint copies its output before the next start.
-    if (frames.length > 1) this.startXY = new Float32Array(this.xy.length);
   }
   dispose() {
     super.dispose();
     if (this.grid) this.grid.canvas.width = 0;
     if (this.glow) this.glow.canvas.width = 0;
   }
+  // The same fixed coordinates were used to calculate all link margins
+  // in this snapshot. Do not shift those samples with the walking dots.
+  packetPositions(snapshot) {
+    if (this.frames.length === 1) return this.xy;
+    const positions = (this.rfPositions ??= []);
+    return (positions[snapshot] ??= pulsePositions(this.frames[snapshot]));
+  }
   tile(i) {
     const e = this.load.transmissions[i],
       n = this.frames[0].length;
-    const key = this.startXY ? i : e.from;
+    const key = e.snapshot * n + e.from;
     const cached = this.tiles.get(key);
     if (cached && cached.grid === this.grids?.get(e)) return cached;
     const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
-    const xy = this.startXY ? radioPositions(this.frames, e.t, this.startXY) : this.xy;
-    return this.sampledTile(e, key, xy, margins);
+    return this.sampledTile(e, key, this.packetPositions(e.snapshot), margins);
   }
 
   crowd(ctx, sx, sy, z, w, h) {
@@ -214,7 +218,10 @@ export class TrafficLayer extends PulseLayer {
     if (this.glowSecond !== sample.second) {
       // Sample walkers at the measurement instant. Never depend on the
       // first animation frame that happened to land in this second.
-      const xy = this.startXY ? radioPositions(this.frames, sample.second, this.startXY) : this.xy;
+      const xy =
+        this.frames.length > 1
+          ? radioPositions(this.frames, sample.second, (this.queueXY ??= new Float32Array(this.xy.length)))
+          : this.xy;
       queueGlow(this.image.data, xy, sample.depth, this.scratch);
       this.glow.putImageData(this.image, 0, 0);
       this.glowSecond = sample.second;
@@ -236,7 +243,7 @@ export class TrafficLayer extends PulseLayer {
     const sample = health && this.sample;
     const sx = (x) => (x - cx) * z + w / 2,
       sy = (y) => (y - cy) * z + h / 2;
-    const xy = this.startXY ? radioPositions(this.frames, t, this.xy) : this.xy;
+    const xy = this.frames.length > 1 ? radioPositions(this.frames, t, this.xy) : this.xy;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#050b1a52';
@@ -284,11 +291,17 @@ export class TrafficLayer extends PulseLayer {
     if (sample) dropRings(ctx, sample.lost, xy, sx, sy, radius, w, h, radios, layers.users);
     for (const i of active) {
       const e = this.load.transmissions[i],
-        x = sx(xy[2 * e.from]),
-        y = sy(xy[2 * e.from + 1]);
+        at = this.packetPositions(e.snapshot),
+        x = sx(at[2 * e.from]),
+        y = sy(at[2 * e.from + 1]);
       if (x < -28 || x > w + 28 || y < -28 || y > h + 28) continue;
       const wave = this.colors.get(e.from).hex;
-      const dropping = sample && health.drops[second * health.n + e.from];
+      // A drop belongs to the moving radio. Only carry its ring onto
+      // the packet badge when the badge would obscure the radio.
+      const dropping =
+        sample &&
+        health.drops[second * health.n + e.from] &&
+        Math.hypot(sx(xy[2 * e.from]) - x, sy(xy[2 * e.from + 1]) - y) < 10;
       // Leave the queue colors visible in crowds at festival zoom.
       if (sample && z < 1) {
         ctx.save();

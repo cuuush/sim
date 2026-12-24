@@ -10,8 +10,9 @@ const modes = [
   {
     keys: ['tx', 'position'],
     labels: ['TX/s', 'Pos./s'],
-    note: 'TX includes relays · positions queued per second',
-    description: 'Transmissions started and position packets queued per second',
+    note: 'TX includes relays · position requests before queue admission',
+    description:
+      'Transmissions started and position packets requested per second, including rejected requests',
   },
 ];
 const colors = ['#adf692', '#70dcff'];
@@ -125,7 +126,7 @@ export function timeline(element, series) {
       <div class="tl-stats">
         <div title="Source frames requested"><span>Requests</span><b></b></div>
         <div title="Carrier-sense backoffs"><span>Deferrals</span><b></b></div>
-        <div title="Failed decode attempts summed over receivers"><span>Failed decodes</span><b></b></div>
+        <div title="Handheld decode attempts blocked by overlapping transmissions"><span>Blocked decodes</span><b></b></div>
       </div>
       <div class="tl-controls">
         <button type="button" class="tl-play">
@@ -264,8 +265,9 @@ export function timeline(element, series) {
   });
   all('.tl-tabs button').forEach((b, i) => bind(b, 'click', () => select(i)));
 
-  const resize = new ResizeObserver(plot);
-  resize.observe(canvas);
+  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(plot) : null;
+  if (resize) resize.observe(canvas);
+  else bind(window, 'resize', plot);
   // Stop on dialog dismissal and on replacement of an ancestor, even when
   // paused. Avoid observing our own frequently changing text nodes.
   const removal = new MutationObserver(() => {
@@ -280,7 +282,7 @@ export function timeline(element, series) {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
-    resize.disconnect();
+    resize?.disconnect();
     removal.disconnect();
     lifecycle.abort();
     cleanups.delete(element);

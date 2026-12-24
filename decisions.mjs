@@ -74,11 +74,10 @@ export function reachCard(preview, users, audience, replayAvailable = false) {
     slices.join(',') +
     ')" aria-hidden="true"></span>' +
     '<span class="count-label"><b>' +
-    (replayAvailable ? 'Next · ' : '') +
+    (replayAvailable ? 'Next · ' : 'Preview · ') +
     hits +
     '/' +
     total +
-    (replayAvailable ? '' : ' reached') +
     '</b><small class="' +
     (counts[4] ? 'gap' : '') +
     '">' +

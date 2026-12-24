@@ -2,6 +2,7 @@ import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
 import { Festival } from './festival.mjs';
+import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
@@ -54,10 +55,10 @@ function pixels(width, fn) {
 function surface(site, kind) {
   const { ground: g } = site;
   return pixels(W, (a, k, i) => {
-    const z = g[i],
-      x = clamp((z - 208) / 30, 0, 1),
-      shade = clamp((g[i - 1] - g[i + 1] + (g[i - W] - g[i + W])) * 22, -60, 60);
+    const z = g[i];
     if (kind === 'terrain') {
+      const x = clamp((z - 208) / 30, 0, 1),
+        shade = clamp((g[i - 1] - g[i + 1] + (g[i - W] - g[i + W])) * 22, -60, 60);
       a[k] = 25 + x * 167 + shade;
       a[k + 1] = 79 + x * 85 + shade;
       a[k + 2] = 110 - 50 * x + shade;
@@ -188,27 +189,45 @@ export class MapView {
     this.actions = actions;
 
     this.bind();
-    new ResizeObserver(() => this.size()).observe(this.canvas);
-    document.fonts.ready.then(() => this.redraw());
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.size()).observe(this.canvas);
+    else {
+      this.size();
+      window.addEventListener('resize', () => this.size());
+    }
+    document.fonts?.ready?.then(() => this.redraw());
   }
   setSite(site) {
     this.site = site;
-    this.canopy = this.terrain = null;
-    canopyLayer(site).then((layer) => {
-      if (site !== this.site) return;
-      this.canopy = layer;
-      this.redraw();
-    });
+    this.canopy = this.terrain = this.lines = null;
     this.festival = new Festival(site);
-
-    this.lines = surface(site, 'lines');
+    this.redraw();
+    // Let the festival map paint before creating the two display rasters.
+    // The radio worker already has the complete LiDAR and terrain samples.
+    requestAnimationFrame(() => setTimeout(() => this.prepareLayers(site), 0));
+  }
+  async prepareLayers(site) {
+    if (site !== this.site) return;
+    try {
+      this.lines = surface(site, 'lines');
+      const canopy = await canopyLayer(site);
+      if (site !== this.site) return;
+      this.canopy = canopy;
+    } catch (error) {
+      // A browser can refuse an extra canvas under memory pressure. Keep
+      // the base map usable and any contours that finished rendering.
+      console.warn('Unable to draw terrain or canopy overlay', error);
+    }
     this.redraw();
   }
   size() {
     const cvs = this.canvas;
-    this.ratio = Math.min(window.devicePixelRatio || 1, 2);
-    this.w = cvs.clientWidth;
-    this.h = cvs.clientHeight;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = cvs.clientWidth,
+      h = cvs.clientHeight;
+    if (this.ratio === ratio && this.w === w && this.h === h) return;
+    this.ratio = ratio;
+    this.w = w;
+    this.h = h;
     cvs.width = Math.round(this.w * this.ratio);
     cvs.height = Math.round(this.h * this.ratio);
     this.overlay.width = cvs.width;
@@ -224,7 +243,6 @@ export class MapView {
     if (replace) this.cacheScene(scene);
     this.result = null;
     this.heat = null;
-    this.trial = null;
     if (reset || !this.cx) this.fit();
     else this.redraw();
   }
@@ -478,7 +496,6 @@ export class MapView {
         ? this.preview
         : null;
     const inbound = !dynamic && this.inbound;
-    const staticLinks = !dynamic && !inbound && !preview && this.signalVisible && this.layers.links;
     const ctx = this.ctx,
       z = this.zoom,
       w = this.w,
@@ -607,46 +624,8 @@ export class MapView {
         }
       }
     }
-    // Static links are actual successful relay parents from one representative probe.
-    if (staticLinks && this.trial && view === 'signal' && this.friend < 0 && !this.audience.length) {
-      for (let i = this.c.users; i < nodes.length; i++) {
-        const parent = this.trial.parent[i];
-        if (parent >= 0)
-          path(ctx, [this.screen(nodes[parent]), this.screen(nodes[i])], '#ffce767c', 1.25, [4, 5]);
-      }
-      for (const f of this.trial.trace) {
-        if (f.parent < 0) continue;
-        path(ctx, [this.screen(nodes[f.parent]), this.screen(nodes[f.from])], '#b5fccabb', 1.3, [4, 4]);
-      }
-    }
-    if (staticLinks && this.friend < 0 && this.trial) {
-      for (const id of this.audience) {
-        for (const leg of decodedPath(this.trial, id, Infinity))
-          path(ctx, [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])], '#ffe1ef', 2);
-      }
-    }
-    if (staticLinks && this.friend >= 0 && nodes[this.friend]) {
-      const route = this.trial?.route;
-      if (!route?.length) {
-        path(
-          ctx,
-          [this.screen(nodes[this.selected]), this.screen(nodes[this.friend])],
-          this.trial ? '#ffa293' : '#ffdfed',
-          1.7,
-          [4, 6],
-        );
-      } else {
-        for (const leg of route) {
-          const segment = [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])];
-          path(ctx, segment, '#11242add', 4.6);
-          path(ctx, segment, '#ffe1ef', 2.2);
-        }
-        for (const leg of this.trial.reply)
-          path(ctx, [this.screen(nodes[leg.from]), this.screen(nodes[leg.to])], gold, 2, [6, 6]);
-      }
-    }
-    if (!dynamic && !preview && this.target >= 0 && nodes[this.target] && this.target !== this.selected)
-      path(ctx, [this.screen(nodes[this.selected]), this.screen(nodes[this.target])], '#fff', 1.6, [5, 5]);
+    // Until the packet model returns, the selected endpoints are just
+    // markers. A line must identify an actual simulated reception.
     if (!festival && this.layers.labels) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -794,7 +773,7 @@ export class MapView {
         );
         dot(ctx, x, y, 3.2, color, '#181725', 1.1);
         ctx.beginPath();
-        ctx.roundRect(l - bw / 2, t - bh / 2, bw, bh, 6);
+        roundedRect(ctx, l - bw / 2, t - bh / 2, bw, bh, 6);
         ctx.fillStyle = '#121827ef';
         ctx.fill();
         ctx.lineWidth = 1;
@@ -896,7 +875,7 @@ export class MapView {
       );
       dot(ctx, x, y, 9, '#111c25', color, 2);
       ctx.beginPath();
-      ctx.roundRect(cx - width / 2, cy - 15, width, 30, 9);
+      roundedRect(ctx, cx - width / 2, cy - 15, width, 30, 9);
       ctx.fillStyle = '#111c25';
       ctx.fill();
       ctx.fillStyle = color;
@@ -1250,7 +1229,7 @@ export class MapView {
         ctx.save();
         ctx.fillStyle = '#0a1620ed';
         ctx.beginPath();
-        ctx.roundRect(left, top, w, 20, 6);
+        roundedRect(ctx, left, top, w, 20, 6);
         ctx.fill();
         ctx.font = '800 11px Manrope';
         ctx.textAlign = 'center';
@@ -1361,11 +1340,12 @@ export class MapView {
     pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h, trails);
 
     if (this.layers.links) {
-      // Show the whole first-reception tree, including radios that couldn't
-      // read the text. Batch each fan-out to keep dense crowds legible.
+      // Show every logged first decode in each direction. Hearing an ACK
+      // at an intermediate radio does not establish that it reached the
+      // original sender. Only the fully decoded return route is emphasized.
       for (const e of events) {
         if (e.t > time) break;
-        if (e.reply || e.receipt || e.end > time || !e.received.length || !visible(e)) continue;
+        if (e.end > time || !e.received.length || !visible(e)) continue;
         const a = screenAt(e.from, e.snapshot);
         ctx.beginPath();
         for (const id of e.received) {
@@ -1374,19 +1354,21 @@ export class MapView {
           ctx.lineTo(b[0], b[1]);
         }
         const strength = decay(now - e.end);
-        ctx.strokeStyle = waveColor(e.wave);
+        ctx.strokeStyle = e.reply ? gold : waveColor(e.wave);
         ctx.globalAlpha = (highlight < 0 ? 0.22 : 0.54) + strength * 0.45;
         ctx.lineWidth = (highlight < 0 ? 0.95 : 1.35) + strength * 0.7;
-        ctx.setLineDash([]);
+        ctx.setLineDash(e.reply ? [4, 4] : []);
         ctx.stroke();
       }
+      ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       // A relay can use a later copy with a different parent. Preserve that
       // actual link too, using the positions at which it heard that copy.
       for (const e of state.relays) {
         const parent = events[e.parentTx];
         if (!parent || !visible(parent)) continue;
-        if (e.end <= time && forward[e.from]?.receivedTx === e.parentTx) continue;
+        const heard = (e.reply ? backward : forward)?.[e.from];
+        if (e.end <= time && heard?.receivedTx === e.parentTx) continue;
         const a = screenAt(e.parent, parent.snapshot),
           b = screenAt(e.from, parent.snapshot);
         const color = e.reply ? gold : waveColor(parent.wave);
@@ -1595,7 +1577,7 @@ export class MapView {
         const width = you ? 38 : 53;
         const left = clamp(x - width / 2, 3, this.w - width - 3);
         ctx.beginPath();
-        ctx.roundRect(left, y + dy - 10, width, 20, 7);
+        roundedRect(ctx, left, y + dy - 10, width, 20, 7);
         ctx.fillStyle = '#07141cf2';
         ctx.fill();
         ctx.fillStyle = you ? lime : targetPink;

@@ -1,6 +1,7 @@
 // Synthetic campground parking, independent of handset placement. Coordinates
 // are 1.5 m per map unit. Collision grid at 0.75 m resolution, heights in decimetres.
 import { campAt, camps } from './camping.mjs';
+import { roundedRect } from './canvas.mjs';
 
 const LOW = 60,
   SIDE = 3360,
@@ -166,7 +167,7 @@ function sprite(color, rv, backedIn) {
   ctx.strokeStyle = '#16242b';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.roundRect(3, 3, 90, 218, rv ? 6 : 21);
+  roundedRect(ctx, 3, 3, 90, 218, rv ? 6 : 21);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffffff45';
