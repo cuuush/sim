@@ -172,15 +172,6 @@ nav button,
   background: #1b252b;
   padding: 0 13px;
 }
-#compare {
-  gap: 0;
-}
-#compare i {
-  margin-right: 8px;
-}
-#compare .long {
-  margin-left: 0.25em;
-}
 #reset {
   width: 34px;
 }
@@ -986,16 +977,6 @@ tr.highlight {
   #notes span {
     display: none;
   }
-  #compare {
-    min-height: 33px;
-    height: 34px;
-    font-size: 12px;
-    padding: 0 9px;
-  }
-  #compare i {
-    width: 15px;
-    margin-right: 6px;
-  }
   #reset {
     width: 28px;
   }
@@ -1371,9 +1352,6 @@ tr.highlight {
 #body .data b {
   text-align: right;
 }
-#variants button {
-  min-height: 26px;
-}
 .table tr > :first-child {
   position: sticky;
   left: 0;
@@ -1420,20 +1398,6 @@ tr.highlight {
     height: 34px;
     min-height: 33px;
     gap: 6px;
-  }
-  #compare {
-    height: 34px;
-    width: 36px;
-    padding: 0;
-    background: transparent;
-    border: 0;
-  }
-  #compare i {
-    margin: 0;
-    width: 18px;
-  }
-  #compare span {
-    display: none;
   }
   #basemap {
     min-height: 40px;
@@ -1589,7 +1553,6 @@ tr.highlight {
   nav {
     gap: 1px;
   }
-  #compare,
   #notes,
   #reset {
     width: 28px;
@@ -1613,7 +1576,6 @@ tr.highlight {
   .brand img {
     display: none;
   }
-  #compare,
   #notes,
   #reset {
     width: 26px;

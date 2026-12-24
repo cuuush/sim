@@ -16,7 +16,7 @@ TIMEOUT = 180_000
 
 
 def ready(page):
-    # Transmit stays available while the worker runs. The report is enabled
+    # Transmit and the network report are enabled
     # only after the current simulation result has arrived, even on mobile.
     expect(page.locator("#metrics")).to_be_enabled(timeout=TIMEOUT)
 
@@ -187,7 +187,7 @@ def check_journey(page):
 
 
 def check_group(page):
-    page.locator("#pulse").click()
+    page.locator("#recipient").click()
     expect(page.locator("#isolate")).to_be_checked()
     page.locator('[data-send="group"]').click()
     expect(page.locator("#groupSize")).to_have_value("5")
@@ -200,6 +200,8 @@ def check_group(page):
     assert len(set(ids)) == 4
     check_width(page)
     page.locator("#sendNow").click()
+    ready(page)
+    page.locator("#pulse").click()
     replay_ready(page)
     expect(page.locator(".replay-header")).to_contain_text("Group of 5")
     finish_replay(page)
@@ -220,25 +222,35 @@ def check_group(page):
 
 
 def check_preview(page):
-    preview = page.locator("#reachPreview")
+    preview = page.locator("#reachCard")
     expect(preview).to_be_visible(timeout=TIMEOUT)
     count = re.search(r"(\d+)/(\d+)", preview.inner_text())
     assert count and int(count[2]) == 499
     page.locator("#pulse").tap()
-    expect(page.locator("#isolate")).to_be_checked()
-    page.locator("#sendNow").tap()
     replay_ready(page)
     finish_replay(page)
     expect(page.locator(".replay-delivery b")).to_have_text(f"{count[1]} / {count[2]}")
     page.locator(".replay-close").tap()
     preview.tap()
-    expect(page.locator("#mapPickPrompt")).to_contain_text("first copy")
+    page.locator("#trySettings").tap()
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    expect(page.locator("#planRows tr")).to_have_count(4)
+    check_width(page)
+    page.locator("#close").tap()
+    page.locator("#path").tap()
+    page.touchscreen.tap(157, 323)
+    expect(page.locator("#mapPickPrompt")).to_contain_text("Beacon 3")
+    page.locator("#showProfile").tap()
+    expect(page.locator("#profile")).to_be_visible()
+    page.locator("#close").tap()
     page.locator("#cancelPick").tap()
     expect(preview).to_be_visible()
-    page.locator("#pulse").tap()
+    page.locator("#recipient").tap()
     page.locator('[data-send="one"]').tap()
     page.locator("#toRadio").select_option("499")
     page.locator("#sendNow").tap()
+    ready(page)
+    page.locator("#pulse").tap()
     replay_ready(page)
     finish_replay(page)
     page.locator(".replay-details").tap()
@@ -246,6 +258,7 @@ def check_preview(page):
     page.locator("#close").tap()
     page.locator(".replay-close").tap()
     page.locator("#reset").tap()
+    page.locator("#confirmReset").tap()
     ready(page)
     print("Broadcast preview matched the completed flood and direct transmission opened", flush=True)
 
@@ -286,6 +299,8 @@ def check_load(page):
     print("500 and 800 radio chat, canopy height and history matched the study", flush=True)
     page.locator('[data-profile="rush"]').tap()
     expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
+    # A fresh traffic profile starts at zero, even after viewing a peak.
+    expect(page.locator(".live-time")).to_have_text(re.compile(r"^0:0[0-9]$"))
     page.locator(".live-burst").tap()
     expect(page.locator(".live-time")).to_have_text("2:00")
     page.locator(".live-monitor").select_option("2")
@@ -314,8 +329,15 @@ def check_load(page):
         ready(page)
     expect(page.locator("#stress-detail")).to_contain_text("Positions held")
     expect(page.locator("#stressContainer")).to_contain_text("325 in 5 seconds")
+    expect(page.locator("#stress-hops")).to_have_value("3")
+    page.locator(".live-seek").evaluate("""el => {
+        el.value = 152;
+        el.dispatchEvent(new Event("input", {bubbles:true}));
+    }""")
+    expect(page.locator(".live-time")).to_have_text("2:32")
     page.locator("#stress-preset").select_option("ShortFast")
     ready(page)
+    expect(page.locator(".live-time")).to_have_text("0:00")
     expect(page.locator("#stress-radio")).to_contain_text("60.544 ms")
     expect(page.locator("#stress-state")).to_contain_text("TX")
     page.locator("#fleetTrend summary").tap()
@@ -329,13 +351,31 @@ def check_load(page):
     page.locator("#close").tap()
     page.locator(".live-close").tap()
     page.locator("#reset").tap()
+    page.locator("#confirmReset").tap()
     ready(page)
     print("Mobile traffic sliders, airtime, surge and chart replay passed", flush=True)
+
+
+def drag_camp(page):
+    cdp = page.context.new_cdp_session(page)
+    for i, (x, y) in enumerate([(159, 322), (145, 335), (110, 363), (65, 396)]):
+        cdp.send("Input.dispatchTouchEvent", {
+            "type": "touchMove" if i else "touchStart",
+            "touchPoints": [{"x": x, "y": y, "id": 1}],
+        })
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
 
 
 def check_camp(page):
     # Seed 42 at the overview scale on the 393 × 852 touch viewport. Higher
     # Love is a gold diamond. Start the drag slightly off its center.
+    drag_camp(page)
+    expect(page.locator("#sourceText")).to_have_text("Node 001")
+    page.locator("#fit").tap()
+    page.touchscreen.tap(38, 498)
+    expect(page.locator("#reachCard")).to_be_hidden()
+    expect(page.locator("#legend")).to_be_hidden()
     page.touchscreen.tap(157, 323)
     ready(page)
     expect(page.locator("#sourceText")).to_have_text("Beacon 3")
@@ -348,14 +388,7 @@ def check_camp(page):
     expect(page.locator("#powerEstimate")).to_contain_text("Wh")
     check_width(page)
     page.locator("#close").tap()
-    cdp = page.context.new_cdp_session(page)
-    for i, (x, y) in enumerate([(159, 322), (145, 335), (110, 363), (65, 396)]):
-        cdp.send("Input.dispatchTouchEvent", {
-            "type": "touchMove" if i else "touchStart",
-            "touchPoints": [{"x": x, "y": y, "id": 1}],
-        })
-    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    cdp.detach()
+    drag_camp(page)
     ready(page)
     expect(page.locator("#senderHint")).to_have_text("Overdrive", timeout=TIMEOUT)
     page.locator("#moveBeacon").tap()
@@ -365,8 +398,56 @@ def check_camp(page):
     ready(page)
     expect(page.locator("#senderHint")).to_have_text("Higher Love", timeout=TIMEOUT)
     page.locator("#reset").tap()
+    page.locator("#confirmReset").tap()
     ready(page)
     print("Overview drag, camp-only placement, two-way coverage, outages and energy passed", flush=True)
+
+
+def check_planning(page):
+    page.locator("#stories").tap()
+    page.locator('[data-story="back40"]').tap()
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("Back 40 to GA")
+    finish_replay(page)
+    page.locator(".replay-details").tap()
+    expect(page.locator("#probeNode")).to_contain_text("Kilowatt")
+    page.locator("#examine").tap()
+    page.locator("#linkSettings").tap()
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    # Check the actual Web Worker against the seed 42 CSV from back40_study.
+    current = page.locator("#planRows tr").first
+    expect(current).to_contain_text("1 / 8")
+    expect(current).to_contain_text("0/8")
+    expect(current).to_contain_text("1.16 s")
+    check_width(page)
+    page.locator("#close").tap()
+    page.locator(".replay-close").tap()
+    page.locator("#path").tap()
+    page.locator("#showProfile").tap()
+    page.locator("#linkCamp").tap()
+    page.touchscreen.tap(280, 322)
+    expect(page.locator("#mapPickPrompt")).to_contain_text("gold camp")
+    page.touchscreen.tap(83, 395)
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    expect(page.locator("#planRows tr")).to_have_count(4)
+    check_width(page)
+    page.locator("#planRows button").first.tap()
+    ready(page)
+    expect(page.locator("#summary")).to_contain_text("6 beacons")
+    page.locator("#sheet").tap()
+    page.locator("#campReport").tap()
+    page.locator("#campChoice").select_option("505")
+    expect(page.locator("#localMast")).to_have_value("2.4")
+    page.locator("#localMast").fill("3.5")
+    ready(page)
+    expect(page.locator("#localMast")).to_have_value("3.5",timeout=TIMEOUT)
+    page.locator("#campChoice").select_option("500")
+    expect(page.locator("#localMast")).to_have_value("3")
+    page.locator("#close").tap()
+    page.locator("#reset").tap()
+    page.locator("#confirmReset").tap()
+    ready(page)
+    print("Back 40 results, placement boundaries and individual beacon heights passed", flush=True)
 
 
 def check_heights(page):
@@ -393,6 +474,7 @@ def mobile(page):
     check_zoom(page)
     check_preview(page)
     check_load(page)
+    check_planning(page)
     check_journey(page)
     check_heights(page)
     page.locator("#sheet").tap()
@@ -412,6 +494,31 @@ def mobile(page):
     print("Mobile scenario, modem and viewport checks passed", flush=True)
 
 
+def check_scenario_link(page):
+    page.goto(URL + "?scenario=back40")
+    replay_ready(page)
+    expect(page.locator(".replay-header")).to_contain_text("Back 40 to GA")
+    finish_replay(page)
+    page.locator(".replay-details").tap()
+    expect(page.locator("#probeNode")).to_contain_text("Kilowatt")
+    check_width(page)
+    page.locator("#locateReceiver").tap()
+    expect(page.locator(".replay-play")).to_have_text("Replay")
+    page.locator(".replay-close").tap()
+    page.locator("#fit").tap()
+    page.locator("#layers").tap()
+    page.locator('[data-v="terrain"]').tap()
+    expect(page.locator("#reachCard")).to_be_hidden()
+    page.locator("#layers").tap()
+    page.locator('[data-v="signal"]').tap()
+    expect(page.locator("#reachCard")).to_be_visible()
+    page.locator("#reachCard").tap()
+    page.locator("#trySettings").tap()
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    check_width(page)
+    print("Scenario URL, narrow screen, locating a miss and layer switching passed", flush=True)
+
+
 def desktop(page):
     page.locator("#metrics").click()
     report = page.locator("#body")
@@ -421,19 +528,30 @@ def desktop(page):
     check_group(page)
     presets = page.locator("#preset option").all_text_contents()
     assert {"LongFast", "LongTurbo", "MediumFast"} <= set(presets)
-    page.locator("#compare").click()
-    variants = page.locator("#variants tr button")
-    expect(variants).to_have_count(len(presets), timeout=TIMEOUT)
-    assert sorted(variants.all_text_contents()) == sorted(presets)
-    expect(page.locator("#variants")).not_to_contain_text(re.compile("NaN|Infinity|undefined"))
-    variants.filter(has_text="LongFast").click()
+    page.locator("#hops").fill("0")
     ready(page)
-    expect(page.locator("#preset")).to_have_value("LongFast")
-    print(f"Desktop comparison and preset selection passed for {len(presets)} presets", flush=True)
+    expect(page.locator("#hopHint")).to_contain_text("Direct only")
+    page.locator("#hops").fill("7")
+    ready(page)
+    expect(page.locator("#hopHint")).to_contain_text("Hypothetical")
+    page.locator("#reachCard").click()
+    page.locator("#trySettings").click()
+    expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
+    variants = page.locator("#planRows tr")
+    expect(variants).to_have_count(6)
+    expect(page.locator("#planRows")).not_to_contain_text(re.compile("NaN|Infinity|undefined"))
+    variants.locator("button").filter(has_text="MediumTurbo · 3").click()
+    ready(page)
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    expect(page.locator("#hops")).to_have_value("3")
+    page.locator("#reset").click()
+    page.locator("#keepSetup").click()
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    print("Desktop airtime comparison, hop limits and preset selection passed", flush=True)
 
 
 def exercise(browser, test, width, height):
-    touch = test is mobile
+    touch = test is not desktop
     page = browser.new_page(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch)
     page.set_default_timeout(15_000)
     errors = []
@@ -459,4 +577,5 @@ if __name__ == "__main__":
         browser = playwright.chromium.launch(executable_path=chromium, args=["--disable-dev-shm-usage"])
         exercise(browser, mobile, 393, 852)
         exercise(browser, desktop, 1440, 900)
+        exercise(browser, check_scenario_link, 320, 640)
         browser.close()

@@ -1,10 +1,9 @@
 import { profiles, profileFor, loadControls } from './load-controls.mjs';
 import { movement } from './scene.mjs';
-import { createLive } from './live.mjs';
+import { createLive, liveTrace } from './live.mjs';
 import { stress } from './stress.mjs';
 
 const $ = (id) => document.getElementById(id);
-const points = (values) => Array.from(values, (v, i) => i + ',' + (100 - v)).join(' ');
 const key = (hex, label) =>
   '<span><em class="dot" style="background:' + hex + ';box-shadow:none"></em>' + label + '</span>';
 
@@ -15,6 +14,7 @@ export { profileFor };
 export function trafficMode({ map, c, base, track, open, exit, apply }) {
   let player,
     initial = 0,
+    preset = c.preset,
     selected = 0,
     speed = 1,
     resume = true,
@@ -22,6 +22,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     trace;
   const lab = loadControls({
     c,
+    base,
     apply,
     open,
     track,
@@ -55,6 +56,11 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
   }
   function wait() {
     suspend();
+    // The same clock time is useful for matched settings, except when
+    // switching modems. A new modem starts a new run from the warm-up reading.
+    if (preset !== c.preset) initial = 0;
+    preset = c.preset;
+    trace = undefined;
     lab.wait();
     map.stopTraffic();
     $('live').hidden = $('stations').hidden = $('surgeNote').hidden = true;
@@ -67,7 +73,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
     b.onclick = () => {
       const { move, burst, burstWindow } = profiles[b.dataset.profile];
       suspend();
-      initial = burst ? 115 : 0;
+      initial = 0;
       resume = true;
       apply({ move, burst, burstWindow });
     };
@@ -107,7 +113,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
       load.monitors
         .map(
           (point, i) => `<button data-listener="${i}"><span>${point.name}</span><b></b>
-        <svg viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H240 M0 60H240" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><polyline points="${points(point.busy)}" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
+        <svg viewBox="0 0 ${load.series.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${load.series.length} M0 60H${load.series.length}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
         )
         .join('') +
       '<div class="station-foot"><b>' +
@@ -148,7 +154,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
       onClose: exit,
       onSeek(t, id) {
         map.traffic(data, t, id);
-        const j = Math.min(239, Math.floor(t) - 1);
+        const j = Math.min(load.series.length, Math.floor(t)) - 1;
         if (previous === j && last === id) return;
         previous = j;
         last = id;
@@ -165,7 +171,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply }) {
           b.setAttribute('aria-pressed', id === i);
           b.querySelector('b').textContent = value.toFixed(1) + '%';
           b.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
-          b.querySelector('polyline').style.clipPath = 'inset(0 ' + (100 - (100 * (j + 1)) / 240) + '% 0 0)';
+          b.querySelector('.station-trace').setAttribute(
+            'd',
+            liveTrace(load.monitors[i].busy, load.initial.monitors[i], j + 1),
+          );
         });
       },
     });

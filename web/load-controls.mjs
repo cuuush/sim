@@ -26,6 +26,11 @@ export function describe(c) {
   );
 }
 
+export function relayLabel(hops) {
+  if (hops === 0) return 'Direct only';
+  return hops + (hops === 1 ? ' hop' : ' hops') + (hops > 3 ? ' (test only)' : '');
+}
+
 // Use the message cohort, including requests that never got on air. Reporting
 // waits only for frames that started can otherwise hide a saturated queue.
 export function measureLoad(c, r) {
@@ -52,6 +57,7 @@ export function measureLoad(c, r) {
     beacons: c.beacons,
     preset: c.preset,
     hops: c.hops,
+    power: c.power,
     description: describe(c),
     attempted: messages.length,
     started: waits.length,
@@ -62,7 +68,8 @@ export function measureLoad(c, r) {
     burst: burst.length,
     held: r.gated,
     due: r.offeredPos,
-    sent: r.onAirPos,
+    sent: r.positionStartsInWindow,
+    startedInDrain: r.positionStartsInWindow == null ? null : r.onAirPos - r.positionStartsInWindow,
     heard: r.heardOrigins,
     origins: r.publicOrigins,
     peak: worst.peak,
@@ -81,8 +88,10 @@ const ft = (m) => Math.round(m / 0.3048) + ' ft';
 const wait = (n) => (n == null ? '—' : n < 1 ? Math.round(1000 * n) + ' ms' : n.toFixed(1) + ' s');
 const value = (v, label) => '<div><b>' + v + '</b>' + label + '</div>';
 
-export function loadControls({ c, apply, open, track, showPeak }) {
+export function loadControls({ c, base, apply, open, track, showPeak }) {
   const history = [];
+  const customHeight = () =>
+    base.nodes.slice(c.users).some((p) => p.radioHeight != null && p.radioHeight !== c.mast);
   const el = $('trafficLab');
   el.hidden = false;
   const toggle = (show) => {
@@ -104,18 +113,20 @@ export function loadControls({ c, apply, open, track, showPeak }) {
     $('networkCount').value = draft.users;
     $('campCount').value = draft.beacons;
     $('antennaHeight').value = ft(draft.mast) + ' · ' + draft.mast.toFixed(1) + ' m';
-    $('campToggle').textContent = draft.beacons + ' camp · ' + ft(draft.mast);
+    const varied = customHeight() && draft.mast === c.mast;
+    $('campToggle').textContent = draft.beacons + ' camp · ' + (varied ? 'Custom' : ft(draft.mast));
     $('profileNote').textContent = describe(draft);
     for (const b of el.querySelectorAll('[data-fleet]'))
       b.setAttribute('aria-pressed', String(draft.users === +b.dataset.fleet));
     for (const b of el.querySelectorAll('[data-mast]'))
-      b.setAttribute('aria-pressed', String(draft.mast === +b.dataset.mast));
+      b.setAttribute('aria-pressed', String(!varied && draft.mast === +b.dataset.mast));
   }
   for (const [id, key] of inputs) {
     const input = $(id);
     input.oninput = paint;
     input.onchange = () => {
-      if (c[key] !== input.valueAsNumber) apply({ [key]: input.valueAsNumber });
+      if (c[key] !== input.valueAsNumber || (key === 'mast' && customHeight()))
+        apply({ [key]: input.valueAsNumber });
     };
   }
   for (const b of el.querySelectorAll('[data-mast],[data-fleet]'))
@@ -142,10 +153,15 @@ export function loadControls({ c, apply, open, track, showPeak }) {
         ' handhelds · ' +
         r.preset +
         ' · ' +
-        r.hops +
-        ' hops · ' +
+        relayLabel(r.hops) +
+        ' · ' +
+        r.power +
+        ' dBm · ' +
         r.description +
         '</p>' +
+        (r.hops > 3
+          ? '<p class="sub">The draft EF27 profile caps forwarding at three hops. This test assumes a higher limit across the whole network.</p>'
+          : '') +
         '<div class="power-readout">' +
         value(pct(r.reach), 'Mean reach') +
         value(wait(r.p95), 'P95 wait') +
@@ -188,6 +204,7 @@ export function loadControls({ c, apply, open, track, showPeak }) {
         ' position requests were held by local traffic limits. ' +
         r.sent +
         ' started within four minutes.' +
+        (r.startedInDrain ? ' Another ' + r.startedInDrain + ' started during the extra minute.' : '') +
         (r.beacons
           ? ' Camp heard ' + r.heard + ' of ' + r.origins + ' distinct senders with queued public fixes.'
           : ' No camp receivers were present.') +
@@ -202,12 +219,17 @@ export function loadControls({ c, apply, open, track, showPeak }) {
               h.users +
               ' · ' +
               h.beacons +
-              ' camp at ' +
-              h.mast +
-              ' m<small>' +
+              ' camp' +
+              (h.customHeight ? ' · custom heights' : ' at ' + h.mast + ' m') +
+              '<small>' +
               h.description +
               ' · ' +
               h.preset +
+              ' · ' +
+              relayLabel(h.hops) +
+              ' · ' +
+              h.power +
+              ' dBm' +
               ' · ' +
               h.traffic +
               '× · ' +
@@ -235,6 +257,7 @@ export function loadControls({ c, apply, open, track, showPeak }) {
     },
     ready(result) {
       const r = measureLoad(c, result);
+      r.customHeight = customHeight();
       history.unshift(r);
       history.length = Math.min(12, history.length);
       $('runHistory').disabled = false;

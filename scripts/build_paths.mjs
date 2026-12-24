@@ -1,7 +1,7 @@
 // Rebuild the optional starting path cache after changing the model or map.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { festivalDefaults as defaults, generate, movement } from '../web/scene.mjs';
+import { festivalDefaults as defaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
 import { readSite, densityOf, field } from '../web/rf.mjs';
 import { grow } from '../web/growth.mjs';
 import { setup } from '../web/journeys.mjs';
@@ -15,6 +15,26 @@ function read(name) {
 const site = readSite(read('site'), read('canopy'));
 site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
 site.tag = siteTag(site);
+// Cache only physical paths. The Back 40 scenario assigns two radios by
+// location, so its geometry and the source of its signal field are distinct.
+if (!process.argv.includes('--growth-only') && !process.argv.includes('--walk-only')) {
+  const day = { ...defaults, ...festivalScenarios.day, scene: 'day' };
+  for (const name of ['afternoon', 'back40']) {
+    const {
+      config: c,
+      base,
+      source,
+    } = name === 'back40'
+      ? setup(defaults, 'back40', site)
+      : { config: day, base: generate(day, site), source: 0 };
+    const terrain = { ...site, density: densityOf(base.people) };
+    const { tag, loss } = snapshot(terrain, c, base.nodes);
+    const heat = field(terrain, c, base.nodes[source]);
+    writeFileSync(asset(name), gzipSync(packPaths(tag, loss, c.users, heat, c.power, source), { level: 9 }));
+  }
+}
+if (process.argv.includes('--day-only')) process.exit(0);
+
 for (const kind of process.argv.includes('--growth-only') ? ['growth'] : ['walk', 'exit', 'growth']) {
   const c = kind === 'growth' ? { ...defaults, users: 800 } : defaults;
   const base =

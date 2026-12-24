@@ -119,9 +119,26 @@ export function footprint(points, margin, scratch = scratchGrid()) {
   return { power, alpha, indices: touched.slice(0, count) };
 }
 
-// During airtime the entire sampled field is visible. A highlight sweeps
-// through contours of equal signal margin from strong to marginal. It is not
-// a distance clock: radio flight time is microseconds, packet time is not.
+// A distance sweep of the available RF samples, stretched to fit a
+// transmission. It never decides arrivals or produces signal in dead spots.
+// Normalize by the farthest usable sample, not a preset radio range.
+export function sweepTimes(tile, x, y) {
+  const { power, indices } = tile;
+  const radius = new Float32Array(power.length);
+  let max = cellSize;
+  for (let i = 0; i < power.length; i++) {
+    const k = indices ? indices[i] : i;
+    const d = Math.hypot(
+      LOW + ((k % SIZE) + 0.5) * cellSize - x,
+      LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y,
+    );
+    radius[i] = d;
+    if (power[i] >= 0) max = Math.max(max, d);
+  }
+  for (let i = 0; i < radius.length; i++) radius[i] /= max;
+  return radius;
+}
+
 export class PulseLayer {
   constructor(trial, fields) {
     this.trial = trial;
@@ -136,7 +153,7 @@ export class PulseLayer {
   }
 
   tile(i) {
-    if (i === 0 && this.fields.raster) return { power: this.fields.raster };
+    if (i === 0 && this.fields.raster) return (this.initial ??= { power: this.fields.raster });
     if (!this.tiles.has(i)) {
       const e = this.trial.events[i];
       const tile = footprint(this.fields.positions[e.snapshot], this.fields.margins[i], this.scratch);
@@ -166,10 +183,21 @@ export class PulseLayer {
         const contour = Math.max(0, 1 - Math.abs(m - sweep) / 7);
         this.palette[m + 127] = level * (base + 120 * contour);
       }
-      const { power, alpha, indices } = this.tile(i);
+      const tile = this.tile(i);
+      const { power, alpha, indices } = tile;
+      const xy = this.fields.positions?.[e.snapshot];
+      if (xy && !tile.times) tile.times = sweepTimes(tile, xy[e.from * 2], xy[e.from * 2 + 1]);
       for (let k = 0; k < power.length; k++) {
         const p = (indices ? indices[k] : k) * 4;
-        const intensity = this.palette[power[k] + 127] * (alpha ? alpha[k] / 255 : 1);
+        let intensity = this.palette[power[k] + 127];
+        if (tile.times) {
+          const behind = phase * 1.08 - tile.times[k];
+          if (behind < -0.01 || power[k] < 0) continue;
+          const front = Math.max(0, 1 - Math.abs(behind) / 0.067);
+          const level = clamp(power[k] / 30, 0, 1);
+          intensity = Math.min(255, 55 + level * 64 + front * 155);
+        }
+        if (alpha) intensity *= alpha[k] / 255;
         if (intensity <= rgba[p + 3]) continue;
         const light = clamp((intensity - 115) / 150, 0, 1);
         rgba[p] = color[0] + (255 - color[0]) * light;

@@ -1,5 +1,7 @@
+import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
 import { Festival } from './festival.mjs';
+import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
 import { modem } from './rf.mjs';
@@ -69,29 +71,15 @@ function surface(site, kind) {
     }
   });
 }
-// The line follows the exact boundary between occupied and open canopy cells.
-// Keep this layer separate from the illustrated tree symbols.
-function outline(site) {
-  const tree = site.canopy || site.trees,
-    n = Math.sqrt(tree.length);
-  return pixels(n, (a, k, i) => {
-    if (!tree[i]) return;
-    const edge = !tree[i + 1] || !tree[i - 1] || !tree[i + n] || !tree[i - n];
-    a[k] = edge ? 170 : 24;
-    a[k + 1] = edge ? 251 : 185;
-    a[k + 2] = edge ? 112 : 89;
-    a[k + 3] = edge ? 230 : 70;
-  });
-}
 function signalSurface(heat, threshold) {
   return pixels(Math.sqrt(heat.length), (a, k, i) => {
     const m = heat[i] - threshold;
-    if (m < -8) return;
-    const f = clamp(m / 40, 0, 1);
-    a[k] = 12 + f ** 3 * 117;
-    a[k + 1] = 125 + 115 * f;
-    a[k + 2] = 202 - 100 * f;
-    a[k + 3] = clamp(56 + 2.35 * m, 0, 150) * clamp(1 + m / 8, 0, 1);
+    if (m < -3) return;
+    const f = clamp(m / 34, 0, 1);
+    a[k] = 12 + f ** 3 * 114;
+    a[k + 1] = 144 + 96 * f;
+    a[k + 2] = 202 - 110 * f;
+    a[k + 3] = (78 + 66 * f) * clamp(1 + m / 3, 0, 1);
   });
 }
 function population(people, colorAt) {
@@ -136,12 +124,62 @@ function glow(ctx, x, y, r, color) {
   ctx.fillStyle = gradient;
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
+// Draw missed radios last, so that a crowd of successful receivers cannot
+// obscure the few failures. At festival zoom merge overlapping badges only.
+function markMisses(ctx, ids, screen, zoom) {
+  const cells = new Map();
+  const size = zoom < 1.2 ? 20 : 11;
+  for (const id of ids) {
+    const [x, y] = screen(id);
+    if (x < -24 || y < -24 || x > ctx.canvas.width + 24 || y > ctx.canvas.height + 24) continue;
+    const key = Math.floor(x / size) + ',' + Math.floor(y / size);
+    const mark = cells.get(key);
+    if (mark) mark.count++;
+    else cells.set(key, { x, y, count: 1, id });
+  }
+  ctx.save();
+  for (const { x, y, count } of cells.values()) {
+    const r = count > 1 ? 9 : 6.4;
+    dot(ctx, x, y, r + 1.1, '#341926', '#260f19', 1);
+    dot(ctx, x, y, r, '#782942', '#ff958a', 1.6);
+    if (count > 1) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 ' + (count > 99 ? 8 : 10) + 'px Manrope';
+      ctx.fillStyle = 'white';
+      ctx.fillText(count, x, y + 0.5);
+    } else {
+      path(
+        ctx,
+        [
+          [x - 2.4, y - 2.4],
+          [x + 2.4, y + 2.4],
+        ],
+        '#fff',
+        1.6,
+      );
+      path(
+        ctx,
+        [
+          [x - 2.4, y + 2.4],
+          [x + 2.4, y - 2.4],
+        ],
+        '#fff',
+        1.6,
+      );
+    }
+  }
+  ctx.restore();
+  return [...cells.values()];
+}
 export class MapView {
   canvas = $('map');
   ctx = this.canvas.getContext('2d', { alpha: false });
   overlay = $('waves');
   effect = this.overlay.getContext('2d');
   view = 'signal';
+  signalVisible = true;
+  spotlight = -1;
   style = 'festival';
   friend = -1;
   audience = [];
@@ -169,7 +207,12 @@ export class MapView {
   }
   setSite(site) {
     this.site = site;
-    this.outline = this.terrain = null;
+    this.canopy = this.terrain = null;
+    canopyLayer(site).then((layer) => {
+      if (site !== this.site) return;
+      this.canopy = layer;
+      this.redraw();
+    });
     this.festival = new Festival(site);
 
     this.lines = surface(site, 'lines');
@@ -229,7 +272,11 @@ export class MapView {
     this.setHeat(data.heat);
   }
   setHeat(values) {
-    if (values) this.heat = signalSurface(values, modem(this.c).threshold);
+    if (values) {
+      const threshold = modem(this.c).threshold;
+      this.heat = signalSurface(values, threshold);
+      this.boundary = boundary(values, threshold);
+    }
     this.redraw();
   }
   // Keep the playable area above both the replay deck and the phone sheet.
@@ -288,6 +335,14 @@ export class MapView {
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
     this.redraw();
   }
+  locate(id, nodes = this.scene.nodes) {
+    const p = nodes[id];
+    const { left, top, bottom } = this.padding();
+    this.zoom = Math.max(this.zoom, 2.8);
+    this.cx = p.x - left / 2 / this.zoom;
+    this.cy = p.y + (bottom - top) / 2 / this.zoom;
+    this.redraw();
+  }
   focus(id) {
     const p = this.scene.nodes[id];
     this.zoom = 65;
@@ -341,7 +396,7 @@ export class MapView {
       !dynamic && view === 'signal' && !this.drag?.preview && this.preview?.depth[this.selected] === 0
         ? this.preview
         : null;
-    const staticLinks = !dynamic && !preview && this.layers.links;
+    const staticLinks = !dynamic && !preview && this.signalVisible && this.layers.links;
     const ctx = this.ctx,
       z = this.zoom,
       w = this.w,
@@ -364,8 +419,17 @@ export class MapView {
     };
     // Keep the overview legible. At street zoom, expose the orthophoto detail.
     const festival = this.style === 'festival';
+    const canopy = this.layers.trees ? this.canopy : null;
     if (festival) {
-      this.festival.draw(ctx, { sx, sy, w, h, z, layers: this.layers });
+      this.festival.draw(ctx, {
+        sx,
+        sy,
+        w,
+        h,
+        z,
+        layers: this.layers,
+        canopy: view === 'terrain' ? null : canopy,
+      });
       ctx.fillStyle = view === 'terrain' ? '#0b191eb0' : '#081d3355';
       ctx.fillRect(0, 0, w, h);
     } else {
@@ -384,15 +448,16 @@ export class MapView {
       ctx.fillRect(0, 0, w, h);
     }
     if (view === 'terrain') tile((this.terrain ??= surface(this.site, 'terrain')));
+    // Draw below all signal and population overlays. The photo already
+    // shows the crowns, so keep the registered tint subtle on that layer.
+    if (canopy && (view === 'terrain' || !festival)) tile(canopy, view === 'terrain' ? 0.78 : 0.36);
 
     if (this.layers.lines) tile(this.lines, view === 'terrain' ? 0.9 : festival ? 0.16 : 0.46);
-    if (view === 'signal' && !dynamic) tile(this.heat, preview ? 0.56 : 1);
-    if (view === 'crowd') tile(this.cloud);
-    if (this.layers.trees && (view === 'terrain' || !festival || z >= 1.3)) {
-      ctx.imageSmoothingEnabled = false;
-      tile((this.outline ??= outline(this.site)), clamp(z * 0.7, 0.38, 1));
-      ctx.imageSmoothingEnabled = true;
+    if (view === 'signal' && !dynamic && this.signalVisible && this.heat && !this.drag?.preview) {
+      tile(this.heat);
+      drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
+    if (view === 'crowd') tile(this.cloud);
     if (!festival && this.layers.camps) {
       for (const [, l, t, r, b] of camps) {
         ctx.strokeStyle = '#edcf925e';
@@ -498,7 +563,10 @@ export class MapView {
       }
       ctx.letterSpacing = '0px';
     }
-    const movingBeacon = nodes[this.actions.placement()]?.beacon || this.drag?.preview?.beacon;
+    const movingBeacon =
+      this.actions.placement() === -2 ||
+      nodes[this.actions.placement()]?.beacon ||
+      this.drag?.preview?.beacon;
     if (movingBeacon) {
       ctx.save();
       ctx.fillStyle = '#ffc44b25';
@@ -508,6 +576,23 @@ export class MapView {
       for (const [, l, t, r, b] of camps) {
         ctx.fillRect(sx(l), sy(t), (r - l) * z, (b - t) * z);
         ctx.strokeRect(sx(l), sy(t), (r - l) * z, (b - t) * z);
+      }
+      if (this.layers.labels) {
+        // Keep tiny, outlying camp blocks discoverable at overview zoom.
+        ctx.setLineDash([]);
+        ctx.font = '800 11px Manrope';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#0e1c21';
+        ctx.fillStyle = '#ffe3a3';
+        for (const [name, l, t, r, b] of camps) {
+          if (z < 0.85 && !['Back 40', 'Kilowatt', 'Camp AC'].includes(name)) continue;
+          const x = clamp(sx((l + r) / 2), 40, w - 40);
+          const y = sy(name === 'Back 40' ? b : t) + (name === 'Back 40' ? 16 : -7);
+          if (!visible(sx((l + r) / 2), y)) continue;
+          ctx.strokeText(name, x, y);
+          ctx.fillText(name, x, y);
+        }
       }
       ctx.restore();
     }
@@ -545,7 +630,7 @@ export class MapView {
           }
         }
       }
-      const audience = this.audience.length ? this.audience : [this.friend];
+      const audience = !this.signalVisible ? [] : this.audience.length ? this.audience : [this.friend];
       for (const id of audience) {
         if (!nodes[id]) continue;
         const [x, y] = this.screen(nodes[id]);
@@ -554,11 +639,13 @@ export class MapView {
         dot(ctx, x, y, 10, '#3c1f35', '#ff9bcb', 2);
         dot(ctx, x, y, 5, preview ? hopColor(preview.depth[id]) : '#ffb9dc');
       }
-      const [tx, ty] = this.screen(nodes[this.selected]);
-      glow(ctx, tx, ty, 36, lime);
-      dot(ctx, tx, ty, 19, '#72ed6920', '#adff91ad', 1.3);
-      dot(ctx, tx, ty, 10, '#203a2e', lime, 2);
-      dot(ctx, tx, ty, 5, lime);
+      if (this.signalVisible) {
+        const [tx, ty] = this.screen(nodes[this.selected]);
+        glow(ctx, tx, ty, 36, lime);
+        dot(ctx, tx, ty, 19, '#72ed6920', '#adff91ad', 1.3);
+        dot(ctx, tx, ty, 10, '#203a2e', lime, 2);
+        dot(ctx, tx, ty, 5, lime);
+      }
       if (!preview && this.target >= 0 && nodes[this.target])
         dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
     }
@@ -626,6 +713,16 @@ export class MapView {
       }
     }
 
+    this.missedMarkers = [];
+    if (preview && this.layers.users) {
+      const ids = this.audience.length ? this.audience : Array.from({ length: this.c.users }, (_, id) => id);
+      this.missedMarkers = markMisses(
+        ctx,
+        ids.filter((id) => preview.depth[id] < 0),
+        (id) => this.screen(nodes[id]),
+        z,
+      );
+    }
     if (preview && nodes[preview.focus] && preview.focus !== this.selected)
       this.drawHopRoute(ctx, nodes, preview);
     if (this.mobile) {
@@ -792,6 +889,7 @@ export class MapView {
     if (!this.pending) this.drawReplay();
   }
   stop() {
+    this.spotlight = -1;
     this.animation = null;
     this.effect.resetTransform();
     this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
@@ -918,6 +1016,26 @@ export class MapView {
         );
       } else dot(ctx, x, y, 5.5, color);
     }
+    this.missedMarkers = [];
+    if (state.done && this.layers.users) {
+      const ids = targets.size ? [...targets] : Array.from({ length: this.c.users }, (_, id) => id);
+      this.missedMarkers = markMisses(
+        ctx,
+        ids.filter((id) => id !== source && colorAt(id) === missed),
+        screen,
+        z,
+      );
+    }
+    if (this.spotlight >= 0 && nodes[this.spotlight]) {
+      const id = this.spotlight;
+      if (this.layers.links)
+        for (const part of decodedPath(forward, id, time)) {
+          const points = [screen(part.from), screen(part.to)];
+          path(ctx, points, '#09161e', 5);
+          path(ctx, points, '#e8fff1', 2.2);
+        }
+      dot(ctx, ...screen(id), 15, null, '#fff', 2);
+    }
     // A small progress gauge stays anchored to each transmitting radio.
     for (const i of state.active) {
       const e = events[i],
@@ -947,6 +1065,18 @@ export class MapView {
     }
   }
   nearest(x, y, range, touch = false) {
+    // A miss badge is painted over the other receivers in a dense crowd.
+    // Its touch target must identify the missed radio under that badge.
+    let badge,
+      distance = Infinity;
+    for (const mark of this.missedMarkers ?? []) {
+      const d = Math.hypot(x - mark.x, y - mark.y);
+      if (d <= (mark.count > 1 ? 10 : 8) && d < distance) {
+        badge = mark.id;
+        distance = d;
+      }
+    }
+    if (badge != null && this.scene?.nodes[badge]) return badge;
     const positions = this.animation?.positions;
     let best = -1,
       beacon = -1,
@@ -1023,9 +1153,15 @@ export class MapView {
           py,
           touch,
           moved: false,
-          // Let a pole move at overview scale. In placement mode dragging
-          // anywhere else pans, even when the gesture starts on a radio.
-          allowed: !locked && (placing >= 0 ? id === placing : !touch || beacon || this.zoom >= 1.4),
+          // A first gesture on a camp radio pans. Selection must precede
+          // the drag even with a mouse. Explicit placement also selects it.
+          allowed:
+            !locked &&
+            (placing !== -1
+              ? id === placing
+              : beacon
+                ? this.actions.canDragBeacon(id)
+                : !touch || this.zoom >= 1.4),
         };
       } else if (this.pointers.size === 2) {
         const [[x1, y1], [x2, y2]] = [...this.pointers.values()];

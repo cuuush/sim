@@ -51,6 +51,7 @@ for (const users of [10, 1000]) {
   test(`story casting preserves ${users} distinct wearers and selects the intended camp and forest`, () => {
     const roles = {
       cars: [7, 7],
+      back40: [7, 7],
       gate: [8, 2, 5, 4, 7],
       woods: [5, 2],
       jacket: [1, 7],
@@ -80,7 +81,8 @@ for (const users of [10, 1000]) {
       );
       for (const i of ids) {
         const p = nodes[i];
-        if (p.group === 7) assert.equal(campAt(p.x, p.y), 'Kilowatt');
+        if (p.group === 7)
+          assert.equal(campAt(p.x, p.y), id === 'back40' && i === source ? 'Back 40' : 'Kilowatt');
       }
       if (id === 'woods') {
         const p = nodes[source];

@@ -2,7 +2,7 @@
 
 **Try MediumTurbo alongside MediumFast in a coordinated field test.** During the seven-stage texting surge, MediumTurbo cut the average 95th-percentile wait from 69.1 s to 31.0 s. Its messages reached 54.8% of intended recipients on average, compared with 64.5% on MediumFast. ShortFast also merits a trial where range allows. Keep the [official EF Mesh settings](https://efmesh.com/docs/recommended-settings.html) on the public channel. Changing modem presets requires coordination.
 
-[Open the simulator](https://cuuush.github.io/sim/) and select **Traffic → 25% rush**. The clock starts five seconds before the surge. Select a location and try **Compare presets**. The peak column uses the selected location.
+[Open the simulator](https://cuuush.github.io/sim/) and select **Traffic → 25% rush**. Select a listening point and tap **2:00 surge**. Open **Settings** to change the modem and compare the saved **Results**. Switching modem or traffic profile restarts the clock at 0:00. See the [live traffic audit](TRAFFIC-AUDIT.md) for the distinction between peak local occupancy and the fleet median.
 
 See the [500 and 800 radio comparison](GROWTH.md) for the slower group chat, worst-case demand and different numbers and heights of camp clients.
 

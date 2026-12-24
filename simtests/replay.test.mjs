@@ -107,3 +107,18 @@ test('a queued probe with no transmissions has no artificial waiting period or s
   assert.equal(result.next, -1);
   assert.equal(result.previous, -1);
 });
+
+test('replay names only final misses in the selected audience and keeps beacons distinct', () => {
+  const trial = {
+    events: [{ t: 1, end: 2 }],
+    forward: [null, null, null, 2, null, null].map((at) => ({ at })),
+  };
+  const all = replayPlan({ trial, users: 5, source: 0 });
+  assert.deepEqual(all.missedIds, [1, 2, 4]);
+  const group = replayPlan({ trial, users: 5, source: 0, audience: [4, 3] });
+  assert.deepEqual(group.missedIds, [4]);
+  assert.equal(group.at(1).received, 0);
+  assert.equal(group.at(2).received, 1);
+  const beacon = replayPlan({ trial, users: 5, source: 0, audience: [5] });
+  assert.deepEqual(beacon.missedIds, [5]);
+});

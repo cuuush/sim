@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { festivalDefaults as defaults, generate, movement } from '../web/scene.mjs';
+import { festivalDefaults as defaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
 import { matrix, densityOf, field, readSite } from '../web/rf.mjs';
 import { siteTag, snapshot, unpackPaths, geometryTag } from '../web/paths.mjs';
 import { simulate } from '../web/network.mjs';
+import { setup } from '../web/journeys.mjs';
 import { grow } from '../web/growth.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 
@@ -110,5 +111,29 @@ test('the 500 to 800 slider shortcut has a matching full path cache for every mi
     const { nodes, people } = movement(base, c, 60 * i);
     const terrain = { ...site, density: densityOf(people) };
     assert.equal(geometryTag(terrain, c, nodes), unpackPaths(read('growth-' + i)).tag);
+  }
+});
+
+test('afternoon and Back 40 shortcuts cache the correct transmitter and never reuse a different geometry', () => {
+  const site = readSite(read('site'), read('canopy'));
+  site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
+  site.tag = siteTag(site);
+  const day = { ...defaults, ...festivalScenarios.day, scene: 'day' };
+  const examples = [
+    ['afternoon', { config: day, base: generate(day, site), source: 0 }],
+    ['back40', setup(defaults, 'back40', site)],
+  ];
+  for (const [name, { config, base, source }] of examples) {
+    const bundle = unpackPaths(read(name));
+    const terrain = { ...site, density: densityOf(base.people) };
+    assert.equal(geometryTag(terrain, config, base.nodes), bundle.tag);
+    assert.equal(bundle.heatSource, source);
+    assert.equal(bundle.power, config.power);
+    const band = new Float32Array(bundle.heat.length);
+    field(terrain, config, base.nodes[source], 210, band, 106, 107);
+    assert.deepEqual(bundle.heat.slice(210 * 106, 210 * 107), band.slice(210 * 106, 210 * 107));
+    const moved = structuredClone(base.nodes);
+    moved[source].x += 1;
+    assert.notEqual(geometryTag(terrain, config, moved), bundle.tag);
   }
 });

@@ -43,7 +43,10 @@ export function directCoverage(c, scan, id) {
   });
   const height = (mast) => {
     const settings = { ...c, mast };
-    return Float64Array.from(paths, (v, i) => v + pathLoss(terrain, settings, p, nodes[i]) - base[i]);
+    return Float64Array.from(
+      paths,
+      (v, i) => v + pathLoss(terrain, settings, { ...p, radioHeight: mast }, nodes[i]) - base[i],
+    );
   };
   function compare(label, values, power, delta = 0) {
     let down = 0,
@@ -61,7 +64,8 @@ export function directCoverage(c, scan, id) {
   compare('Current', paths, c.beaconPower);
   compare('At card height', height(c.handheld), c.beaconPower);
   for (const mast of [2.4, 3, 5])
-    if (mast !== c.handheld && mast !== c.mast) compare(mast + ' m mast', height(mast), c.beaconPower);
+    if (mast !== c.handheld && mast !== (p.radioHeight ?? c.mast))
+      compare(mast + ' m mast', height(mast), c.beaconPower);
   compare('Weaker ground loss', reduced, c.beaconPower);
   compare('At card power', paths, c.power);
   compare('At card gain', paths, c.beaconPower, c.cardGain - c.beaconGain);

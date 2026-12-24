@@ -1,16 +1,15 @@
 import { campStudy } from './beacons.mjs';
 import { sensitivity, collectTerms } from './sensitivity.mjs';
-import { probeSize } from './frames.mjs';
+import { planStudy } from './planning.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
-import { groupReach, pulseFields } from './pulse.mjs';
-import { readSite, densityOf, field, modem, txPower, presets } from './rf.mjs';
+import { pulseFields } from './pulse.mjs';
+import { readSite, densityOf, field, modem, txPower } from './rf.mjs';
 import { simulate } from './network.mjs';
-import { broadcastPreview } from './preview.mjs';
 
 import { siteTag, unpackPaths, snapshot, rasterKey } from './paths.mjs';
 
-let site, bundle, scans, geometryKey, result, resultKey, fieldKey, heat;
+let site, bundle, dayBundle, scans, geometryKey, result, resultKey, fieldKey, heat;
 let painting,
   quiet,
   traffic,
@@ -63,7 +62,7 @@ function advance(job) {
 
 self.onmessage = ({ data }) => {
   try {
-    const { c, source, friend, dm, base, frame, id, key, compare } = data;
+    const { c, source, friend, dm, base, frame, id, key } = data;
     if (data.pulse) {
       if (painting?.id === id) painting.pulse = data;
       sendPulse(data);
@@ -75,14 +74,16 @@ self.onmessage = ({ data }) => {
       activeCheck = {
         id,
         check: data.check,
-        rows:
-          data.beacon != null
+        rows: data.plan
+          ? planStudy(data, scans, data.isolated ? quiet : result)
+          : data.beacon != null
             ? campStudy(data, scans)
             : sensitivity(data, scans, data.isolated ? quiet : result),
       };
       advance(activeCheck);
       return;
     }
+    if (data.dayCache !== undefined) dayBundle = unpackPaths(data.dayCache);
     if (data.walkCache) walk = data.walkCache.map(unpackPaths);
     if (data.buffer) {
       site = readSite(data.buffer, data.fine);
@@ -94,7 +95,7 @@ self.onmessage = ({ data }) => {
       site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
       site.tag = siteTag(site);
     }
-    const starting = c.users === 800 && walk[4] ? walk[4] : bundle;
+    const starting = data.dayKey ? dayBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
     if (key !== geometryKey) {
       const frames = [];
       for (let i = 0; i <= (c.move ? 4 : 0); i++) {
@@ -140,27 +141,15 @@ self.onmessage = ({ data }) => {
     const power = txPower(c, current.nodes[source]);
     const fk = rasterKey(current, c, source);
     const cached = frame ? walk[frame - 1] : starting;
-    if (source === 0 && cached?.tag === current.tag && cached.power === power) {
+    if (source === cached?.heatSource && cached.tag === current.tag && cached.power === power) {
       fieldKey = fk;
       heat = cached.heat;
-    }
-    // The pin colors describe a single quiet channel broadcast using the
-    // selected snapshot, even when the last test was an addressed DM.
-    let preview = null;
-    if (!data.live) {
-      const broadcast = !dm && quiet ? quiet : simulate(c, scans, source, -1, false, false, true);
-      const testIndex = Math.max(
-        0,
-        broadcast.trials.findIndex((t) => t.snapshot === frame),
-      );
-      preview = { ...broadcastPreview(broadcast.trials[testIndex], source, c.users), testIndex };
     }
     // The median display raster is independent of packet delivery. Return
     // usable results as soon as the actual link and traffic models finish.
     const direct = Float32Array.from(current.loss.subarray(source * n, (source + 1) * n), (l) => power - l);
     self.postMessage({
       id,
-      preview,
       heat: fieldKey === fk ? heat : null,
       direct,
       result: data.live ? null : result,
@@ -183,43 +172,6 @@ self.onmessage = ({ data }) => {
     } else if (id !== painting.id) {
       painting.id = id;
       painting.pulse = null;
-    }
-    if (compare) {
-      for (const preset of Object.keys(presets)) {
-        const options = { ...(liveOptions || c), preset };
-        const r =
-          preset === c.preset
-            ? liveOptions
-              ? traffic
-              : result
-            : simulate(
-                options,
-                scans,
-                source,
-                liveOptions ? -1 : friend,
-                liveOptions ? false : dm,
-                !!liveOptions,
-              );
-        const m = modem(options);
-        self.postMessage({
-          id,
-          comparison: {
-            preset,
-            mesh: r.mesh,
-            localPeak: liveOptions ? Math.max(...r.load.monitors[data.station].busy) : null,
-            groupReach: groupReach(r, data.audience, friend),
-            text: r.text,
-            busy: r.busy,
-            life: r.life10,
-            gate: r.gated,
-            sent: r.sentPos,
-            air: m.air(liveOptions ? c.packetSize : probeSize(c, dm)),
-            delivered: r.delivered,
-            confirmed: r.confirmed,
-            trials: r.probes,
-          },
-        });
-      }
     }
   } catch (e) {
     self.postMessage({ id, error: e.message });

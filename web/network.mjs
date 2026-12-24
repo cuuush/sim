@@ -148,6 +148,7 @@ export function simulate(
   const fixes = new Set(),
     campFixes = new Set();
   let onAirPos = 0,
+    positionStartsInWindow = 0,
     textHits = 0,
     textPairs = 0,
     uplink = 0,
@@ -311,8 +312,12 @@ export function simulate(
       const finish = t + p.air,
         scan = snapshot(t),
         frame = { t, from, wave, end: finish, loss: scans[scan].loss, others: [], resume: [from] };
-      if (!wave && p.born >= 0 && p.born < end && (p.kind === 'position' || p.kind === 'privateFix'))
+      if (!wave && p.born >= 0 && p.born < end && (p.kind === 'position' || p.kind === 'privateFix')) {
+        // The request cohort drains to 5:00. Only the first four minutes
+        // belong to the live observation window.
         onAirPos++;
+        if (t < end) positionStartsInWindow++;
+      }
       let event;
       if (p.details) {
         const root = p.replyTo || p;
@@ -680,6 +685,7 @@ export function simulate(
     text: pct(textHits, textPairs),
     positions: pct(uplinkHits, uplink),
     onAirPos,
+    positionStartsInWindow,
     publicQueued: uplink,
     publicOrigins: fixes.size,
     heardOrigins: campFixes.size,

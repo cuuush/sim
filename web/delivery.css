@@ -1,0 +1,145 @@
+.delivery-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0;
+}
+.delivery-pie {
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--lime) 0 var(--direct),
+    var(--blue) var(--direct) var(--received),
+    #ff9b8f var(--received) 100%
+  );
+  mask: radial-gradient(circle, transparent 44%, black 46%);
+}
+.delivery-head .probe-result {
+  margin: 0 0 3px;
+}
+.delivery-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lime);
+}
+.delivery-key span:nth-child(2),
+.delivery-edits button {
+  color: var(--blue);
+}
+.delivery-key span:last-child,
+.delivery-areas b,
+#body .delivery-weak {
+  color: #ff9b8f;
+}
+.delivery-areas {
+  display: grid;
+  border-radius: 10px;
+  padding-inline: 11px;
+  background: #ff9b8f0b;
+}
+.delivery-areas button {
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  min-height: 39px;
+  text-align: left;
+  white-space: normal;
+}
+.delivery-areas b {
+  white-space: nowrap;
+}
+.delivery-areas button + button {
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+}
+.delivery-areas button[aria-pressed='true'] {
+  color: var(--blue);
+}
+.delivery-areas button:hover span,
+.delivery-edits button:hover {
+  text-decoration: underline;
+}
+#body .probe-report #receiver-list {
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  margin-top: 12px;
+}
+#receiverSearch {
+  width: 100%;
+  background: #0c161b;
+  height: 40px;
+  padding: 0 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+#body .probe-node .delivery-route,
+#body .probe-node .delivery-weak {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+#body .probe-node .delivery-route {
+  color: var(--lime);
+}
+#body .probe-node p {
+  margin-block: 6px;
+}
+#body .probe-node summary {
+  font-size: 12px;
+  padding-top: 5px;
+}
+#body .probe-node details[open] summary {
+  margin-bottom: 4px;
+}
+#body .probe-node .probe-actions {
+  margin-top: 11px;
+  align-items: stretch;
+}
+#body .probe-node .probe-actions button {
+  white-space: normal;
+  padding: 6px;
+}
+#body .probe-node #locateReceiver {
+  background: #20465a;
+  color: #a7edff;
+}
+.delivery-edits {
+  display: flex;
+  justify-content: space-evenly;
+  margin: 4px 0 -7px;
+  gap: 8px;
+}
+.delivery-edits button {
+  min-height: 34px;
+  color: #b7c8cc;
+  font-size: 12px;
+}
+.replay-header .replay-details {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.replay-bar .replay-header .replay-details[data-tone='miss'] {
+  color: #ffaca1;
+  background: #ff9b8f15;
+}
+@media (max-width: 390px) {
+  .delivery-head {
+    gap: 10px;
+  }
+  .delivery-head .probe-result {
+    font-size: 19px;
+  }
+  .delivery-key {
+    font-size: 11px;
+    gap: 3px 6px;
+  }
+  .delivery-pie {
+    width: 43px;
+    height: 43px;
+  }
+}

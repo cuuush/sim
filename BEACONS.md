@@ -1,6 +1,6 @@
 # How much does a camp beacon help?
 
-[Open the simulator](https://cuuush.github.io/sim/) and choose **Crowd & radios → Beacon coverage & power → Beacon 3 · Higher Love** on the starting layout. The first table tests each direction on the direct radio path. **Replay a quiet broadcast** follows the whole mesh. The outage table measures what happens to other people’s traffic when the selected radio goes offline.
+[Open the simulator](https://cuuush.github.io/sim/) and choose **Crowd & radios → Camp coverage → Beacon 3 · Higher Love** on the starting layout. The first table tests each direction on the direct radio path. **Replay a quiet broadcast** follows the whole mesh. The outage table measures what happens to other people’s traffic when the selected radio goes offline.
 
 ## Settings to take into the field
 

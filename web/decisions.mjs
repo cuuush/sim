@@ -1,0 +1,142 @@
+// Coverage always scores the selected audience. Keep direct reception and
+// end-to-end delivery separate, including when one member is a camp client.
+import { recipients } from './audience.mjs';
+const $ = (id) => document.getElementById(id);
+export const tones = ['#b6ff91', '#61dfff', '#cca0ff', '#ffbf57', '#ff8b84'];
+
+export function coverageCounts(preview, users, audience) {
+  const ids = recipients(users, preview.source, audience);
+  const counts = [0, 0, 0, 0, 0];
+  for (const id of ids) {
+    const d = preview.depth[id];
+    counts[d < 0 ? 4 : Math.min(3, d - 1)]++;
+  }
+  return { counts, total: ids.length, hits: ids.length - counts[4], ids };
+}
+export function reachCard(preview, users, audience, replayAvailable = false) {
+  const { counts, total, hits } = coverageCounts(preview, users, audience);
+  let n = 0;
+  const slices = counts.map(
+    (count, i) => tones[i] + ' ' + (100 * n) / total + '% ' + (100 * (n += count)) / total + '%',
+  );
+  return (
+    '<span class="mini-pie" style="background:conic-gradient(' +
+    slices.join(',') +
+    ')" aria-hidden="true"></span>' +
+    '<span class="count-label"><b>' +
+    (replayAvailable ? 'Next · ' : '') +
+    hits +
+    '/' +
+    total +
+    (replayAvailable ? '' : ' reached') +
+    '</b><small class="' +
+    (counts[4] ? 'gap' : '') +
+    '">' +
+    (counts[4] ? counts[4] + ' missed' : counts[0] + ' direct') +
+    ' · By area ›</small></span>'
+  );
+}
+export function areasFor(preview, users, audience, nodes) {
+  const { ids } = coverageCounts(preview, users, audience);
+  const byArea = new Map();
+  for (const id of ids) {
+    const name = nodes[id].name;
+    if (!byArea.has(name)) byArea.set(name, { name, ids: [], direct: 0, misses: [] });
+    const row = byArea.get(name);
+    row.ids.push(id);
+    if (preview.depth[id] === 1) row.direct++;
+    if (preview.depth[id] < 0) row.misses.push(id);
+  }
+  return [...byArea.values()].sort(
+    (a, b) => b.misses.length - a.misses.length || b.ids.length - a.ids.length,
+  );
+}
+export function areaReport({
+  open,
+  preview,
+  c,
+  nodes,
+  audience,
+  radioName,
+  inspect,
+  study,
+  place,
+  isolated,
+}) {
+  const areas = areasFor(preview, c.users, audience, nodes);
+  const { counts, total, hits } = coverageCounts(preview, c.users, audience);
+  open(
+    'Reach by area',
+    `
+    <p>${radioName(preview.source)} · ${c.preset} · ${c.hops} hops · ${isolated ? 'Propagation only' : 'With traffic'}</p>
+    <div class="power-readout"><div><b>${counts[0]}</b>Direct</div><div><b>${hits - counts[0]}</b>Via another radio</div><div><b class="gap">${total - hits}</b>Missed</div></div>
+    <p class="sub">Next send · test ${preview.testIndex + 1} of 8 to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. A relay is a radio that forwards a copy. Select an area to trace a missed receiver or an example route.</p>
+    <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
+    <div class="district-list">${areas
+      .map(
+        ({ name, ids, misses }, i) => `
+      <button data-area="${i}"><span>${name}</span><b>${ids.length - misses.length} / ${ids.length}</b>
+      <small class="${misses.length ? 'gap' : ''}">${misses.length ? misses.length + ' missed' : 'All reached'} ›</small></button>`,
+      )
+      .join('')}</div>
+    <p class="sub">Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
+    ${c.beacons < 20 ? '<button class="outline" id="tryCamp">Test a camp beacon location</button>' : ''}`,
+  );
+  $('trySettings').onclick = () => study();
+  if ($('tryCamp')) $('tryCamp').onclick = () => place();
+  for (const btn of $('body').querySelectorAll('[data-area]'))
+    btn.onclick = () => {
+      const area = areas[+btn.dataset.area];
+      inspect(area.misses[0] ?? area.ids[0]);
+    };
+}
+
+export function experiment({
+  open,
+  request,
+  c,
+  source,
+  radioName,
+  isolated,
+  dm,
+  audience,
+  nodes,
+  scope,
+  candidate,
+  apply,
+}) {
+  const title = candidate ? 'Beacon test · ' + candidate.name : 'Modem & hop test';
+  const ids = scope ?? audience;
+  const target =
+    ids.length === 1 ? radioName(ids[0]) : ids.length ? 'Group of ' + (ids.length + 1) : 'Everyone';
+  const location = ids.length === 1 ? nodes[source].name + ' → ' + nodes[ids[0]].name : nodes[source].name;
+  open(
+    title,
+    `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'}</p>
+    <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : 'Try other settings with the same radios. The draft EF27 limit is 3. Higher values require different firmware.'} Each row runs the same eight send times. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
+    <table class="checks plan"><thead><tr><th>${candidate ? 'Height' : 'Preset · hops'}</th><th>Received</th>${dm ? '<th>ACK</th>' : ''}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
+    <p id="checkStatus" role="status">Running test…</p>
+    <p class="sub">Received counts successful recipient deliveries across eight sends. ${dm ? 'ACK counts confirmations that made it back to the sender. ' : ''} Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. The eight trials share radio paths, so small differences can be timing effects.</p>`,
+  );
+  request({ plan: true, candidate, scope }, (r) => {
+    const row = $('planRows').insertRow();
+    const label = candidate
+      ? r.current
+        ? 'No change'
+        : r.radioHeight + ' m · ' + Math.round(r.radioHeight / 0.3048) + ' ft'
+      : (r.preset ?? c.preset) + ' · ' + (r.hops ?? c.hops);
+    row.className = r.current ? 'highlight' : '';
+    row.innerHTML =
+      '<td>' +
+      (r.current ? label + '<small>Current</small>' : '<button>' + label + ' ›</button>') +
+      '</td><td>' +
+      (r.total <= 80 ? r.hits + ' / ' + r.total : r.percent.toFixed(1) + '%') +
+      '</td>' +
+      (dm ? '<td>' + r.confirmed + '/' + r.n + '</td>' : '') +
+      '<td>' +
+      r.airtime.toFixed(2) +
+      ' s</td>';
+    if (!r.current) row.querySelector('button').onclick = () => apply(r);
+    return 'Running test…';
+  });
+}

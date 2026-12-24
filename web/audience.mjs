@@ -41,7 +41,7 @@ export function compose({
   isolated,
   radioName,
   open,
-  send,
+  apply,
   chooseOnMap,
   icons,
 }) {
@@ -60,7 +60,7 @@ export function compose({
     `<button data-send="${id}" aria-pressed="${mode === id}"><i data-icon="${icon}"></i>${name}</button>`;
   function display() {
     open(
-      'Transmit from ' + radioName(source),
+      'Recipients for ' + radioName(source),
       `
       <div class="composer">
         <div id="sendModes" class="segments" role="group" aria-label="Message audience">
@@ -88,7 +88,7 @@ export function compose({
     $('isolate').onchange();
     $('sendNow').onclick = () => {
       if (mode === 'one' && to < 0) return pick();
-      send({
+      apply({
         friend: mode === 'one' ? to : -1,
         dm: mode === 'one' && ack,
         group: mode === 'group' ? members : [],
@@ -124,7 +124,7 @@ export function compose({
       el.innerHTML = `<h3>Channel broadcast</h3>
         <p>Check delivery to ${count} handhelds. Each eligible radio can relay a copy. There are no individual acknowledgments.</p>
         <p class="sub">One message starts one broadcast. To simulate many people replying together, open Traffic and raise the surge at 2:00.</p>`;
-      submit.textContent = 'Broadcast to everyone';
+      submit.textContent = 'Use everyone';
       return;
     }
     if (mode === 'one') {
@@ -139,7 +139,7 @@ export function compose({
           ? 'The receiver sends an acknowledgment (ACK) if the message arrives. The return trip can fail independently.'
           : 'Everyone on the channel can hear the broadcast. The test tracks this radio without asking for a reply.';
         submit.textContent =
-          to < 0 ? 'Select receiver on map' : ack ? 'Send direct message' : 'Send tracked broadcast';
+          to < 0 ? 'Select receiver on map' : ack ? 'Use direct message' : 'Track this receiver';
         $('tapFriend').hidden = to < 0;
       };
       $('toRadio').onchange = (e) => {
@@ -178,7 +178,7 @@ export function compose({
             `<button data-member="${id}" data-index="${i}" title="Replace on map"><b>${radioName(id)}</b><span>${nodes[id].name}</span><i data-icon="crosshair"></i></button>`,
         )
         .join('');
-      submit.textContent = 'Broadcast to group of ' + (members.length + 1);
+      submit.textContent = 'Use group of ' + (members.length + 1);
       icons();
     };
     const resize = (n) => {

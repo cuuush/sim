@@ -54,14 +54,79 @@ export function failure(state, origin, threshold, name, loss) {
   return text;
 }
 
+// Count the first successful copy at each intended recipient. A radio
+// transmitting a redundant copy is still a relay but earns no extra hits.
+// A location with many misses can simply have many targets, so keep the
+// denominator. Location names are the map's labels for this snapshot.
+export function deliveryBreakdown(trial, ids, source, nodes) {
+  const { hits, misses, relays, replies } = summarize(trial, ids);
+  const direct = hits.filter((id) => trial.forward[id].parent === source);
+  const forwarded = hits.filter((id) => trial.forward[id].parent !== source);
+  const viaCamp = forwarded.filter((id) =>
+    firstPath(trial.forward, id)
+      .slice(1, -1)
+      .some((node) => nodes[node].beacon),
+  );
+  const areas = new Map();
+  for (const id of ids) {
+    const name = nodes[id].name;
+    if (!areas.has(name)) areas.set(name, { name, total: 0, missed: [] });
+    const area = areas.get(name);
+    area.total++;
+    if (!decoded(trial.forward[id])) area.missed.push(id);
+  }
+  const gaps = [...areas.values()]
+    .filter((a) => a.missed.length)
+    .sort((a, b) => b.missed.length - a.missed.length || a.total - b.total);
+  return { hits, misses, direct, forwarded, viaCamp, relays, replies, gaps };
+}
+
+// A first path can include non-members and camp clients. Never substitute
+// the strongest later duplicate when explaining a successful delivery.
+export function firstPath(states, id) {
+  const legs = routeTo(states, id);
+  return legs.length ? [legs[0].from, ...legs.map((leg) => leg.to)] : [];
+}
+
 const suggestions = {
-  weak: 'Try moving the receiver to a clearing or raising a nearby camp beacon.',
-  collision: 'Choose another test to check timing, or reduce traffic and try again.',
-  halfDuplex: 'This radio cannot listen while sending. Check another send time.',
+  weak: 'Try a higher camp antenna or move a camp radio closer. Test both directions.',
+  collision: 'Try another send time or a faster preset. More relays can cause more overlaps.',
+  halfDuplex: 'This radio was sending at the same time. Check another send time.',
   queued: 'Try a shorter packet or a faster preset to reduce queue delays.',
   rejected: 'Try a lower text rate or a faster preset to clear the queue.',
   evicted: 'Try a lower text rate or a faster preset to clear the queue.',
+  cutoff: 'Try an earlier send time to let the message finish.',
 };
+const causes = {
+  weak: 'Signal too weak',
+  collision: 'Signals overlapped',
+  halfDuplex: 'Receiver was transmitting',
+  queued: 'Still waiting to send',
+  rejected: 'Queue full',
+  evicted: 'Replaced in the queue',
+  cutoff: 'Time ran out',
+};
+
+const receipt = {
+  suppressed: 'It heard another copy and cancelled its own resend.',
+  hopLimit: 'The packet reached its hop limit here.',
+  relayOff: 'Forwarding is off on this radio.',
+  rejected: 'Its queue was too full to forward a copy.',
+  evicted: 'A higher priority message replaced its queued copy.',
+  queued: 'Its copy was still waiting to be forwarded.',
+};
+
+function chart(desc, breakdown) {
+  const { hits, direct, forwarded, misses } = breakdown;
+  const total = hits.length + misses.length;
+  if (total === 1) return '<div class="probe-result ' + (hits.length ? '' : 'bad') + '">' + desc + '</div>';
+  const slice = (n) => (100 * n) / total + '%';
+  return `<div class="delivery-head">
+     <div class="delivery-pie" aria-hidden="true" style="--direct:${slice(direct.length)}; --received:${slice(hits.length)}"></div>
+     <div><div class="probe-result ${hits.length ? '' : 'bad'}">${desc}</div>
+     <div class="delivery-key"><span>${direct.length} direct</span><span>${forwarded.length} via relay</span><span>${misses.length} missed</span></div></div>
+  </div>`;
+}
 
 export function deliveryReport({
   result,
@@ -71,7 +136,8 @@ export function deliveryReport({
   friend,
   dm,
   group,
-  nodes,
+  nodes: displayed,
+  nodesAt,
   radioName,
   isolated,
   open,
@@ -81,6 +147,7 @@ export function deliveryReport({
   play,
   move,
   asSender,
+  locate,
   lossAt,
   playhead,
   focus = -1,
@@ -100,7 +167,9 @@ export function deliveryReport({
   function show(selected = focus) {
     const t = trials[index],
       f = t.forward;
-    const { hits, misses, relays, replies } = summarize(t, targets);
+    const nodes = nodesAt?.(t.snapshot) ?? displayed;
+    const breakdown = deliveryBreakdown(t, targets, source, nodes);
+    const { hits, misses, viaCamp, relays, replies, gaps } = breakdown;
     const chosen = selected >= 0 ? selected : friend >= 0 ? friend : (misses[0] ?? hits[0]);
     const first = t.events[0];
     const received = hits.length;
@@ -111,9 +180,9 @@ export function deliveryReport({
           (dm && received ? (acked ? ' · ACK returned' : ' · ACK missed') : '')
         : received + ' of ' + targets.length + ' received';
     const summary =
-      friend >= 0
-        ? radioName(source) + ' → ' + radioName(friend)
-        : radioName(source) + ' → ' + (group.length ? 'Group of ' + (group.length + 1) : 'Everyone');
+      radioName(source) +
+      ' → ' +
+      (friend >= 0 ? radioName(friend) : group.length ? 'Group of ' + (group.length + 1) : 'Everyone');
     const tally =
       friend >= 0
         ? result.delivered +
@@ -136,30 +205,37 @@ export function deliveryReport({
       const s = states[id];
       const cause = s.reason === 'unsent' ? states[origin].reason : s.reason;
       const loss = cause === 'weak' && s.via >= 0 ? lossAt(s.via, id, s.snapshot) : null;
-      return (
-        '<p>' +
-        failure(s, states[origin], radio.threshold, radioName, loss) +
-        '</p>' +
-        (suggestions[cause] ? '<p class="advice">' + suggestions[cause] + '</p>' : '')
-      );
+      const advice =
+        cause === 'weak' && config.hops === 0
+          ? 'Allow one relay hop and repeat the test. At zero hops only the sender transmits.'
+          : cause === 'weak' && !config.beacons
+            ? 'Try a camp radio in a spot that can hear both ends. Test the return path too.'
+            : suggestions[cause];
+      const short =
+        cause === 'weak' && Number.isFinite(s.best)
+          ? ' · ' + (radio.threshold - s.best).toFixed(1) + ' dB short'
+          : '';
+      return `<p class="delivery-weak">${causes[cause] ?? 'No delivery'}${short}</p>
+        ${advice ? '<p class="advice">' + advice + '</p>' : ''}
+        <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], radio.threshold, radioName, loss)}</p></details>`;
     };
-    const route = (states, id) =>
-      routeTo(states, id)
-        .map(
-          (leg) =>
-            `<div class="leg"><span>${radioName(leg.from)} → ${radioName(leg.to)}</span><b>${power(leg.dbm)} · ${seconds(leg.t)}</b></div>`,
-        )
-        .join('');
+    const route = (states, id) => {
+      const ids = firstPath(states, id);
+      const hops = ids.length - 2;
+      return `<p class="delivery-route">${ids.map(radioName).join(' → ')}</p>
+        <p class="sub">${hops > 0 ? hops + (hops === 1 ? ' relay' : ' relays') : 'Direct'} · ${seconds(states[id].at)} from send request</p>`;
+    };
     function nodeInfo(id) {
       const s = f[id];
       const fromGroup = group.includes(id);
       const isReceiver = id !== source,
         got = decoded(s),
         canReply = fromGroup && got && source < config.users;
-      let text = '';
+      let text;
       if (!isReceiver) text = '<p>' + explainReason(s) + '</p>';
       else if (got) {
-        text = `<p>Received at ${seconds(s.at)} via ${radioName(s.parent)}. ${s.tx >= 0 ? 'Forwarded at ' + seconds(t.events[s.tx].t) + '.' : explainReason(s)}</p>${route(f, id)}`;
+        const forwarded = s.tx >= 0 ? 'Forwarded at ' + seconds(t.events[s.tx].t) + '.' : receipt[s.reason];
+        text = route(f, id) + (forwarded ? '<p class="sub">' + forwarded + '</p>' : '');
       } else text = renderMiss(f, id, source);
       if (dm && id === friend && got) {
         text +=
@@ -177,61 +253,87 @@ export function deliveryReport({
             ? 'Group member'
             : id === friend
               ? 'Recipient'
-              : group.length
-                ? 'Outside group'
-                : id >= config.users
-                  ? 'Camp beacon'
+              : id >= config.users
+                ? 'Camp beacon'
+                : group.length
+                  ? 'Outside group'
                   : 'Handheld';
       return `<div class="probe-node">
        <div class="probe-line"><b>${radioName(id)} · ${nodes[id].name}</b><span>${role}</span></div>
        ${playhead?.index === index ? '<p class="sub">At ' + seconds(playhead.time) + ' · ' + playhead.status(id) + '</p><h4>Final result</h4>' : ''}
        ${text}
+       ${isReceiver ? '<p class="sub">Received in ' + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
        <div class="probe-actions">
-         ${isReceiver ? '<button id="examine">Radio path</button>' : ''}
-         <button id="moveSelected">Move</button>
-         ${isReceiver ? '<button id="newSender">' + (canReply ? 'Reply to group' : 'Use as sender') + '</button>' : ''}
+         ${locate ? '<button id="locateReceiver">Show on map</button>' : ''}
+         ${isReceiver ? '<button id="examine">Inspect link</button>' : ''}
+         ${canReply ? '<button id="newSender">Reply to group</button>' : ''}
        </div>
-       ${canReply ? '<p class="sub">Reply starts a new broadcast test from this member, keeping the same group and layout.</p>' : ''}</div>`;
+       <div class="delivery-edits">
+         <button id="moveSelected">Move radio</button>
+         ${isReceiver && !canReply ? '<button id="newSender">Use as sender</button>' : ''}
+       </div></div>`;
     }
-    const others = f.map((s, id) => id).filter((id) => id !== source);
     const groups = [
       ['targets', group.length ? 'Group' : 'Recipients', targets],
       ['misses', 'Missed', misses],
-      ['relays', 'Relays', relays.map((e) => e.from)],
-      ['all', 'All radios', [source, ...others]],
+      ['relays', 'Forwarded', relays.map((e) => e.from)],
+      ['all', 'All radios', [source, ...f.map((_, id) => id).filter((id) => id !== source)]],
+      ...(misses.length > 1 && first ? gaps.slice(0, 3).map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
     ];
     const unselected = groups.filter(([, , ids]) => ids.length);
-    const initial = targets.includes(chosen) ? 'targets' : 'all';
+    const initial = !targets.includes(chosen)
+      ? 'all'
+      : misses.includes(chosen) && !group.length && friend < 0
+        ? 'misses'
+        : 'targets';
+    const areaLinks =
+      misses.length > 1 && first
+        ? `<div class="delivery-areas" aria-label="Areas with most missed recipients">${gaps
+            .slice(0, 3)
+            .map(
+              (g, i) =>
+                `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} missed ›</b></button>`,
+            )
+            .join('')}</div>`
+        : '';
     const log = t.events
       .map(
         (ev, k) => `<button data-event="${k}">
-      <span>${k + 1}</span><span>${radioName(ev.from)}<small>${ev.reply ? 'ACK · ' : ''}${ev.wave ? 'Relay ' + ev.wave : ev.reply ? 'Reply' : 'Sender'} · ${ev.received.length} new decodes</small></span>
-      <b>${seconds(ev.t)}</b></button>`,
+        <span>${k + 1}</span><span>${radioName(ev.from)}<small>${ev.reply ? 'ACK · ' : ''}${ev.wave ? 'Forwarded' : ev.reply ? 'Reply' : 'Sender'} · ${ev.received.length} new receivers</small></span>
+        <b>${seconds(ev.t)}</b></button>`,
       )
       .join('');
     open(
       headline,
       `<div class="probe-report">
-     <div class="probe-line"><b>${summary}</b><span>Test ${index + 1} · ${t.at} s</span></div>
-     ${config.probeText ? '<p class="story-message">“' + config.probeText + '” · ' + probeSize(config, dm) + ' B</p>' : ''}
-     <div class="probe-result ${received ? '' : 'bad'}">${desc}</div>
-     <div class="probe-line"><span>${relays.length} relays${replies.length ? ' · ' + replies.length + ' ACK transmissions' : ''}</span>
-     <span>${first ? 'Wait ' + seconds(first.t) + ' · Air ' + ((first.end - first.t) * 1000).toFixed(3) + ' ms' : 'Never went on air'}</span></div>
-     ${group.length ? '<p class="sub">The broadcast reached ' + t.heard + ' handhelds in total. Only your group counts toward delivery.</p>' : ''}
-     <button id="testPhysics" class="outline">Test height &amp; assumptions</button>
-     <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
-     <select id="receiverId" aria-label="Inspect radio"></select></div>
-     <div id="probeNode"></div>
-     <button id="repeat" class="accent">${first ? 'Replay test ' + (index + 1) : 'Show test ' + (index + 1)}</button>
-     ${log ? `<details id="order"><summary>Transmission order · ${t.events.length} sends</summary><p class="sub">Tap a send to jump to its start. New decodes count each radio once per direction, including camp relays.</p><div id="eventList">${log}</div></details>` : ''}
-     <h3>Eight send times</h3>
-     <p class="sub">${tally}. ${isolated ? 'Propagation only. Each test has a fresh channel with no background traffic.' : 'Tests start 30 seconds apart alongside other traffic.'}</p>
-     <div id="trials">${tests}</div>
-     <p class="sub">Green means complete. Amber means partial delivery or a missing acknowledgment. Red means no intended recipient heard the packet.</p>
-     ${friend >= 0 ? '<button class="outline" id="changeMode">' + (dm ? 'Try a tracked broadcast' : 'Try a direct message') + '</button>' : ''}
-   </div>`,
+        <div class="probe-line"><b>${summary}</b><span>Test ${index + 1} · ${t.at} s</span></div>
+        ${config.probeText ? '<p class="story-message">“' + config.probeText + '” · ' + probeSize(config, dm) + ' B</p>' : ''}
+        ${chart(desc, breakdown)}
+        ${group.length ? '<p class="sub">Only your group counts here. ' + t.heard + ' handhelds heard it across the mesh.</p>' : ''}
+        ${areaLinks}
+        <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
+        <select id="receiverId" aria-label="Inspect radio"></select></div>
+        <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
+        <div id="probeNode"></div>
+        <button id="repeat" class="accent">${first ? 'Replay test ' + (index + 1) : 'Show test ' + (index + 1)}</button>
+        ${relays.length ? `<p class="sub">${relays.length} ${relays.length === 1 ? 'radio acted as a relay' : 'radios acted as relays'} by forwarding the message.${viaCamp.length ? ' The first copy passed through camp for ' + viaCamp.length + (viaCamp.length === 1 ? ' recipient.' : ' recipients.') : ''}</p>` : ''}
+        ${
+          log
+            ? `<details id="order"><summary>Transmission order · ${t.events.length} ${t.events.length === 1 ? 'send' : 'sends'}</summary>
+          <p class="sub">Tap a send to jump to it. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${replies.length ? ' Includes ' + replies.length + ' ACK transmissions.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
+            : ''
+        }
+        <h3>Compare send times</h3>
+        <p class="sub">${tally}. ${isolated ? 'Each test has its own channel with no background traffic.' : 'Tests start 30 seconds apart alongside other traffic.'}</p>
+        <div id="trials">${tests}</div>
+        <p class="sub">Green means complete. Amber means partial delivery or a missing acknowledgment. Red means no intended recipient heard the packet.</p>
+        ${friend >= 0 ? '<button class="outline" id="changeMode">' + (dm ? 'Try a tracked broadcast' : 'Try a direct message') + '</button>' : ''}
+        <button id="testPhysics" class="outline">Test height &amp; assumptions</button>
+      </div>`,
     );
+    let current = chosen;
     const choose = (id) => {
+      current = id;
       $('probeNode').innerHTML = nodeInfo(id);
       if ($('examine'))
         $('examine').onclick = () => {
@@ -240,28 +342,57 @@ export function deliveryReport({
             from: s.parent >= 0 ? s.parent : s.via >= 0 ? s.via : source,
             snapshot: s.snapshot >= 0 ? s.snapshot : t.snapshot,
             level: s.dbm ?? s.best,
+            back: () => show(id),
           });
         };
+      if ($('locateReceiver')) $('locateReceiver').onclick = () => locate(id, index);
       $('moveSelected').onclick = () => move(id);
       if ($('newSender'))
         $('newSender').onclick = () =>
           asSender(id, source < config.users && group.includes(id) && decoded(f[id]), index);
     };
-    const picker = (id) => {
-      const ids = groups.find(([v]) => v === $('receiverFilter').value)[2];
-      $('receiverId').innerHTML = ids
+    const filter = $('receiverFilter'),
+      list = $('receiverId'),
+      search = $('receiverSearch');
+    function picker(id) {
+      const ids = groups.find(([v]) => v === filter.value)[2];
+      search.hidden = ids.length <= 24;
+      const query = search.value.trim().toLowerCase();
+      const matches = query
+        ? ids.filter((i) => (radioName(i) + ' ' + nodes[i].name).toLowerCase().includes(query))
+        : ids;
+      list.innerHTML = matches
         .map(
           (i) =>
-            `<option value="${i}">${radioName(i)} · ${i === source ? 'Sender' : decoded(f[i]) ? 'Heard' : 'Missed'}${i !== source ? ' · ' + trialsFor(i) + '/8' : ''}</option>`,
+            `<option value="${i}">${radioName(i)} · ${i === source ? 'Sender' : decoded(f[i]) ? 'Heard' : 'Missed'} · ${nodes[i].name}</option>`,
         )
         .join('');
-      if (ids.includes(id)) $('receiverId').value = id;
-      choose(+$('receiverId').value);
+      list.disabled = !matches.length;
+      $('probeNode').hidden = $('testPhysics').disabled = !matches.length;
+      for (const button of $('body').querySelectorAll('[data-gap]'))
+        button.setAttribute('aria-pressed', String(filter.value === 'gap-' + button.dataset.gap));
+      if (!matches.length) {
+        list.innerHTML = '<option>No matches</option>';
+        return;
+      }
+      if (matches.includes(id)) list.value = id;
+      choose(+list.value);
+    }
+    filter.onchange = () => {
+      search.value = '';
+      picker();
     };
-    $('receiverFilter').onchange = () => picker();
-    $('receiverId').onchange = () => choose(+$('receiverId').value);
+    search.oninput = () => picker(current);
+    list.onchange = () => choose(+list.value);
+    for (const b of $('body').querySelectorAll('[data-gap]'))
+      b.onclick = () => {
+        const gap = gaps[+b.dataset.gap];
+        search.value = '';
+        filter.value = filter.value === 'gap-' + b.dataset.gap ? 'misses' : 'gap-' + b.dataset.gap;
+        picker(gap.missed[0]);
+      };
     picker(chosen);
-    $('testPhysics').onclick = () => check(index, +$('receiverId').value);
+    $('testPhysics').onclick = () => check(index, current);
     $('repeat').onclick = () => play(index);
     if ($('eventList'))
       $('eventList').onclick = (e) => {
@@ -271,9 +402,8 @@ export function deliveryReport({
     if ($('changeMode')) $('changeMode').onclick = () => inspect(index);
     for (const [i, b] of [...$('trials').children].entries())
       b.onclick = () => {
-        const id = +$('receiverId').value;
         index = i;
-        show(focus < 0 && group.length === 0 && friend < 0 ? -1 : id);
+        show(focus < 0 && !group.length && friend < 0 ? -1 : current);
       };
   }
   show();

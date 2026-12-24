@@ -188,8 +188,7 @@ function pine(i) {
 function forest(site) {
   const icons = Array.from({ length: 4 }, (_, i) => pine(i));
   const ctx = canvas(2 * W),
-    rng = random(1897),
-    trees = [];
+    rng = random(1897);
   for (let y = 8; y < 2 * W; y += 15) {
     for (let x = 8; x < 2 * W; x += 14) {
       const ix = x + rng() * 14 - 7,
@@ -203,11 +202,10 @@ function forest(site) {
       // Feather near the outer scan boundary. The venue stays at full density.
       const edge = ix < 160 || iy < 190 || ix > 1540 || iy > 1540;
       if (margin < 26 || (edge && rng() ** 0.65 > margin / 190)) continue;
-      trees.push({ image, x: ix - 0.375 * size, y: iy - 0.92 * size, size });
+      ctx.drawImage(image, ix - 0.375 * size, iy - 0.92 * size, size, size);
     }
   }
-  for (const { image, x, y, size } of trees) ctx.drawImage(image, x, y, size, size);
-  return { trees, cache: ctx.canvas };
+  return ctx.canvas;
 }
 
 const ripple = path('M-6 0q3 3 6 0q3 3 6 0');
@@ -423,14 +421,18 @@ export class Festival {
     ctx.translate(x, y);
     ctx.scale(z, z);
     if (layers.trees) {
-      if (z < 1.34) ctx.drawImage(this.forest.cache, LOW, LOW);
-      else
-        for (const { image, x, y, size } of this.forest.trees) {
-          const xx = x + LOW,
-            yy = y + LOW;
-          if (sx(xx + size) > 0 && sx(xx) < w && sy(yy + size) > 0 && sy(yy) < h)
-            ctx.drawImage(image, xx, yy, size, size);
-        }
+      // Fade decorative grove symbols away before they can look like
+      // individual trees. The surveyed canopy stays on the same map grid.
+      const symbols = clamp((1.32 - z) / 0.76, 0, 1);
+      if (viewport.canopy) {
+        ctx.globalAlpha = 1 - 0.34 * symbols;
+        ctx.drawImage(viewport.canopy, LOW, LOW, W * 2, W * 2);
+      }
+      if (symbols) {
+        ctx.globalAlpha = symbols;
+        ctx.drawImage(this.forest, LOW, LOW);
+      }
+      ctx.globalAlpha = 1;
     }
     if (layers.camps) {
       stroke(ctx, highway, '#4a452c', 23);

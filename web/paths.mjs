@@ -44,8 +44,8 @@ export function geometryTag(terrain, c, nodes) {
 
 // Store the lower triangle and the original sender's median display field.
 // Header length (bytes) is padded to a multiple of four for the Float32 view.
-export function packPaths(tag, loss, users, heat, power) {
-  const header = new TextEncoder().encode(JSON.stringify({ tag, users, power }));
+export function packPaths(tag, loss, users, heat, power, heatSource) {
+  const header = new TextEncoder().encode(JSON.stringify({ tag, users, power, heatSource }));
   const start = 4 + Math.ceil(header.byteLength / 4) * 4;
   const count = (users * (users - 1)) / 2;
   const bytes = new Uint8Array(start + 4 * (count + heat.length));
@@ -62,7 +62,12 @@ export function unpackPaths(buffer) {
   if (!buffer) return null;
   try {
     const len = new DataView(buffer).getUint32(0, true);
-    const { tag, users, power } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
+    const {
+      tag,
+      users,
+      power,
+      heatSource = 0,
+    } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
     const data = new Float32Array(buffer, 4 + Math.ceil(len / 4) * 4);
     const count = (users * (users - 1)) / 2;
     if (!Number.isInteger(users) || users < 1 || users > 1000 || data.length !== count + 210 * 210)
@@ -71,7 +76,7 @@ export function unpackPaths(buffer) {
     for (let i = 1; i < users; i++) {
       for (let j = 0; j < i; j++) loss[i * users + j] = loss[j * users + i] = data[(i * (i - 1)) / 2 + j];
     }
-    return { tag, loss, power, heat: data.subarray(count) };
+    return { tag, loss, power, heatSource, heat: data.subarray(count) };
   } catch {
     return null;
   }
@@ -105,6 +110,6 @@ export function rasterKey(scan, c, source) {
     scan.tag,
     source,
     txPower(c, node),
-    ...(node.beacon ? [node.x, node.y, c.mast, c.beaconGain] : []),
+    ...(node.beacon ? [node.x, node.y, node.radioHeight ?? c.mast, c.beaconGain] : []),
   ]);
 }

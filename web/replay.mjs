@@ -59,6 +59,7 @@ export function replayPlan({ trial, users, audience = [], source }) {
   const arrivals = Array.from(recipients, (id) => forward[id]?.at)
     .filter(Number.isFinite)
     .sort((a, b) => a - b);
+  const missedIds = [...recipients].filter((id) => !Number.isFinite(forward[id]?.at));
   const ack = backward?.[source]?.at;
   const last = events.findLastIndex((event) => event.end === clock.duration);
 
@@ -85,7 +86,7 @@ export function replayPlan({ trial, users, audience = [], source }) {
       confirmed: Number.isFinite(ack) && ack <= time,
     };
   }
-  return { ...clock, at };
+  return { ...clock, at, missedIds };
 }
 
 const icons = {
@@ -111,7 +112,7 @@ export function createReplay(element, options) {
   bar.innerHTML = `
     <div class="replay-header">
       <strong></strong>
-      <button type="button" class="replay-details">Details</button>
+      <button type="button" class="replay-details">Delivery</button>
       <button type="button" class="replay-close" aria-label="Close replay" title="Return to editing">${icon('Close')}</button>
     </div>
     <div class="replay-message" hidden></div>
@@ -145,11 +146,11 @@ export function createReplay(element, options) {
     delivery = find('delivery');
   const heading = find('header strong');
   heading.textContent = heading.title = title || 'Packet replay';
-  if (options.message) {
-    const line = find('message');
-    line.hidden = false;
-    line.textContent = '“' + options.message + '”';
-  }
+  const line = find('message');
+  line.hidden = !duration && !options.message;
+  line.title =
+    'The sweep shows estimated signal coverage during packet airtime. Radio travel takes only about 3.3 microseconds per kilometre.';
+  const report = find('details');
   range.max = duration || 1;
   range.disabled = speed.disabled = playButton.disabled = !duration;
   if (duration)
@@ -169,6 +170,18 @@ export function createReplay(element, options) {
   function describe() {
     const { index, active, done, received, total, confirmed } = state;
     const event = events[index];
+    const missed = total - received;
+    const finalMiss = done && missed > 0 && duration > 0;
+    write(report, finalMiss ? missed + ' missed ›' : 'Delivery');
+    report.dataset.tone = finalMiss ? 'miss' : '';
+    write(
+      line,
+      options.message
+        ? '“' + options.message + '”'
+        : done
+          ? 'Tap a radio for its route or why it missed.'
+          : 'The sweep shows coverage during each send.',
+    );
     const paused = !running && !done && state.time > 0 ? 'Paused · ' : '';
     let sender = radioName(source),
       action = 'Waiting',
@@ -181,12 +194,18 @@ export function createReplay(element, options) {
     } else if (event) {
       sender = radioName(event.from);
       color = tone(event);
-      action = event.reply ? (event.wave ? 'ACK relay' : 'ACK') : event.wave ? 'Relay' : 'Source';
+      action = event.reply
+        ? event.wave
+          ? 'Forwarding ACK'
+          : 'Confirming'
+        : event.wave
+          ? 'Forwarding'
+          : 'Sending';
       const seq = `TX ${index + 1}/${events.length}`;
       if (done) {
         const target = options.friend;
         const problems = {
-          weak: 'Below sensitivity',
+          weak: 'Signal too weak',
           collision: 'Overlapping signals',
           halfDuplex: 'Radio was transmitting',
           unsent: 'Never sent',
@@ -204,22 +223,30 @@ export function createReplay(element, options) {
             note = (received ? 'ACK · ' : '') + (problems[miss?.reason] ?? 'See delivery details');
           } else note = (confirmed ? 'ACK returned' : 'Broadcast delivered') + ' · ' + events.length + ' TX';
         } else {
-          sender = received === total ? 'All reached' : total - received + ' missed';
-          color = received === total ? 'source' : 'miss';
-          action = 'Replay complete';
-          note = events.length - 1 + ' relays · Details for each radio';
+          const firstMiss = plan.missedIds[0];
+          sender = missed ? radioName(firstMiss) : 'Everyone reached';
+          color = missed ? 'miss' : 'source';
+          action = missed ? (missed === 1 ? 'Missed' : '+' + (missed - 1) + ' more missed') : '';
+          const area = options.nodes?.[firstMiss]?.name;
+          const relays = events.length - 1;
+          note = missed
+            ? [area, problems[trial.forward[firstMiss]?.reason] ?? 'See delivery'].filter(Boolean).join(' · ')
+            : relays
+              ? relays + (relays === 1 ? ' radio forwarded a copy' : ' radios forwarded copies')
+              : 'Everyone heard the sender directly';
         }
       } else if (!active) {
         color = 'wait';
+        action = 'Sent';
         note = `${seq} · Waiting for next send`;
       } else if (event.wave) {
-        note = `${seq} · Hop ${event.wave} from ${radioName(event.parent)}`;
+        note = `${seq} · Heard from ${radioName(event.parent)}`;
       } else {
-        note = `${seq} · ${event.reply ? 'Confirming receipt' : 'Sending message'}`;
+        note = `${seq} · ${event.reply ? 'Confirming receipt' : 'Original message'}`;
       }
     }
     status.dataset.tone = color;
-    write(status.firstElementChild, sender + ' · ' + action);
+    write(status.firstElementChild, sender + (action ? ' · ' + action : ''));
     write(status.lastElementChild, paused + note);
     const missedAck = done && trial.backward && !confirmed;
     delivery.dataset.tone = confirmed

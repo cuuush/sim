@@ -696,21 +696,6 @@
     display: none;
   }
 }
-#reachPreview {
-  pointer-events: auto;
-  border-radius: 9px;
-  font-size: 12px;
-  padding: 8px 10px;
-  line-height: 1.5;
-  gap: 5px;
-  color: var(--blue);
-}
-#reachPreview b {
-  color: var(--lime);
-}
-#reachPreview span {
-  color: #fff;
-}
 #legend.hop-key {
   display: flex;
   align-items: center;
@@ -743,10 +728,6 @@
   overflow: auto;
 }
 @media (max-width: 760px) {
-  #reachPreview {
-    font-size: 11px;
-    padding: 7px 9px;
-  }
   #legend.hop-key {
     gap: 8px;
     font-size: 10px;
@@ -765,8 +746,7 @@
   }
 }
 @media (max-height: 520px) {
-  #legend.hop-key,
-  #reachPreview {
+  #legend.hop-key {
     display: none;
   }
   .map-info {
