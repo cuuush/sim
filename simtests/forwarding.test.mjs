@@ -1,0 +1,234 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { simulate } from '../web/network.mjs';
+import { defaults } from '../web/scene.mjs';
+import { modem } from '../web/rf.mjs';
+import { ackFrame } from '../web/frames.mjs';
+import {
+  cancelReadable,
+  claimOpaque,
+  packetPriority,
+  receptionPath,
+  trafficGroups,
+} from '../web/forwarding.mjs';
+
+function fixture(users, edges, options = {}) {
+  const c = {
+    ...defaults,
+    users,
+    beacons: 0,
+    hops: 2,
+    traffic: 0,
+    seed: 42,
+    gpsSeconds: 0,
+    ...options,
+  };
+  const n = users + c.beacons;
+  const nodes = Array.from({ length: n }, (_, i) => ({ x: i + 600, y: 990, beacon: i >= users }));
+  const loss = new Float32Array(n * n).fill(edges ? 190 : 100);
+  for (let i = 0; i < n; i++) loss[i * n + i] = Infinity;
+  for (const [i, j, db] of edges || []) loss[i * n + j] = loss[j * n + i] = db;
+  return (changes = {}, dest = -1, dm = false, isolated = true, monitor = true) =>
+    simulate({ ...c, ...changes }, [{ nodes, loss }], 0, dest, dm, monitor, isolated);
+}
+
+test('opaque relay FIFO uses 32 insertions per radio and duplicates never refresh a slot', () => {
+  const writes = new Uint32Array(2);
+  const original = new Uint32Array(2);
+  assert.ok(claimOpaque(writes, original, 1));
+  for (let i = 0; i < 31; i++) {
+    assert.ok(claimOpaque(writes, new Uint32Array(2), 1));
+    assert.equal(claimOpaque(writes, original, 1), false);
+  }
+  assert.ok(claimOpaque(writes, original, 0));
+  assert.equal(claimOpaque(writes, original, 1), false);
+  assert.ok(claimOpaque(writes, new Uint32Array(2), 1));
+  assert.ok(claimOpaque(writes, original, 1));
+});
+
+test('EF27 reconstructs queue priority from the readable payload or just the RF header', () => {
+  assert.equal(packetPriority('text', false, false, false), 100);
+  assert.equal(packetPriority('text', true, false, false), 100);
+  assert.equal(packetPriority('text', true, true, false), 64);
+  assert.equal(packetPriority('dm', true, true, true), 70);
+  assert.equal(packetPriority('ack', true, false, false), 120);
+  assert.equal(packetPriority('privateFix', false, false, false), 10);
+  assert.equal(packetPriority('privateFix', true, true, false), 64);
+});
+
+test('readable chat permits one duplicate up to the EF27 busyness limits', () => {
+  assert.equal(cancelReadable(true, 0, 6, 144, 10), false);
+  for (const args of [
+    [1, 0, 0, 0],
+    [0, 6.001, 0, 0],
+    [0, 0, 144.001, 0],
+    [0, 0, 0, 11],
+  ])
+    assert.ok(cancelReadable(true, ...args));
+  assert.ok(cancelReadable(false, 0, 0, 0, 0));
+});
+
+// Radio 2 has low SNR and wins contention. Radio 1 hears it but is the
+// only link to 3. Extra listeners place 1 over the active-neighbour limit.
+const edges = [
+  [0, 1, 95],
+  [0, 2, 141],
+  [1, 2, 90],
+  [1, 3, 100],
+];
+const dense = [...edges, ...Array.from({ length: 8 }, (_, i) => [1, 4 + i, 100])];
+
+test('one private broadcast preserves outsider RF evidence and relaying without a DM ACK', () => {
+  const run = fixture(12, dense);
+  const publicRun = run();
+  const privateRun = run({ probeGroup: [3] });
+  const bridgeMember = run({ probeGroup: [1, 3] });
+  const dm = run({}, 3, true);
+  assert.equal(publicRun.reach[3], 0);
+  assert.equal(bridgeMember.reach[3], 0);
+  assert.equal(privateRun.reach[3], 8);
+  assert.equal(dm.confirmed, 8);
+  assert.ok(fixture(4, edges)().reach[3] > 0);
+  for (const [k, t] of privateRun.trials.entries()) {
+    assert.equal(publicRun.trials[k].forward[1].reason, 'suppressed');
+    assert.equal(bridgeMember.trials[k].forward[1].reason, 'suppressed');
+    assert.equal(t.forward[1].reason, 'forwarded');
+    assert.ok(t.forward[1].opaque);
+    assert.ok(t.events[t.forward[1].tx].opaque);
+    assert.equal(t.forward[3].opaque, false);
+    assert.ok(t.heard > t.messageHits);
+    assert.deepEqual([t.messageHits, t.messageTargets], [1, 1]);
+    assert.equal(t.backward, null);
+    assert.ok(t.events.every((e) => !e.reply));
+    assert.equal(t.events.filter((e) => !e.wave).length, 1);
+    assert.equal(t.events.flatMap((e) => e.received).length, t.heard);
+    assert.deepEqual(
+      receptionPath(t, 3).map((l) => l.from),
+      [0, 1],
+    );
+    const air = (e) => +(e.end - e.t).toFixed(6);
+    assert.equal(air(t.events[0]), air(publicRun.trials[k].events[0]));
+    assert.equal(
+      air(dm.trials[k].events[0]),
+      +modem(defaults)
+        .air(defaults.packetSize + 12)
+        .toFixed(6),
+    );
+    assert.equal(air(dm.trials[k].events.find((e) => e.reply)), +modem(defaults).air(ackFrame()).toFixed(6));
+  }
+});
+
+test('a readable ACK cancels a queued opaque request and retains both directions of RF evidence', () => {
+  const run = fixture(
+    3,
+    [
+      [0, 1, 95],
+      [0, 2, 95],
+      [1, 2, 90],
+    ],
+    { hops: 1 },
+  );
+  for (const trial of run({}, 1, true).trials) {
+    const relay = trial.forward[2];
+    assert.equal(relay.reason, 'answered');
+    assert.equal(relay.tx, -1);
+    assert.equal(relay.receivedTx, 0);
+    assert.equal(relay.opaque, true);
+    assert.equal(trial.backward[2].opaque, false);
+    assert.equal(trial.forward[1].reason, 'destination');
+    assert.equal(trial.backward[0].reason, 'destination');
+    assert.ok(trial.events.every((e) => e.reply || e.from === 0));
+    assert.deepEqual(
+      receptionPath(trial, 0, true).map((l) => l.from),
+      [1],
+    );
+    assert.deepEqual(receptionPath(trial, 0), []);
+  }
+});
+
+test('an exhausted opaque copy can arrive first without consuming the next eligible relay opportunity', () => {
+  const run = fixture(6, [
+    [0, 1, 145],
+    [1, 2, 145],
+    [2, 4, 145],
+    [0, 3, 90],
+    [3, 4, 100],
+    [4, 5, 100],
+  ]);
+  const trial = run({}, 5, true).trials[0];
+  const bridge = trial.forward[4];
+  assert.equal(bridge.parent, 2);
+  assert.equal(bridge.dbm, -125);
+  assert.equal(trial.events[bridge.receivedTx].wave, 2);
+  const forwarded = trial.events[bridge.tx];
+  assert.equal(forwarded.parent, 3);
+  assert.equal(forwarded.parentDbm, -80);
+  assert.equal(trial.events[forwarded.parentTx].from, 3);
+  assert.deepEqual(
+    receptionPath(trial, 4).map((l) => l.from),
+    [0, 1, 2],
+  );
+  assert.deepEqual(receptionPath(trial, 5), trial.route);
+  assert.deepEqual(
+    trial.route.map((l) => l.from),
+    [0, 3, 4],
+  );
+  assert.equal(trial.route[1].dbm, -80);
+  for (const leg of trial.route) {
+    assert.equal(trial.events[leg.tx].from, leg.from);
+    assert.equal(trial.events[leg.tx].end, leg.t);
+  }
+});
+
+test('private key rosters are reproducible, disjoint and handle remainders without singleton chats', () => {
+  const rosters = trafficGroups(11, 5, 42);
+  assert.deepEqual(rosters, trafficGroups(11, 5, 42));
+  assert.notDeepEqual(rosters, trafficGroups(11, 5, 43));
+  assert.deepEqual(
+    rosters.map((r) => r.length),
+    [5, 6],
+  );
+  assert.deepEqual(
+    rosters.flat().sort((a, b) => a - b),
+    Array.from({ length: 11 }, (_, i) => i),
+  );
+  assert.equal(trafficGroups(4, 5, 42)[0].length, 4);
+  assert.throws(() => trafficGroups(8, 1, 42), RangeError);
+  assert.throws(() => fixture(5, null)({ probeGroup: [0] }), RangeError);
+});
+
+test('concurrent private chats share the public RF channel, with member-specific scoring and optional logs', () => {
+  const run = fixture(11, null, {
+    hops: 0,
+    burst: 100,
+    burstWindow: 60,
+    omitProbes: true,
+    beacons: 1,
+    collectText: true,
+  });
+  const loaded = (settings) => run(settings, -1, false, false);
+  const privateRun = loaded({ chatSize: 5 });
+  const publicRun = loaded({ chatSize: 0 });
+  const uncollected = loaded({ chatSize: 5, collectText: false });
+  assert.deepEqual(privateRun.load.transmissions, publicRun.load.transmissions);
+  assert.deepEqual(privateRun.load.transmissions, uncollected.load.transmissions);
+  assert.ok(publicRun.load.messages.every((m) => m.targets === 10 && !m.private && m.recipientIds === null));
+  assert.ok(uncollected.load.messages.every((m) => !('decoded' in m) && !('recipientIds' in m)));
+  const rosters = trafficGroups(11, 5, 42);
+  const messages = privateRun.load.messages;
+  assert.equal(messages.length, 11);
+  for (const m of messages) {
+    const group = rosters.find((ids) => ids.includes(m.from));
+    assert.ok(m.private && m.burst);
+    assert.deepEqual(
+      m.recipientIds,
+      group.filter((id) => id !== m.from),
+    );
+    assert.equal(m.targets, group.length - 1);
+    assert.equal(m.reached, m.recipientIds.filter((id) => m.decoded[id]).length);
+    assert.equal(m.heard, m.decoded.slice(0, 11).filter(Boolean).length - 1);
+  }
+  assert.ok(messages.some((m) => m.heard > m.reached));
+  const total = (key) => messages.reduce((a, m) => a + m[key], 0);
+  assert.equal(privateRun.text, (100 * total('reached')) / total('targets'));
+});

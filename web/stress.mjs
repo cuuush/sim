@@ -131,6 +131,8 @@ export function stress({ c, open, track, apply, result }) {
         <option value="flagsOff" ${c.positionProfile === 'flagsOff' ? 'selected' : ''}>GPS 42 B · No flags</option>
         <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
         <label for="stress-move">Stage change<input type="checkbox" id="stress-move" name="move" ${c.move ? 'checked' : ''}></label>
+        <label for="stress-retry">Retry without a relay echo<input type="checkbox" id="stress-retry" name="broadcastAck" ${c.broadcastAck ? 'checked' : ''}></label>
+        <small>Up to three broadcast attempts. An echo stops retries even if some members missed the message.</small>
         ${ranges}
       </div>
     </div>
@@ -201,7 +203,11 @@ export function updateStress(c, r) {
   summary.innerHTML =
     readout('Busy median', pct(r?.busy), level(r?.busy)) +
     readout('Busy P95', pct(r?.busy95), level(r?.busy95)) +
-    readout(scored?.burst ? 'Surge reach' : 'Text reach', pct(scored?.reach), 'good') +
+    readout(
+      c.chatSize ? 'Member delivery' : scored?.burst ? 'Surge reach' : 'Text reach',
+      pct(scored?.reach),
+      'good',
+    ) +
     readout('Wait P95', wait(scored?.p95));
   // Keep the dialog's scroll position, but don't leave old values or a
   // running playback visible under a newly selected modem.
@@ -226,7 +232,7 @@ export function updateStress(c, r) {
   const started = surge.filter((m) => m.start != null);
   const early = started.filter((m) => m.start - m.born < 5);
   root.querySelector('#stress-burst-report').innerHTML = surge.length
-    ? `<h3>2:00 texting surge</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by 5:00, including a minute to drain the queues. An average of <b>${pct((100 * surge.reduce((sum, m) => sum + m.reached, 0)) / (surge.length * (c.users - 1)))}</b> of other handhelds received each requested text.</p>`
+    ? `<h3>2:00 texting surge · ${c.chatSize ? 'groups of ' + c.chatSize : 'public'}</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by 5:00, including a minute to drain the queues. <b>${pct(scored.reach)}</b> of the intended ${c.chatSize ? 'group' : 'public'} deliveries succeeded. ${scored.allReceived} texts reached every addressee.</p>`
     : '';
   const plot = () => {
     if (fleet.open) timeline(chart, load.series);

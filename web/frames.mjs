@@ -71,3 +71,25 @@ export function positionFrame(profile = 'compact') {
 export function ackFrame(proof = true, pkiFallback = false) {
   return dataFrame(2 + (proof ? 10 : 0), { requestId: true, pki: pkiFallback });
 }
+
+// A routine CLIENT NodeInfo with factory names, six-byte MAC, 32-byte
+// public key and explicit is_unmessagable=false. No channel change, so no
+// request for replies. NodeDB.cpp:653–677,2448–2466, NodeInfoModule.cpp:
+// 182–192 and generated/meshtastic/mesh.pb.h:186,314,324,2611–2620.
+export function nodeInfoFrame(hardware) {
+  const model = { t1000e: 71, x1: 128, stationG3: 134 }[hardware];
+  if (!Number.isInteger(model)) throw new RangeError('Unknown node model');
+  const identity = 2 + 9 + 2 + 15 + 2 + 4; // !1234abcd, Meshtastic abcd, abcd
+  return dataFrame(identity + 8 + 1 + varintBytes(model) + 34 + 2);
+}
+
+// DeviceTelemetry.cpp:104–129 and generated/meshtastic/telemetry.pb.h:
+// 867–872,1039–1041. Example of an already running, battery-powered card.
+// A timestamp, nested message, battery percentage, optional voltage, two
+// utilization floats, and uptime. Transmission requires explicit opt-in.
+export function telemetryFrame(uptimeSeconds = 86400, hasVoltage = true) {
+  if (!Number.isInteger(uptimeSeconds) || uptimeSeconds < 0 || uptimeSeconds > 0xffffffff)
+    throw new RangeError('Invalid uptime');
+  const metrics = 2 + (hasVoltage ? 5 : 0) + 5 + 5 + 1 + varintBytes(uptimeSeconds);
+  return dataFrame(5 + 2 + metrics);
+}

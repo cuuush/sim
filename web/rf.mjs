@@ -1,5 +1,5 @@
 // All lengths in metres, frequencies in Hz, powers in dBm. See FIELD.md for limitations.
-import { W, LOW, HIGH, M, clamp, distance, random } from './scene.mjs';
+import { W, LOW, HIGH, M, clamp, clearSpot, distance, parked, random } from './scene.mjs';
 
 export const txPower = (c, node) => (node.beacon ? c.beaconPower : c.power);
 export const presets = {
@@ -83,6 +83,8 @@ export function crowdLoss(c, people) {
 export const antennaHeight = (c, p) => p.radioHeight ?? (p.beacon ? c.mast : c.handheld);
 const C = 299792458;
 export const wavelength = C / 915e6;
+// Tolerance of the illustrated specular path against the gridded ground.
+const clearance = 0.15;
 export function knife(v) {
   return v <= -0.78 ? 0 : 6.9 + 20 * Math.log10(Math.hypot(v - 0.1, 1) + v - 0.1);
 }
@@ -146,7 +148,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
     under = false,
     canReflect = true;
   // First determine both horizons using the direct segment. A second pass is
-  // needed only when that segment intersects ground or vehicle roofs.
+  // needed only when terrain lifts the integration path above that segment.
   for (let pass = 0; pass < 2; pass++) {
     if (pass && !left) break;
     canopy = 0;
@@ -157,41 +159,36 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
       const x = ax + dx * u - LOW,
         y = ay + dy * u - LOW;
       const cell = (y >> 1) * W + (x >> 1);
-      const top = fine ? fine[(y | 0) * 2 * W + (x | 0)] : trees[cell];
       const earth = ground[cell] + curvature * u * q,
         ray = za + (zb - za) * u;
-      let h = ray - earth;
-      // A 5x5 kernel cannot reach farther than three cell diagonals.
-      let rho = density[cell];
-      if (rho && (h < 2.05 || profile)) {
-        if (carrierA >= 0 && u * d < 13) rho -= contribution(cell, carrierA);
-        if (carrierB >= 0 && q * d < 13) rho -= contribution(cell, carrierB);
-        rho = Math.max(0, rho);
-      }
+      let h = ray - earth,
+        car = 0,
+        r = 0;
       if (!pass) {
-        const car = parking ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
-        const r = Math.sqrt(wavelength * d * u * q);
+        car = parking ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
+        if (h < 0) {
+          left = Math.max(left, -h / u);
+          right = Math.max(right, -h / q);
+        }
+        if (car && car > h) {
+          metalL = Math.max(metalL, (car - h) / u);
+          metalR = Math.max(metalR, (car - h) / q);
+        }
+        // Once terrain blocks a path, both diffraction terms will use
+        // horizon slopes and a second pass will integrate the clutter.
+        // Skip discarded work, retaining every sample for a drawn profile.
+        if (left && !profile) continue;
+        r = Math.sqrt(wavelength * d * u * q);
         const vi = (-Math.SQRT2 * h) / r;
         if (vi > v) {
           v = vi;
           ridge = u;
         }
-        if (h < 0) {
-          left = Math.max(left, -h / u);
-          right = Math.max(right, -h / q);
-        }
-        if (car) {
-          carV = Math.max(carV, (Math.SQRT2 * (car - h)) / r);
-          if (car > h) {
-            metalL = Math.max(metalL, (car - h) / u);
-            metalR = Math.max(metalR, (car - h) / q);
-          }
-          if (!under && car > h) roofs++;
-        }
-        under = car > 0 && car > h;
+        if (car) carV = Math.max(carV, (Math.SQRT2 * (car - h)) / r);
         if (profile) {
-          if (h - car + 0.15 < 2 * Math.min(q * ha, u * hb)) canReflect = false;
-          profile.push({ u, earth, top, car, ray, r, density: rho, path: ray });
+          if (car && !under && car > h) roofs++;
+          under = car > 0 && car > h;
+          if (h - car + clearance < 2 * Math.min(q * ha, u * hb)) canReflect = false;
         }
       } else {
         // Correct the terrain path before integrating forest and crowd.
@@ -201,8 +198,19 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
         h += rise;
         if (profile) profile[i].path = ray + rise;
       }
+      const top = fine ? fine[(y | 0) * 2 * W + (x | 0)] : trees[cell];
       if (top && h < top) canopy += step;
-      if (h < 2.05) people += rho * step * clamp((2.05 - h) / 0.6, 0, 1);
+      if (h < 2.05 || (profile && !pass)) {
+        let rho = density[cell];
+        if (rho) {
+          // A 5x5 kernel cannot reach farther than three cell diagonals.
+          if (carrierA >= 0 && u * d < 13) rho -= contribution(cell, carrierA);
+          if (carrierB >= 0 && q * d < 13) rho -= contribution(cell, carrierB);
+          rho = Math.max(0, rho);
+          if (h < 2.05) people += rho * step * clamp((2.05 - h) / 0.6, 0, 1);
+        }
+        if (profile && !pass) profile.push({ u, earth, top, car, ray, r, density: rho, path: ray });
+      }
     }
     metalL = Math.max(left, metalL);
     metalR = Math.max(right, metalR);
@@ -235,7 +243,18 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
   const loss = fs + bounce + terrain + vehicle + forest + crowd + body - gain;
   if (profile && metalL)
     for (const p of profile) p.envelope = p.ray + Math.min(metalL * p.u, metalR * (1 - p.u));
-  if (profile)
+  if (profile) {
+    // A clear broken line can still turn in mid-air over a depression.
+    // Require contact with ground at the actual turn, including between
+    // trace samples. This gates the illustration only. Smooth-plane loss
+    // remains the reference against which excess diffraction is computed.
+    if (canReflect && !metalL) {
+      const u = ha / (ha + hb);
+      const point = { x: ax + u * dx, y: ay + u * dy };
+      const plane = (za - ha) * (1 - u) + (zb - hb) * u;
+      const surface = ground[index(point.x, point.y)] + curvature * u * (1 - u);
+      canReflect = Math.abs(surface - plane) <= clearance && !parked(site, point);
+    }
     return {
       d,
       fs,
@@ -259,28 +278,85 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
       blocked: metalL > 0,
       canReflect: !metalL && canReflect,
     };
+  }
   return loss;
 }
 
+// Mulberry32 advances by one fixed increment per uniform draw. Jump to
+// the two draws for a given Gaussian, preserving the original seeded series.
+export function normalAt(seed, index) {
+  const rng = random(seed + Math.imul(2 * index, 0x6d2b79f5));
+  return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+}
+
+// The original 500 handhelds and up to 20 camp radios keep their published
+// rows. Reserve all 20 even when no beacons are installed. A physical
+// radio keeps its slot through resizing, movement and array reordering.
+export function shadowSlots(nodes) {
+  const cards = new Set(),
+    masts = new Set();
+  const slots = nodes.map((p) => {
+    const id = p.radioId ?? (p.beacon ? undefined : p.person);
+    const assigned = p.beacon ? masts : cards;
+    if (!Number.isInteger(id) || id < 0 || assigned.has(id)) return null;
+    assigned.add(id);
+    return id;
+  });
+  // Anonymous test nodes and a proposed, as yet uninstalled beacon take
+  // the first free number in their own class without displacing known IDs.
+  let card = 0,
+    mast = 0;
+  return slots.map((id, i) => {
+    if (nodes[i].beacon) {
+      if (id === null) {
+        while (masts.has(mast)) mast++;
+        id = mast++;
+      }
+      return 500 + id;
+    }
+    if (id === null) {
+      while (cards.has(card)) card++;
+      id = card++;
+    }
+    return id < 500 ? id : id + 20;
+  });
+}
+
+// Address the lower triangle by the unordered radio pair, independent of
+// which other radios are currently present or where they appear in nodes.
+export function shadowNormal(seed, a, b) {
+  const hi = Math.max(a, b);
+  return normalAt(seed + 17031, (hi * (hi - 1)) / 2 + Math.min(a, b));
+}
+
 // Reciprocal links. A single shadow realization per pair remains fixed during each snapshot.
-export function matrix(site, c, nodes, handhelds, record, reuse = c.users) {
+export function matrix(site, c, nodes, handhelds, record, reuse = c.users, retainedMasts = null) {
   const terms = record ? {} : null;
   const width = handhelds ? Math.sqrt(handhelds.length) : 0;
   const cached = Math.min(width, reuse, c.users);
   const n = nodes.length,
     loss = new Float32Array(n * n),
-    rng = random(c.seed + 17031);
+    slots = shadowSlots(nodes);
   for (let i = 0; i < n; i++) {
     loss[i * n + i] = Infinity;
+    if (i < cached && handhelds.subarray) {
+      // Both symmetric halves are available. Packed bundles store 0 on
+      // the diagonal, which is always infinite in a live loss matrix.
+      loss.set(handhelds.subarray(i * width, i * width + cached), i * n);
+      loss[i * n + i] = Infinity;
+      continue;
+    }
+    const reuseMast = retainedMasts?.[i - c.users];
     for (let j = 0; j < i; j++) {
-      const u = rng(),
-        v = rng();
-      if (i < cached) {
+      if (i < cached || (reuseMast && (j < cached || retainedMasts[j - c.users]))) {
         loss[i * n + j] = loss[j * n + i] = handhelds[i * width + j];
         continue;
       }
-      const normal = Math.sqrt(-2 * Math.log(1 - u)) * Math.cos(2 * Math.PI * v);
-      const budget = pathLoss(site, c, nodes[i], nodes[j], null, terms) + normal * c.shadow;
+      const normal = shadowNormal(c.seed, slots[i], slots[j]);
+      // Keep the trace direction stable too, especially on raster boundaries.
+      const first = slots[i] > slots[j] ? i : j;
+      const second = first === i ? j : i;
+      const budget = pathLoss(site, c, nodes[first], nodes[second], null, terms) + normal * c.shadow;
       if (record) record(i, j, terms);
       loss[i * n + j] = loss[j * n + i] = budget;
     }
@@ -305,7 +381,10 @@ export function field(
     p.y = LOW + (j + 0.5) * delta;
     for (let i = 0; i < size; i++) {
       p.x = LOW + (i + 0.5) * delta;
-      values[j * size + i] = txPower(c, source) - pathLoss(site, c, source, p);
+      // A map pixel represents a wearable standing beside a parked car.
+      // Stay in the same camp within 4.5 m. Leave inaccessible pixels blank.
+      const receiver = clearSpot(site, p, 3);
+      values[j * size + i] = receiver ? txPower(c, source) - pathLoss(site, c, source, receiver) : -Infinity;
     }
   }
   return values;

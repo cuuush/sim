@@ -1,5 +1,8 @@
 # How much should we trust the Electric Forest radio map?
 
+> Historical snapshot. Use [the festival-wide study](FESTIVAL.md) for current results, including private groups, route discovery and automatic retries. Reproduce this report with [revision cfa54c6](https://github.com/cuuush/sim/tree/cfa54c6).
+
+
 **Test a camp radio near the Back 40 sender at canopy height first.** Keep the network's agreed preset and hop limit for that test. A 5 m mount gave the radio a much stronger direct path to GA, yet the simulator sometimes prevented it from transmitting. One of those failures exposed a specific mismatch with the EF27 draft firmware. That changes how much weight to give the original height comparison.
 
 **Plan on testing the return trip.** In 30 fresh layouts the published model delivered 210 of 240 messages through the mesh with the 3 m site, but only 100 acknowledgments came back. Changing how encrypted duplicates are handled produced 240 deliveries, 73 acknowledgments and 9.6 times as much total transmitter time. Neither model supplies a field success rate.

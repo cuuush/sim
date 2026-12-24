@@ -19,8 +19,16 @@ export function loadMonitor(users, end, listeners = null) {
     monitors = (listeners?.points ?? []).map((point) => ({ ...point, busy: new Float32Array(end) })),
     tails = new Float64Array(monitors.length).fill(-60),
     width = users + monitors.length;
-  const bins = new Float64Array(width * (end + 60)),
+  // Frames arrive in start order. Finalize each elapsed second at the
+  // next start, retaining just the trailing minute plus in-flight airtime.
+  // Recycle a second's buffer once its subtraction is complete.
+  const bins = [],
+    free = [],
     waits = [];
+  const initial = { busy: 0, monitors: [] };
+  const window = new Float64Array(width),
+    values = new Float64Array(users);
+  let elapsed = 0;
   let requestedAir = 0,
     radioSeconds = 0;
   function occupancy(id, start, finish) {
@@ -30,7 +38,8 @@ export function loadMonitor(users, end, listeners = null) {
     for (let t = Math.max(-60, start); t < Math.min(finish, end); ) {
       const s = Math.floor(t),
         until = Math.min(finish, s + 1);
-      bins[(s + 60) * width + id] += until - t;
+      const bin = (bins[s + 60] ??= free.pop() ?? new Float64Array(width));
+      bin[id] += until - t;
       t = until;
     }
   }
@@ -41,6 +50,7 @@ export function loadMonitor(users, end, listeners = null) {
     requestedAir += air;
   }
   function start(t, finish, wave, born, from, kind, scan) {
+    advance(Math.min(end, Math.floor(t)) + 60);
     if (!wave && born >= 0 && born < end) waits.push(t - born);
     if (t < 0 && finish > 0) entering.push({ from, t, end: finish, kind, wave });
     if (t >= 0 && t < end) {
@@ -54,7 +64,7 @@ export function loadMonitor(users, end, listeners = null) {
     // Frames arrive in start order. A simultaneous transmission can extend
     // the local occupied interval, but overlapping airtime counts only once.
     if (listeners && t < end) {
-      const audible = listeners.heard(scan, from);
+      const audible = listeners.heard(scan, from, t);
       for (let i = 0; i < monitors.length; i++) {
         if (!audible[i] || finish <= tails[i]) continue;
         record(users + i, Math.max(t, tails[i]), finish);
@@ -63,19 +73,21 @@ export function loadMonitor(users, end, listeners = null) {
     }
     radioSeconds += Math.max(0, Math.min(end, finish) - Math.max(t, 0));
   }
-  function finish() {
-    const initial = { busy: 0, monitors: [] };
-    const window = new Float64Array(width),
-      values = new Float64Array(users);
-    for (let s = 0; s < end + 60; s++) {
-      const offset = s * width,
-        old = (s - 60) * width;
+  function advance(until) {
+    while (elapsed < until) {
+      const s = elapsed++,
+        bin = bins[s],
+        old = s >= 60 && bins[s - 60];
       for (let i = 0; i < width; i++) {
-        window[i] += bins[offset + i] - (s >= 60 ? bins[old + i] : 0);
+        window[i] += (bin ? bin[i] : 0) - (old ? old[i] : 0);
         const busy = Math.max(0, Math.min(100, (window[i] * 100) / 60));
         if (i < users) values[i] = busy;
         else if (s >= 60) monitors[i - users].busy[s - 60] = busy;
         else if (s === 59) initial.monitors.push(busy);
+      }
+      if (old) {
+        bins[s - 60] = null;
+        free.push(old.fill(0));
       }
       if (s === 59) initial.busy = values.sort()[Math.floor((users - 1) * 0.5)];
       if (s < 60) continue;
@@ -84,6 +96,9 @@ export function loadMonitor(users, end, listeners = null) {
       row.busy = values[Math.floor((users - 1) * 0.5)];
       row.p95 = values[Math.floor((users - 1) * 0.95)];
     }
+  }
+  function finish() {
+    advance(end + 60);
     waits.sort((a, b) => a - b);
     const quantile = (q) => waits[Math.floor(q * (waits.length - 1))] ?? null;
     return {

@@ -109,9 +109,13 @@ test('equal-power overlaps identify the competitor, and a 6 dB lead permits capt
   assert.equal(hit.forward[1].reason, 'hopLimit');
 });
 
-test('a stronger duplicate cancels forwarding and preserves the original receive evidence', () => {
-  const trial = run([...diamond, [2, 3, 90]]).trials[0];
+test('a busy CLIENT hearing a stronger duplicate cancels forwarding and preserves the original receive evidence', () => {
+  // The fifth through twelfth radios hear only relay 2. Together with
+  // 0, 1 and 3 they put it above EF27's ten-direct-neighbour threshold.
+  const neighbours = Array.from({ length: 8 }, (_, k) => [k + 4, 2, 100]);
+  const trial = run([...diamond, [2, 3, 90], ...neighbours], { users: 12, gpsSeconds: 0 }).trials[0];
   const suppressed = trial.forward.find((s) => s.reason === 'suppressed');
+  assert.equal(suppressed, trial.forward[2]);
   assert.equal(suppressed.parent, 0);
   assert.equal(suppressed.dbm, -125);
   assert.equal(suppressed.best, -70);
@@ -131,9 +135,10 @@ test('a stronger duplicate cancels forwarding and preserves the original receive
 const heavy = { traffic: 30, burst: 100, preset: 'LongFast', packetSize: 180 };
 
 test('simultaneous local TX takes precedence over external interference', () => {
-  const { trials } = run(null, { ...heavy, users: 5, seed: 1 }, true);
+  const { trials } = run(null, { ...heavy, users: 5, seed: 22 }, true);
   const states = trials.flatMap((t) => [t.forward, t.backward].filter(Boolean));
   const blocked = states.find((side) => side.some((s) => s.reason === 'halfDuplex'));
+  assert.ok(blocked);
   const id = blocked.findIndex((s) => s.reason === 'halfDuplex');
   assert.equal(blocked[id].blocker, id);
   assert.equal(blocked[id].interference, null);
@@ -141,7 +146,7 @@ test('simultaneous local TX takes precedence over external interference', () => 
 });
 
 test('a frame still in flight at the drain cutoff has no completed decode', () => {
-  const r = run(null, { ...heavy, users: 2, preset: 'LongSlow', seed: 10 }, true);
+  const r = run(null, { ...heavy, users: 2, preset: 'LongSlow', seed: 6 }, true);
   const trial = r.trials.at(-1);
   assert.ok(trial.at + trial.events[0].t < 300);
   assert.ok(trial.at + trial.end > 300);
@@ -152,7 +157,7 @@ test('a frame still in flight at the drain cutoff has no completed decode', () =
 
 test('queue loss and automatic traffic gates are distinct under extreme synthetic load', () => {
   // Deliberately exceed the UI range to exercise all three unsent outcomes.
-  const r = run(null, { ...heavy, users: 25, hops: 2, traffic: 450, seed: 1 }, true);
+  const r = run(null, { ...heavy, users: 25, hops: 2, traffic: 450, seed: 3, deviceTelemetry: true }, true);
   const outcomes = new Set(r.trials.map((t) => t.forward[0].reason));
   for (const code of ['evicted', 'rejected', 'queued']) assert.ok(outcomes.has(code));
   for (const t of r.trials.filter((p) => !p.events.length)) {

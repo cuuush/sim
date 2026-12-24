@@ -35,7 +35,12 @@ export function* planStudy({ c, source, friend, dm, audience, isolated, candidat
     const settings = { ...c, beacons: c.beacons + 1 };
     for (const radioHeight of [2.4, 3, 5]) {
       const paths = scans.map((frame) =>
-        snapshot(frame.terrain, settings, frame.nodes.concat({ ...candidate, radioHeight }), frame),
+        snapshot(
+          frame.terrain,
+          settings,
+          frame.nodes.concat({ ...candidate, radioId: c.beacons, radioHeight }),
+          frame,
+        ),
       );
       yield { radioHeight, ...test(settings, paths) };
     }

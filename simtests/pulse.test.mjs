@@ -5,9 +5,20 @@ import { defaults, W } from '../web/scene.mjs';
 import { field, modem } from '../web/rf.mjs';
 
 const events = [
-  { from: 0, parent: -1, wave: 0, reply: false, t: 0.1, end: 0.3, snapshot: 0, received: [1] },
-  { from: 1, parent: 0, wave: 1, reply: false, t: 0.45, end: 0.65, snapshot: 1, received: [2] },
-  { from: 2, parent: -1, wave: 0, reply: true, t: 0.86, end: 1, snapshot: 1, received: [0] },
+  { from: 0, parent: -1, parentTx: -1, wave: 0, reply: false, t: 0.1, end: 0.3, snapshot: 0, received: [1] },
+  {
+    from: 1,
+    parent: 0,
+    parentTx: 0,
+    parentDbm: -90,
+    wave: 1,
+    reply: false,
+    t: 0.45,
+    end: 0.65,
+    snapshot: 1,
+    received: [2],
+  },
+  { from: 2, parent: -1, parentTx: -1, wave: 0, reply: true, t: 0.86, end: 1, snapshot: 1, received: [0] },
 ];
 const trial = {
   events,
@@ -15,11 +26,11 @@ const trial = {
   end: 1,
   forward: [
     { at: null, parent: -1, tx: 0 },
-    { at: 0.3, parent: 0, tx: 1 },
-    { at: 0.65, parent: 1, tx: -1 },
+    { at: 0.3, parent: 0, tx: 1, receivedTx: 0, dbm: -90 },
+    { at: 0.65, parent: 1, tx: -1, receivedTx: 1, dbm: -80 },
   ],
   backward: [
-    { at: 1, parent: 2, tx: -1 },
+    { at: 1, parent: 2, tx: -1, receivedTx: 2, dbm: -86 },
     { at: null, parent: -1, tx: -1 },
     { at: null, parent: -1, tx: 2 },
   ],
@@ -34,20 +45,20 @@ test('map playback reveals each decode, relay, destination and ACK at its event 
   assert.equal(transmitted(trial.forward[1], events, 0.449), false);
   assert.equal(transmitted(trial.forward[1], events, 0.45), true);
   assert.deepEqual(atTime(trial, 0.45), { active: [1], relays: [events[1]], snapshot: 1, done: false });
-  assert.deepEqual(decodedPath(trial.forward, 2, 0.649), []);
-  assert.deepEqual(decodedPath(trial.forward, 2, 0.65), [
-    { from: 1, to: 2, t: 0.65 },
-    { from: 0, to: 1, t: 0.3 },
+  assert.deepEqual(decodedPath(trial, 2, 0.649), []);
+  assert.deepEqual(decodedPath(trial, 2, 0.65), [
+    { from: 0, to: 1, t: 0.3, tx: 0, dbm: -90 },
+    { from: 1, to: 2, t: 0.65, tx: 1, dbm: -80 },
   ]);
   assert.equal(transmitted(trial.backward[2], events, 0.859), false);
   assert.equal(transmitted(trial.backward[2], events, 0.86), true);
   assert.deepEqual(atTime(trial, 0.86).active, [2]);
-  assert.deepEqual(decodedPath(trial.backward, 0, 0.999), []);
-  assert.deepEqual(decodedPath(trial.backward, 0, 1), [{ from: 2, to: 0, t: 1 }]);
+  assert.deepEqual(decodedPath(trial, 0, 0.999, true), []);
+  assert.deepEqual(decodedPath(trial, 0, 1, true), [{ from: 2, to: 0, t: 1, tx: 2, dbm: -86 }]);
   assert.deepEqual(atTime(trial, 1), { active: [], relays: [events[1]], snapshot: 1, done: true });
   assert.deepEqual(atTime(trial, 0.25), { active: [0], relays: [], snapshot: 0, done: false });
-  assert.deepEqual(decodedPath(trial.forward, 2, 0.25), []);
-  assert.deepEqual(decodedPath(trial.backward, 0, 0.25), []);
+  assert.deepEqual(decodedPath(trial, 2, 0.25), []);
+  assert.deepEqual(decodedPath(trial, 0, 0.25, true), []);
   assert.equal(decoded(trial.backward[1], 2), false);
   assert.equal(transmitted(trial.forward[2], events, 2), false);
   assert.deepEqual(atTime({ events: [], snapshot: 0, end: 0 }, 0), {

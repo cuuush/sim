@@ -12,6 +12,12 @@ function read(name) {
   const data = gunzipSync(readFileSync(asset(name)));
   return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
 }
+// Optional disjoint subsets can be computed by independent workers.
+const filter = process.argv
+  .find((arg) => arg.startsWith('--sets='))
+  ?.slice(7)
+  .split(',');
+const include = (name) => !filter || filter.includes(name);
 const site = readSite(read('site'), read('canopy'));
 site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
 site.tag = siteTag(site);
@@ -20,6 +26,7 @@ site.tag = siteTag(site);
 if (!process.argv.includes('--growth-only') && !process.argv.includes('--walk-only')) {
   const day = { ...defaults, ...festivalScenarios.day, scene: 'day' };
   for (const name of ['afternoon', 'back40']) {
+    if (!include(name)) continue;
     const {
       config: c,
       base,
@@ -45,11 +52,12 @@ for (const kind of process.argv.includes('--growth-only') ? ['growth'] : ['walk'
         : generate(c, site);
   for (let minute = kind === 'exit' ? 1 : 0; minute <= 4; minute++) {
     if (!minute && process.argv.includes('--walk-only')) continue;
+    const name = minute || kind === 'growth' ? kind + '-' + minute : 'paths';
+    if (!include(name)) continue;
     const { people, nodes } = movement(base, c, minute * 60);
     const terrain = { ...site, density: densityOf(people) };
     const { tag, loss } = snapshot(terrain, c, nodes);
     const heat = field(terrain, c, nodes[0]);
-    const name = minute || kind === 'growth' ? kind + '-' + minute : 'paths';
     writeFileSync(asset(name), gzipSync(packPaths(tag, loss, c.users, heat, c.power), { level: 9 }));
   }
 }

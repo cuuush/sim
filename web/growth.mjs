@@ -11,9 +11,17 @@ export function grow(base, c, site, users) {
   if (!Number.isInteger(users) || users < 1 || users > c.attendees)
     throw new RangeError('Invalid handheld count');
   const current = base.nodes.filter((p) => !p.beacon);
-  const beacons = base.nodes.slice(current.length);
-  const history = histories.get(base.people) ?? new Map();
-  histories.set(base.people, history);
+  const beacons = base.nodes.filter((p) => p.beacon);
+  const state = histories.get(base.people) ?? { sizes: new Map(), radios: new Map(), next: 0 };
+  histories.set(base.people, state);
+  const history = state.sizes;
+  // The generator assigns IDs in stage order for a fresh layout. When
+  // growing an existing layout its candidates may have different indices.
+  // Keep one identity per owner even across nonconsecutive slider stops.
+  for (const p of current) {
+    state.radios.set(p.person, p);
+    state.next = Math.max(state.next, (p.radioId ?? 0) + 1);
+  }
   history.set(current.length, current);
   if (history.size > 20) history.delete(history.keys().next().value);
   const previous = history.get(users);
@@ -45,7 +53,13 @@ export function grow(base, c, site, users) {
       // may have moved relative to the generated coordinates.
       const candidates = generate(config, site).nodes;
       for (const p of candidates) {
-        if (quota[p.group] > 0) add(p);
+        if (quota[p.group] <= 0 || owners.has(p.person)) continue;
+        const retained = state.radios.get(p.person);
+        if (!retained) {
+          p.radioId = state.next++;
+          state.radios.set(p.person, p);
+        }
+        add(retained ?? p);
       }
     }
   }

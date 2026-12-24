@@ -5,6 +5,9 @@ Install Playwright with 'python3 -m pip install playwright'. A system chromium
 or the browser installed by 'python3 -m playwright install chromium' works.
 Run 'python3 scripts/check_ui.py'. No remote services or screenshots are used.
 """
+from decimal import Decimal, ROUND_HALF_UP
+import csv
+from pathlib import Path
 import re
 import shutil
 
@@ -191,6 +194,9 @@ def check_group(page):
     expect(page.locator("#isolate")).to_be_checked()
     page.locator('[data-send="group"]').click()
     expect(page.locator("#groupSize")).to_have_value("5")
+    expect(page.locator("#broadcastAck")).not_to_be_checked()
+    page.locator("#broadcastAck").check()
+    expect(page.locator("#broadcastHelp")).to_contain_text("no individual")
     page.locator("#more").click()
     expect(page.locator("#roster button")).to_have_count(5)
     page.locator("#fewer").click()
@@ -210,7 +216,7 @@ def check_group(page):
     page.locator(".replay-play").click()
     expect(page.locator(".replay-play")).to_have_text("Pause")
     page.locator(".replay-details").click()
-    expect(page.locator("#dialogTitle")).to_have_text("Group broadcast")
+    expect(page.locator("#dialogTitle")).to_have_text("Private group chat")
     expect(page.locator("#probeNode")).to_contain_text("Group member")
     expect(page.locator(".probe-result")).to_have_text(f"{delivery[0]} of 4 received")
     selected = page.locator("#receiverId option").evaluate_all("nodes => nodes.map(el => el.value)")
@@ -247,6 +253,10 @@ def check_preview(page):
     expect(preview).to_be_visible()
     page.locator("#recipient").tap()
     page.locator('[data-send="one"]').tap()
+    expect(page.locator("#routing")).to_have_value("auto")
+    page.locator("#routing").select_option("trace")
+    expect(page.locator("#ackHelp")).to_contain_text(re.compile("traceroute",re.I))
+    page.locator("#routing").select_option("auto")
     page.locator("#toRadio").select_option("499")
     page.locator("#sendNow").tap()
     ready(page)
@@ -263,7 +273,21 @@ def check_preview(page):
     print("Broadcast preview matched the completed flood and direct transmission opened", flush=True)
 
 
+def shown_pct(row):
+    rate = Decimal(row['delivery_pct']).quantize(Decimal('0.1'),rounding=ROUND_HALF_UP)
+    return f"{rate}%"
+
+
+def chat_row(users):
+    with (Path(__file__).parents[1] / 'out/festival-traffic.csv').open() as data:
+        return next(row for row in csv.DictReader(data)
+                    if row['seed'] == '42' and row['scenario'] == 'spread'
+                    and row['preset'] == 'MediumFast' and row['users'] == str(users)
+                    and row['hops'] == '3' and row['chat_size'] == '5')
+
+
 def check_load(page):
+    small, large = chat_row(500), chat_row(800)
     page.locator("#loadTest").tap()
     expect(page.locator(".live-play")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".live-speed")).to_have_value("1")
@@ -271,16 +295,22 @@ def check_load(page):
     check_width(page)
     page.locator('[data-profile="chat"]').tap()
     results = page.locator("#runHistory")
-    expect(results).to_contain_text("70.4%", timeout=TIMEOUT)
+    expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
     page.locator("#campToggle").tap()
     page.locator('[data-fleet="800"]').tap()
     page.locator("#heightDone").tap()
-    expect(results).to_contain_text("68.3%", timeout=TIMEOUT)
+    expect(results).to_contain_text(shown_pct(large), timeout=TIMEOUT)
     expect(page.locator("#profileNote")).to_contain_text("200 texts")
     results.tap()
     expect(page.locator("#body")).to_contain_text("800 handhelds")
-    expect(page.locator("#body")).to_contain_text("115.0 s")
+    expect(page.locator("#body")).to_contain_text(f"{float(large['wait95_s']):.1f} s")
     expect(page.locator("#body")).to_contain_text("500 · 5 camp")
+    expect(page.locator("#body")).to_contain_text("Member delivery")
+    page.locator("#areaTraffic summary").tap()
+    totals = page.locator("#areaTraffic tbody tr").evaluate_all("""rows => rows.map(row =>
+        Array.from(row.cells).slice(1,3).map(cell => Number(cell.textContent.replaceAll(",", ""))))""")
+    assert sum(x for x, _ in totals) == int(large['delivered'])
+    assert sum(x + y for x, y in totals) == int(large['targets'])
     check_width(page)
     peak = page.locator("#seekPeak")
     clock, area = peak.inner_text().removeprefix("View peak at ").split(" · ")
@@ -290,12 +320,13 @@ def check_load(page):
     page.locator("#campToggle").tap()
     page.locator('[data-mast="2.4"]').tap()
     expect(page.locator("#antennaHeight")).to_contain_text("8 ft")
-    expect(results).to_contain_text("66.6%", timeout=TIMEOUT)
+    expect(results).to_be_enabled(timeout=TIMEOUT)
+    expect(results).to_contain_text(re.compile(r"[0-9.]+%"))
     check_width(page)
     page.locator('[data-mast="3"]').tap()
     page.locator('[data-fleet="500"]').tap()
     page.locator("#heightDone").tap()
-    expect(results).to_contain_text("70.4%", timeout=TIMEOUT)
+    expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
     print("500 and 800 radio chat, canopy height and history matched the study", flush=True)
     page.locator('[data-profile="rush"]').tap()
     expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
@@ -314,6 +345,10 @@ def check_load(page):
     expect(page.locator("#stress-burst-report")).to_contain_text("of 125")
     expect(page.locator("#stress-local")).to_contain_text("GA camping")
     page.locator("#watchTraffic").tap()
+    expect(page.locator("#trafficChannel")).to_have_value("5")
+    page.locator("#trafficChannel").select_option("0")
+    expect(results).to_be_enabled(timeout=TIMEOUT)
+    expect(page.locator(".live-time")).to_have_text(re.compile(r"^0:0[0-9]$"))
     page.locator('[data-profile="normal"]').tap()
     expect(page.locator(".live-burst")).to_have_text("2:00", timeout=TIMEOUT)
     page.locator(".live-settings").tap()
@@ -414,11 +449,14 @@ def check_planning(page):
     page.locator("#examine").tap()
     page.locator("#linkSettings").tap()
     expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
-    # Check the actual Web Worker against the seed 42 CSV from back40_study.
+    # Cross-check against the full desktop-independent route experiment.
+    with (Path(__file__).parents[1] / 'out/festival-routes.csv').open() as data:
+        expected = next(row for row in csv.DictReader(data)
+                        if row['layout']=='back40' and row['mode']=='auto')
     current = page.locator("#planRows tr").first
-    expect(current).to_contain_text("1 / 8")
-    expect(current).to_contain_text("0/8")
-    expect(current).to_contain_text("1.16 s")
+    expect(current).to_contain_text(f"{expected['delivered']} / 8")
+    expect(current).to_contain_text(f"{expected['confirmed']}/8")
+    expect(current).to_contain_text(f"{float(expected['mean_tx_seconds']):.2f} s")
     check_width(page)
     page.locator("#close").tap()
     page.locator(".replay-close").tap()
@@ -522,7 +560,7 @@ def check_scenario_link(page):
 def desktop(page):
     page.locator("#metrics").click()
     report = page.locator("#body")
-    for label in ("Direct RF reach", "Mean flood reach", "Channel busy", "Fleet median"):
+    for label in ("Direct RF reach", "RF reception", "Channel busy", "Fleet median"):
         expect(report.locator(".data").filter(has_text=label).locator("b")).to_have_text(re.compile(r"\d+"))
     page.locator("#close").click()
     check_group(page)

@@ -63,8 +63,8 @@ test('the four-minute position count excludes a delayed transmission during the 
     score.sent,
     run.load.series.reduce((sum, p) => sum + p.posTx, 0),
   );
-  assert.equal(score.sent, 3);
-  assert.equal(score.startedInDrain, 1);
+  assert.equal(score.sent, 2);
+  assert.equal(score.startedInDrain, 2);
   assert.equal(run.onAirPos, 4);
 });
 

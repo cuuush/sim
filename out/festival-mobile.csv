@@ -1,0 +1,5 @@
+build,run,chromium,ready_ms,send_ms,select_500_ms,stationary_500_ms,chat_500_ms,chat_800_ms,back_500_ms,main_longest_ms,main_long_count,replay_frame_median_ms,replay_frame_p95_ms,traffic_frame_median_ms,traffic_frame_p95_ms,score500_pct,score800_pct
+reference,1,156.0.8078.79,5747,107,201,2353,5007,6882,3688,1695,34,17,83,17,33,23.8,17.3
+reference,2,156.0.8078.79,6708,292,252,1732,6466,7455,3014,1088,35,17,50,17,50,23.8,17.3
+updated,1,156.0.8078.79,2551,102,305,1381,4109,5438,42,391,32,17,33,33,67,23.8,17.3
+updated,2,156.0.8078.79,3332,91,264,2504,4965,6310,28,740,25,17,33,17,33,23.8,17.3

@@ -169,9 +169,17 @@
 #sendOptions .ack-toggle {
   margin-top: 10px;
 }
-#sendOptions #toRadio {
+#sendOptions #toRadio,
+#sendOptions #routing {
   width: 100%;
   text-overflow: ellipsis;
+}
+#body #sendOptions #routing {
+  min-height: 42px;
+}
+#body #sendOptions #ackHelp,
+#body #broadcastHelp {
+  margin: 8px 0;
 }
 #body #sendNow {
   min-height: 48px;
@@ -1060,4 +1068,33 @@
 }
 #campHeight [data-fleet][aria-pressed='true'] {
   background: var(--lime);
+}
+
+/* The audience remains selectable without covering the live chart. */
+#trafficChannel {
+  width: 100px;
+  min-width: 0;
+  min-height: 34px;
+  align-self: center;
+  margin: 0;
+  padding: 4px 3px;
+  color: var(--lime);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #1f303b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.growth-note #profileNote {
+  flex: 1;
+  text-align: center;
+  text-wrap: balance;
+}
+#areaTraffic .checks td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  #trafficChannel { width: 84px; font-size: 11px; }
+  .growth-note { gap: 4px; }
 }

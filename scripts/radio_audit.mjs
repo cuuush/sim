@@ -9,7 +9,18 @@ import { pathToFileURL } from 'node:url';
 import { setup } from '../web/journeys.mjs';
 import { simulate } from '../web/network.mjs';
 import { siteCandidate, scorePlan } from '../web/planning.mjs';
-import { crowdLoss, densityOf, readSite, modem, pathLoss, knife, wavelength, txPower } from '../web/rf.mjs';
+import {
+  crowdLoss,
+  densityOf,
+  readSite,
+  modem,
+  pathLoss,
+  knife,
+  wavelength,
+  txPower,
+  shadowSlots,
+  shadowNormal,
+} from '../web/rf.mjs';
 import { festivalDefaults, random } from '../web/scene.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 
@@ -65,7 +76,7 @@ const variants = [
 // giving correlation 0.25 to pairs sharing one endpoint. Unfitted stress test.
 export function trace(terrain, c, nodes) {
   const n = nodes.length;
-  const independent = random(c.seed + 17031),
+  const slots = shadowSlots(nodes),
     terminal = random(c.seed + 829371);
   const z = nodes.map(() => normal(terminal));
   const columns = [
@@ -87,9 +98,12 @@ export function trace(terrain, c, nodes) {
     for (let j = 0; j < i; j++) {
       const samples = [],
         t = {};
-      const d = pathLoss(terrain, c, nodes[i], nodes[j], samples, t);
+      const d =
+        slots[i] > slots[j]
+          ? pathLoss(terrain, c, nodes[i], nodes[j], samples, t)
+          : pathLoss(terrain, c, nodes[j], nodes[i], samples, t);
       const g = edges(d, samples),
-        pair = normal(independent);
+        pair = shadowNormal(c.seed, slots[i], slots[j]);
       const L = d.loss + c.shadow * pair;
       const values = [
         L,

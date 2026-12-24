@@ -1,4 +1,6 @@
-# Reproduce the radio audit
+# Reproduce the historical radio audit
+
+Run these commands in a separate checkout of [cfa54c6](https://github.com/cuuush/sim/tree/cfa54c6). Some tests in this study instrument the exact earlier packet engine. New forwarding rules and radio identity slots changed those assumptions. For current runs see the [festival-wide study](../FESTIVAL.md).
 
 Use the repository root, Node 24 and Python 3.10 or newer. The numerical runs use only standard libraries. They read the packaged site, canopy and path grids and write CSV or JSON. An entire sequential rerun can take tens of minutes. The report and archived numerical results are ready to inspect without rerunning anything.
 

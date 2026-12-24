@@ -58,11 +58,14 @@ test('cached movement reproduces the timestamped seven-stage simultaneous text s
     assert.equal(geometryTag(terrain, c, nodes), bundle.tag);
     return snapshot(terrain, c, nodes, null, bundle);
   });
-  const rows = readFileSync(new URL('../out/venues.csv', import.meta.url), 'utf8')
+  scans[0].movementBase = base;
+  const rows = readFileSync(new URL('../out/festival-traffic.csv', import.meta.url), 'utf8')
     .trim()
     .split('\n');
   const keys = rows.shift().split(',');
-  const data = rows.find((line) => line.startsWith([c.seed, 'surge', c.preset, ''].join(','))).split(',');
+  const data = rows
+    .find((line) => line.startsWith([c.seed, 'surge', c.preset, 500, 3, 0, ''].join(',')))
+    .split(',');
   const saved = (key) => Number(data[keys.indexOf(key)]);
   const r = simulate(c, scans, 0, -1, false, true);
   assert.equal(r.load.monitors.length, 9);

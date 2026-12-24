@@ -1,10 +1,21 @@
 # Forest Mesh
 
-**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Play Back 40 to GA](https://cuuush.github.io/sim/?scenario=back40)
+**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Read the mobile results](https://cuuush.github.io/sim/study.html)
 
 Test Meshtastic radio settings on your phone or desktop with no installation. Tap a radio to preview the next message. Choose an audience, then tap **Transmit** to send it. Open **Traffic** to watch moving crowds and compare local airtime across seven stages, the entrance and GA camping.
 
 The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+
+**[Whole-festival findings and validation plan](FESTIVAL.md)** · [118 load experiments](out/festival-traffic.csv) · [Summaries](out/festival-summary.csv) · [Delivery by starting area](out/festival-areas.csv)
+
+- [Repeated direct messages and path discovery](out/festival-routes.csv) · [When a delivery report is possible](FESTIVAL.md#what-a-sender-can-know)
+- [Direct path estimates](out/festival-paths.csv) · [Camp coverage by stage](out/festival-uplinks.csv) · [Heights and locations](out/festival-deployment.csv)
+- [20 additional layouts](out/festival-holdout.csv) · [Effect of one more camp beacon under load](out/festival-delivery.csv)
+- [Mobile performance checks](PERFORMANCE.md) · [Field measurement sheet](out/radio-field-log.csv)
+
+### Earlier studies
+
+These reports describe earlier models. For current forwarding, ACKs, GPS timing, map caches and traffic results, use the festival-wide study above. The [archived radio audit revision](https://github.com/cuuush/sim/tree/cfa54c6) preserves its experimental scripts and the corresponding simulator.
 
 - [Radio realism audit and field test plan](RADIO-AUDIT.md) · [Reproduce the experiments](scripts/RADIO-AUDIT.md)
 - [Back 40 to GA camping](BACK40.md) · [Modem, hop and beacon trials](out/back40.csv)
@@ -40,6 +51,12 @@ GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuus
 5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
 6. **Scenarios** resets placements using the current radio settings. Try **Back 40 to GA** or **Ranch lets out**. Scrub the timeline, step through packets or choose 1× playback. Close the replay to edit the same layout. Change the layer to view crowd density or terrain.
 
+### Try automatic routing
+
+Choose **One radio → Direct message with ACK**. Automatic mode starts without a route and carries confirmed next hops across eight sends. Compare with **Forget between sends** or **Traceroute first**. Open Delivery to see which next hop was selected, whether the sender heard a relay and whether an ACK returned. A DM receipt confirms that the recipient’s radio replied. Only a human response confirms someone saw the message.
+
+Everyone and Group use broadcasts. A five-person private group has four other readers. The optional retry setting tries again after silence, up to three attempts. Hearing any relay stops retries. The site can show which members decoded a simulated packet, information a real group sender does not have.
+
 ## Check a camp beacon
 
 Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
@@ -49,7 +66,7 @@ Select a gold diamond **before** dragging it, or select **Move beacon** and tap 
 
 ## Test a stage change
 
-Open [**Traffic → Chat**](charts/traffic-mobile.png). One in four people with a radio requests a broadcast over a minute during a stage change. Use the radio slider to increase the network from 500 to 800 without changing the crowd. Tap **5 camp · 10 ft** for exact fleet sizes, a beacon count slider and mounting heights including an 8 ft canopy. **Results** compares the last 12 completed runs in this session, including messages still waiting when scoring stops. **View peak** jumps to the time and place of the busiest measured minute.
+Open **Traffic → Chat**. One in four people with a radio requests an encrypted group broadcast over a minute during a stage change. The initial group size is five, including the sender. The audience selector changes that size or selects the shared public channel. In Results, expand **Delivery by area** for missed copies by the recipient’s starting location. Use the radio slider to increase the network from 500 to 800 without changing the crowd. Tap **5 camp · 10 ft** for exact fleet sizes, a beacon count slider and mounting heights including an 8 ft canopy. **Results** compares the last 12 completed runs in this session, including messages still waiting when scoring stops. **View peak** jumps to the time and place of the busiest simulated minute.
 
 Try **Walking** to isolate movement and automatic traffic, **25% rush** to request those group broadcasts simultaneously, and **All send** for an intentionally extreme case. The live chart compares channel occupancy over the previous minute at one site and the median across handhelds. [Settings](charts/load-mobile.png) adjusts the modem, frame size, relays, movement thresholds, text rate, burst size and spread. Changing the modem or traffic profile starts the clock at 0:00. Use the 2:00 shortcut to jump to a surge.
 
@@ -59,17 +76,22 @@ All results are simulated. The map uses physical path estimates and packet event
 
 ## Reproduce the comparisons
 
-Run from the repository root with Node 20 or later. The [current traffic study](TRAFFIC.md) compares 90 runs with and without stage changes. Supply a list of seeds after the optional flag to run a subset.
+Use Node 24 and Python 3.10 or newer from the repository root. The radio studies use the packaged terrain, tree cover and path grids. The browser checks need Python Playwright and Chromium. The complete traffic study can take several minutes. The individual runs check that paired settings use the same offered messages.
 
 ```sh
 node --test simtests/*.test.mjs
-node scripts/local_study.mjs --festival > out/venues.csv
-node scripts/local_study.mjs > out/local.csv
-node scripts/back40_study.mjs > out/back40.csv
-node scripts/camp_study.mjs > out/camp.csv
-node scripts/beacon_study.mjs > out/beacons.csv
-node scripts/growth_study.mjs > out/growth.csv
+node scripts/festival_paths.mjs > out/festival-paths.csv
+node scripts/festival_uplinks.mjs > out/festival-uplinks.csv
+node scripts/festival_deployment.mjs > out/festival-deployment.csv
+node scripts/festival_deployment.mjs --holdout > out/festival-holdout.csv
+node scripts/festival_study.mjs
+node scripts/festival_delivery.mjs
+node scripts/festival_routes.mjs > out/festival-routes.csv
+python3 scripts/festival_summary.py
+python3 scripts/festival_page.py
 ```
+
+The final two commands check the paired totals and rebuild the standalone results page. For one traffic seed, e.g. 42, use `node scripts/festival_study.mjs --part 42` for temporary output in `out/raw/festival/`.
 
 The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 

@@ -1,0 +1,126 @@
+"""Build the standalone phone-sized evidence page from the verified CSVs."""
+from html import escape
+from pathlib import Path
+from statistics import mean
+
+from festival_summary import load, total
+
+site = Path(__file__).resolve().parents[1] / "web"
+
+
+def bar(label, value, tone="good", note=""):
+    return (f'<div class="pair"><span>{escape(label)}</span><b>{value:.1f}%</b></div>'
+            f'<div class="track"><i class="{tone}" style="width:{value:.2f}%"></i></div>'
+            f'<small>{escape(note)}</small>')
+
+
+def settings(scenario):
+    rows = [r for r in load("summary") if r["scenario"] == scenario
+            and r["users"] == "500" and r["group_size"] == "5"]
+    cells = []
+    for r in sorted(rows, key=lambda r:(r["preset"],r["hops"])):
+        cells.append(f"""<tr><th>{r['preset'].removeprefix('Medium')} · {r['hops']}</th>
+          <td>{float(r['mean_pct']):.1f}%</td><td>{r['all_received']}</td>
+          <td>{float(r['median_wait95_s']):.1f}s</td><td>{float(r['mean_busy_pct']):.1f}%</td></tr>""")
+    return """<table><thead><tr><th>Modem<br>· hops</th><th>Member<br>delivery</th>
+    <th>All 4<br>/625</th><th>P95<br>wait</th><th>Busy</th></tr></thead>
+    <tbody>""" + "".join(cells) + "</tbody></table>"
+
+
+def rows_for_plans():
+    return [r for r in load("holdout") if r["scene"] == "night"]
+
+
+def placement():
+    result = []
+    for plan, label in [('canopy','5 at 2.4 m'), ('stock','5 at 3 m'), ('random','6 random, 3 m'),
+                        ('tall','5 at 5 m'), ('sherwood','5 + Sherwood, 3 m')]:
+        rows = [r for r in held if r["plan"] == plan and r["area"] == "All cards"]
+        cards = total(rows, 'cards')
+        up = total(rows, 'can_uplink')
+        down = total(rows, 'can_hear')
+        result.append(bar(label,100*up/cards,'good' if plan == 'sherwood' else 'blue',
+                          f'{up:,} of {cards:,} can reach camp · {down:,} can hear camp'))
+    return "".join(result)
+
+
+def places():
+    rows = []
+    for name in dict.fromkeys(r["area"] for r in held if r["area"] != 'All cards'):
+        area = [r for r in held if r["area"] == name]
+        numbers = []
+        for plan in ("stock","sherwood"):
+            sample = [r for r in area if r["plan"] == plan]
+            count = total(sample,'cards')
+            numbers.append(total(sample,'can_uplink'))
+        rows.append(f'<tr><th>{escape(name)}</th><td>{count:,}</td>'
+                    f'<td>{100*numbers[0]/count:.1f}%</td><td>{100*numbers[1]/count:.1f}%</td></tr>')
+    return ('<table><thead><tr><th>Area</th><th>Cards</th><th>5 sites</th><th>+1 east</th></tr></thead><tbody>'
+            + ''.join(rows) + '</tbody></table>')
+
+
+def pressure():
+    result = []
+    for plan,label in [('stock','5 beacons'),('sherwood','5 + Sherwood')]:
+        rows = [r for r in load("delivery") if r["plan"] == plan and r["area"]=="All cards"]
+        hits=total(rows,'delivered')
+        targets=total(rows,'targets')
+        result.append(bar(label,100*hits/targets,'gold',
+                          f'{hits:,} of {targets:,} copies · {mean(float(x["busy_median_pct"]) for x in rows):.1f}% busy'))
+    return ''.join(result)
+
+
+held = rows_for_plans()
+page = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1519">
+<link rel="icon" href="./mark.svg"><title>Field planning · Forest Mesh</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#0d1519;color:#edf4f2;max-width:680px;
+font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:22px clamp(14px,4vw,32px) 50px}
+nav,.pair{display:flex;justify-content:space-between;gap:10px;align-items:center}
+nav{font-size:14px}a{color:#84e3fe;text-underline-offset:4px}h1,h2{line-height:1.15;letter-spacing:-.03em}
+h1{font-size:clamp(32px,7vw,44px);margin:30px 0 12px}h2{margin:6px 0 12px;font-size:26px}
+p{color:#c4d3d7;margin:12px 0 18px}b,strong{color:#f5fffb}
+section{padding:24px 0 12px;border-top:1px solid #2b3d46}
+.kicker{color:#b6ff91;font-weight:700;font-size:12px;letter-spacing:.11em;text-transform:uppercase}
+small{display:block;color:#a5b8c0;font-size:13px}details{margin:14px 0}
+summary{cursor:pointer;color:#90e3ff;padding:9px 0;font-weight:600}
+.track{margin:5px 0;background:#22333b;overflow:hidden;border-radius:2px}
+i{display:block;height:9px}.blue{background:#70cde8}.good{background:#b6ff91}.gold{background:#ffbf57}
+.pair{font-size:15px;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:clamp(11px,3.4vw,15px);line-height:1.3}
+th,td{text-align:right;padding:10px 1px;border-bottom:1px solid #344852}
+thead th{font-weight:500;color:#adc1c8}th:first-child{text-align:left}
+td:first-of-type{color:#b6ff91;font-weight:600}
+strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
+</style></head>
+<body>
+<nav><a href="./">← Forest Mesh</a><span>Electric Forest · Simulation</span></nav>
+<main><h1>Can the group get the message?</h1>
+<p>Five friends, one encrypted broadcast, four intended recipients. A relay can repeat the message without anyone else in the group receiving it.</p>
+<section><span class="kicker">01 · Stage change</span><h2>Compare airtime and delivery</h2>
+<p>Across five simulated layouts, 125 of 500 people text over one minute as stage crowds move. Each layout has 50,000 people and five 3 m camp beacons.</p>
+""" + settings('spread') + """
+<p><strong>Try MediumTurbo with two and three hops.</strong> Two delivered more copies to individual friends. Three reached all four friends on more messages in this test.</p>
+<details><summary>What if all 125 press send at once?</summary>""" + settings('surge') + """
+<p>Timing changes the outcome. Simultaneous requests enter separate radio queues. A collision can suppress later relays, so a sharper burst can sometimes score better in this model.</p></details>
+<small>Fast and Turbo mean MediumFast and MediumTurbo. All 4 counts complete messages out of 625. P95 shows the median across runs of the 95th percentile wait to start for requests that transmitted. Busy is mean handheld median RF occupancy.</small></section>
+<section><span class="kicker">02 · Camp placement</span><h2>Which radios can reach camp?</h2>
+<p>Direct MediumFast uplinks at night across 20 additional layouts. Each bar counts cards that could reach at least one beacon before traffic or relays.</p>
+""" + placement() + """
+<details><summary>Check all seven stages and camp</summary>""" + places() + """</details>
+<p>Test the east side near Sherwood Tent Only, subject to permission. Check Ranch Arena separately. The extra site still left nearly one in three Ranch cards without a direct uplink.</p></section>
+<section><span class="kicker">03 · Loaded network</span><h2>Did a sixth site help chat?</h2>
+<p>With stationary night crowds, the same 125 people text over a minute on MediumFast at three hops in each of five layouts.</p>
+""" + pressure() + """
+<p>The extra site improved the direct path into camp. Under heavy load, group delivery stayed near one in four. Check traffic before adding more relays.</p></section>
+<section><span class="kicker">04 · Receipts</span><h2>What can the sender tell?</h2>
+<p>A direct message can get an acknowledgment from the recipient’s radio. A group broadcast has no individual receipts. Ask for an “OK” and follow up by DM if the meetup matters.</p>
+<p>Use <strong>One radio → Direct message with ACK</strong> to compare automatic next-hop learning with a cold start or a traceroute. In Delivery, look for the difference between a relay echo and a recipient ACK.</p></section></main>
+<footer><strong>Simulated estimates</strong><p>Card fit, body loss, forest, vehicles, timing and crowds still need field measurements. Use the locally agreed radio preset at the festival.</p>
+<nav><a href="./">Open simulator</a><a href="https://github.com/cuuush/sim/blob/festival-radio/FESTIVAL.md">Methods and data ↗</a></nav></footer>
+</body></html>
+"""
+(site / 'study.html').write_text(page, encoding='utf-8')

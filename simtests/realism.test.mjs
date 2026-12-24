@@ -216,8 +216,13 @@ test('paired comparisons retain all eight sends, intended recipients and actual 
     for (const { events } of result.trials) {
       assert.equal(events[0].from, source);
       close(events[0].end - events[0].t, modem(c).air(bytes));
-      assert.equal(events.length, dm ? 2 : 1);
-      if (dm) close(events[1].end - events[1].t, modem(c).air(39));
+      assert.equal(events.length, dm ? 3 : 1);
+      if (dm) {
+        close(events[1].end - events[1].t, modem(c).air(39));
+        assert.equal(events[2].receipt, true);
+        assert.equal(events[2].wave, 0);
+        close(events[2].end - events[2].t, modem(c).air(39));
+      }
     }
     const rows = [...sensitivity(args, [initial], result)].filter((r) => r.label);
     assert.deepEqual(initial.terms.values, scan().terms.values);

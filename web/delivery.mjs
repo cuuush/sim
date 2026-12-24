@@ -1,11 +1,39 @@
 import { probeSize } from './frames.mjs';
-import { recipients } from './audience.mjs';
+import { recipients, routingModes } from './audience.mjs';
+import { broadcastStatus, transmissionLabel } from './replay.mjs';
 import { explainReason } from './network.mjs';
 import { modem } from './rf.mjs';
+import { firstPath } from './preview.mjs';
 
 const seconds = (t) => (t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s');
 const power = (db) => db.toFixed(1) + ' dBm';
 const decoded = (s) => s.at !== null;
+
+function broadcastEvidence(trial, retry) {
+  const heard = retry ? '<b>' + broadcastStatus(trial) + '.</b> ' : '';
+  return (
+    '<p class="sub">' +
+    heard +
+    'Only the simulator shows who received this broadcast. A real sender gets no individual delivery confirmations.</p>'
+  );
+}
+
+function routingEvidence(routing, name) {
+  if (!routing) return '';
+  const { mode, via, reason, attempts, ackAttempts, fallback, echo, trace, learnedVia, learning } = routing;
+  const first = via >= 0 ? 'Next hop ' + name(via) : 'Flood';
+  const sends = attempts + (attempts === 1 ? ' DM send' : ' DM sends');
+  const ackSends = ackAttempts + (ackAttempts === 1 ? ' ACK send' : ' ACK sends');
+  return `<details id="routeEvidence">
+    <summary>${first} · ${sends}${fallback ? ' · Flood fallback' : ''}</summary>
+    <p class="sub"><b>${routingModes[mode]}</b> · ${reason}</p>
+    ${trace ? '<p class="sub">Traceroute · ' + trace + '</p>' : ''}
+    <p class="sub">${sends} from the sender · ${ackSends} from the recipient. Counts include retries.</p>
+    ${fallback ? '<p class="sub">A retry used flooding so other eligible relays could help.</p>' : ''}
+    ${echo != null ? '<p class="sub">The sender overheard a relay at ' + seconds(echo) + '. Only a return ACK confirms delivery.</p>' : ''}
+    ${learning || learnedVia >= 0 ? '<p class="sub">' + (learnedVia >= 0 ? 'Learned next hop ' + name(learnedVia) + '. ' : '') + (learning || '') + '</p>' : ''}
+  </details>`;
+}
 
 export function summarize(trial, ids) {
   const hits = ids.filter((id) => decoded(trial.forward[id]));
@@ -13,15 +41,6 @@ export function summarize(trial, ids) {
   const relays = trial.events.filter((e) => !e.reply && e.wave > 0);
   const replies = trial.events.filter((e) => e.reply);
   return { hits, misses, relays, replies };
-}
-
-export function routeTo(states, id) {
-  const legs = [];
-  for (let s = states[id]; s && s.parent >= 0 && legs.length < states.length; s = states[id]) {
-    legs.unshift({ from: s.parent, to: id, t: s.at, dbm: s.dbm });
-    id = s.parent;
-  }
-  return legs;
 }
 
 // For a miss, explain the strongest completed opportunity. Never infer a
@@ -63,7 +82,7 @@ export function deliveryBreakdown(trial, ids, source, nodes) {
   const direct = hits.filter((id) => trial.forward[id].parent === source);
   const forwarded = hits.filter((id) => trial.forward[id].parent !== source);
   const viaCamp = forwarded.filter((id) =>
-    firstPath(trial.forward, id)
+    firstPath(trial, id)
       .slice(1, -1)
       .some((node) => nodes[node].beacon),
   );
@@ -79,13 +98,6 @@ export function deliveryBreakdown(trial, ids, source, nodes) {
     .filter((a) => a.missed.length)
     .sort((a, b) => b.missed.length - a.missed.length || a.total - b.total);
   return { hits, misses, direct, forwarded, viaCamp, relays, replies, gaps };
-}
-
-// A first path can include non-members and camp clients. Never substitute
-// the strongest later duplicate when explaining a successful delivery.
-export function firstPath(states, id) {
-  const legs = routeTo(states, id);
-  return legs.length ? [legs[0].from, ...legs.map((leg) => leg.to)] : [];
 }
 
 const suggestions = {
@@ -108,7 +120,9 @@ const causes = {
 };
 
 const receipt = {
+  directed: explainReason('directed'),
   suppressed: 'It heard another copy and cancelled its own resend.',
+  answered: 'A matching ACK arrived before this queued copy went on air.',
   hopLimit: 'The packet reached its hop limit here.',
   relayOff: 'Forwarding is off on this radio.',
   rejected: 'Its queue was too full to forward a copy.',
@@ -159,7 +173,7 @@ export function deliveryReport({
   const headline = dm
     ? 'Direct message'
     : group.length
-      ? 'Group broadcast'
+      ? 'Private group chat'
       : friend >= 0
         ? 'Tracked broadcast'
         : 'Channel broadcast';
@@ -219,8 +233,9 @@ export function deliveryReport({
         ${advice ? '<p class="advice">' + advice + '</p>' : ''}
         <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], radio.threshold, radioName, loss)}</p></details>`;
     };
-    const route = (states, id) => {
-      const ids = firstPath(states, id);
+    const route = (id, reply = false) => {
+      const states = reply ? t.backward : f;
+      const ids = firstPath(t, id, reply);
       const hops = ids.length - 2;
       return `<p class="delivery-route">${ids.map(radioName).join(' → ')}</p>
         <p class="sub">${hops > 0 ? hops + (hops === 1 ? ' relay' : ' relays') : 'Direct'} · ${seconds(states[id].at)} from send request</p>`;
@@ -234,14 +249,27 @@ export function deliveryReport({
       let text;
       if (!isReceiver) text = '<p>' + explainReason(s) + '</p>';
       else if (got) {
-        const forwarded = s.tx >= 0 ? 'Forwarded at ' + seconds(t.events[s.tx].t) + '.' : receipt[s.reason];
-        text = route(f, id) + (forwarded ? '<p class="sub">' + forwarded + '</p>' : '');
+        const tx = t.events[s.tx];
+        const forwarded = tx
+          ? (tx.parentTx !== s.receivedTx
+              ? 'Forwarded a later copy from ' + radioName(tx.parent)
+              : 'Forwarded') +
+            ' at ' +
+            seconds(tx.t) +
+            '.'
+          : receipt[s.reason];
+        text =
+          route(id) +
+          (s.opaque
+            ? '<p class="sub">This radio heard an encrypted copy. It cannot read the message.</p>'
+            : '') +
+          (forwarded ? '<p class="sub">' + forwarded + '</p>' : '');
       } else text = renderMiss(f, id, source);
       if (dm && id === friend && got) {
         text +=
           '<h4>Return acknowledgment</h4>' +
           (acked
-            ? route(t.backward, source)
+            ? route(source, true)
             : t.backward
               ? renderMiss(t.backward, source, friend)
               : '<p>No reply was generated.</p>');
@@ -262,7 +290,7 @@ export function deliveryReport({
        <div class="probe-line"><b>${radioName(id)} · ${nodes[id].name}</b><span>${role}</span></div>
        ${playhead?.index === index ? '<p class="sub">At ' + seconds(playhead.time) + ' · ' + playhead.status(id) + '</p><h4>Final result</h4>' : ''}
        ${text}
-       ${isReceiver ? '<p class="sub">Received in ' + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
+       ${isReceiver ? '<p class="sub">' + (s.opaque ? 'Heard the encrypted packet in ' : 'Received in ') + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
        <div class="probe-actions">
          ${locate ? '<button id="locateReceiver">Show on map</button>' : ''}
          ${isReceiver ? '<button id="examine">Inspect link</button>' : ''}
@@ -273,10 +301,11 @@ export function deliveryReport({
          ${isReceiver && !canReply ? '<button id="newSender">Use as sender</button>' : ''}
        </div></div>`;
     }
+    const relayIds = [...new Set(relays.map((e) => e.from))];
     const groups = [
       ['targets', group.length ? 'Group' : 'Recipients', targets],
       ['misses', 'Missed', misses],
-      ['relays', 'Forwarded', relays.map((e) => e.from)],
+      ['relays', 'Forwarded', relayIds],
       ['all', 'All radios', [source, ...f.map((_, id) => id).filter((id) => id !== source)]],
       ...(misses.length > 1 && first ? gaps.slice(0, 3).map((g, i) => ['gap-' + i, g.name, g.missed]) : []),
     ];
@@ -296,10 +325,11 @@ export function deliveryReport({
             )
             .join('')}</div>`
         : '';
+    const receipts = replies.filter((e) => e.receipt).length;
     const log = t.events
       .map(
         (ev, k) => `<button data-event="${k}">
-        <span>${k + 1}</span><span>${radioName(ev.from)}<small>${ev.reply ? 'ACK · ' : ''}${ev.wave ? 'Forwarded' : ev.reply ? 'Reply' : 'Sender'} · ${ev.received.length} new receivers</small></span>
+        <span>${k + 1}</span><span>${radioName(ev.from)}<small>${transmissionLabel(ev, dm)}${ev.receipt ? ' · zero hops' : (ev.via >= 0 ? ' · via ' + radioName(ev.via) : dm && !ev.wave ? ' · flood' : '') + ' · ' + ev.received.length + ' new receivers'}</small></span>
         <b>${seconds(ev.t)}</b></button>`,
       )
       .join('');
@@ -309,22 +339,23 @@ export function deliveryReport({
         <div class="probe-line"><b>${summary}</b><span>Test ${index + 1} · ${t.at} s</span></div>
         ${config.probeText ? '<p class="story-message">“' + config.probeText + '” · ' + probeSize(config, dm) + ' B</p>' : ''}
         ${chart(desc, breakdown)}
-        ${group.length ? '<p class="sub">Only your group counts here. ' + t.heard + ' handhelds heard it across the mesh.</p>' : ''}
+        ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
+        ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
         ${areaLinks}
         <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
         <select id="receiverId" aria-label="Inspect radio"></select></div>
         <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
         <div id="probeNode"></div>
         <button id="repeat" class="accent">${first ? 'Replay test ' + (index + 1) : 'Show test ' + (index + 1)}</button>
-        ${relays.length ? `<p class="sub">${relays.length} ${relays.length === 1 ? 'radio acted as a relay' : 'radios acted as relays'} by forwarding the message.${viaCamp.length ? ' The first copy passed through camp for ' + viaCamp.length + (viaCamp.length === 1 ? ' recipient.' : ' recipients.') : ''}</p>` : ''}
+        ${relayIds.length ? `<p class="sub">${relayIds.length} ${relayIds.length === 1 ? 'radio' : 'radios'} forwarded the packet.${viaCamp.length ? ' The first copy passed through camp for ' + viaCamp.length + (viaCamp.length === 1 ? ' recipient.' : ' recipients.') : ''}</p>` : ''}
         ${
           log
             ? `<details id="order"><summary>Transmission order · ${t.events.length} ${t.events.length === 1 ? 'send' : 'sends'}</summary>
-          <p class="sub">Tap a send to jump to it. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${replies.length ? ' Includes ' + replies.length + ' ACK transmissions.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
+          <p class="sub">Tap a send to jump to it. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
             : ''
         }
         <h3>Compare send times</h3>
-        <p class="sub">${tally}. ${isolated ? 'Each test has its own channel with no background traffic.' : 'Tests start 30 seconds apart alongside other traffic.'}</p>
+        <p class="sub">${tally}. ${dm ? 'Eight DMs run in order. Only earlier evidence can guide each send. ' : ''}${isolated ? 'Unrelated traffic is silent.' : 'Tests start 30 seconds apart alongside other traffic.'}</p>
         <div id="trials">${tests}</div>
         <p class="sub">Green means complete. Amber means partial delivery or a missing acknowledgment. Red means no intended recipient heard the packet.</p>
         ${friend >= 0 ? '<button class="outline" id="changeMode">' + (dm ? 'Try a tracked broadcast' : 'Try a direct message') + '</button>' : ''}

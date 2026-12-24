@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupMembers, recipients, changeSpeaker } from '../web/audience.mjs';
-import { failure, routeTo, summarize } from '../web/delivery.mjs';
+import { failure, summarize } from '../web/delivery.mjs';
+import { receptionPath } from '../web/forwarding.mjs';
 import { profileFor } from '../web/activity.mjs';
 
 test('Group size counts the sender once and keeps a distinct handheld roster when resized', () => {
@@ -25,27 +26,30 @@ test('Replies preserve membership and a beacon is never substituted with a rando
   assert.deepEqual(changeSpeaker([1, 4, 5, 7], 0, 6, 10), [1, 4, 5, 7]);
   assert.deepEqual(changeSpeaker([1], 10, 1, 10), []);
 });
-test('Group scope only filters delivery. Non-members may still relay a copy', () => {
+test('A non-member who relays an encrypted copy is absent from the recipient count', () => {
   const forward = [
     { parent: -1, at: null },
-    { parent: 0, at: 1, dbm: -98 },
-    { parent: 1, at: 2, dbm: -124 },
+    { parent: 0, at: 1, dbm: -98, receivedTx: 0, opaque: true },
+    { parent: 1, at: 2, dbm: -124, receivedTx: 1 },
     { parent: -1, at: null },
   ];
-  const relay = { wave: 1, from: 1 };
-  const t = { forward, events: [{ wave: 0, from: 0 }, relay, { wave: 0, from: 2, reply: true }] };
+  const relay = { wave: 1, from: 1, opaque: true, end: 2, parentTx: 0 };
+  const t = {
+    forward,
+    events: [{ wave: 0, from: 0, end: 1, parentTx: -1 }, relay, { wave: 0, from: 2, reply: true }],
+  };
   assert.deepEqual(summarize(t, [2, 3]).hits, [2]);
   assert.deepEqual(summarize(t, [1, 2, 3]).hits, [1, 2]);
   assert.deepEqual(summarize(t, [2, 3]).misses, [3]);
   assert.deepEqual(summarize(t, [2]).relays, [relay]);
   assert.deepEqual(
-    routeTo(forward, 2).map(({ from, to }) => [from, to]),
+    receptionPath(t, 2).map(({ from, to }) => [from, to]),
     [
       [0, 1],
       [1, 2],
     ],
   );
-  assert.deepEqual(routeTo(forward, 3), []);
+  assert.deepEqual(receptionPath(t, 3), []);
 });
 test('Weak and collided attempts are diagnosed from the strongest completed candidate', () => {
   const s = { best: -133, via: 4, reason: 'weak' };

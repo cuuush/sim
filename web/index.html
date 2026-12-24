@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#0d1519" />
     <title>Forest Mesh · Electric Forest radio simulator</title>
+    <link rel="modulepreload" href="./app.mjs" />
+    <link rel="modulepreload" href="./network.mjs" />
+    <link rel="preload" as="fetch" href="./data/site.bin.gz" crossorigin />
+    <link rel="preload" as="fetch" href="./data/canopy.bin.gz" crossorigin />
+    <link rel="preload" as="fetch" href="./data/paths.bin.gz" crossorigin />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./timeline.css" />
@@ -48,7 +53,7 @@
           <div id="trafficProfiles" class="segments" role="group" aria-label="Traffic presets" hidden>
             <button data-profile="normal" title="Stationary crowd with routine traffic">Normal</button>
             <button data-profile="walk" title="Stage change with smart position updates">Walking</button>
-            <button data-profile="chat" title="Stage change with 25% texting over a minute">Chat</button>
+            <button data-profile="chat" title="Stage change with 25% texting private groups over a minute">Chat</button>
             <button data-profile="rush" title="Stage change with 25% texting simultaneously">25% rush</button>
             <button data-profile="all" title="Every handheld requests a text at the same time">All send</button>
           </div>
@@ -57,7 +62,7 @@
             <input id="networkSize" aria-label="Handheld radios" type="range" min="10" max="1000" step="10" />
             <button id="campToggle" aria-controls="campHeight" aria-expanded="false" title="Adjust beacons and antenna height">5 camp · 10 ft</button>
           </div>
-          <div class="growth-line growth-note"><span id="profileNote"></span><button id="runHistory">Results</button></div>
+          <div class="growth-line growth-note"><select id="trafficChannel" aria-label="Text audience" title="Choose a shared public channel or encrypted groups"></select><span id="profileNote"></span><button id="runHistory">Results</button></div>
           <div id="campHeight" hidden>
             <div class="growth-line">
               <b>Handhelds</b><button data-fleet="500">500</button><button data-fleet="800">800</button><button data-fleet="1000">1,000</button>

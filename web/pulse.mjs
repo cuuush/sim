@@ -2,6 +2,13 @@
 // are needed to replay a packet, even for a flood with hundreds of senders.
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { modem, txPower } from './rf.mjs';
+import { receptionPath } from './forwarding.mjs';
+
+// Reserve negative codes for every sub-threshold sample. Rounding a
+// -0.2 dB margin to zero used to light receivers that could not demodulate.
+export function marginCode(db) {
+  return clamp(db < 0 ? Math.min(-1, Math.round(db)) : Math.round(db), -127, 127);
+}
 
 export function pulseFields(c, scans, trial, heat, source, frame) {
   const threshold = modem(c).threshold,
@@ -20,7 +27,7 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
     }
     const budget = txPower(c, nodes[from]) - threshold;
     const values = new Int8Array(n);
-    for (let i = 0; i < n; i++) values[i] = clamp(Math.round(budget - loss[from * n + i]), -127, 127);
+    for (let i = 0; i < n; i++) values[i] = marginCode(budget - loss[from * n + i]);
     margins.push(values);
   }
   // A full-grid estimate describes a virtual handheld at the first sender's
@@ -29,7 +36,7 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
   let raster = null;
   if (heat && first && first.from === source && first.snapshot === frame) {
     raster = new Int8Array(heat.length);
-    for (let i = 0; i < heat.length; i++) raster[i] = clamp(Math.round(heat[i] - threshold), -127, 127);
+    for (let i = 0; i < heat.length; i++) raster[i] = marginCode(heat[i] - threshold);
   }
   return { raster, margins, positions };
 }
@@ -45,7 +52,8 @@ export function atTime(trial, seconds) {
   const active = [],
     relays = [];
   let snapshot = trial.snapshot;
-  for (const [i, event] of trial.events.entries()) {
+  for (let i = 0; i < trial.events.length; i++) {
+    const event = trial.events[i];
     if (event.t > seconds) break;
     snapshot = event.snapshot;
     if (event.parent >= 0) relays.push(event);
@@ -60,17 +68,11 @@ export function transmitted(summary, events, time) {
   return summary?.tx >= 0 && events[summary.tx]?.t <= time;
 }
 
-// Follow only already decoded parents. This is also used to highlight all
-// addressed recipients in a group, for which the simulator has no one route.
-export function decodedPath(records, id, time) {
-  const path = [];
-  for (let i = 0; i < (records?.length || 0); i++) {
-    const entry = records[id];
-    if (!decoded(entry, time) || entry.parent < 0) break;
-    path.push({ from: entry.parent, to: id, t: entry.at });
-    id = entry.parent;
-  }
-  return path;
+// Expose the path only once this particular recipient has decoded the
+// full packet. The ACK has an independent route on the same clock.
+export function decodedPath(trial, id, time, reply = false) {
+  const status = (reply ? trial.backward : trial.forward)?.[id];
+  return decoded(status, time) ? receptionPath(trial, id, reply) : [];
 }
 
 const SIZE = 210,
@@ -112,7 +114,7 @@ export function footprint(points, margin, scratch = scratchGrid()) {
   for (let i = 0; i < count; i++) {
     const k = touched[i],
       weight = weights[k];
-    power[i] = Math.round(sums[k] / weight);
+    power[i] = marginCode(sums[k] / weight);
     alpha[i] = Math.min(255, weight * 600);
     weights[k] = sums[k] = 0;
   }
@@ -157,6 +159,9 @@ export class PulseLayer {
     if (!this.tiles.has(i)) {
       const e = this.trial.events[i];
       const tile = footprint(this.fields.positions[e.snapshot], this.fields.margins[i], this.scratch);
+      // Keep long private floods bounded on phones. A backward seek can
+      // rebuild an evicted visual tile from the original RF observations.
+      if (this.tiles.size >= 96) this.tiles.delete(this.tiles.keys().next().value);
       this.tiles.set(i, tile);
     }
     return this.tiles.get(i);
@@ -176,27 +181,31 @@ export class PulseLayer {
       const e = this.trial.events[i],
         phase = clamp((time - e.t) / (e.end - e.t), 0, 1);
       const color = this.ink(e);
-      const sweep = 52 * (1 - phase);
-      const base = 76 + 50 * Math.sin(phase * Math.PI);
-      for (let m = -127; m <= 127; m++) {
-        const level = clamp((m + 8) / 17, 0, 1);
-        const contour = Math.max(0, 1 - Math.abs(m - sweep) / 7);
-        this.palette[m + 127] = level * (base + 120 * contour);
-      }
       const tile = this.tile(i);
       const { power, alpha, indices } = tile;
       const xy = this.fields.positions?.[e.snapshot];
       if (xy && !tile.times) tile.times = sweepTimes(tile, xy[e.from * 2], xy[e.from * 2 + 1]);
+      // Only traffic uses the signal-margin palette. The packet replay
+      // computes a distance sweep directly from each sampled cell.
+      if (!tile.times) {
+        const sweep = 52 * (1 - phase);
+        const base = 76 + 50 * Math.sin(phase * Math.PI);
+        for (let m = -127; m <= 127; m++) {
+          const level = clamp((m + 8) / 17, 0, 1);
+          const contour = Math.max(0, 1 - Math.abs(m - sweep) / 7);
+          this.palette[m + 127] = level * (base + 120 * contour);
+        }
+      }
       for (let k = 0; k < power.length; k++) {
         const p = (indices ? indices[k] : k) * 4;
-        let intensity = this.palette[power[k] + 127];
+        let intensity;
         if (tile.times) {
           const behind = phase * 1.08 - tile.times[k];
           if (behind < -0.01 || power[k] < 0) continue;
           const front = Math.max(0, 1 - Math.abs(behind) / 0.067);
           const level = clamp(power[k] / 30, 0, 1);
           intensity = Math.min(255, 55 + level * 64 + front * 155);
-        }
+        } else intensity = this.palette[power[k] + 127];
         if (alpha) intensity *= alpha[k] / 255;
         if (intensity <= rgba[p + 3]) continue;
         const light = clamp((intensity - 115) / 150, 0, 1);
