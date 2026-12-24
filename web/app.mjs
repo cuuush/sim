@@ -23,6 +23,7 @@ import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './
 import { compose, groupMembers, changeSpeaker } from './audience.mjs';
 import { deliveryReport } from './delivery.mjs';
 import { createReplay } from './replay.mjs';
+import { handheldReach, compareReach, beforeColor, currentColor, through } from './hops.mjs';
 import { updateStress } from './stress.mjs';
 import { trafficMode } from './activity.mjs';
 import { vehicles } from './vehicles.mjs';
@@ -81,7 +82,7 @@ let replay, fields, jumpTime, jumpIndex, mapPicker, movingId;
 const audience = () => (friend >= 0 ? [friend] : group);
 // The list for a tracked public broadcast is a scoring filter. Only the
 // private group selects a different forwarding policy in the packet engine.
-let scenarioAt, previousCase, quickComparison;
+let scenarioAt, previousCase, quickComparison, openingView;
 const caseHistory = [];
 const isScenario = () => !!story && scenarioAt != null && !live;
 const packetConfig = () => ({
@@ -259,6 +260,8 @@ function currentStatus(id) {
       s.at.toFixed(3) +
       ' s'
     );
+  if (replay?.overview && t >= replay.duration && s.at > t)
+    return 'Heard a later copy at ' + s.at.toFixed(2) + ' s';
   return replay && t >= replay.duration
     ? current.truncated
       ? 'Unresolved at cutoff'
@@ -597,7 +600,7 @@ function editorState() {
   previewUI();
   $('caseUpdate').hidden = !isScenario();
   $('caseUpdate').disabled = !packet();
-  $('caseUpdate').textContent = packet() ? 'Review result' : 'Computing…';
+  $('caseUpdate').textContent = packet() ? (previousCase ? 'Play changes' : 'Replay') : 'Computing…';
   // These controls replace the entire conversation. The scenario sheet
   // keeps just the controls that can preserve both ends of the message.
   $('panel').classList.toggle('comparing', isScenario());
@@ -624,14 +627,10 @@ function editorState() {
       ? shown.nodes[source].name + (beacon ? '' : ' · ' + c.preset)
       : 'Computing radio paths…';
   document.body.classList.toggle('playing', pulsing);
-  if (pulsing && isScenario() && audience().length) {
+  if (pulsing && isScenario()) {
     $('legend').innerHTML =
-      '<span><em class="dot" style="background:#b6ff91"></em>You</span><span><em class="dot" style="background:#ff9bcb"></em>' +
-      (group.length ? 'Friends' : 'Friend') +
-      '</span>';
-  } else if (pulsing && isScenario()) {
-    $('legend').innerHTML =
-      '<span><em class="dot" style="background:#b6ff91"></em>Received</span><span><em class="dot" style="background:#78e6ff"></em>Forwarded</span>';
+      '<span id="heardSignal">Listening…</span>' +
+      (group.length ? '<span><em class="dot" style="background:#ff9bcb"></em>Friends</span>' : '');
   } else if (pulsing) {
     $('legend').innerHTML = [
       ['#9bacb7', 'Waiting'],
@@ -811,7 +810,7 @@ function receive({ data: d, versionId, cached }) {
     const current = packet().trials[trial];
     if (replay) {
       fields = d.fields;
-      map.seek(current, fields, replay.time, audience(), !!story);
+      map.seek(current, fields, replay.time, audience(), !!story, replay.overview);
       return;
     }
     startReplay(current, d.fields);
@@ -833,7 +832,8 @@ function receive({ data: d, versionId, cached }) {
   if (quickComparison?.version === version && dialog.open && $('caseCompare') && isScenario()) {
     currentReview().comparedBeacons = quickComparison.addedBeacons;
     quickComparison = undefined;
-    reviewScenario();
+    dialog.close();
+    pulse();
   }
   if (reopenBeacon != null) {
     const id = reopenBeacon;
@@ -857,6 +857,37 @@ function stopPulse() {
   status();
   editorState();
 }
+// Both bars use request time, even when queue delays or the two playback
+// speeds differ. Exclude beacons so adding a pole can't inflate user reach.
+function showReach(readout, comparison, time) {
+  if (!readout.classList.contains('paired-reach')) {
+    readout.className = 'paired-reach';
+    readout.innerHTML =
+      '<strong>Handhelds<small>So far</small><small>Full run</small></strong>' +
+      [beforeColor, currentColor]
+        .map(
+          (color) =>
+            `<span style="--run:${color}"><span><em></em><span></span></span><b></b><small></small><i></i></span>`,
+        )
+        .join('');
+    for (const [i, label] of comparison.labels.entries()) {
+      const row = readout.children[i + 1];
+      const run = comparison.runs[i];
+      row.querySelector('em + span').textContent = (i ? 'Now' : 'Before') + (label ? ' · ' + label : '');
+      row.querySelector('small').textContent = run.times.length;
+      row.style.setProperty('--total', (100 * run.times.length) / Math.max(1, run.total) + '%');
+    }
+  }
+  for (const [i, run] of comparison.runs.entries()) {
+    const row = readout.children[i + 1];
+    const count = through(run.times, Math.min(time, run.cutoff));
+    const value = (time > run.cutoff ? '≥' : '') + count;
+    if (row.lastValue === value) continue;
+    row.lastValue = value;
+    row.querySelector('b').textContent = value;
+    row.querySelector('i').style.transform = 'scaleX(' + count / Math.max(1, run.total) + ')';
+  }
+}
 function startReplay(current, data) {
   fields = data;
   status();
@@ -864,6 +895,15 @@ function startReplay(current, data) {
   const title =
     journeys.find((j) => j[0] === story)?.[2] || radioName(source) + ' → ' + $('friendText').textContent;
   const single = isScenario();
+  const comparison =
+    single && previousCase?.signal && previousCase.key === story
+      ? compareReach(
+          previousCase,
+          handheldReach(current, base.nodes, c.users, source),
+          base.nodes,
+          currentReview().changes,
+        )
+      : null;
   const review = () => {
     if (single && !dialog.open && !intent) reviewScenario();
   };
@@ -881,9 +921,21 @@ function startReplay(current, data) {
     audience: targets,
     radioName,
     friend,
-    message: c.probeText,
+    hops: c.hops,
+    comparison,
     title: single ? scenarioTitle(story) : title + ' · ' + (trial + 1) + '/' + packet().trials.length,
-    onSeek: (time) => map.seek(current, fields, time, targets, !!story),
+    onReach: (count, beacons, time, paired) => {
+      const readout = $('heardSignal');
+      if (!readout) return;
+      if (paired) return showReach(readout, paired, time);
+      readout.className = '';
+      const label = count === 1 ? '1 radio heard the signal' : count + ' radios heard the signal';
+      const text = beacons
+        ? count - beacons + ' handhelds + ' + beacons + (beacons === 1 ? ' beacon' : ' beacons')
+        : label;
+      if (readout.textContent !== text) readout.textContent = text;
+    },
+    onSeek: (time, overview) => map.seek(current, fields, time, targets, !!story, overview),
     onDetails: single
       ? () => {
           replay.seek(replay.duration);
@@ -892,6 +944,12 @@ function startReplay(current, data) {
       : () => details(),
     onClose: stopPulse,
   });
+  // Don't move the camera if the user panned or zoomed during calculation.
+  if (openingView?.version === version && replay.overview) {
+    const { cx, cy, zoom } = openingView;
+    if (map.cx === cx && map.cy === cy && map.zoom === zoom) map.fitPair(current, fields, replay.duration);
+    openingView = undefined;
+  }
   if (jumpTime != null) {
     replay.seek(jumpTime, jumpIndex);
   } else if (single && replay.start === replay.duration) review();
@@ -903,11 +961,9 @@ function pulse(next = trial, at, eventIndex) {
   map.signalVisible = true;
   dismiss();
   if (pulsing && next === trial && replay) {
-    replay.seek(at ?? replay.start, eventIndex);
-    if (at == null) {
-      if (isScenario() && replay.start === replay.duration) reviewScenario();
-      else replay.play();
-    }
+    if (at == null) replay.restart();
+    else replay.seek(at, eventIndex);
+    if (at == null && isScenario() && replay.start === replay.duration) reviewScenario();
     return;
   }
   stopPulse();
@@ -1071,7 +1127,9 @@ function reviewScenario() {
 // Keep the last reviewed result as the baseline through successive edits.
 // A user can move several sliders before the first worker job returns.
 function baseline() {
-  return latest?.review ?? previousCase ?? (isScenario() && packet() ? currentReview() : null);
+  if (previousCase && !latest?.review) return previousCase;
+  if (!isScenario() || !packet()) return null;
+  return { ...currentReview(), signal: handheldReach(packet().trials[trial], base.nodes, c.users, source) };
 }
 function changeSettings(changes) {
   const before = isScenario() ? baseline() : null;
@@ -1110,6 +1168,7 @@ function startStory(key, series = new URLSearchParams(location.search).get('seri
   pressed('#views button', $('views').children[0]);
   run(true, true);
   if ((!series && audience().length) || ['lane', 'rows', 'cars'].includes(story)) map.fitPair();
+  if (!series && audience().length) openingView = { version, cx: map.cx, cy: map.cy, zoom: map.zoom };
 }
 function rows(values) {
   return values
@@ -1274,7 +1333,8 @@ function details(focus = -1, selectedTest = trial) {
     locate: (id, i) => {
       dialog.close();
       const selected = packet().trials[i];
-      const end = selected.observationEnd ?? selected.end;
+      const end =
+        i === trial && replay?.overview ? replay.duration : (selected.observationEnd ?? selected.end);
       pulse(i, end);
       map.spotlight = id;
       const minute =
@@ -1821,7 +1881,7 @@ function notes() {
   <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
-  <p>Scenarios start at the first transmission at half speed. The clock includes the wait to send. Other traffic can delay or block the message. Open Network load to see all traffic. See result skips the wait. Review shows who received the text and lets you try one change on the same conversation. The new setting stays active until you change it. Close Review to keep watching, or use ••• to step through individual transmissions. More scenarios includes a test of eight sends that retains traffic and route history. At 1×, one modeled second takes one second. Auto changes the speed to fit long waits. Each transmission has its own pastel sweep. Brighter shading estimates stronger signal. A thin crest follows directions with usable samples. The sweep stretches radio flight over the packet airtime. The image combines real radio paths from the model with interpolated samples between them. The simulation checks reception separately at each radio. Colors repeat on large networks. The small arc on a radio shows how much of its packet it has sent. Tap a receiver to see its first route or why it missed.</p>
+  <p>Scenarios start at the first transmission. Direct shows the original send. Hop 1 is the first round of relays. Tap a hop to highlight its links. The counts include every radio that first decoded the packet at that hop, even if it lacked the key to read the text. The clock includes the wait to send. Long runs use Auto to speed through repeated copies. Open ••• for the full packet timeline and speed controls. Other traffic can delay or block the message. Open Network load to see all traffic. See result skips the wait. Review shows who received the text and lets you try one change on the same conversation. Use Settings and Play changes to compare a different hop limit or modem. The new setting stays active. So far compares handhelds at the same time since the send request. Full run includes later copies. A peach ring means only the earlier run has reached that radio so far. A mint ring means only the current run has. Review includes later confirmations and missed deliveries. Each radio lights up when it receives a packet. Forwarders stay bright, and the number on each transmitting relay shows its hop. More scenarios includes a test of eight sends that retains traffic and route history. At 1×, one modeled second takes one second. Auto changes the speed to fit long waits. The sweep color follows the hop in Scenarios and the transmitter in packet details. Brighter shading estimates stronger signal. A thin crest follows directions with usable samples. The sweep stretches radio flight over the packet airtime. The image combines real radio paths from the model with interpolated samples between them. The simulation checks reception separately at each radio. Colors repeat on large networks. The small arc on a radio shows how much of its packet it has sent. Tap a receiver to see its first route or why it missed.</p>
   <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for four minutes with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Open Layers to switch between signal, crowd density and terrain with 2 m contours. The visibility switches leave the radio model unchanged.</p>
@@ -2051,7 +2111,7 @@ function wire() {
   $('preset').onchange = (e) => changeSettings({ preset: e.target.value });
   $('caseUpdate').onclick = () => {
     dismiss();
-    reviewScenario();
+    pulse();
   };
   $('leaveStory').onclick = () => {
     dismiss();

@@ -112,4 +112,22 @@ test('each active radio paints strength and an outline in its own color, includi
   }
   layer.paint(ctx, [], 0.6, 0, 0, 420);
   assert.deepEqual(atTime(trial, 0.6).active, []);
+  // A spent signal can leave a visible trace without making a radio
+  // transmit for longer or crediting another decode.
+  const trail = (level) => {
+    outlines.length = 0;
+    layer.paint(ctx, [], 0.6, 0, 0, 420, 420, 420, [{ index: 1, level }]);
+    return image.data.reduce((sum, v, i) => sum + (i % 4 === 3 ? v : 0), 0);
+  };
+  layer.overview = { highlight: -1 };
+  const bright = trail(1);
+  assert.ok(bright > 0 && outlines.length);
+  const fading = trail(0.35);
+  assert.ok(fading > 0 && fading < bright);
+  layer.overview.highlight = 2;
+  assert.equal(trail(1), 0);
+  assert.deepEqual(outlines, []);
+  layer.overview.highlight = 1;
+  assert.equal(trail(1), bright);
+  assert.deepEqual(atTime(trial, 0.6).active, []);
 });

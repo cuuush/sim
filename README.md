@@ -4,7 +4,7 @@
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
-Choose a message in **Scenarios**. Watch the message travel at half speed or tap **See result**. Other radios still compete for airtime. Open **Network load** to see all traffic. **Review** shows what happened and offers one change to try on the same conversation. To design your own test, tap a radio, choose an audience and tap **Transmit**.
+Choose a message in **Scenarios**. Watch the radios light up and tap **Hop 1**, **Hop 2** or **Hop 3** to isolate the links for that hop. Tap the same hop again to see the whole path. **See result** skips the animation. Other radios still compete for airtime. Open **Network load** to see all traffic. **Review** shows what happened and offers one change to try on the same conversation. To design your own test, tap a radio, choose an audience and tap **Transmit**.
 
 | Scenario | What to look for |
 |---|---|
@@ -13,7 +13,9 @@ Choose a message in **Scenarios**. Watch the message travel at half speed or tap
 | Broadcast to everyone | How many radios received it? Where were the most misses? |
 | Reach a lone camper | Does adding camp beacons make the difference? |
 
-The comparison changes the current fleet settings. Tap the previous choice to switch back, or use **Settings → Review result** to try your own change. The result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
+To see what the hop limit changes, run **Broadcast to everyone**, open **Review → Settings**, set the limit to one and tap **Play changes**. The two bars compare how many handhelds heard the packet. **So far** uses the same elapsed time since the request in both runs. **Full run** includes later copies. A peach ring marks a radio reached only in the earlier run. A mint ring marks one reached only with the new settings. Rings disappear when the other run catches up.
+
+The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
 The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
@@ -40,7 +42,7 @@ The following reports describe earlier models. Use the [current audit](LIVE-AUDI
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
 
-<a href="https://cuuush.github.io/sim/?scenario=stages"><img src="charts/relay-mobile.png" width="31%" alt="DM from Sherwood Court"></a>
+<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/relay-mobile.png" width="31%" alt="Group broadcast with overlapping Hop 2 and Hop 3 transmissions"></a>
 <a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/review-mobile.png" width="31%" alt="Group delivery times after trying Medium Turbo"></a>
 <a href="https://cuuush.github.io/sim/"><img src="charts/queues-mobile.png" width="31%" alt="Network load and local queue depth"></a>
 
@@ -65,7 +67,8 @@ GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuus
 3. **Test modem & hop settings** from the area report. Compare deliveries and total transmission time over eight sends, then tap a row to apply the settings. Start with MediumFast and three hops. Zero tests direct only. The [draft EF27 firmware](TRAFFIC-AUDIT.md) caps forwarding at three for every modem. Values 4–7 simulate a coordinated firmware change.
 4. **Tap the audience button** to choose everyone, a group or one radio. A group of five includes the sender. Shuffle the members or place them individually. A single group broadcast can be forwarded by radios outside the group. **Propagation only** silences unrelated traffic. Turn it off to test alongside background messages.
 5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
-6. **Scenarios** starts at the first transmission. The clock includes any wait to send, which you can check under **Review → Details**. New single sends use routine mixed traffic even after a load test. Each relay, retry and acknowledgment for your message has its own signal sweep. Use **•••** to step through packets or switch from ½× to real time. Review opens when everyone receives the message and any returning DM confirmation arrives, or at the end of the run. Close Review to continue through later transmissions. **Details** opens the timing, radio paths and previous results. Find the remaining scenarios under **More scenarios**.
+6. **Scenarios** starts with the original transmission. **Direct** counts radios that heard it directly. **Hop 1** counts radios that first heard it after one relay, and so on. This includes camp beacons and radios that can forward an encrypted packet without reading it. Delivery counts only the intended recipients. Signals fade, forwarders stay lit and the number on each active relay shows its hop.
+7. **Review** opens after the last intended delivery. If someone missed the message, playback follows the flood to the last new reception. Short runs play at ½×. Longer runs use Auto to speed through gaps and repeated copies. The clock still shows simulated time from the request, including any wait to send. Open **•••** for the entire timeline, later acknowledgments and playback speed. **Review → Details** shows delays, radio paths and prior results.
 
 ### Try automatic routing
 

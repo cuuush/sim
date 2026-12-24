@@ -3,6 +3,7 @@ import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } fro
 import { Festival } from './festival.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
+import { hopColor as waveColor, fadeClock, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
 import { modem } from './rf.mjs';
 import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
@@ -15,9 +16,8 @@ const TAU = 2 * Math.PI,
   targetPink = '#ff9bcb',
   waiting = '#9bacb7',
   missed = '#ff9b8f';
-const hopColors = [lime, lime, '#61dfff', '#cca0ff', gold];
 const hopColor = (depth, truncated = false) =>
-  depth < 0 ? (truncated ? waiting : '#ff8b84') : hopColors[Math.min(4, depth)];
+  depth < 0 ? (truncated ? waiting : '#ff8b84') : waveColor(Math.max(0, depth - 1));
 const observatory = '#85e9d6',
   honeycomb = '#ffca6d';
 
@@ -349,24 +349,48 @@ export class MapView {
     this.minZoom = Math.min(this.zoom, 0.16);
     this.redraw();
   }
-  fitPair() {
+  fitPair(trial, fields, end) {
     const ids = [this.selected, ...(this.audience.length ? this.audience : [this.friend])];
     const points = ids.map((i) => this.scene.nodes[i]).filter(Boolean);
     if (points.length < 2) return this.fit();
     const xs = points.map((p) => p.x),
       ys = points.map((p) => p.y);
+    // Include the actual radio tree on first play. A relay can be well
+    // outside the rectangle between two friends. Use each packet's own
+    // snapshot so that earlier links stay visible while people walk.
+    if (trial && fields) {
+      const include = (id, snapshot) => {
+        const xy = fields.positions[snapshot];
+        if (!xy) return;
+        xs.push(xy[id * 2]);
+        ys.push(xy[id * 2 + 1]);
+      };
+      for (const e of trial.events) {
+        if (e.t >= end) break;
+        if (e.reply || e.receipt) continue;
+        include(e.from, e.snapshot);
+        if (e.end <= end) for (const id of e.received) include(id, e.snapshot);
+      }
+      if (this.c.move)
+        for (const snapshot of Object.keys(fields.positions))
+          if (snapshot <= Math.round((trial.at + end) / 60)) for (const id of ids) include(id, snapshot);
+    }
     const l = Math.min(...xs),
       r = Math.max(...xs),
       t = Math.min(...ys),
       b = Math.max(...ys);
     const { left, top, bottom: reserved } = this.padding();
-    const bottom = reserved + (this.c.probeText ? 32 : 0);
+    const bottom = Math.min(
+      this.h - top - 72,
+      reserved + (this.c.probeText ? (this.c.hops > 3 ? 100 : 50) : 0),
+    );
     // Keep friends and their tap targets to the left of the zoom controls.
-    const right = 28;
+    const right = trial ? 40 : 28;
+    const margin = trial ? 17 : 47.5;
     this.zoom = Math.min(
       9,
-      (this.w - left - right - 95) / (r - l + 1),
-      (this.h - top - bottom - 32) / (b - t + 1),
+      Math.max(48, this.w - left - right - 2 * margin) / (r - l + 1),
+      Math.max(48, this.h - top - bottom - 32) / (b - t + 1),
     );
     this.cx = (l + r) / 2 - (left - right) / (2 * this.zoom);
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
@@ -984,7 +1008,7 @@ export class MapView {
   }
   // The deck owns the clock. Only redraw the transparent event layer on
   // time changes. Zoom, pan and resize repaint both layers at the same time.
-  seek(trial, fields, seconds, audience = this.audience, scenario = false) {
+  seek(trial, fields, seconds, audience = this.audience, scenario = false, overview = null) {
     if (this.live) this.stopTraffic();
     if (
       !this.animation ||
@@ -999,6 +1023,13 @@ export class MapView {
       this.redraw();
     }
     const pulse = this.animation;
+    const changed =
+      pulse.overview !== overview ||
+      pulse.highlight !== overview?.highlight ||
+      pulse.settle !== overview?.settle;
+    pulse.overview = overview;
+    pulse.highlight = overview?.highlight;
+    pulse.settle = overview?.settle;
     pulse.time = seconds;
     if (fields) this.waveWindow?.seek(seconds, trial.events, !!fields.raster);
     const sameAudience = pulse.audience === audience;
@@ -1009,7 +1040,8 @@ export class MapView {
     // Keep the deck clock running during channel waits. No pixels change
     // between events once the short receiver flashes have expired. Map
     // edits and viewport changes still force a draw through redraw().
-    if (this.pending || (sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil)) return;
+    if (this.pending || (!changed && sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil))
+      return;
     this.drawReplay();
   }
   // When paused on a transmission, incorporate arriving samples without
@@ -1038,6 +1070,15 @@ export class MapView {
     const { trial, fields, time, targets } = pulse;
     const { events, forward, backward } = trial;
     const state = atTime(trial, time);
+    const { overview } = pulse;
+    if (overview && time >= overview.duration) {
+      state.done = true;
+      state.active = [];
+    }
+    const highlight = overview?.highlight ?? -1;
+    const comparison = highlight < 0 ? overview?.comparison : null;
+    const visible = (e) => highlight < 0 || (!e.reply && e.wave === highlight);
+    const now = fadeClock(overview, time) + (overview?.settle ?? 0);
     const { nodes } = this.scene;
     const ctx = this.effect,
       z = this.zoom,
@@ -1081,32 +1122,70 @@ export class MapView {
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
-    pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
+    // A receipt is recorded at the end of a successful frame. Failed
+    // attempts never create a line. Trails live on the display clock and
+    // cannot cause a receipt, an extra hop or a busy channel.
+    const trails = [];
+    const recent = (pulse.recent ??= new Float32Array(nodes.length));
+    recent.fill(0);
+    let idleFrom = state.active.length || comparison || overview?.speed === 'auto' ? Infinity : -Infinity;
+    let idleUntil = Infinity;
+    for (let index = 0; index < events.length; index++) {
+      const e = events[index];
+      if (e.t > time) {
+        idleUntil = e.t;
+        break;
+      }
+      if (e.end > time) continue;
+      const level = decay(now - fadeClock(overview, e.end));
+      idleFrom = level ? Infinity : Math.max(idleFrom, e.end + trailLength);
+      if (!level || !visible(e)) continue;
+      for (const id of e.received) recent[id] = Math.max(recent[id], level);
+      trails.push({ index, level });
+    }
+    // Bound the number of cached fields painted during a dense flood.
+    // Every decode and every forwarding radio still has a marker.
+    if (trails.length > 6) {
+      trails.sort((a, b) => b.level - a.level);
+      trails.length = 6;
+    }
+    pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h, trails);
 
-    // A relay link appears only once the radio has actually started
-    // forwarding. Destination paths appear after the final hop decodes.
     if (this.layers.links) {
+      // Show the whole first-reception tree, including radios that couldn't
+      // read the text. Batch each fan-out to keep dense crowds legible.
+      for (const e of events) {
+        if (e.t > time) break;
+        if (e.reply || e.receipt || e.end > time || !e.received.length || !visible(e)) continue;
+        const a = screenAt(e.from, e.snapshot);
+        ctx.beginPath();
+        for (const id of e.received) {
+          const b = screenAt(id, e.snapshot);
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+        }
+        const strength = decay(now - fadeClock(overview, e.end));
+        ctx.strokeStyle = waveColor(e.wave);
+        ctx.globalAlpha = (highlight < 0 ? 0.22 : 0.54) + strength * 0.45;
+        ctx.lineWidth = (highlight < 0 ? 0.95 : 1.35) + strength * 0.7;
+        ctx.setLineDash([]);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // A relay can use a later copy with a different parent. Preserve that
+      // actual link too, using the positions at which it heard that copy.
       for (const e of state.relays) {
-        // With many encrypted forwards, keep only the active relay links
-        // and the actual delivery paths. Inspect any other copy by tapping.
-        if (pulse.scenario && e.end <= time) continue;
-        const snapshot = events[e.parentTx]?.snapshot;
-        const a = screenAt(e.parent, snapshot),
-          b = screenAt(e.from, snapshot);
-        // Reject lines lying entirely outside the viewport, retaining
-        // crossings with both endpoints offscreen.
-        if (
-          (a[0] < -2 && b[0] < -2) ||
-          (a[0] > this.w + 2 && b[0] > this.w + 2) ||
-          (a[1] < -2 && b[1] < -2) ||
-          (a[1] > this.h + 2 && b[1] > this.h + 2)
-        )
-          continue;
-        const color = e.end > time ? pulse.colors.get(e.from).hex : e.reply ? gold : blue;
+        const parent = events[e.parentTx];
+        if (!parent || !visible(parent)) continue;
+        if (e.end <= time && forward[e.from]?.receivedTx === e.parentTx) continue;
+        const a = screenAt(e.parent, parent.snapshot),
+          b = screenAt(e.from, parent.snapshot);
+        const color = e.reply ? gold : waveColor(parent.wave);
         path(ctx, [a, b], color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
       const route = (id, ack = false) => {
         for (const leg of decodedPath(trial, id, time, ack)) {
+          if (!visible(events[leg.tx])) continue;
           const segment = segmentAtSend(leg);
           path(ctx, segment, '#142331d9', 5);
           path(ctx, segment, ack ? gold : '#ffe7f1', 2.5, ack ? [5, 4] : []);
@@ -1118,27 +1197,8 @@ export class MapView {
 
     const radius = clamp(1.6 + z, 2, 6);
     const onAir = (pulse.onAir ??= new Uint8Array(nodes.length));
-    const recent = (pulse.recent ??= new Uint8Array(nodes.length));
     onAir.fill(0);
-    recent.fill(0);
-    for (const i of state.active) onAir[events[i].from] = 1;
-    // The idle interval is half-open to match frame starts, completed
-    // decodes and flash expiration exactly, even when scrubbing backwards.
-    let idleFrom = state.active.length ? Infinity : -Infinity,
-      idleUntil = Infinity;
-    for (const e of events) {
-      if (e.t > time) {
-        idleUntil = Math.min(idleUntil, e.t);
-        break;
-      }
-      if (e.end > time) continue;
-      const expiry = e.end + 0.12;
-      if (e.received.length && time < expiry) {
-        for (const i of e.received) recent[i] = 1;
-        idleFrom = Math.max(idleFrom, e.end);
-        idleUntil = Math.min(idleUntil, expiry);
-      } else idleFrom = Math.max(idleFrom, e.received.length ? expiry : e.end);
-    }
+    for (const i of state.active) if (visible(events[i])) onAir[events[i].from] = 1;
     // Even when the channel goes quiet, moving radios can change
     // waypoint. Bound both directions for backward scrubbing.
     if (pulse.scenario && this.c.move) {
@@ -1158,18 +1218,44 @@ export class MapView {
       const [x, y] = screen(i);
       if (x < -25 || x > this.w + 25 || y < -25 || y > this.h + 25) continue;
       if (!this.layers.users && !nodes[i].beacon && !onAir[i] && !targets.has(i) && i !== source) continue;
-      const quiet = focused && !onAir[i] && i !== source && !targets.has(i);
-      // Bystanders stay in place for context and inspection. Only the
-      // participants and active senders animate in a focused conversation.
+      const reception = decoded(forward[i], time) ? events[forward[i].receivedTx] : null;
+      // A ring marks a difference at this instant. When the other run
+      // catches up the ring goes away. Skip new people and unobserved time.
+      const prior = comparison?.matched[i];
+      if (prior != null && time <= comparison.cutoff && prior <= time !== !!reception) {
+        const ring = reception ? currentColor : beforeColor;
+        const focus = targets.has(i) || z > 1;
+        const size = targets.has(i) ? 14 : radius + (focus ? 2.5 : 1.4);
+        dot(ctx, x, y, size, null, focus ? ring : ring + 'b8', focus ? 1.6 : 1.15);
+      }
+      const send = events[forward[i]?.tx];
+      const relayed = send?.wave && send.t <= time;
+      const pendingRelay = send?.wave && send.t > time && send.t < (overview?.duration ?? Infinity);
+      const matches = highlight < 0 || reception?.wave === highlight || (relayed && send.wave === highlight);
+      const quiet =
+        (focused || highlight >= 0) &&
+        !onAir[i] &&
+        i !== source &&
+        !targets.has(i) &&
+        (!reception || !matches);
       if (quiet && !nodes[i].beacon && z <= 9) {
         dot(ctx, x, y, radius * 0.72, '#c3daee54');
         continue;
       }
-      const color = quiet ? '#b7cbdd85' : colorAt(i);
-      // Preserve message state at festival zoom. Flash ACK receptions briefly,
-      // keeping the fine amber outline visible when inspecting single radios.
       const ack = !quiet && decoded(backward?.[i], time) && (z >= 1.25 || time < backward[i].at + 0.12);
-      const r = quiet ? radius * 0.8 : radius + (recent[i] ? 1.4 : 0);
+      const flash = recent[i];
+      const color = quiet
+        ? '#b7cbdd85'
+        : !overview
+          ? colorAt(i)
+          : highlight >= 0 && reception
+            ? waveColor(highlight)
+            : relayed
+              ? waveColor(send.wave)
+              : reception
+                ? waveColor(reception.wave)
+                : colorAt(i);
+      const r = quiet ? radius * 0.8 : radius + (relayed ? 1 : 0) + flash * 2.5;
       if (nodes[i].beacon) {
         ctx.save();
         ctx.translate(x, y);
@@ -1181,7 +1267,13 @@ export class MapView {
         ctx.strokeRect(-5, -5, 10, 10);
         ctx.restore();
       }
+      // Non-forwarding receivers settle into the background. A radio
+      // keeps the receive color until its actual rebroadcast begins.
+      if (flash > 0.05 && matches && !quiet) dot(ctx, x, y, r + 1 + 4 * flash, color + '36');
+      if (reception && !quiet && !relayed && !pendingRelay && highlight < 0)
+        ctx.globalAlpha = 0.4 + 0.6 * flash;
       dot(ctx, x, y, r, color, ack ? gold : '#061619d9', ack ? 1.4 : 0.95);
+      ctx.globalAlpha = 1;
       if (z > 9) {
         ctx.textAlign = 'center';
         ctx.font = '800 11px Manrope';
@@ -1193,9 +1285,17 @@ export class MapView {
       }
     }
     // Successful forwarders sit above the dense audience clusters.
-    if (!focused && z < 1.25 && this.layers.users) {
+    if (z < 1.25 && this.layers.users) {
       for (const e of state.relays) {
-        dot(ctx, ...screen(e.from), radius + 0.9, e.reply ? gold : blue, '#0d2330', 1);
+        if (visible(e))
+          dot(
+            ctx,
+            ...screen(e.from),
+            radius + 0.9,
+            e.reply ? gold : overview ? waveColor(e.wave) : blue,
+            '#0d2330',
+            1,
+          );
       }
     }
     for (const id of [source, ...targets]) {
@@ -1227,14 +1327,13 @@ export class MapView {
       } else dot(ctx, x, y, 5.5, color);
     }
     this.missedMarkers = [];
-    if (state.done && this.layers.users) {
+    if (state.done && this.layers.users && highlight < 0) {
       const ids = targets.size ? [...targets] : Array.from({ length: this.c.users }, (_, id) => id);
-      this.missedMarkers = markMisses(
-        ctx,
-        ids.filter((id) => id !== source && colorAt(id) === missed),
-        screen,
-        z,
-      );
+      const lost = ids.filter((id) => id !== source && colorAt(id) === missed);
+      // At festival scale, hundreds of red badges can cover the tree.
+      // Keep individual red dots and restore badges on zoom or inspection.
+      if (!overview || targets.size || lost.length <= 12 || z > 1.2)
+        this.missedMarkers = markMisses(ctx, lost, screen, z);
     }
     if (this.spotlight >= 0 && nodes[this.spotlight]) {
       const id = this.spotlight;
@@ -1251,7 +1350,8 @@ export class MapView {
       const e = events[i],
         [x, y] = screenAt(e.from, e.snapshot);
       if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
-      const color = pulse.colors.get(e.from).hex;
+      if (!visible(e)) continue;
+      const color = overview ? pulse.ink(e).hex : pulse.colors.get(e.from).hex;
       const size = e.from === source || targets.has(e.from) ? 15 : 10;
       glow(ctx, x, y, 31, color);
       dot(ctx, x, y, size, null, '#0b171fa8', 3);
@@ -1260,7 +1360,16 @@ export class MapView {
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.8;
       ctx.stroke();
-      dot(ctx, x, y, 5, color, 'white', 1.6);
+      if (e.wave && !e.reply) {
+        dot(ctx, x, y, 8, '#0a1822', color, 1.4);
+        ctx.save();
+        ctx.fillStyle = waveColor(e.wave);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '850 11px Manrope';
+        ctx.fillText(String(e.wave), x, y);
+        ctx.restore();
+      } else dot(ctx, x, y, 5, color, 'white', 1.6);
     }
     if (pulse.scenario) {
       ctx.save();

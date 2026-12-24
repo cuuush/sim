@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { trailLength } from '../web/hops.mjs';
 
 // The festival artwork constructs these browser paths at import time.
 const { Path2D, DOMMatrix } = globalThis;
@@ -151,7 +152,8 @@ test('moving radios keep each route leg and the transmitter gauge at its on-air 
   map.animation.time = 31;
   map.spotlight = 2;
   map.drawReplay();
-  assert.equal(map.segments.length, 8);
+  // Two first-reception links, then the delivery and inspected paths.
+  assert.equal(map.segments.length, 10);
   for (const [a, b] of map.segments) {
     assert.deepEqual(
       [a, b],
@@ -197,6 +199,96 @@ test('quiet scenario frames can be reused without freezing walking or reverse se
   seek(19);
   assert.equal(map.animation.positions, positions[0]);
   assert.equal(paints, 3);
+});
+
+test('the opening camera includes the relay tree and ignores later transmissions', () => {
+  const map = view();
+  map.padding = () => ({ left: 0, top: 12, bottom: 30 });
+  map.redraw = () => {};
+  map.c.move = false;
+  const trial = {
+    events: [
+      { t: 1, end: 2, from: 0, snapshot: 0, received: [1] },
+      { t: 3, end: 4, from: 1, snapshot: 0, received: [2] },
+      { t: 8, end: 9, from: 1, snapshot: 1, received: [2] },
+    ],
+  };
+  const fields = {
+    positions: [
+      [40, 50, 590, 600, 170, 90],
+      [40, 50, 1600, 1400, 170, 90],
+    ],
+  };
+  map.fitPair(trial, fields, 4);
+  for (const [x, y] of [
+    [40, 50],
+    [590, 600],
+    [170, 90],
+  ]) {
+    const px = (x - map.cx) * map.zoom + 150,
+      py = (y - map.cy) * map.zoom + 150;
+    assert.ok(px >= 0 && px < 260 && py >= 12 && py < 270);
+  }
+  assert.ok(map.zoom > 0.3);
+});
+
+test('hop highlights preserve first-reception links, fade before idle and clear on rewind', () => {
+  const map = view();
+  const events = [
+    { t: 1, end: 1.2, wave: 0, from: 0, parent: -1, snapshot: 0, received: [1] },
+    { t: 2, end: 2.2, wave: 1, from: 1, parent: 0, parentTx: 0, snapshot: 0, received: [2] },
+  ];
+  const trial = {
+    at: 0,
+    end: 2.2,
+    events,
+    forward: [{ tx: 0 }, { at: 1.2, receivedTx: 0, tx: 1 }, { at: 2.2, receivedTx: 1, tx: -1 }],
+  };
+  const overview = { speed: 0.5, duration: 2.2, highlight: -1, settle: 0 };
+  const audience = [];
+  const fields = { positions: {} };
+  let trails;
+  map.animation = {
+    trial,
+    fields,
+    scenario: true,
+    ink: () => ({ hex: '#61dfff' }),
+    paint: (...args) => {
+      trails = args.at(-1);
+    },
+  };
+  function seek(time) {
+    map.segments.length = 0;
+    map.seek(trial, fields, time, audience, true, overview);
+    return map.segments.slice();
+  }
+  const direct = [
+    [40, 50],
+    [90, 80],
+  ];
+  const relay = [
+    [90, 80],
+    [170, 90],
+  ];
+  assert.deepEqual(seek(1.19), []);
+  assert.deepEqual(seek(1.2), [direct]);
+  assert.equal(trails[0].level, 1);
+  assert.deepEqual(seek(1.5), [direct]);
+  assert.ok(trails[0].level > 0 && trails[0].level < 1);
+  assert.deepEqual(seek(1.98), [direct]);
+  assert.deepEqual(trails, []);
+  assert.deepEqual(seek(2.2), [direct, relay]);
+  assert.equal(map.animation.recent[2], 1);
+  overview.settle = trailLength;
+  assert.deepEqual(seek(2.2), [direct, relay]);
+  assert.equal(map.animation.recent[2], 0);
+  overview.highlight = 1;
+  assert.deepEqual(seek(2.2), [relay]);
+  overview.highlight = 0;
+  assert.deepEqual(seek(2.2), [direct]);
+  overview.settle = 0;
+  assert.deepEqual(seek(1.1), []);
+  assert.deepEqual(trails, []);
 });
 
 test('a cutoff leaves unobserved receivers unresolved, without a miss badge or cross', () => {
