@@ -280,6 +280,16 @@
   margin-top: 16px;
   border-top: 1px solid var(--edge);
 }
+#body #faq summary {
+  min-height: 44px;
+  padding-block: 12px;
+  line-height: 1.45;
+  border-bottom: 1px solid #ffffff12;
+}
+#body #faq details[open] summary {
+  color: var(--blue);
+  margin-bottom: 4px;
+}
 #body summary {
   padding-top: 14px;
   color: #bfe7f5;

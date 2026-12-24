@@ -2,6 +2,7 @@
 import { W, LOW, HIGH, M, clamp, clearSpot, distance, parked, random } from './scene.mjs';
 
 export const txPower = (c, node) => (node.beacon ? c.beaconPower : c.power);
+export const preambleSymbols = 16;
 export const presets = {
   ShortTurbo: [7, 500, 1],
   ShortFast: [7, 250, 1],
@@ -23,7 +24,7 @@ export function modem(c) {
   const slot = Math.floor(7.6 + 4500 * symbol) / 1000; // SX126x 4-symbol CAD + turnaround
   function air(bytes) {
     const blocks = Math.max(0, Math.ceil((8 * bytes - 4 * sf + 44) / (4 * (sf - 2 * (symbol > 0.016)))));
-    return (16 + 4.25 + 8 + blocks * (cr + 4)) * symbol;
+    return (preambleSymbols + 4.25 + 8 + blocks * (cr + 4)) * symbol;
   }
   return { sf, khz, cr, noise, threshold, slot, symbol, air };
 }

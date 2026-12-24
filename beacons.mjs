@@ -1,4 +1,5 @@
-import { index, modem, pathLoss } from './rf.mjs';
+import { receivers } from './receivers.mjs';
+import { index, pathLoss } from './rf.mjs';
 import { simulate } from './network.mjs';
 
 // RAK13302 datasheet VD. Conducted RF output (not firmware setting) vs
@@ -30,7 +31,7 @@ export function directCoverage(c, scan, id) {
   const n = nodes.length,
     p = nodes[id];
   if (!p?.beacon) throw Error('Choose a camp beacon');
-  const threshold = modem(c).threshold;
+  const { levels, camp: threshold } = receivers(c, n);
   const rows = [];
 
   const paths = loss.slice(id * n, id * n + c.users);
@@ -52,8 +53,9 @@ export function directCoverage(c, scan, id) {
     let down = 0,
       up = 0,
       both = 0;
-    for (const v of values) {
-      const out = power - v + delta >= threshold,
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      const out = power - v + delta >= levels[i],
         back = c.power - v + delta >= threshold;
       down += Number(out);
       up += Number(back);

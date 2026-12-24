@@ -255,6 +255,7 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     air: radio.air(bytes),
     end: trial.end,
     forwards: forwards.length,
+    opaque: new Set(trial.events.filter((e) => e.opaque && e.wave && !e.reply).map((e) => e.from)).size,
     transmissions: trial.events.length,
     attempts: trial.originAttempts,
     at: trial.at,
@@ -317,8 +318,9 @@ function takeaway(r) {
     return 'Everyone got a copy within ' + duration(r.last) + '.';
   }
   if (r.reason === 'weak') return 'Every copy was too weak at your friend’s radio.';
+  if (r.reason === 'locked') return 'Your friend’s radio was already receiving a different packet.';
   if (r.reason === 'collision')
-    return 'Another transmission drowned out the strongest copy at your friend’s radio.';
+    return 'Overlapping radio traffic disrupted the strongest copy at your friend’s radio.';
   if (r.reason === 'halfDuplex') return 'Your friend’s radio was sending when the strongest copy arrived.';
   return 'Your friend’s radio never heard a complete message.';
 }
@@ -387,6 +389,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     <div class="case-name">${r.location}</div>
     <strong class="case-outcome ${r.complete ? 'ok' : 'warn'}">${r.result}</strong>
     ${note ? `<p class="case-note">${note}</p>` : ''}
+    ${r.transmissions ? `<p class="case-clock">From request · Wait ${duration(r.delay)}${r.last == null ? '' : ' · Last delivery ' + duration(r.last)} · ${r.pending ? 'Cutoff ' + duration(r.cutoff) : 'Last packet ' + duration(r.end)}</p>` : ''}
     ${members ? `<ul class="case-friends" aria-label="Simulated delivery times">${members}</ul>` : ''}
     ${compareRuns(r, prior)}
     <div class="case-actions">
@@ -402,9 +405,10 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
       <div class="case-stats">
         <div><b>${duration(r.delay)}</b>Wait to send</div>
         <div><b>${percent(r.busy)}</b>Busy at sender</div>
-        <div><b>${r.forwards}</b>Total relays</div>
+        <div><b>${r.forwards}</b>Radios forwarding</div>
       </div>
       <p>${r.changes.preset} · ${r.changes.hops} · ${r.changes.beacons}${r.distanceM == null ? '' : ' · ' + r.distanceM + ' m at send'}</p>
+      ${r.opaque ? `<p>${r.opaque} radios forwarded encrypted copies without reading the message. They can keep sending after delivery.</p>` : ''}
       ${route ? `<p>First delivery · ${route}</p>` : ''}
       ${r.mode === 'DM' ? '<p>The radios already know each other’s public keys in this test. A confirmation tells you the radio got the text. Only your friend can tell you they read it.</p>' : '<p>Only the simulator can see who got the broadcast. A relay echo can stop retries even if someone missed it.</p>'}
       <button id="caseDetails" class="outline">Inspect radio paths</button>

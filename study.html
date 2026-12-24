@@ -27,7 +27,13 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <nav><a href="./">← Forest Mesh</a><span>Electric Forest · Simulation</span></nav>
 <main><h1>Can the group get the message?</h1>
 <p>Five friends, one encrypted broadcast, four intended recipients. A relay can repeat the message without anyone else in the group receiving it.</p>
-<section><span class="kicker">01 · Stage change</span><h2>Compare airtime and delivery</h2>
+<section><span class="kicker">Current model · One send</span><h2>Texting from the gate</h2>
+<p>Four friends, three relay hops and routine traffic. This layout has 250 T1000-E cards, 250 X1s and five camp radios. Wait and last delivery are measured from the request.</p>
+{private_example()}
+<p>* The run ended with packets pending. Relays count distinct radios that forwarded this message, including encrypted copies. A late relay can send after every friend has received it.</p>
+<p><a href="./?scenario=gate">Try the same group ↗</a> · <a href="https://github.com/cuuush/sim/blob/festival-radio/out/receivers/scenarios.csv">Timing data ↗</a></p>
+<p>This single simulated send cannot establish a better preset. The studies below used an earlier receiver model with one sensitivity per modem and pairwise collision checks.</p></section>
+<section><span class="kicker">01 · Earlier stage change study</span><h2>Compare airtime and delivery</h2>
 <p>Across five simulated layouts, 125 of 500 radio users text over one minute as stage crowds move. Each layout has 50,000 people and five 3 m camp beacons. Each sender makes one attempt per channel text. Other radios can relay it.</p>
 <table><thead><tr><th>Modem<br>· hops</th><th>Member<br>delivery</th>
     <th>All 4<br>/625</th><th>P95<br>wait</th><th>Busy</th></tr></thead>
@@ -44,8 +50,8 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <details id="timing"><summary>Does radio timing change the result?</summary>
 <p>The radio driver can restart a queued transmit timer after receiving a packet. Compare member delivery in the same five layouts with a new wait after every clean receive. This tests one possible behavior of the driver under load.</p>
 <table><thead><tr><th>Modem · hops</th><th>Current</th><th>Restart wait</th></tr></thead><tbody><tr><th>Fast · 2</th><td>33.8%</td><td>35.4%</td></tr><tr><th>Fast · 3</th><td>29.0%</td><td>32.1%</td></tr><tr><th>Turbo · 2</th><td>47.7%</td><td>44.2%</td></tr><tr><th>Turbo · 3</th><td>44.3%</td><td>39.6%</td></tr></tbody></table>
-<p>In <strong>Traffic → Results</strong>, run the timing check for your own layout. Real radios may handle damaged frames and closely spaced notifications differently.</p>
-<p><strong>Phone app retries</strong> are a separate choice in Traffic settings. The sender can try again if it hears no relay echo. With MediumTurbo at two hops in one layout, phone retries changed delivery from 213 to 211 of 500 intended copies. Originating text transmissions, including background channel texts, rose from 153 to 314. Other layouts can differ.</p>
+<p>In <strong>Network load → Results</strong>, run the timing check for your own layout. Real radios may handle damaged frames and closely spaced notifications differently.</p>
+<p><strong>Phone app retries</strong> are a separate choice in Network load settings. The sender can try again if it hears no relay echo. With MediumTurbo at two hops in one layout, phone retries changed delivery from 213 to 211 of 500 intended copies. Originating text transmissions, including background channel texts, rose from 153 to 314. Other layouts can differ.</p>
 <a href="https://github.com/cuuush/sim/blob/festival-radio/RECEIVER.md">Receiver audit and matched tests ↗</a></details>
 <details><summary>What if all 125 press send at once?</summary><table><thead><tr><th>Modem<br>· hops</th><th>Member<br>delivery</th>
     <th>All 4<br>/625</th><th>P95<br>wait</th><th>Busy</th></tr></thead>

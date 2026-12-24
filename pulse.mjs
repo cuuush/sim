@@ -1,7 +1,8 @@
+import { receivers } from './receivers.mjs';
 // Reuse the channel calculations from the simulation. No fresh terrain walks
 // are needed to replay a packet, even for a flood with hundreds of senders.
 import { LOW, HIGH, clamp } from './scene.mjs';
-import { modem, txPower } from './rf.mjs';
+import { txPower } from './rf.mjs';
 import { hopColors } from './hops.mjs';
 import { receptionPath } from './forwarding.mjs';
 
@@ -21,7 +22,7 @@ export function pulsePositions(nodes) {
 }
 
 export function pulseFields(c, scans, trial, heat, source, frame) {
-  const threshold = modem(c).threshold,
+  const hardware = receivers(c, scans[0].nodes.length),
     positions = {},
     bySender = [],
     margins = [];
@@ -36,9 +37,9 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
     const { nodes, loss } = scans[snapshot],
       n = nodes.length;
     positions[snapshot] ??= pulsePositions(nodes);
-    const budget = txPower(c, nodes[from]) - threshold;
+    const budget = txPower(c, nodes[from]);
     const values = new Int8Array(n);
-    for (let i = 0; i < n; i++) values[i] = marginCode(budget - loss[from * n + i]);
+    for (let i = 0; i < n; i++) values[i] = marginCode(budget - loss[from * n + i] - hardware.levels[i]);
     rows[from] = values;
     margins.push(values);
   }
@@ -48,7 +49,7 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
   let raster = null;
   if (heat && first && first.from === source && first.snapshot === frame) {
     raster = new Int8Array(heat.length);
-    for (let i = 0; i < heat.length; i++) raster[i] = marginCode(heat[i] - threshold);
+    for (let i = 0; i < heat.length; i++) raster[i] = marginCode(heat[i] - hardware.reference);
   }
   return { raster, margins, positions };
 }
@@ -419,7 +420,7 @@ export class PulseLayer {
       const e = this.trial.events[i];
       if (this.overview?.highlight >= 0 && (e.reply || e.receipt || this.overview.highlight !== e.wave))
         continue;
-      const phase = trail ? 1 : clamp((time - e.t) / (e.end - e.t), 0, 1);
+      const phase = trail ? 1 : (this.overview?.guide?.phase ?? clamp((time - e.t) / (e.end - e.t), 0, 1));
       const { rgb: color, hex } = this.ink(e);
       const tile = this.tile(i);
       tile.painted = this.pass;

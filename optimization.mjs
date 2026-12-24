@@ -1,3 +1,4 @@
+import { receivers } from './receivers.mjs';
 // A bounded site search, followed by a paired packet experiment. Nothing
 // here changes the live geometry, mast heights, radio roles or RNG state.
 import { recipients } from './audience.mjs';
@@ -5,21 +6,21 @@ import { camps } from './camping.mjs';
 import { simulate } from './network.mjs';
 import { snapshot } from './paths.mjs';
 import { scorePlan, siteCandidate } from './planning.mjs';
-import { antennaHeight, modem, pathLoss } from './rf.mjs';
+import { antennaHeight, pathLoss } from './rf.mjs';
 
 // Count two-way direct links with the same fixed pair shadow and sensitivity
 // as the network. A connected component describes RF links, not a guarantee
 // that firmware will forward a message or have enough hops left.
 export function placementCoverage(c, { loss, nodes }) {
   const n = nodes.length,
-    threshold = modem(c).threshold;
-  const power = Math.min(c.power, c.beaconPower);
+    hardware = receivers(c, n);
   let covered = 0,
     redundant = 0,
     connected = 0;
   for (let i = 0; i < c.users; i++) {
     let links = 0;
-    for (let j = c.users; j < n; j++) if (power - loss[i * n + j] >= threshold) links++;
+    for (let j = c.users; j < n; j++)
+      if (loss[i * n + j] <= Math.min(c.power - hardware.camp, c.beaconPower - hardware.levels[i])) links++;
     if (links) covered++;
     if (links >= 2) redundant++;
   }
@@ -30,7 +31,7 @@ export function placementCoverage(c, { loss, nodes }) {
     seen.add(i);
     for (const a of component) {
       for (let b = c.users; b < n; b++) {
-        if (!seen.has(b) && c.beaconPower - loss[a * n + b] >= threshold) {
+        if (!seen.has(b) && c.beaconPower - loss[a * n + b] >= hardware.camp) {
           component.push(b);
           seen.add(b);
         }
@@ -139,10 +140,16 @@ export function* optimizePlacement(
   // Share the costly rays across equal-height beacons. On larger fleets
   // stratify across the group-ordered roster. Finalists use every person.
   const count = Math.min(c.users, Math.max(32, Math.floor(26000 / (sites.length * heights.length))));
-  const sample = Array.from({ length: count }, (_, i) => nodes[Math.floor(((i + 0.5) * c.users) / count)]);
-  const budget = Math.min(c.power, c.beaconPower) - modem(c).threshold;
+  const hardware = receivers(c, nodes.length);
+  const sample = Array.from({ length: count }, (_, i) => {
+    const id = Math.floor(((i + 0.5) * c.users) / count);
+    const budget = Math.min(c.power - hardware.camp, c.beaconPower - hardware.levels[id]);
+    return { person: nodes[id], budget };
+  });
   const trace = (p) =>
-    Float64Array.from(sample, (person) => probability(budget - pathLoss(terrain, c, p, person), c.shadow));
+    Float64Array.from(sample, ({ person, budget }) =>
+      probability(budget - pathLoss(terrain, c, p, person), c.shadow),
+    );
   const options = new Map();
   let traced = 0;
   for (const radioHeight of heights) {

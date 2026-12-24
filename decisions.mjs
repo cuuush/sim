@@ -23,6 +23,7 @@ export function relayAction(trial, id, radioName) {
       hopLimit: 'Received with no hops left',
       weak: 'Signal too weak',
       halfDuplex: 'Busy transmitting during reception',
+      locked: 'Already receiving another packet',
       collision: 'Overlapping signals blocked reception',
       directed: 'A different next hop was requested',
       answered: 'Cancelled when the acknowledgment arrived',
