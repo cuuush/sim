@@ -287,7 +287,6 @@ export class PulseLayer {
     return (this.gridScratch ??= scratchGrid());
   }
   dispose() {
-    this.background?.dispose();
     this.ctx.canvas.width = 0;
     this.tiles.clear();
   }

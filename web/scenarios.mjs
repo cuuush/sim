@@ -391,7 +391,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     ${compareRuns(r, prior)}
     <div class="case-actions">
       <button class="accent" id="caseCompare">${test.label}</button>
-      <button id="caseReplay">Replay</button>
+      ${r.transmissions ? '<button id="caseReplay">Replay</button>' : ''}
     </div>
     <div class="case-links">
       <button id="caseAdjust">Settings</button>
@@ -418,7 +418,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     </section>
   </div>`,
   );
-  $('caseReplay').onclick = replay;
+  if (r.transmissions) $('caseReplay').onclick = replay;
   $('caseDetails').onclick = inspect;
   $('caseChoose').onclick = choose;
   $('caseAdjust').onclick = adjust;

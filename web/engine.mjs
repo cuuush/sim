@@ -25,26 +25,14 @@ function sendPulse({ id, trial: index, frame, source, c, isolated }) {
   const run = isolated ? quiet : result;
   const trial = run.trials[index];
   const raster = scans[frame] && fieldKey === rasterKey(scans[frame], c, source) ? heat : null;
-  const events = run.load?.ambient?.map(({ t, end, ...tx }) => ({
-    ...tx,
-    t: t - trial.at,
-    end: end - trial.at,
-  }));
-  // One pass shares margin rows across both layers. Only the selected
-  // message can own the full initial raster, even if it never got on air.
-  const combined = events?.length ? { events: trial.events.concat(events) } : trial;
-  const fields = pulseFields(c, scans, combined, trial.events.length ? raster : null, source, frame);
-  if (run.trials.length === 1) {
+  // Other traffic competes for the channel but only this message, its
+  // relays and its replies need signal fields for playback.
+  const fields = pulseFields(c, scans, trial, trial.events.length ? raster : null, source, frame);
+  if (scans.length > 1) {
     // Walking continues through silent intervals and a queue timeout.
     const indexAt = (t) => Math.min(scans.length - 1, Math.round(Math.max(0, trial.at + t) / 60));
     const last = indexAt(trial.observationEnd ?? trial.end);
-    for (let i = indexAt(-3); i <= last; i++) fields.positions[i] ??= pulsePositions(scans[i].nodes);
-  }
-  if (events) {
-    const margins = fields.margins.splice(trial.events.length);
-    const ambient = { events, fields: { raster: null, margins, positions: fields.positions } };
-    self.postMessage({ id, fields, trial: index, ambient });
-    return;
+    for (let i = indexAt(0); i <= last; i++) fields.positions[i] ??= pulsePositions(scans[i].nodes);
   }
   self.postMessage({ id, fields, trial: index });
 }

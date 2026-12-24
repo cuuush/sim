@@ -16,12 +16,12 @@ const populated = (value) => new Int8Array(900).fill(value);
 test('the look-ahead queue handles simultaneous relays, ACKs and backwards seeks without altering airtime', () => {
   const sent = [];
   const window = new WaveWindow((list) => sent.push(list));
-  window.seek(0.1, events, [], true);
+  window.seek(0.1, events, true);
   assert.deepEqual(sent[0], [
     { from: 1, snapshot: 0 },
     { from: 2, snapshot: 0 },
   ]);
-  window.seek(0.11, events, [], true);
+  window.seek(0.11, events, true);
   assert.equal(sent.length, 1);
   window.seek(35, events);
   assert.deepEqual(sent.at(-1), [{ from: 1, snapshot: 1 }]);

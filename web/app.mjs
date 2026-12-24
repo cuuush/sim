@@ -8,7 +8,6 @@ import {
   resizeScenario,
   redistribute,
 } from './scenarios.mjs';
-import { airtimeIndex } from './traffic-layer.mjs';
 import { WaveWindow } from './wave-window.mjs';
 import { trafficHistory } from './traffic-results.mjs';
 import { scenarioBlob } from './export.mjs';
@@ -810,29 +809,9 @@ function receive({ data: d, versionId, cached }) {
   if (d.fields) {
     if (!pulsing || trial !== d.trial) return;
     const current = packet().trials[trial];
-    if (d.ambient) {
-      // A background heat raster can finish after the replay starts. Only
-      // the original field changes. Keep the existing ambient event index.
-      if (fields?.ambient) d.fields.ambient = fields.ambient;
-      else {
-        const { events } = d.ambient;
-        const onAir = airtimeIndex(events, -3);
-        let last, active;
-        d.fields.ambient = {
-          ...d.ambient,
-          active(t) {
-            if (last !== t) {
-              last = t;
-              active = onAir(t);
-            }
-            return active;
-          },
-        };
-      }
-    }
     if (replay) {
       fields = d.fields;
-      map.seek(current, fields, replay.time, audience());
+      map.seek(current, fields, replay.time, audience(), !!story);
       return;
     }
     startReplay(current, d.fields);
@@ -890,7 +869,7 @@ function startReplay(current, data) {
   };
   replay = createReplay($('replay'), {
     trial: current,
-    lead: single ? 3 : 0,
+    scenario: !!story,
     review: single,
     onFinish: review,
     // Once a conversation has resolved, the remaining relays can keep
@@ -904,7 +883,7 @@ function startReplay(current, data) {
     friend,
     message: c.probeText,
     title: single ? scenarioTitle(story) : title + ' · ' + (trial + 1) + '/' + packet().trials.length,
-    onSeek: (time) => map.seek(current, fields, time, targets),
+    onSeek: (time) => map.seek(current, fields, time, targets, !!story),
     onDetails: single
       ? () => {
           replay.seek(replay.duration);
@@ -915,7 +894,8 @@ function startReplay(current, data) {
   });
   if (jumpTime != null) {
     replay.seek(jumpTime, jumpIndex);
-  } else if (!dialog.open && !intent) replay.play();
+  } else if (single && replay.start === replay.duration) review();
+  else if (!dialog.open && !intent) replay.play();
   jumpTime = jumpIndex = undefined;
 }
 function pulse(next = trial, at, eventIndex) {
@@ -924,7 +904,10 @@ function pulse(next = trial, at, eventIndex) {
   dismiss();
   if (pulsing && next === trial && replay) {
     replay.seek(at ?? replay.start, eventIndex);
-    if (at == null) replay.play();
+    if (at == null) {
+      if (isScenario() && replay.start === replay.duration) reviewScenario();
+      else replay.play();
+    }
     return;
   }
   stopPulse();
@@ -943,7 +926,7 @@ function pulse(next = trial, at, eventIndex) {
   pulsing = true;
   hasMessage = true;
   editorState();
-  map.seek(current, null, 0, audience());
+  map.seek(current, null, story ? (current.events[0]?.t ?? 0) : 0, audience(), !!story);
   if (!current.events.length && !isScenario()) return startReplay(current, null);
   status('Preparing transmission…');
   worker.postMessage({ id: version, c, pulse: true, trial, source, frame, isolated });
@@ -1838,7 +1821,7 @@ function notes() {
   <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
-  <p>Scenarios start with one message and routine mixed traffic. See result skips the wait. Review shows who received the text and lets you try one change on the same conversation. The new setting stays active until you change it. Close Review to keep watching, or use ••• to step through individual transmissions. More scenarios includes a test of eight sends that retains traffic and route history. At 1×, one modeled second takes one second. Auto changes the speed to fit long waits. Each transmission has its own pastel sweep. Brighter shading estimates stronger signal. A thin crest follows directions with usable samples. The sweep stretches radio flight over the packet airtime. The image combines real radio paths from the model with interpolated samples between them. The simulation checks reception separately at each radio. Colors repeat on large networks. The small arc on a radio shows how much of its packet it has sent. Tap a receiver to see its first route or why it missed.</p>
+  <p>Scenarios start at the first transmission at half speed. The clock includes the wait to send. Other traffic can delay or block the message. Open Network load to see all traffic. See result skips the wait. Review shows who received the text and lets you try one change on the same conversation. The new setting stays active until you change it. Close Review to keep watching, or use ••• to step through individual transmissions. More scenarios includes a test of eight sends that retains traffic and route history. At 1×, one modeled second takes one second. Auto changes the speed to fit long waits. Each transmission has its own pastel sweep. Brighter shading estimates stronger signal. A thin crest follows directions with usable samples. The sweep stretches radio flight over the packet airtime. The image combines real radio paths from the model with interpolated samples between them. The simulation checks reception separately at each radio. Colors repeat on large networks. The small arc on a radio shows how much of its packet it has sent. Tap a receiver to see its first route or why it missed.</p>
   <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for four minutes with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Open Layers to switch between signal, crowd density and terrain with 2 m contours. The visibility switches leave the radio model unchanged.</p>

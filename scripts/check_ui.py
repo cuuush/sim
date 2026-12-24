@@ -118,10 +118,14 @@ def check_journey(page):
     slider.tap()
     expect(page.locator(".replay-play")).to_have_text("Play")
     assert slider.evaluate("el => el.valueAsNumber > 0 && el.valueAsNumber < Number(el.max)")
+    expect(page.locator(".replay-speed")).to_have_value("0.5")
     page.locator(".replay-speed").select_option("1")
-    slider.fill("0")
-    page.locator(".replay-next").tap()
+    slider.press("Home")
     expect(page.locator(".replay-event")).to_contain_text("TX 1/")
+    expect(page.locator(".replay-prev")).to_be_disabled()
+    if page.locator(".replay-next").is_enabled():
+        page.locator(".replay-next").tap()
+        expect(page.locator(".replay-event")).to_contain_text("TX 2/")
     finish_replay(page)
     page.locator(".replay-prev").tap()
     expect(page.locator(".replay-play")).to_have_text("Play")
@@ -610,18 +614,47 @@ def check_scenario_link(page):
 
 
 def check_single(page):
+    # Watch actual field paints, including the first frame, before tapping play.
+    page.evaluate("""async () => {
+        const {PulseLayer} = await import('./pulse.mjs');
+        const paint = PulseLayer.prototype.paint;
+        window.packets = {indices: [], unrelated: 0};
+        PulseLayer.prototype.paint = function(ctx, active, t, ...args) {
+            if (this.fields && active.length) {
+                if (!this.trial.forward) window.packets.unrelated++;
+                else {
+                    window.packets.start ??= this.trial.events[0].t;
+                    window.packets.indices.push(...active);
+                }
+            }
+            return paint.call(this, ctx, active, t, ...args);
+        };
+    }""")
     choose_scenario(page, "stages")
     replay_ready(page)
     expect(page.locator(".replay-next")).to_be_hidden()
     expect(page.locator(".replay-details")).to_have_text("See result")
-    expect(page.locator(".replay-speed")).to_have_value("1")
-    expect(page.locator(".replay-seek")).to_have_attribute("min", "-3")
+    expect(page.locator(".replay-speed")).to_have_value("0.5")
+    expect(page.locator(".replay-clock")).to_contain_text("½×")
     elapsed = page.locator(".replay-seek").evaluate("""async slider => {
         const t = performance.now(), a = Number(slider.value);
         await new Promise(resolve => setTimeout(resolve, 1000));
         return [Number(slider.value) - a, (performance.now() - t) / 1000];
     }""")
-    assert abs(elapsed[0] - elapsed[1]) < 0.3, elapsed
+    assert abs(elapsed[0] - elapsed[1] * 0.5) < 0.2, elapsed
+    slider = page.locator(".replay-seek")
+    first = float(slider.get_attribute("min"))
+    assert first >= 0
+    page.locator(".replay-more").tap()
+    slider.press("Home")
+    expect(page.locator(".replay-event")).to_contain_text("TX 1/")
+    page.locator(".replay-next").tap()
+    expect(page.locator(".replay-event")).to_contain_text("TX 2/")
+    page.wait_for_function("packets.indices.includes(1)")
+    painted = page.evaluate("window.packets")
+    assert painted["start"] == first, painted
+    assert painted["indices"][0] == 0 and painted["unrelated"] == 0, painted
+    page.locator(".replay-more").tap()
     page.locator(".replay-details").tap()
     expect(page.locator(".case-outcome")).to_contain_text(re.compile("Delivered|Not delivered|Unresolved|Still queued|Not sent"))
     expect(page.locator("dialog select")).to_have_count(0)
@@ -650,7 +683,7 @@ def check_single(page):
     page.locator(".replay-play").tap()
     expect(page.locator(".case-outcome")).to_be_visible()
     expect(page.locator("#preset")).to_have_value("MediumFast")
-    print("DM, real-time pre-roll, modem and beacon changes, replay and automatic Review passed", flush=True)
+    print("DM, first and relayed waves, half-speed clock, modem and beacon changes, replay and automatic Review passed", flush=True)
 
 
 def check_quick_test(page):

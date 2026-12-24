@@ -59,7 +59,7 @@ export class WaveWindow {
     }
     return this.durations.get(events);
   }
-  seek(time, events, ambient, hasInitial = false) {
+  seek(time, events, hasInitial = false) {
     // Limit message traffic even when scrubbing with a high-refresh phone.
     if (events === this.events && time >= this.last && time - this.last < 0.1 && hasInitial === this.initial)
       return;
@@ -68,7 +68,6 @@ export class WaveWindow {
     this.initial = hasInitial;
     const wanted = new Map();
     collect(events, time, wanted, 24, this.limit(events), hasInitial && events[0] ? keyOf(events[0]) : -1);
-    collect(ambient, time, wanted, 28, this.limit(ambient), -1);
     const signature = [...wanted.keys()].join(',');
     if (signature === this.signature) return;
     this.request([...wanted.values()]);

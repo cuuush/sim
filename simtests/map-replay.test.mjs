@@ -83,7 +83,7 @@ function view() {
 
 test('the friend ring wins over nearby bystanders and the closest moving group member wins overlapping taps', () => {
   const map = view();
-  map.animation = { fields: { ambient: {} }, targets: new Set([2]), positions: [40, 50, 100, 90, 110, 90] };
+  map.animation = { scenario: true, targets: new Set([2]), positions: [40, 50, 100, 90, 110, 90] };
   for (let x = -10; x <= 10; x++)
     for (let y = -10; y <= 10; y++) {
       if (Math.hypot(x, y) <= 10) assert.equal(map.nearest(110 + x, 90 + y, 13, true), 2);
@@ -134,7 +134,8 @@ test('moving radios keep each route leg and the transmitter gauge at its on-air 
   map.animation = {
     trial,
     time: 30,
-    fields: { positions, ambient: { active: () => [] } },
+    fields: { positions },
+    scenario: true,
     targets: new Set([2]),
     paint() {},
     colors: new Map([[1, { hex: '#ffffff' }]]),
@@ -165,6 +166,37 @@ test('moving radios keep each route leg and the transmitter gauge at its on-air 
           ],
     );
   }
+});
+
+test('quiet scenario frames can be reused without freezing walking or reverse seeking', () => {
+  const map = view();
+  const trial = {
+    at: 10,
+    end: 45,
+    snapshot: 0,
+    events: [
+      { t: 1, end: 2, from: 0, snapshot: 0, received: [1] },
+      { t: 44, end: 45, from: 1, snapshot: 1, received: [] },
+    ],
+    forward: [{ tx: 0 }, { tx: 1, at: 2, receivedTx: 0 }, {}],
+  };
+  const positions = [
+    [40, 50, 90, 80, 170, 90],
+    [55, 61, 111, 107, 195, 99],
+  ];
+  const fields = { positions };
+  let paints = 0;
+  map.animation = { trial, fields, scenario: true, paint: () => paints++ };
+  const seek = (t) => map.seek(trial, fields, t, map.audience, true);
+  seek(3);
+  seek(19);
+  assert.equal(paints, 1);
+  assert.equal(map.animation.positions, positions[0]);
+  seek(20);
+  assert.equal(map.animation.positions, positions[1]);
+  seek(19);
+  assert.equal(map.animation.positions, positions[0]);
+  assert.equal(paints, 3);
 });
 
 test('a cutoff leaves unobserved receivers unresolved, without a miss badge or cross', () => {

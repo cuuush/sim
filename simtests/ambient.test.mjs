@@ -26,9 +26,9 @@ const config = {
   probeAt: 130,
 };
 const run = (options = {}, isolated = false) =>
-  simulate({ ...config, ...options }, [{ nodes, loss }], 0, 1, true, true, isolated);
+  simulate({ ...config, collectAmbient: true, ...options }, [{ nodes, loss }], 0, 1, true, true, isolated);
 
-test('a DM replay partitions all selected and background sends exactly once, including receipts', () => {
+test('an optional diagnostic trace partitions all selected and background sends exactly once, including receipts', () => {
   const {
     trials: [trial],
     load,
@@ -49,7 +49,7 @@ test('a DM replay partitions all selected and background sends exactly once, inc
   assert.equal(run({}, true).load.ambient, undefined);
 });
 
-test('the lead-in includes warm-up, and the live chart still stops before the drain', () => {
+test('the diagnostic trace includes warm-up, and the live chart still stops before the drain', () => {
   const early = run({ seed: 5, probeAt: 0 });
   assert.ok(early.load.ambient.some((e) => e.end < 0));
   const late = run({ seed: 15, probeAt: 239.95 });
@@ -84,7 +84,18 @@ test('ambient activity continues past the last selected frame while the observat
   }
 });
 
-test('worker reuses RF samples across layers and preserves silent snapshots even for an unsent DM', async (t) => {
+test('omitting the background trace preserves congestion, outcomes and channel load', () => {
+  const diagnostic = run();
+  const scenario = run({ collectAmbient: false });
+  assert.equal(scenario.load.ambient, undefined);
+  assert.ok(diagnostic.load.ambient.length > 0);
+  assert.deepEqual(scenario.trials, diagnostic.trials);
+  assert.deepEqual(scenario.load.series, diagnostic.load.series);
+  const quiet = run({ traffic: 0, collectAmbient: false });
+  assert.ok(scenario.trials[0].events[0].t > quiet.trials[0].events[0].t);
+});
+
+test('the worker only prepares fields for the chosen message and preserves silent snapshots', async (t) => {
   // Provide a tiny synthetic cached matrix for every waypoint. This also
   // avoids scheduling any background heatmap job in the test worker.
   const buffer = new ArrayBuffer(W * W * 3),
@@ -136,25 +147,18 @@ test('worker reuses RF samples across layers and preserves silent snapshots even
   }
   const { fields, ambient, trial } = replay(1, {});
   assert.ok(fields.raster);
-  assert.equal(ambient.fields.raster, null);
+  assert.equal(ambient, undefined);
+  assert.ok(trial.events.length > 0);
   assert.equal(fields.margins.length, trial.events.length);
-  assert.equal(ambient.fields.margins.length, ambient.events.length);
-  assert.equal(ambient.fields.positions, fields.positions);
-  const i = ambient.events.findIndex((e) => e.from === 0 && e.kind === 'receipt');
-  assert.ok(i >= 0 && ambient.events[i].t < 0 && ambient.events[i].end > -3);
-  assert.equal(ambient.events[i].snapshot, 2);
-  assert.equal(ambient.fields.margins[i], fields.margins[0]);
   const unsent = replay(2, { seed: 2, probeAt: 210.1, preset: 'LongSlow' });
   assert.equal(unsent.trial.events.length, 0);
   assert.equal(unsent.trial.observationEnd, 300 - 210.1);
   assert.equal(unsent.fields.raster, null);
   assert.deepEqual(unsent.fields.margins, []);
-  assert.ok(unsent.ambient.events.some((e) => e.snapshot === 3 && e.t < 0));
-  assert.ok(unsent.ambient.events.some((e) => e.snapshot === 4 && e.t > 80));
-  assert.ok(unsent.ambient.events.every((e) => e.t < unsent.trial.observationEnd));
-  assert.deepEqual(Object.keys(unsent.fields.positions), ['3', '4']);
+  assert.equal(unsent.ambient, undefined);
+  assert.deepEqual(Object.keys(unsent.fields.positions), ['4']);
   const silent = replay(3, { seed: 12, probeAt: 30.1, traffic: 0 });
-  assert.equal(silent.ambient.events.length, 0);
+  assert.equal(silent.ambient, undefined);
   assert.ok(silent.trial.events.every((e) => e.snapshot === 1));
-  assert.deepEqual(Object.keys(silent.fields.positions), ['0', '1']);
+  assert.deepEqual(Object.keys(silent.fields.positions), ['1']);
 });
