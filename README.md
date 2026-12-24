@@ -6,6 +6,7 @@ Test Meshtastic radio settings on your phone or desktop with no installation. Ta
 
 The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
+- [Radio realism audit and field test plan](RADIO-AUDIT.md) · [Reproduce the experiments](scripts/RADIO-AUDIT.md)
 - [Back 40 to GA camping](BACK40.md) · [Modem, hop and beacon trials](out/back40.csv)
 - [Live traffic audit](TRAFFIC-AUDIT.md) · [Tree coverage and density audit](TREES.md)
 - [How 500 and 800 radios compare](GROWTH.md) · [Traffic and mast data](out/growth.csv)

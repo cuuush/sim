@@ -1,0 +1,291 @@
+{
+  "pixels": {
+    "cells": 2822400,
+    "crowns": 878196,
+    "added": 76494,
+    "removed": 79698,
+    "invalidHeight": 0,
+    "overlayMismatch": 0,
+    "inspectionPlots": 28224
+  },
+  "settings": {
+    "seed": 42,
+    "crowdSeed": 2025,
+    "shadowSD": 5,
+    "preset": "MediumFast",
+    "beaconPower": 24.5,
+    "mast": 3,
+    "handheld": 1.22,
+    "threshold": -126.5206
+  },
+  "higherLoveNight": {
+    "source": {
+      "name": "Higher Love",
+      "x": 731.3777956943959,
+      "y": 567.4654396385886,
+      "index": 502
+    },
+    "links": 500,
+    "samples": 513793,
+    "baselineDirect": 263,
+    "medianExposedM": 197.0974,
+    "medianForestdB": 19.0162,
+    "noExposure": 0,
+    "oneEndUnderCrown": 58,
+    "bothEndsUnderCrown": 0,
+    "outsideOneRun": 6,
+    "outsideMultipleRuns": 436,
+    "outsideMultiplePatches": 359,
+    "anyShiftChanged": 15,
+    "results": {
+      "west": {
+        "gained": 1,
+        "lost": 4,
+        "absP95dB": 0.6104,
+        "absMaxdB": 1.0415,
+        "atLeast3dB": 0
+      },
+      "east": {
+        "gained": 2,
+        "lost": 3,
+        "absP95dB": 0.5988,
+        "absMaxdB": 1.0213,
+        "atLeast3dB": 0
+      },
+      "north": {
+        "gained": 2,
+        "lost": 10,
+        "absP95dB": 1.1759,
+        "absMaxdB": 2.2673,
+        "atLeast3dB": 0
+      },
+      "south": {
+        "gained": 4,
+        "lost": 1,
+        "absP95dB": 1.2933,
+        "absMaxdB": 2.4771,
+        "atLeast3dB": 0
+      },
+      "coarse3m": {
+        "gained": 10,
+        "lost": 5,
+        "absP95dB": 2.0422,
+        "absMaxdB": 4.3906,
+        "atLeast3dB": 6
+      },
+      "dropAddedEdges": {
+        "gained": 23,
+        "lost": 0,
+        "absP95dB": 2.7267,
+        "absMaxdB": 3.6507,
+        "atLeast3dB": 12
+      },
+      "flat13m": {
+        "gained": 0,
+        "lost": 12,
+        "absP95dB": 1.6669,
+        "absMaxdB": 2.6334,
+        "atLeast3dB": 0
+      },
+      "noHeightLimit": {
+        "gained": 0,
+        "lost": 12,
+        "absP95dB": 1.6669,
+        "absMaxdB": 2.6334,
+        "atLeast3dB": 0
+      },
+      "shorter1m": {
+        "gained": 4,
+        "lost": 0,
+        "absP95dB": 1.3425,
+        "absMaxdB": 2.7487,
+        "atLeast3dB": 0
+      },
+      "taller1m": {
+        "gained": 0,
+        "lost": 10,
+        "absP95dB": 1.1792,
+        "absMaxdB": 1.9632,
+        "atLeast3dB": 0
+      },
+      "cellChords": {
+        "gained": 0,
+        "lost": 0,
+        "absP95dB": 0.1215,
+        "absMaxdB": 0.2885,
+        "atLeast3dB": 0
+      },
+      "noTrees": {
+        "gained": 232,
+        "lost": 0,
+        "absP95dB": 24.9233,
+        "absMaxdB": 25.9511,
+        "atLeast3dB": 500
+      },
+      "longestPatch": {
+        "gained": 87,
+        "lost": 0,
+        "absP95dB": 9.5934,
+        "absMaxdB": 12.1299,
+        "atLeast3dB": 309
+      },
+      "sumPatchLoss": {
+        "gained": 0,
+        "lost": 76,
+        "absP95dB": 12.9257,
+        "absMaxdB": 36.1381,
+        "atLeast3dB": 287
+      }
+    }
+  },
+  "back40Afternoon": {
+    "source": {
+      "name": "Back 40",
+      "x": 1455.5,
+      "y": 1230,
+      "index": 505
+    },
+    "links": 500,
+    "samples": 719737,
+    "baselineDirect": 246,
+    "medianExposedM": 301.3147,
+    "medianForestdB": 22.6649,
+    "noExposure": 1,
+    "oneEndUnderCrown": 109,
+    "bothEndsUnderCrown": 0,
+    "outsideOneRun": 0,
+    "outsideMultipleRuns": 390,
+    "outsideMultiplePatches": 387,
+    "anyShiftChanged": 4,
+    "results": {
+      "west": {
+        "gained": 0,
+        "lost": 0,
+        "absP95dB": 0.5715,
+        "absMaxdB": 1.8023,
+        "atLeast3dB": 0
+      },
+      "east": {
+        "gained": 3,
+        "lost": 0,
+        "absP95dB": 0.6153,
+        "absMaxdB": 1.5891,
+        "atLeast3dB": 0
+      },
+      "north": {
+        "gained": 2,
+        "lost": 1,
+        "absP95dB": 0.4529,
+        "absMaxdB": 1.0896,
+        "atLeast3dB": 0
+      },
+      "south": {
+        "gained": 0,
+        "lost": 0,
+        "absP95dB": 0.4844,
+        "absMaxdB": 0.9218,
+        "atLeast3dB": 0
+      },
+      "coarse3m": {
+        "gained": 0,
+        "lost": 7,
+        "absP95dB": 2.0063,
+        "absMaxdB": 3.6042,
+        "atLeast3dB": 7
+      },
+      "dropAddedEdges": {
+        "gained": 9,
+        "lost": 0,
+        "absP95dB": 1.2852,
+        "absMaxdB": 2.2313,
+        "atLeast3dB": 0
+      },
+      "flat13m": {
+        "gained": 0,
+        "lost": 7,
+        "absP95dB": 3.4754,
+        "absMaxdB": 9.6987,
+        "atLeast3dB": 26
+      },
+      "noHeightLimit": {
+        "gained": 0,
+        "lost": 7,
+        "absP95dB": 3.4754,
+        "absMaxdB": 9.6987,
+        "atLeast3dB": 26
+      },
+      "shorter1m": {
+        "gained": 10,
+        "lost": 0,
+        "absP95dB": 1.1961,
+        "absMaxdB": 4.0001,
+        "atLeast3dB": 1
+      },
+      "taller1m": {
+        "gained": 0,
+        "lost": 5,
+        "absP95dB": 1.0769,
+        "absMaxdB": 3.4191,
+        "atLeast3dB": 1
+      },
+      "cellChords": {
+        "gained": 0,
+        "lost": 0,
+        "absP95dB": 0.0729,
+        "absMaxdB": 0.1457,
+        "atLeast3dB": 0
+      },
+      "noTrees": {
+        "gained": 229,
+        "lost": 0,
+        "absP95dB": 25.8381,
+        "absMaxdB": 26.3429,
+        "atLeast3dB": 499
+      },
+      "longestPatch": {
+        "gained": 56,
+        "lost": 0,
+        "absP95dB": 8.8535,
+        "absMaxdB": 13.2187,
+        "atLeast3dB": 325
+      },
+      "sumPatchLoss": {
+        "gained": 0,
+        "lost": 121,
+        "absP95dB": 29.8255,
+        "absMaxdB": 49.5725,
+        "atLeast3dB": 471
+      }
+    },
+    "target": {
+      "name": "Kilowatt",
+      "index": 226,
+      "distanceM": 1046.1809,
+      "exposedM": 271.4821,
+      "forestDb": 21.8561,
+      "underCrownEnds": 0,
+      "runs": 16,
+      "patches": 3,
+      "medianMarginDb": -0.85,
+      "pairShadowLossDb": 7.544,
+      "seededMarginDb": -8.3941,
+      "seededReplyMarginDb": -12.8941,
+      "seededMarginByCaseDb": {
+        "west": -8.3941,
+        "east": -8.4164,
+        "north": -8.3038,
+        "south": -8.3717,
+        "coarse3m": -8.1417,
+        "dropAddedEdges": -7.8257,
+        "flat13m": -8.6334,
+        "noHeightLimit": -8.6334,
+        "shorter1m": -8.2119,
+        "taller1m": -8.6334,
+        "cellChords": -8.4114,
+        "noTrees": 13.462,
+        "longestPatch": -5.2675,
+        "sumPatchLoss": -16.6959
+      }
+    }
+  }
+}

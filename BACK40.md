@@ -2,6 +2,8 @@
 
 **Try a camp client near the Back 40 sender at about 8–10 ft first.** Across five simulated afternoon layouts, a 3 m mount delivered nine additional messages to Kilowatt out of 40 attempts. Raising it to 5 m added no further deliveries in aggregate. The sender received just 16 acknowledgments with the 3 m mount. Test the return path before relying on a check-in.
 
+> **Follow-up audit.** The [30-layout replication](RADIO-AUDIT.md) supports testing a Back 40 client first. It uncovered a difference between the simulator and EF27 encrypted-message forwarding that materially changes airtime and reply counts. Treat the mounting height and capacity figures below as provisional.
+
 ## Back 40 to Kilowatt, afternoon
 
 | Preset | Relay hops | Extra Back 40 radio | Received in GA | ACK back at Back 40 | Combined TX seconds per message |

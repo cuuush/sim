@@ -1,0 +1,178 @@
+{
+  "seed": 42,
+  "reference1km": {
+    "wavelengthM": 0.327642,
+    "freeSpaceDb": 91.676205,
+    "midpointRadiusM": 9.050442,
+    "travelUs": 3.335641,
+    "smoothGroundDb": 24.473006
+  },
+  "nightContacts": {
+    "checked": 1000,
+    "maxReciprocityDb": 7.958078640513122e-13,
+    "allowed": 193,
+    "above1": 85,
+    "highest": {
+      "from": 285,
+      "to": 20,
+      "fromArea": "Tripolee",
+      "toArea": "Ranch Arena",
+      "gapM": 4.448198
+    }
+  },
+  "campContacts": {
+    "checked": 999,
+    "maxReciprocityDb": 9.379164112033322e-13,
+    "allowed": 86,
+    "above1": 23,
+    "highest": {
+      "from": 496,
+      "to": 327,
+      "fromArea": "Paths & gates",
+      "toArea": "Lucky Lake",
+      "gapM": 6.875806
+    }
+  },
+  "nightCrowd": {
+    "links": 1000,
+    "medianDb": 23.379976,
+    "medianWearDb": 10.432247,
+    "over20Db": 820,
+    "over23Db": 583
+  },
+  "direct": {
+    "d": 1010.662462,
+    "fs": 91.768329,
+    "bounce": 24.564212,
+    "terrain": 1.041576,
+    "vehicle": 21.905093,
+    "roofs": 31,
+    "forest": 21.942432,
+    "crowd": 9.418431,
+    "body": 11.637222,
+    "canopy": 274.408354,
+    "gain": -4,
+    "loss": 186.277295,
+    "rssi": -166.277295,
+    "timeUs": 3.371208,
+    "za": 211.619994,
+    "zb": 212.22,
+    "ha": 1.22,
+    "hb": 1.22,
+    "ridge": 0.289852,
+    "blocked": true,
+    "canReflect": false,
+    "angleDegrees": 8.541198,
+    "virtualRiseM": 31.101065,
+    "singleRoofDb": 6.112784,
+    "medianMarginDb": -39.756695
+  },
+  "from3m": {
+    "d": 1046.180909,
+    "fs": 92.068345,
+    "bounce": 17.347592,
+    "terrain": 1.172606,
+    "vehicle": 5.32686,
+    "roofs": 21,
+    "forest": 21.856067,
+    "crowd": 8.521605,
+    "body": 5.577564,
+    "canopy": 271.482071,
+    "gain": 0,
+    "loss": 151.870639,
+    "rssi": -127.370639,
+    "timeUs": 3.489685,
+    "za": 213.199997,
+    "zb": 212.22,
+    "ha": 3,
+    "hb": 1.22,
+    "ridge": 0.980287,
+    "blocked": true,
+    "canReflect": false,
+    "angleDegrees": 2.441252,
+    "virtualRiseM": 0.861932,
+    "singleRoofDb": 5.32686,
+    "medianMarginDb": -0.850039
+  },
+  "from5m": {
+    "d": 1046.180909,
+    "fs": 92.068376,
+    "bounce": 13.040692,
+    "terrain": 0.991578,
+    "vehicle": 6.008365,
+    "roofs": 11,
+    "forest": 21.362366,
+    "crowd": 5.376566,
+    "body": 5.577564,
+    "canopy": 255.733111,
+    "gain": 0,
+    "loss": 144.425508,
+    "rssi": -119.925508,
+    "timeUs": 3.489698,
+    "za": 215.199997,
+    "zb": 212.22,
+    "ha": 5,
+    "hb": 1.22,
+    "ridge": 0.980287,
+    "blocked": true,
+    "canReflect": false,
+    "angleDegrees": 2.329516,
+    "virtualRiseM": 0.822506,
+    "singleRoofDb": 6.008365,
+    "medianMarginDb": 6.595092
+  },
+  "growth": {
+    "retainedPairs": 2500,
+    "changedLoss": 2500,
+    "medianAbsChangeDb": 4.798592,
+    "changedDown": 494,
+    "changedUp": 492,
+    "audits": [
+      {
+        "beacon": 1,
+        "area": "Good Life",
+        "old": 370,
+        "newCount": 371,
+        "changed": 93,
+        "upChanged": 122,
+        "medianAbsChangeDb": 4.798939
+      },
+      {
+        "beacon": 2,
+        "area": "Maplewoods",
+        "old": 323,
+        "newCount": 318,
+        "changed": 83,
+        "upChanged": 88,
+        "medianAbsChangeDb": 4.955673
+      },
+      {
+        "beacon": 3,
+        "area": "Higher Love",
+        "old": 263,
+        "newCount": 252,
+        "changed": 115,
+        "upChanged": 101,
+        "medianAbsChangeDb": 4.765526
+      },
+      {
+        "beacon": 4,
+        "area": "Kilowatt",
+        "old": 270,
+        "newCount": 277,
+        "changed": 85,
+        "upChanged": 61,
+        "medianAbsChangeDb": 4.569099
+      },
+      {
+        "beacon": 5,
+        "area": "Good Life",
+        "old": 346,
+        "newCount": 334,
+        "changed": 118,
+        "upChanged": 120,
+        "medianAbsChangeDb": 5.084984
+      }
+    ]
+  }
+}

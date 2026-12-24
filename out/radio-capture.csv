@@ -1,0 +1,6 @@
+scenario,preset,from_s,until_s,frames,pair_ok,overlap,sum_risk,timing_risk,probe_decodes,probe_overlap,probe_sum_risk,probe_timing_risk,clean_prior,probe_clean_prior
+target_1,MediumFast,0,240,32,8,8,8,4,8,8,8,4,1,1
+back40,MediumFast,0,240,1958,132565,122074,1586,12808,718,717,5,16,7022,8
+rush25,MediumFast,120,240,1871,152942,149005,1669,22563,0,0,0,0,7781,0
+back40,MediumTurbo,0,240,2679,177776,159023,1777,10435,0,0,0,0,6909,0
+rush25,MediumTurbo,120,240,3387,263420,255822,2751,34442,0,0,0,0,13445,0

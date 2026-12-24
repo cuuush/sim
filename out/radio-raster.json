@@ -1,0 +1,57 @@
+{
+  "seed": 42,
+  "crowdSeed": 2025,
+  "occupiedPercent": 85,
+  "handsetMetres": 1.22,
+  "mastMetres": 3,
+  "sourceDbm": 24.5,
+  "preset": "MediumFast",
+  "thresholdDbm": -126.5206,
+  "spacingMetres": 12,
+  "centers": {
+    "inCamp": 4879,
+    "onVehicles": 416,
+    "unresolved": 0,
+    "rawVsClearOver3dB": 136,
+    "recovered": 40,
+    "lost": 1,
+    "fieldMatchesRaw": 416,
+    "fieldMatchesClear": 0,
+    "maxOffsetMetres": 1.5
+  },
+  "offGrid": {
+    "actualField": {
+      "sampled": 2048,
+      "missing": 0,
+      "biasDb": -0.5526,
+      "medianAbsDb": 0.9902,
+      "p95AbsDb": 9.6694,
+      "maxAbsDb": 20.2611,
+      "optimistic": 32,
+      "pessimistic": 58,
+      "thresholdMismatches": 90
+    },
+    "rawCenters": {
+      "sampled": 2048,
+      "missing": 0,
+      "biasDb": -0.5526,
+      "medianAbsDb": 0.9902,
+      "p95AbsDb": 9.6694,
+      "maxAbsDb": 20.2611,
+      "optimistic": 32,
+      "pessimistic": 58,
+      "thresholdMismatches": 90
+    },
+    "clearSpots": {
+      "sampled": 2048,
+      "missing": 0,
+      "biasDb": -0.3988,
+      "medianAbsDb": 0.977,
+      "p95AbsDb": 9.2425,
+      "maxAbsDb": 20.2611,
+      "optimistic": 32,
+      "pessimistic": 48,
+      "thresholdMismatches": 80
+    }
+  }
+}
