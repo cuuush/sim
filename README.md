@@ -1,13 +1,17 @@
 # Forest Mesh
 
-A mobile web simulator for testing Meshtastic radio settings at Electric Forest. The starting scenario puts 500 backpack radios among 50,000 people and five elevated camp clients in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)**
+
+Test Meshtastic radio settings on your phone or desktop with no installation. Try **Scenarios** to send a message across the campground or **Load test** to see how the network handles a burst of traffic.
+
+The starting scenario puts 500 backpack radios among 50,000 people and five elevated camp clients in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
 
-![Forest Mesh at peak night with the selected radio at Ranch Arena](charts/forest-mesh.png)
+[![Open Forest Mesh at peak night with the selected radio at Ranch Arena](charts/forest-mesh.png)](https://cuuush.github.io/sim/)
 
-## Run in a browser
+## Run locally
 
 Serve the static files from the repository root.
 
@@ -16,6 +20,10 @@ python3 -m http.server 3000 --directory web
 ```
 
 Open [localhost on port 3000](http://localhost:3000/) in a current browser, or use the computer’s LAN address on a phone on the same network. A static host can serve the contents of `web/` directly. No npm install, firmware, broker, radio, or external map token is needed. Simulation runs in a Web Worker on your device. The optional aerial layer loads on demand.
+
+## Publishing updates to GitHub Pages
+
+GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuush/sim/tree/gh-pages). After committing changes to `festival-radio`, publish the contents of `web/` at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions). Changes on the source branch alone do not update the live site.
 
 ## Try a scenario
 
