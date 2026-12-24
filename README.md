@@ -1,11 +1,13 @@
 # Forest Mesh
 
-**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)**
+**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Play Back 40 to GA](https://cuuush.github.io/sim/?scenario=back40)
 
-Simulate 10 to 1,000 backpack radios among 50,000 festivalgoers on your phone or desktop. Tap a radio to preview who can hear it. Choose **Transmit** to replay delivery to one person, a group or everyone.
+Simulate 10 to 1,000 backpack radios among 50,000 festivalgoers on your phone or desktop. Tap a radio to see its estimated direct range. Tap the pie chart to find missed areas and compare modem and hop settings. Select one person, a group or everyone, then tap **Transmit** to watch delivery.
 
 Open **Traffic → Chat** to watch stage crowds move while a quarter of radio users text over a minute. Use the slider to grow from 500 to 800 radios. Tap **5 camp · 10 ft** to change beacon count and height. **Results** compares runs and lets you jump to the busiest local minute. Try **25% rush** and **All send** to stress the channel.
 
+- [Test the Back 40 to GA route](https://github.com/cuuush/sim/blob/festival-radio/BACK40.md) with a canopy-height camp beacon. Check both deliveries and acknowledgments.
+- [Review the traffic model](https://github.com/cuuush/sim/blob/festival-radio/TRAFFIC-AUDIT.md) and [tree coverage](https://github.com/cuuush/sim/blob/festival-radio/TREES.md).
 - [Compare 500 and 800 users](https://github.com/cuuush/sim/blob/festival-radio/GROWTH.md) across 160 simulated runs.
 - [Check camp hardware, battery and Higher Love coverage](https://github.com/cuuush/sim/blob/festival-radio/BEACONS.md) in both directions.
 - [Compare modem presets during a surge](https://github.com/cuuush/sim/blob/festival-radio/TRAFFIC.md). These are planning estimates that need field testing.
