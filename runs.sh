@@ -9,7 +9,7 @@ r efcell17 --fw efcell --bits 17 --variants
 r stock18  --fw stock  --bits 18 --variants
 r ef15_18  --fw ef15   --bits 18 --variants
 # airtime-only sensitivities (no ingest), Saturday 12:00 -> Sunday 12:00 (peak night)
-SAT="--start-h 48 --days 1"
+SAT="--start-h 48 --days 1 --cold-start"  # retain REPORT.md's historical Saturday reset
 r air_efcell18_nogate --fw efcell --bits 18 --no-pipeline --no-gate $SAT
 r air_stock18_nogate  --fw stock  --bits 18 --no-pipeline --no-gate $SAT
 r air_ef15_18_nogate  --fw ef15   --bits 18 --no-pipeline --no-gate $SAT
