@@ -366,6 +366,41 @@ export class MapView {
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
     this.redraw();
   }
+  // On a phone, the review sheet covers more of the map than the
+  // playback controls. Fit the people and the paths that got through
+  // above it. Restore the user's exact view when the sheet closes.
+  frameReview(trial, height) {
+    if (height < 100 || !this.scene) return;
+    const { cx, cy, zoom, w, h } = this;
+    this.beforeReview = { cx, cy, zoom, w, h };
+    const ids = new Set([this.selected, ...this.audience]);
+    const route = (id, ack) => {
+      for (const leg of decodedPath(trial, id, Infinity, ack)) ids.add(leg.from);
+    };
+    for (const id of this.audience) route(id, false);
+    if (trial.backward) route(this.selected, true);
+    const points = this.audience.length ? [...ids].map((i) => this.scene.nodes[i]) : this.scene.nodes;
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => p.y);
+    const l = Math.min(...xs),
+      r = Math.max(...xs),
+      top = Math.min(...ys),
+      bottom = Math.max(...ys);
+    this.zoom = Math.min(9, (w - 72) / (r - l + 1), (height - 86) / (bottom - top + 1));
+    this.cx = (l + r) / 2;
+    this.cy = (top + bottom) / 2 + (h - height) / (2 * this.zoom);
+    this.redraw();
+  }
+  restoreReview() {
+    const view = this.beforeReview;
+    if (!view) return;
+    this.beforeReview = null;
+    if (view.w !== this.w || view.h !== this.h) return;
+    this.cx = view.cx;
+    this.cy = view.cy;
+    this.zoom = view.zoom;
+    this.redraw();
+  }
   locate(id, nodes = this.scene.nodes) {
     const p = nodes[id];
     const { left, top, bottom } = this.padding();
@@ -763,8 +798,9 @@ export class MapView {
           i === 4 ? observatory : i === 5 ? honeycomb : '#dabaff',
         );
       }
-      if (this.c.scene === 'solo' && nodes[this.c.users - 1].name === 'Camp AC') {
-        const [x, y] = this.screen(nodes[this.c.users - 1]);
+      const camper = this.c.scene === 'solo' && nodes.find((node) => node.camper);
+      if (camper?.name === 'Camp AC') {
+        const [x, y] = this.screen(camper);
         if (visible(x, y)) label('Lone camper', x, y, 52, -28, blue);
       }
     }
@@ -1048,7 +1084,7 @@ export class MapView {
     const others = ambient?.active(time);
     if (others?.length) {
       ctx.save();
-      ctx.globalAlpha = time < 0 ? 0.8 : 0.22;
+      ctx.globalAlpha = time < 0 ? 0.65 : 0.12;
       pulse.background.paint(ctx, others, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
       ctx.restore();
     }
@@ -1060,7 +1096,7 @@ export class MapView {
       for (const e of state.relays) {
         // With many encrypted forwards, keep only the active relay links
         // and the actual delivery paths. Inspect any other copy by tapping.
-        if (focused && e.end <= time) continue;
+        if (ambient && e.end <= time) continue;
         const snapshot = events[e.parentTx]?.snapshot;
         const a = screenAt(e.parent, snapshot),
           b = screenAt(e.from, snapshot);
@@ -1158,6 +1194,8 @@ export class MapView {
       }
     }
     if (others?.length) {
+      ctx.save();
+      ctx.globalAlpha = time < 0 ? 0.85 : 0.22;
       for (const i of others) {
         const { from, snapshot } = ambient.events[i];
         const xy = ambient.fields.positions[snapshot];
@@ -1166,6 +1204,7 @@ export class MapView {
         const color = pulse.background.colors.get(from).hex;
         dot(ctx, x, y, time < 0 ? 6 : 4, time < 0 ? color : '#23323a', color, 1.4);
       }
+      ctx.restore();
     }
     for (const id of [source, ...targets]) {
       if (!nodes[id]) continue;
@@ -1281,6 +1320,27 @@ export class MapView {
     }
     if (badge != null && this.scene?.nodes[badge]) return badge;
     const positions = this.animation?.positions;
+    // The participant rings sit on top of the crowd. A tap on a ring
+    // should select that person even if a bystander is closer to the tap.
+    if (this.animation?.fields?.ambient) {
+      let hit = -1,
+        nearest = touch ? 14 : 11;
+      for (const i of [this.selected, ...this.animation.targets]) {
+        const p = this.scene.nodes[i];
+        if (!p) continue;
+        const px = positions ? positions[2 * i] : p.x;
+        const py = positions ? positions[2 * i + 1] : p.y;
+        const d = Math.hypot(
+          x - ((px - this.cx) * this.zoom + this.w / 2),
+          y - ((py - this.cy) * this.zoom + this.h / 2),
+        );
+        if (d < nearest) {
+          hit = i;
+          nearest = d;
+        }
+      }
+      if (hit >= 0) return hit;
+    }
     let best = -1,
       beacon = -1,
       beaconDistance = 22,
