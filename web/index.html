@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1519" />
+    <title>Forest Mesh · Electric Forest radio simulator</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./timeline.css" />
+    <link rel="stylesheet" href="./stress.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="mark.svg" alt="" width="36" height="36" />Forest Mesh</div>
+      <span class="venue"><i data-icon="pin"></i>Electric Forest 2025 <span>Rothbury, MI</span></span>
+      <nav>
+        <button id="stories" class="outline" title="Play scenarios"><i data-icon="play"></i>Scenarios</button>
+        <button id="loadTest" class="outline" aria-label="Load test" title="View traffic and airtime">
+          <i data-icon="activity"></i>Load<span class="long"> test</span>
+        </button>
+        <button id="compare" aria-label="Compare presets" class="outline" title="Compare presets">
+          <i data-icon="compare"></i><span>Compare</span><span class="long"> presets</span>
+        </button>
+        <button id="notes" aria-label="Model guide" title="Model guide">
+          <i data-icon="info"></i><span>Model guide</span>
+        </button>
+        <button id="reset" aria-label="Reset simulation" title="Reset simulation">
+          <i data-icon="reset"></i>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <canvas
+        id="map"
+        aria-label="Interactive map of Electric Forest. Tap a radio to transmit from it. Drag a radio to reposition it. Pinch or scroll to zoom."
+        tabindex="0"
+      ></canvas>
+      <canvas id="waves" aria-hidden="true"></canvas>
+      <div class="map-ui">
+        <div class="map-top">
+          <div id="views" class="segments glass">
+            <button data-v="signal" aria-pressed="true"><i data-icon="radio"></i>Signal</button>
+            <button data-v="crowd"><i data-icon="people"></i>Crowd</button>
+            <button data-v="terrain"><i data-icon="mountain"></i>Terrain</button>
+          </div>
+          <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers">
+            <i data-icon="layers"></i>
+          </button>
+          <button id="basemap" class="glass" title="Switch map style" aria-label="Switch map style">
+            <i data-icon="map"></i><span>Aerial</span>
+          </button>
+          <div id="layerbox" class="glass pop" hidden></div>
+        </div>
+        <div class="zoom">
+          <div class="compass" title="Grid north">
+            N<svg viewBox="0 0 20 25">
+              <path d="M10 0L2 24L10 19Z" fill="white" />
+              <path d="M10 0L18 24L10 19Z" fill="#80a398" />
+            </svg>
+          </div>
+          <div class="glass">
+            <button id="plus" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+            <button id="minus" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button>
+          </div>
+          <button id="fit" class="glass iconbtn" aria-label="Fit all nodes" title="Fit all nodes">
+            <i data-icon="fit"></i>
+          </button>
+          <button
+            id="select"
+            class="glass iconbtn"
+            aria-label="Choose transmitter or move radio"
+            title="Choose transmitter or move radio"
+          >
+            <i data-icon="crosshair"></i>
+          </button>
+        </div>
+        <div class="map-info">
+          <div class="legend glass" id="legend"></div>
+          <div id="scale"></div>
+        </div>
+        <div class="feedback" role="status" id="status">Loading site data…</div>
+        <div class="dock">
+          <button id="outcome" class="glass" hidden>
+            <b id="delivery"></b><span id="return"></span><i data-icon="right"></i>
+          </button>
+          <div id="motion" class="glass" hidden>
+            <i data-icon="walk"></i><label for="minute">Stage change</label
+            ><input id="minute" type="range" min="0" max="4" value="0" /><output id="minuteOut">0 min</output>
+          </div>
+          <div class="txline">
+            <button class="glass" id="sender" title="Choose transmitter">
+              <i data-icon="radio"></i><span id="sourceText">Node 001</span><i data-icon="down"></i>
+            </button>
+            <button id="swap" class="glass" title="Reverse direction" aria-label="Reverse direction">
+              <i data-icon="swap"></i>
+            </button>
+            <button class="glass" id="recipient" title="Choose a friend or broadcast">
+              <i data-icon="people"></i><span id="friendText">Everyone</span><i data-icon="down"></i>
+            </button>
+            <button class="glass" id="path" aria-label="Inspect link" title="Inspect link">
+              <i data-icon="route"></i><span>Inspect link</span>
+            </button>
+            <button id="pulse" class="accent"><i data-icon="play"></i><span>Send packet</span></button>
+          </div>
+          <button class="glass metrics" id="metrics" title="Open packet and battery details">
+            <div><span>Direct reach</span><b id="direct">—</b></div>
+            <div><span id="metricName">Mesh reach</span><b id="reach">—</b></div>
+            <div><span>Channel busy</span><b id="busy">—</b></div>
+            <div>
+              <span>Battery<span class="long"> life</span></span
+              ><b id="life">—</b>
+            </div>
+            <i data-icon="right"></i>
+          </button>
+        </div>
+        <div id="tip" hidden></div>
+      </div>
+      <aside class="glass" id="panel">
+        <button id="sheet" aria-expanded="false">
+          <span class="handle"></span><i data-icon="adjust"></i><b id="sceneName">Peak night</b
+          ><span id="summary">500 nodes · 5 beacons</span><i data-icon="up"></i>
+        </button>
+        <div id="controls">
+          <div class="block">
+            <div class="heading">
+              <h2>Scenario</h2>
+              <span class="time" id="time"></span>
+            </div>
+            <div id="scenes" class="segments">
+              <button data-scene="day"><i data-icon="sun"></i>Afternoon</button>
+              <button data-scene="night" aria-pressed="true"><i data-icon="moon"></i>Peak night</button>
+              <button data-scene="solo"><i data-icon="tent"></i>Lone camper</button>
+            </div>
+            <div class="populations">
+              <button id="people">
+                <i data-icon="people"></i><span><b id="peopleVal">50,000</b>Attendees</span>
+              </button>
+              <button id="users">
+                <i data-icon="nodes"></i><span><b id="usersVal">500</b>Mesh nodes</span>
+              </button>
+            </div>
+            <div id="stageRow">
+              <label for="stage">Nodes at stages <output id="stageVal"></output></label>
+              <input id="stage" type="range" min="0" max="100" step="1" />
+            </div>
+            <div id="focusRow" hidden>
+              <label for="focus">Gather at</label
+              ><select id="focus"></select>
+            </div>
+            <button id="distribution" title="Adjust distribution">
+              <div id="splits"></div>
+              <i data-icon="edit"></i>
+            </button>
+            <div class="row">
+              <label for="move"><i data-icon="walk"></i>Stage change</label
+              ><input type="checkbox" id="move" role="switch" />
+            </div>
+          </div>
+          <div class="block">
+            <label for="beacons"
+              ><span><i data-icon="beacon"></i>Camp beacons</span><output id="beaconVal"></output
+            ></label>
+            <input id="beacons" type="range" min="0" max="20" />
+            <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
+            <label for="parking" class="parking">Parking from venue out<output id="parkVal"></output></label>
+            <input
+              id="parking"
+              type="range"
+              min="0"
+              max="100"
+              title="Fill camping plots from the venue to the outer edge"
+            />
+          </div>
+          <div class="block">
+            <div class="heading">
+              <h2>Radio settings</h2>
+              <button id="advanced">Advanced<i data-icon="adjust"></i></button>
+            </div>
+            <div class="row">
+              <label for="preset">Modem preset</label
+              ><select id="preset"></select>
+            </div>
+            <div class="row">
+              <span>Hop limit</span>
+              <div class="segments" id="hops">
+                <button>0</button><button>1</button><button>2</button><button aria-pressed="true">3</button>
+              </div>
+            </div>
+            <label for="power">Handheld TX <output id="powerVal"></output></label>
+            <input id="power" type="range" min="1" max="22" />
+          </div>
+        </div>
+        <div class="panel-foot">
+          <button id="shuffle"><i data-icon="shuffle"></i>Randomize nodes</button
+          ><button id="reroll" title="Randomize only beacons" aria-label="Randomize only beacons">
+            <i data-icon="beacon"></i>
+          </button>
+        </div>
+      </aside>
+    </main>
+    <dialog id="dialog">
+      <div class="dialogTitle">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" aria-label="Close"><i data-icon="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
