@@ -33,6 +33,7 @@ test('DM and ACK events share a request clock and record each first decode exact
   assert.equal(result.confirmed, 8);
   for (const trial of result.trials) {
     const { events, forward, backward } = trial;
+    assert.equal(trial.truncated, false);
     assert.equal(events.length, trial.trace.length);
     assert.equal(trial.end, events.at(-1).end);
     assert.deepEqual(
@@ -80,6 +81,43 @@ test('asymmetric powers separate a successful delivery from a weak ACK', () => {
     assert.equal(backward[2].at, null);
     assert.equal(backward[2].snapshot, 0);
     assert.equal(backward[0].tx, -1);
+  }
+});
+
+test('a DM and a tracked broadcast measure the pair at the first on-air waypoint, not request time', () => {
+  const c = {
+    ...defaults,
+    users: 2,
+    beacons: 0,
+    seed: 12,
+    traffic: 0,
+    gpsSeconds: 0,
+    move: true,
+    probeAt: 29.999,
+  };
+  const loss = Float32Array.of(Infinity, 100, 100, Infinity);
+  const scans = [
+    {
+      nodes: [
+        { x: 500, y: 990 },
+        { x: 501, y: 990 },
+      ],
+      loss,
+    },
+    {
+      nodes: [
+        { x: 501, y: 990 },
+        { x: 504, y: 994 },
+      ],
+      loss,
+    },
+  ];
+  for (const dm of [false, true]) {
+    const trial = simulate(c, scans, 0, 1, dm, true).trials[0];
+    assert.ok(trial.at < 30 && trial.at + trial.events[0].t > 30);
+    assert.equal(trial.snapshot, 1);
+    assert.equal(trial.distanceAtSend, 7.5);
+    assert.equal(trial.observationEnd, undefined);
   }
 });
 
@@ -150,9 +188,64 @@ test('a frame still in flight at the drain cutoff has no completed decode', () =
   const trial = r.trials.at(-1);
   assert.ok(trial.at + trial.events[0].t < 300);
   assert.ok(trial.at + trial.end > 300);
+  assert.equal(trial.truncated, true);
+  assert.equal(trial.observationEnd, 300 - trial.at);
+  assert.ok(trial.observationEnd < trial.end);
   assert.equal(trial.forward[1].reason, 'cutoff');
   assert.equal(trial.forward[1].at, null);
   assert.equal(trial.backward, null);
+});
+
+test('the observation cutoff follows queued and in-flight relay copies back to the correct request', () => {
+  const slow = { users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180 };
+  const { trials } = run(null, slow);
+  assert.equal(trials[0].truncated, false);
+  const waiting = trials[5];
+  assert.ok(waiting.at + waiting.end < 300);
+  assert.equal(waiting.forward[1].reason, 'queued');
+  assert.equal(waiting.truncated, true);
+  assert.equal(waiting.observationEnd, 300 - waiting.at);
+  assert.ok(waiting.observationEnd > waiting.end);
+  const sending = run(null, { ...slow, seed: 4 }).trials[6];
+  assert.ok(sending.events.at(-1).wave > 0);
+  assert.ok(sending.at + sending.end > 300);
+  assert.equal(sending.truncated, true);
+});
+
+test('a successful DM can still have an ACK relay queued or in flight when observation ends', () => {
+  const { trials } = run(
+    null,
+    {
+      users: 3,
+      seed: 1,
+      gpsSeconds: 0,
+      preset: 'LongSlow',
+      packetSize: 180,
+      routing: 'auto',
+    },
+    true,
+  );
+  const sending = trials[4],
+    waiting = trials[5];
+  assert.ok(sending.events.at(-1).reply && sending.at + sending.end > 300);
+  assert.equal(waiting.backward[2].reason, 'queued');
+  assert.ok(waiting.at + waiting.end < 300);
+  for (const trial of [sending, waiting]) {
+    assert.ok(trial.backward[0].at != null);
+    assert.equal(trial.truncated, true);
+  }
+});
+
+test('pending retry counts only when another transmission could still occur', () => {
+  const offline = { users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180, routing: 'auto' };
+  const pending = run([], { ...offline, probeAt: 210 }, true).trials[0];
+  assert.equal(pending.originAttempts, 3);
+  assert.ok(pending.at + pending.end < 300);
+  assert.equal(pending.truncated, true);
+  const expired = run([], { ...offline, probeAt: 150 }, true).trials[0];
+  assert.equal(expired.originAttempts, 5);
+  assert.ok(expired.at + expired.end < 300);
+  assert.equal(expired.truncated, false);
 });
 
 test('queue loss and automatic traffic gates are distinct under extreme synthetic load', () => {
@@ -162,6 +255,8 @@ test('queue loss and automatic traffic gates are distinct under extreme syntheti
   for (const code of ['evicted', 'rejected', 'queued']) assert.ok(outcomes.has(code));
   for (const t of r.trials.filter((p) => !p.events.length)) {
     assert.equal(t.end, 0);
+    assert.equal(t.distanceAtSend, undefined);
+    assert.equal(t.observationEnd, t.truncated ? 300 - t.at : undefined);
     assert.equal(t.forward[1].reason, 'unsent');
     assert.equal(t.forward[0].tx, -1);
     assert.equal(t.backward, null);

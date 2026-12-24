@@ -1,0 +1,77 @@
+// A small, cancellable look-ahead for display fields. Never wait on the
+// worker before advancing the packet clock. The real link samples are
+// available immediately, including after a seek or a jump to Results.
+const keyOf = (e) => e.from * 8 + e.snapshot;
+
+function collect(events, time, wanted, count, limit, skip) {
+  // Events are sorted by start, not end. A long on-air packet can span
+  // many shorter ones. Start at the earliest possible overlapping event.
+  if (!events?.length) return;
+  let low = 0,
+    high = events.length;
+  while (low < high) {
+    const i = (low + high) >>> 1;
+    if (events[i].t < time - limit) low = i + 1;
+    else high = i;
+  }
+  for (let i = low; i < events.length && wanted.size < count; i++) {
+    const e = events[i];
+    if (e.t > time + 2.25) break;
+    const key = keyOf(e);
+    if (e.end > time && key !== skip && !wanted.has(key))
+      wanted.set(key, { from: e.from, snapshot: e.snapshot });
+  }
+}
+
+export class WaveWindow {
+  constructor(request) {
+    this.request = request;
+    this.grids = new Map();
+    this.nearby = new Map();
+    this.durations = new WeakMap();
+  }
+  reset() {
+    this.stop();
+    this.grids.clear();
+    this.nearby.clear();
+  }
+  stop() {
+    if (this.signature) this.request([]);
+    this.signature = '';
+    this.events = null;
+    this.last = -Infinity;
+  }
+  save(event) {
+    // FIFO matches the worker. Repeated visits don't pin old snapshots.
+    const cache = event.local ? this.nearby : this.grids;
+    if (cache.size === 64) cache.delete(cache.keys().next().value);
+    cache.set(keyOf(event), event.grid);
+  }
+  get(event) {
+    return this.grids.get(keyOf(event)) ?? this.nearby.get(keyOf(event));
+  }
+  limit(events) {
+    if (!events?.length) return 0;
+    if (!this.durations.has(events)) {
+      let longest = 0;
+      for (const e of events) longest = Math.max(longest, e.end - e.t);
+      this.durations.set(events, longest + 0.001);
+    }
+    return this.durations.get(events);
+  }
+  seek(time, events, ambient, hasInitial = false) {
+    // Limit message traffic even when scrubbing with a high-refresh phone.
+    if (events === this.events && time >= this.last && time - this.last < 0.1 && hasInitial === this.initial)
+      return;
+    this.last = time;
+    this.events = events;
+    this.initial = hasInitial;
+    const wanted = new Map();
+    collect(events, time, wanted, 24, this.limit(events), hasInitial && events[0] ? keyOf(events[0]) : -1);
+    collect(ambient, time, wanted, 28, this.limit(ambient), -1);
+    const signature = [...wanted.keys()].join(',');
+    if (signature === this.signature) return;
+    this.request([...wanted.values()]);
+    this.signature = signature;
+  }
+}

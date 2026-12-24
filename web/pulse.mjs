@@ -10,6 +10,15 @@ export function marginCode(db) {
   return clamp(db < 0 ? Math.min(-1, Math.round(db)) : Math.round(db), -127, 127);
 }
 
+export function pulsePositions(nodes) {
+  const points = new Float32Array(nodes.length * 2);
+  for (let i = 0; i < nodes.length; i++) {
+    points[2 * i] = nodes[i].x;
+    points[2 * i + 1] = nodes[i].y;
+  }
+  return points;
+}
+
 export function pulseFields(c, scans, trial, heat, source, frame) {
   const threshold = modem(c).threshold,
     positions = {},
@@ -25,14 +34,7 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
     }
     const { nodes, loss } = scans[snapshot],
       n = nodes.length;
-    if (!positions[snapshot]) {
-      const points = new Float32Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        points[2 * i] = nodes[i].x;
-        points[2 * i + 1] = nodes[i].y;
-      }
-      positions[snapshot] = points;
-    }
+    positions[snapshot] ??= pulsePositions(nodes);
     const budget = txPower(c, nodes[from]) - threshold;
     const values = new Int8Array(n);
     for (let i = 0; i < n; i++) values[i] = marginCode(budget - loss[from * n + i]);
@@ -68,7 +70,7 @@ export function atTime(trial, seconds) {
     if (event.parent >= 0) relays.push(event);
     if (event.end > seconds) active.push(i);
   }
-  return { active, relays, snapshot, done: seconds >= trial.end };
+  return { active, relays, snapshot, done: seconds >= (trial.observationEnd ?? trial.end) };
 }
 export function decoded(summary, time) {
   return summary?.at != null && summary.at <= time;
@@ -87,11 +89,42 @@ export function decodedPath(trial, id, time, reply = false) {
 const SIZE = 210,
   cells = SIZE * SIZE,
   cellSize = (HIGH - LOW) / SIZE;
-const inks = [
-  [175, 255, 125],
-  [79, 227, 255],
-  [255, 185, 74],
-];
+// Assign in first-send order so adjacent transmitters are easy to tell
+// apart even when their node numbers are far apart. A retry by the same
+// radio keeps its color, including after seeking or restarting the replay.
+const pastels = [
+  '#b6ff91',
+  '#79eaff',
+  '#ffa8da',
+  '#ffe189',
+  '#bbaaff',
+  '#76ffce',
+  '#ffa583',
+  '#98beff',
+  '#eaff82',
+  '#eba0ff',
+  '#84ffe9',
+  '#ff95a9',
+  '#a3e3ff',
+  '#ffd1a6',
+  '#b9ffaa',
+  '#d8baff',
+  '#fff49c',
+  '#86d5ff',
+].map((hex) => ({
+  hex,
+  rgb: hex
+    .slice(1)
+    .match(/../g)
+    .map((byte) => parseInt(byte, 16)),
+}));
+
+export function transmitterColors(events) {
+  const colors = new Map();
+  for (const { from } of events)
+    if (!colors.has(from)) colors.set(from, pastels[colors.size % pastels.length]);
+  return colors;
+}
 
 // A localized display interpolation only. Rasterize receiver observations
 // with a compact 42 m kernel, tapering to transparent outside sampled areas.
@@ -100,9 +133,34 @@ function scratchGrid() {
   return { weights: new Float32Array(cells), sums: new Float32Array(cells), touched: new Uint16Array(cells) };
 }
 
-export function footprint(points, margin, scratch = scratchGrid(), minimum = -127) {
+export function footprint(points, margin, scratch = scratchGrid(), minimum = -127, grid) {
   const { weights, sums, touched } = scratch;
   let count = 0;
+  // Bilinearly interpolate the worker's median handheld samples in dB.
+  // Overlap them with the much more local radio measurements below.
+  // Missing pixels at the edges taper off instead of becoming a new ray.
+  if (grid) {
+    const side = Math.sqrt(grid.length),
+      stride = SIZE / side;
+    for (let j = 0; j < side; j++) {
+      const cy = (j + 0.5) * stride - 0.5;
+      for (let i = 0; i < side; i++) {
+        const db = grid[j * side + i];
+        if (db === -127) continue;
+        const cx = (i + 0.5) * stride - 0.5;
+        for (let y = Math.max(0, Math.floor(cy - stride) + 1); y < Math.min(SIZE, cy + stride); y++) {
+          const wy = 0.52 * (1 - Math.abs(y - cy) / stride);
+          for (let x = Math.max(0, Math.floor(cx - stride) + 1); x < Math.min(SIZE, cx + stride); x++) {
+            const k = y * SIZE + x,
+              w = wy * (1 - Math.abs(x - cx) / stride);
+            if (!weights[k]) touched[count++] = k;
+            weights[k] += w;
+            sums[k] += w * db;
+          }
+        }
+      }
+    }
+  }
   for (let i = 0; i < margin.length; i++) {
     if (margin[i] === -127) continue;
     const cx = (points[2 * i] - LOW) / cellSize - 0.5,
@@ -152,16 +210,70 @@ export function sweepTimes(tile, x, y) {
       LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y,
     );
     radius[i] = d;
-    if (power[i] >= 0) max = Math.max(max, d);
+    if (power[i] >= 0 && (!tile.alpha || tile.alpha[i] >= 10)) max = Math.max(max, d);
   }
   for (let i = 0; i < radius.length; i++) radius[i] /= max;
   return radius;
+}
+
+// A thin traveling crest connects the sender to sampled above-threshold
+// paths. Keep separate angular extents for every transmitter, so a stronger
+// overlapping raster cannot erase a simultaneous relay. The crest is a
+// direction cue only. It never adds coverage or determines reception.
+const turn = 2 * Math.PI,
+  sectors = 180;
+export function waveTile(tile, x, y) {
+  tile.x = x;
+  tile.y = y;
+  const reach = (tile.reach = new Float32Array(sectors));
+  tile.times = sweepTimes(tile, x, y);
+  tile.radius = cellSize;
+  for (let i = 0; i < tile.power.length; i++) {
+    if (tile.power[i] < 0 || (tile.alpha && tile.alpha[i] < 10)) continue;
+    const k = tile.indices ? tile.indices[i] : i;
+    const dx = LOW + ((k % SIZE) + 0.5) * cellSize - x;
+    const dy = LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const bin = Math.round((Math.atan2(dy, dx) * sectors) / turn) + sectors;
+    const spread = Math.min(6, 1 + Math.floor((cellSize * sectors) / (turn * Math.max(d, 1))));
+    for (let j = bin - spread; j <= bin + spread; j++) {
+      reach[j % sectors] = Math.max(reach[j % sectors], d);
+    }
+    tile.radius = Math.max(tile.radius, d);
+  }
+  return tile;
+}
+function crest(ctx, tile, phase, color, x, y, zoom) {
+  const at = phase * tile.radius;
+  const r = at * zoom;
+  if (r < 5) return;
+  const cx = x + (tile.x - LOW) * zoom,
+    cy = y + (tile.y - LOW) * zoom;
+  const angle = turn / sectors;
+  ctx.beginPath();
+  for (let j = 0; j < sectors; ) {
+    if (tile.reach[j] < at) {
+      j++;
+      continue;
+    }
+    const a = j * angle;
+    while (j < sectors && tile.reach[j] >= at) j++;
+    ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    ctx.arc(cx, cy, r, a, j * angle);
+  }
+  ctx.strokeStyle = color + '38';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = color + 'e8';
+  ctx.lineWidth = 1.65;
+  ctx.stroke();
 }
 
 export class PulseLayer {
   constructor(trial, fields) {
     this.trial = trial;
     this.fields = fields;
+    this.colors = transmitterColors(trial.events);
     this.tiles = new Map();
     this.tileBytes = 0;
     this.pass = 0;
@@ -169,13 +281,13 @@ export class PulseLayer {
     canvas.width = canvas.height = SIZE;
     this.ctx = canvas.getContext('2d');
     this.image = this.ctx.createImageData(SIZE, SIZE);
-    this.palette = new Uint8Array(256);
   }
 
   get scratch() {
     return (this.gridScratch ??= scratchGrid());
   }
   dispose() {
+    this.background?.dispose();
     this.ctx.canvas.width = 0;
     this.tiles.clear();
   }
@@ -185,7 +297,11 @@ export class PulseLayer {
   // and stream any overflow instead of evicting every tile every frame.
   storeTile(key, tile) {
     tile.bytes =
-      tile.power.byteLength + tile.indices.byteLength + tile.alpha.byteLength + (tile.times?.byteLength ?? 0);
+      tile.power.byteLength +
+      tile.indices.byteLength +
+      tile.alpha.byteLength +
+      (tile.times?.byteLength ?? 0) +
+      (tile.reach?.byteLength ?? 0);
     while (this.tiles.size && (this.tiles.size >= 96 || this.tileBytes + tile.bytes > 2 * 1024 * 1024)) {
       const first = this.tiles.keys().next().value;
       const previous = this.tiles.get(first);
@@ -198,21 +314,27 @@ export class PulseLayer {
     return tile;
   }
 
-  tile(i) {
-    if (i === 0 && this.fields.raster) return (this.initial ??= { power: this.fields.raster });
-    const key = this.fields.margins[i];
-    if (!this.tiles.has(key)) {
-      const e = this.trial.events[i];
-      const xy = this.fields.positions[e.snapshot];
-      const tile = footprint(xy, key, this.scratch, 0);
-      tile.times = sweepTimes(tile, xy[e.from * 2], xy[e.from * 2 + 1]);
-      return this.storeTile(key, tile);
+  sampledTile(e, key, xy, margins) {
+    const grid = this.grids?.get(e);
+    const previous = this.tiles.get(key);
+    if (previous) {
+      if (!grid || previous.grid === grid) return previous;
+      this.tileBytes -= previous.bytes;
+      this.tiles.delete(key);
     }
-    return this.tiles.get(key);
+    const tile = footprint(xy, margins, this.scratch, 0, grid);
+    tile.grid = grid;
+    return this.storeTile(key, waveTile(tile, xy[2 * e.from], xy[2 * e.from + 1]));
   }
-
-  ink(e) {
-    return inks[e.reply ? 2 : e.wave ? 1 : 0];
+  tile(i) {
+    const e = this.trial.events[i];
+    const xy = this.fields.positions[e.snapshot];
+    const x = xy[2 * e.from],
+      y = xy[2 * e.from + 1];
+    if (this.fields.raster && this.fields.margins[i] === this.fields.margins[0])
+      return (this.initial ??= waveTile({ power: this.fields.raster }, x, y));
+    const key = this.fields.margins[i];
+    return this.sampledTile(e, key, xy, key);
   }
 
   paint(ctx, active, time, x, y, extent, width = Infinity, height = Infinity) {
@@ -228,30 +350,19 @@ export class PulseLayer {
     if (left >= right || top >= bottom) return;
     const clip = left > 0 || top > 0 || right < SIZE || bottom < SIZE;
     this.pass++;
-    const rgba = this.image.data;
+    const fronts = [],
+      rgba = this.image.data;
     rgba.fill(0);
     // Strongest opacity wins where transmissions overlap. This keeps a
     // simultaneous burst legible without implying powers add linearly in dB.
     for (const i of active) {
       const e = this.trial.events[i],
         phase = clamp((time - e.t) / (e.end - e.t), 0, 1);
-      const color = this.ink(e);
+      const { rgb: color, hex } = this.colors.get(e.from);
       const tile = this.tile(i);
       tile.painted = this.pass;
       const { power, alpha, indices } = tile;
-      const xy = this.fields.positions?.[e.snapshot];
-      if (xy && !tile.times) tile.times = sweepTimes(tile, xy[e.from * 2], xy[e.from * 2 + 1]);
-      // Only traffic uses the signal-margin palette. The packet replay
-      // computes a distance sweep directly from each sampled cell.
-      if (!tile.times) {
-        const sweep = 52 * (1 - phase);
-        const base = 76 + 50 * Math.sin(phase * Math.PI);
-        for (let m = -127; m <= 127; m++) {
-          const level = clamp((m + 8) / 17, 0, 1);
-          const contour = Math.max(0, 1 - Math.abs(m - sweep) / 7);
-          this.palette[m + 127] = level * (base + 120 * contour);
-        }
-      }
+      fronts.push({ tile, phase, hex });
       for (let k = 0; k < power.length; k++) {
         const cell = indices ? indices[k] : k;
         if (
@@ -260,17 +371,14 @@ export class PulseLayer {
         )
           continue;
         const p = cell * 4;
-        let intensity;
-        if (tile.times) {
-          const behind = phase * 1.08 - tile.times[k];
-          if (behind < -0.01 || power[k] < 0) continue;
-          const front = Math.max(0, 1 - Math.abs(behind) / 0.067);
-          const level = clamp(power[k] / 30, 0, 1);
-          intensity = Math.min(255, 55 + level * 64 + front * 155);
-        } else intensity = this.palette[power[k] + 127];
+        const behind = phase - tile.times[k];
+        if (behind < -0.01 || power[k] < 0) continue;
+        const front = Math.max(0, 1 - Math.abs(behind) / 0.075);
+        const level = clamp(power[k] / 30, 0, 1);
+        let intensity = Math.min(255, 49 + level * 107 + front * 148);
         if (alpha) intensity *= alpha[k] / 255;
         if (intensity <= rgba[p + 3]) continue;
-        const light = clamp((intensity - 115) / 150, 0, 1);
+        const light = clamp((intensity - 115) / 420, 0, 0.35);
         rgba[p] = color[0] + (255 - color[0]) * light;
         rgba[p + 1] = color[1] + (255 - color[1]) * light;
         rgba[p + 2] = color[2] + (255 - color[2]) * light;
@@ -279,5 +387,9 @@ export class PulseLayer {
     }
     this.ctx.putImageData(this.image, 0, 0, left, top, right - left, bottom - top);
     ctx.drawImage(this.ctx.canvas, x, y, extent, extent);
+    ctx.save();
+    ctx.setLineDash([]);
+    for (const { tile, phase, hex } of fronts) crest(ctx, tile, phase, hex, x, y, extent / (HIGH - LOW));
+    ctx.restore();
   }
 }

@@ -1,0 +1,157 @@
+/* Shared message setup and review. Keep the map and player visible while
+   comparing radios. Details and previous runs use the scrolling sheet. */
+#body .case-review p {
+  margin: 8px 0 12px;
+  color: #d4e0e1;
+  line-height: 1.5;
+  font-size: 13px;
+}
+#body .case-picker .scenario {
+  margin: 6px 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+#body .case-picker .scenario:first-of-type {
+  border-color: #b6ff9180;
+  background: #263c33;
+}
+#body .case-picker > details,
+#body .case-review details {
+  margin: 4px 0;
+}
+#body .case-picker summary,
+#body .case-review summary {
+  padding: 10px 0;
+  font-size: 13px;
+}
+#body .case-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#body .case-series {
+  min-height: 39px;
+  margin-top: 10px;
+}
+#body .case-name,
+#body .case-confirm {
+  font-size: 13px;
+  font-weight: 650;
+  color: #d4e7ef;
+}
+#body .case-outcome {
+  display: block;
+  font-size: clamp(21px, 5vw, 26px);
+  letter-spacing: -0.75px;
+  line-height: 1.15;
+  margin: 6px 0;
+}
+#body .case-outcome.ok {
+  color: var(--lime);
+}
+#body .case-outcome.warn {
+  color: #ffd497;
+}
+.case-stats {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  padding-block: 11px;
+  background: #18292f;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.case-stats div {
+  text-align: center;
+  color: #b5c8ce;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.case-stats div + div {
+  border-left: 1px solid var(--edge);
+}
+.case-stats b {
+  display: block;
+  color: white;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+.case-change {
+  background: #78e6ff10;
+  padding: 9px 12px;
+  border-left: 2px solid var(--blue);
+  color: #cde5ef;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.case-change b {
+  color: var(--blue);
+}
+#body .case-actions button,
+#caseChoose,
+#caseAdjust {
+  width: 100%;
+  min-height: 40px;
+  font-size: 13px;
+}
+#body .case-actions {
+  margin: 9px 0 0;
+}
+#body .case-actions button {
+  color: var(--blue);
+  background-color: #25363c;
+}
+#caseChoose {
+  margin-top: 4px;
+  color: var(--blue);
+}
+#body .case-review h3 {
+  margin: 15px 0 10px;
+}
+#body .case-log p {
+  font-size: 12px;
+  padding-block: 8px;
+  border-top: 1px solid var(--edge);
+}
+#panel #caseUpdate {
+  flex: 1;
+  background: var(--lime);
+  color: #102315;
+  font-weight: 750;
+}
+#caseUpdate:disabled {
+  opacity: 0.7;
+}
+@media (max-width: 435px) {
+  #loadTest i,
+  #stories i {
+    display: none;
+  }
+  #loadTest {
+    padding-inline: 5px;
+  }
+  #stories {
+    margin-right: 2px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+}
+@media (max-width: 390px) {
+  .brand img {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  nav #loadTest,
+  nav #stories {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .brand {
+    font-size: 13px;
+    letter-spacing: -0.5px;
+  }
+}

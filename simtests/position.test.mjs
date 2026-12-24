@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { simulate } from '../web/network.mjs';
-import { cell, coordinates, smartDistance } from '../web/position.mjs';
+import { cell, coordinates, smartDistance, positionClock } from '../web/position.mjs';
 import { defaults } from '../web/scene.mjs';
 
 const ranch = { x: 1194, y: 786 };
@@ -76,4 +76,38 @@ test('EF27 event mode clamps the smart interval to 300 seconds, even for a fast 
   assert.ok(clamped.length > 0);
   assert.equal(new Set(clamped.map((tx) => tx.from)).size, clamped.length);
   assert.ok(fixes(false, 30).length > clamped.length);
+});
+
+test('EF27 polling, fresh fixes and the experimental 25% gate bypass remain distinct', () => {
+  function clock(patch) {
+    const events = [];
+    const device = positionClock(
+      { ...defaults, ...patch },
+      {
+        squad: false,
+        scale: 1,
+        initial: ranch,
+        primaryPhase: 0,
+        copyPhase: 0,
+        send: (t, kind) => {
+          events.push([t, kind]);
+          return true;
+        },
+        gate: (delta) => events.push(delta),
+      },
+    );
+    device.fix(180, tripolee); // only 240 s since the initial send at −60
+    device.tick(240, 15); // now exactly 300 s, 15/60 s busy
+    return { events, device };
+  }
+  const normal = clock({});
+  assert.deepEqual(normal.events, [1]);
+  normal.device.tick(245, 14.99);
+  assert.deepEqual(normal.events, [1, -1, [245, 'position']]);
+  assert.deepEqual(clock({ positionGate: false }).events, [[240, 'position']]);
+  const disabled = clock({ smartEnabled: false });
+  disabled.device.tick(245, 0);
+  assert.deepEqual(disabled.events, []);
+  disabled.device.fix(246, tripolee);
+  assert.deepEqual(disabled.events, [[246, 'position']]);
 });

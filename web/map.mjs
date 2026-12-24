@@ -16,7 +16,8 @@ const TAU = 2 * Math.PI,
   waiting = '#9bacb7',
   missed = '#ff9b8f';
 const hopColors = [lime, lime, '#61dfff', '#cca0ff', gold];
-const hopColor = (depth) => (depth < 0 ? '#ff8b84' : hopColors[Math.min(4, depth)]);
+const hopColor = (depth, truncated = false) =>
+  depth < 0 ? (truncated ? waiting : '#ff8b84') : hopColors[Math.min(4, depth)];
 const observatory = '#85e9d6',
   honeycomb = '#ffca6d';
 
@@ -301,12 +302,22 @@ export class MapView {
   }
   // Keep the playable area above both the replay deck and the phone sheet.
   padding() {
-    if (this.live)
+    if (this.live) {
+      // Keep the radios above the measured deck on phones. On short
+      // screens leave at least a narrow strip between the two controls.
+      const bottom = Math.min($('live').getBoundingClientRect().height + 18, this.h - 100);
+      const controls = Math.max(
+        $('trafficLab').getBoundingClientRect().bottom,
+        $('legend').getBoundingClientRect().bottom,
+        $('surgeNote').getBoundingClientRect().bottom,
+      );
+      const top = Math.min(controls - this.overlay.getBoundingClientRect().top + 6, this.h - bottom - 72);
       return {
         left: this.mobile || innerHeight <= 520 ? 0 : 316,
-        top: 52,
-        bottom: Math.min(225, this.h - 128),
+        top,
+        bottom,
       };
+    }
     const left = this.mobile ? 0 : $('panel').getBoundingClientRect().right;
     const short = this.h < 500;
     const top = short ? 52 : this.mobile ? 109 : 70;
@@ -644,7 +655,7 @@ export class MapView {
     if (!dynamic) {
       for (let i = 0; i < nodes.length; i++) {
         const p = nodes[i],
-          tone = preview ? hopColor(preview.depth[i]) : blue,
+          tone = preview ? hopColor(preview.depth[i], preview.trial.truncated) : blue,
           [x, y] = this.screen(p);
         if (!visible(x, y)) continue;
         if (!this.layers.users && !p.beacon && i !== this.selected) continue;
@@ -682,7 +693,7 @@ export class MapView {
         glow(ctx, x, y, 33, '#ff8dc5');
         dot(ctx, x, y, 17, '#f15fa533', '#ff9bcb', 1.5);
         dot(ctx, x, y, 10, '#3c1f35', '#ff9bcb', 2);
-        dot(ctx, x, y, 5, preview ? hopColor(preview.depth[id]) : '#ffb9dc');
+        dot(ctx, x, y, 5, preview ? hopColor(preview.depth[id], preview.trial.truncated) : '#ffb9dc');
       }
       if (this.signalVisible) {
         const [tx, ty] = this.screen(nodes[this.selected]);
@@ -759,7 +770,7 @@ export class MapView {
     }
 
     this.missedMarkers = [];
-    if (preview && this.layers.users) {
+    if (preview && !preview.trial.truncated && this.layers.users) {
       const ids = this.audience.length ? this.audience : Array.from({ length: this.c.users }, (_, id) => id);
       this.missedMarkers = markMisses(
         ctx,
@@ -851,7 +862,7 @@ export class MapView {
     for (const [index, id] of (route.length ? route.slice(1) : [focus]).entries()) {
       const [x, y] = xy(id),
         d = route.length ? index + 1 : depth[id],
-        tone = hopColor(d),
+        tone = hopColor(d, preview.trial.truncated),
         end = id === focus;
       if (nodes[id].beacon) {
         const r = end ? 13 : 9;
@@ -869,7 +880,10 @@ export class MapView {
         glow(ctx, x, y, 26, tone);
         dot(ctx, x, y, 12, '#0c1724', '#fff', 1.8);
       }
-      if (d < 0) {
+      if (d < 0 && preview.trial.truncated) {
+        ctx.fillStyle = tone;
+        ctx.fillText('?', x, y + 0.4);
+      } else if (d < 0) {
         path(
           ctx,
           [
@@ -906,13 +920,16 @@ export class MapView {
     if (this.live?.load !== data.load || this.live?.frames !== data.frames) {
       this.live?.dispose();
       this.live = new TrafficLayer(data);
+      this.live.grids = this.waveWindow;
       this.fit();
     }
     this.live.time = seconds;
+    this.waveWindow?.seek(seconds, data.load.transmissions);
     if (!this.pending) this.live.draw(this);
   }
   stopTraffic() {
     if (!this.live) return;
+    this.waveWindow?.stop();
     this.live.dispose();
     this.live = null;
     this.drag = null;
@@ -930,10 +947,19 @@ export class MapView {
     if (!this.animation || this.animation.trial !== trial || this.animation.fields !== fields) {
       this.animation?.dispose();
       this.animation = new PulseLayer(trial, fields);
+      this.animation.grids = this.waveWindow;
+      const ambient = fields?.ambient;
+      if (ambient) {
+        const layer = new PulseLayer(ambient, ambient.fields);
+        layer.grids = this.waveWindow;
+        for (const [from, color] of this.animation.colors) layer.colors.set(from, color);
+        this.animation.background = layer;
+      }
       this.redraw();
     }
     const pulse = this.animation;
     pulse.time = seconds;
+    if (fields) this.waveWindow?.seek(seconds, trial.events, fields.ambient?.events, !!fields.raster);
     const sameAudience = pulse.audience === audience;
     if (!sameAudience) {
       pulse.audience = audience;
@@ -942,10 +968,27 @@ export class MapView {
     // Keep the deck clock running during channel waits. No pixels change
     // between events once the short receiver flashes have expired. Map
     // edits and viewport changes still force a draw through redraw().
-    if (this.pending || (sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil)) return;
+    if (
+      this.pending ||
+      (!pulse.background && sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil)
+    )
+      return;
     this.drawReplay();
   }
+  // When paused on a transmission, incorporate arriving samples without
+  // seeking the deck or repainting the fixed festival map.
+  refreshField({ from, snapshot }) {
+    if (this.pending) return;
+    const layer = this.live ?? this.animation;
+    if (!layer) return;
+    const time = layer.time;
+    const matches = (e) => e.from === from && e.snapshot === snapshot && e.t <= time && e.end > time;
+    if (!layer.trial.events.some(matches) && !layer.background?.trial.events.some(matches)) return;
+    if (this.live) this.live.draw(this, true);
+    else this.drawReplay();
+  }
   stop() {
+    this.waveWindow?.stop();
     this.spotlight = -1;
     this.animation?.dispose();
     this.animation = null;
@@ -964,7 +1007,11 @@ export class MapView {
       source = this.selected;
     const sx = (x) => (x - this.cx) * z + this.w / 2;
     const sy = (y) => (y - this.cy) * z + this.h / 2;
-    const positions = fields?.positions[state.snapshot];
+    const ambient = fields?.ambient;
+    const focused = ambient && targets.size > 0;
+    const waypoint =
+      ambient && this.c.move ? clamp(Math.round((trial.at + time) / 60), 0, 4) : state.snapshot;
+    const positions = fields?.positions[waypoint] ?? fields?.positions[state.snapshot];
     pulse.positions = positions;
     // Reuse one projection per radio across links, markers and progress
     // rings. Reproject after seeking to another waypoint or panning.
@@ -984,18 +1031,39 @@ export class MapView {
       Object.assign(pulse, { xy: positions, z, cx: this.cx, cy: this.cy, w: this.w, h: this.h });
     }
     const screen = (i) => projection[i];
+    // Radios keep walking. Draw each historical path and active emitter
+    // at the waypoint that supplied the link budget for that packet.
+    const screenAt = (i, snapshot) => {
+      const xy = fields?.positions[snapshot];
+      return xy && xy !== positions ? [sx(xy[2 * i]), sy(xy[2 * i + 1])] : screen(i);
+    };
+    const segmentAtSend = ({ from, to, tx }) => {
+      const snapshot = events[tx].snapshot;
+      return [screenAt(from, snapshot), screenAt(to, snapshot)];
+    };
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
+    const others = ambient?.active(time);
+    if (others?.length) {
+      ctx.save();
+      ctx.globalAlpha = time < 0 ? 0.8 : 0.22;
+      pulse.background.paint(ctx, others, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
+      ctx.restore();
+    }
     pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h);
 
     // A relay link appears only once the radio has actually started
     // forwarding. Destination paths appear after the final hop decodes.
     if (this.layers.links) {
       for (const e of state.relays) {
-        const a = screen(e.parent),
-          b = screen(e.from);
+        // With many encrypted forwards, keep only the active relay links
+        // and the actual delivery paths. Inspect any other copy by tapping.
+        if (focused && e.end <= time) continue;
+        const snapshot = events[e.parentTx]?.snapshot;
+        const a = screenAt(e.parent, snapshot),
+          b = screenAt(e.from, snapshot);
         // Reject lines lying entirely outside the viewport, retaining
         // crossings with both endpoints offscreen.
         if (
@@ -1005,12 +1073,12 @@ export class MapView {
           (a[1] > this.h + 2 && b[1] > this.h + 2)
         )
           continue;
-        const color = e.reply ? gold : blue;
+        const color = e.end > time ? pulse.colors.get(e.from).hex : e.reply ? gold : blue;
         path(ctx, [a, b], color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
       const route = (id, ack = false) => {
         for (const leg of decodedPath(trial, id, time, ack)) {
-          const segment = [screen(leg.from), screen(leg.to)];
+          const segment = segmentAtSend(leg);
           path(ctx, segment, '#142331d9', 5);
           path(ctx, segment, ack ? gold : '#ffe7f1', 2.5, ack ? [5, 4] : []);
         }
@@ -1049,17 +1117,18 @@ export class MapView {
         return gold;
       if (transmitted(forward[i], events, time)) return i === source ? lime : blue;
       if (decoded(forward[i], time)) return lime;
-      return state.done ? missed : waiting;
+      return state.done && !trial.truncated ? missed : waiting;
     };
     for (let i = 0; i < nodes.length; i++) {
       const [x, y] = screen(i);
       if (x < -25 || x > this.w + 25 || y < -25 || y > this.h + 25) continue;
       if (!this.layers.users && !nodes[i].beacon && !onAir[i] && !targets.has(i) && i !== source) continue;
-      const color = colorAt(i);
+      const quiet = focused && !onAir[i] && i !== source && !targets.has(i);
+      const color = quiet ? '#b7cbdd85' : colorAt(i);
       // Preserve message state at festival zoom. Flash ACK receptions briefly,
       // keeping the fine amber outline visible when inspecting single radios.
       const ack = decoded(backward?.[i], time) && (z >= 1.25 || time < backward[i].at + 0.12);
-      const r = radius + (recent[i] ? 1.4 : 0);
+      const r = quiet ? radius * 0.8 : radius + (recent[i] ? 1.4 : 0);
       if (nodes[i].beacon) {
         ctx.save();
         ctx.translate(x, y);
@@ -1083,9 +1152,19 @@ export class MapView {
       }
     }
     // Successful forwarders sit above the dense audience clusters.
-    if (z < 1.25 && this.layers.users) {
+    if (!focused && z < 1.25 && this.layers.users) {
       for (const e of state.relays) {
         dot(ctx, ...screen(e.from), radius + 0.9, e.reply ? gold : blue, '#0d2330', 1);
+      }
+    }
+    if (others?.length) {
+      for (const i of others) {
+        const { from, snapshot } = ambient.events[i];
+        const xy = ambient.fields.positions[snapshot];
+        const x = sx(xy[2 * from]),
+          y = sy(xy[2 * from + 1]);
+        const color = pulse.background.colors.get(from).hex;
+        dot(ctx, x, y, time < 0 ? 6 : 4, time < 0 ? color : '#23323a', color, 1.4);
       }
     }
     for (const id of [source, ...targets]) {
@@ -1130,7 +1209,7 @@ export class MapView {
       const id = this.spotlight;
       if (this.layers.links)
         for (const part of decodedPath(trial, id, time)) {
-          const points = [screen(part.from), screen(part.to)];
+          const points = segmentAtSend(part);
           path(ctx, points, '#09161e', 5);
           path(ctx, points, '#e8fff1', 2.2);
         }
@@ -1139,9 +1218,9 @@ export class MapView {
     // A small progress gauge stays anchored to each transmitting radio.
     for (const i of state.active) {
       const e = events[i],
-        [x, y] = screen(e.from);
+        [x, y] = screenAt(e.from, e.snapshot);
       if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
-      const color = e.reply ? gold : e.wave ? blue : lime;
+      const color = pulse.colors.get(e.from).hex;
       const size = e.from === source || targets.has(e.from) ? 15 : 10;
       glow(ctx, x, y, 31, color);
       dot(ctx, x, y, size, null, '#0b171fa8', 3);
@@ -1151,6 +1230,29 @@ export class MapView {
       ctx.lineWidth = 2.8;
       ctx.stroke();
       dot(ctx, x, y, 5, color, 'white', 1.6);
+    }
+    if (ambient) {
+      ctx.save();
+      ctx.font = '800 11px Manrope';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const labels = targets.size === 1 ? [source, ...targets] : [source];
+      for (const id of labels) {
+        const [x, y] = screen(id);
+        if (x < 0 || y < 0 || x > this.w || y > this.h) continue;
+        const you = id === source;
+        const side = labels.length === 1 || screen(labels[+you])[1] >= y ? -1 : 1;
+        const dy = (labels.length > 1 && screen(labels[+you])[1] === y ? (you ? -1 : 1) : side) * 28;
+        const width = you ? 38 : 53;
+        const left = clamp(x - width / 2, 3, this.w - width - 3);
+        ctx.beginPath();
+        ctx.roundRect(left, y + dy - 10, width, 20, 7);
+        ctx.fillStyle = '#07141cf2';
+        ctx.fill();
+        ctx.fillStyle = you ? lime : targetPink;
+        ctx.fillText(you ? 'You' : 'Friend', left + width / 2, y + dy);
+      }
+      ctx.restore();
     }
     // Preserve the measured path while dragging. The outlined preview
     // becomes a radio only after the drop and the new simulation.

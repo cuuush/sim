@@ -6,9 +6,20 @@ export function scenarioBlob(scenario) {
   const parts = [];
   const traffic = scenario.traffic;
   const load = traffic?.load;
+  const health = load?.health;
   const numeric = (_, value) => (ArrayBuffer.isView(value) ? Array.from(value) : value);
+  // Signed dB codes, queue depths and packet loss counts are all integers.
+  // Preserve the typed-array layout in memory while exporting a JSON array.
+  function writeIntegers(values) {
+    parts.push('[');
+    for (let k = 0; k < values.length; k += 16384) {
+      if (k) parts.push(',');
+      parts.push(values.subarray(k, k + 16384).join(','));
+    }
+    parts.push(']');
+  }
   function write(value) {
-    if (value && (value === scenario || value === traffic || value === load)) {
+    if (value && (value === scenario || value === traffic || value === load || value === health)) {
       parts.push('{');
       let separator = '';
       for (const [key, v] of Object.entries(value)) {
@@ -22,14 +33,11 @@ export function scenarioBlob(scenario) {
       parts.push('[');
       for (const [i, matrix] of value.entries()) {
         if (i) parts.push(',');
-        parts.push('[');
-        for (let k = 0; k < matrix.length; k += 16384) {
-          if (k) parts.push(',');
-          parts.push(matrix.subarray(k, k + 16384).join(','));
-        }
-        parts.push(']');
+        writeIntegers(matrix);
       }
       parts.push(']');
+    } else if (health && (value === health.depth || value === health.drops) && ArrayBuffer.isView(value)) {
+      writeIntegers(value);
     } else {
       parts.push(JSON.stringify(value, numeric));
     }

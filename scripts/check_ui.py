@@ -98,9 +98,19 @@ def finish_replay(page):
     expect(page.locator(".replay-next")).to_be_disabled()
 
 
-def check_journey(page):
+def choose_scenario(page, key, repeated=False):
     page.locator("#stories").tap()
-    page.locator('[data-story="lone"]').tap()
+    expect(page.locator(".case-picker select, .case-picker > p")).to_have_count(0)
+    if repeated:
+        page.locator("#case-series").check()
+    card = page.locator(f'[data-story="{key}"]')
+    if not card.is_visible():
+        card.locator("xpath=ancestor::details[1]/summary").tap()
+    card.tap()
+
+
+def check_journey(page):
+    choose_scenario(page, "lone", repeated=True)
     replay_ready(page)
     expect(page.locator(".replay-header")).to_contain_text("Lone camper")
     slider = page.locator(".replay-seek")
@@ -143,8 +153,7 @@ def check_journey(page):
     page.locator(".replay-close").tap()
     print("Lone camper scrubbing, radio report, transmission jump, editing and repeat passed", flush=True)
 
-    page.locator("#stories").tap()
-    page.locator('[data-story="back"]').tap()
+    choose_scenario(page, "back", repeated=True)
     replay_ready(page)
     page.locator(".replay-close").tap()
     expect(page.locator("#modeName")).to_have_text("Direct")
@@ -194,7 +203,8 @@ def check_group(page):
     expect(page.locator("#isolate")).to_be_checked()
     page.locator('[data-send="group"]').click()
     expect(page.locator("#groupSize")).to_have_value("5")
-    expect(page.locator("#broadcastAck")).not_to_be_checked()
+    expect(page.locator("#broadcastAck")).to_be_checked()
+    page.locator("#broadcastAck").uncheck()
     page.locator("#broadcastAck").check()
     expect(page.locator("#broadcastHelp")).to_contain_text("no individual")
     page.locator("#more").click()
@@ -292,7 +302,24 @@ def check_load(page):
     expect(page.locator(".live-play")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".live-speed")).to_have_value("1")
     expect(page.locator(".live-monitor option")).to_have_count(9)
+    expect(page.locator("#trafficChannel")).to_have_value("mixed")
+    page.locator("#runHistory").tap()
+    expect(page.locator("#messageMix tbody tr")).to_have_count(3)
     check_width(page)
+    page.locator("#close").tap()
+    check_width(page)
+    page.locator(".live-queues").tap()
+    expect(page.locator(".live-average")).to_have_text(re.compile(r"\d+\.\d+"))
+    page.locator(".live-health").tap()
+    expect(page.locator("#body")).to_contain_text("Average per radio")
+    page.locator("#close").tap()
+    page.locator(".live-airtime").tap()
+    # The published fixed-frame comparison used single-attempt broadcasts.
+    page.locator(".live-settings").tap()
+    expect(page.locator("#stress-retry")).to_be_checked()
+    page.locator("#stress-retry").uncheck()
+    ready(page)
+    page.locator("#watchTraffic").tap()
     page.locator('[data-profile="chat"]').tap()
     results = page.locator("#runHistory")
     expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
@@ -369,6 +396,14 @@ def check_load(page):
     page.locator(".live-settings").tap()
     expect(page.locator("#stress-radio")).to_contain_text("201.216 ms")
     expect(page.locator("#stress-state")).to_contain_text("TX")
+    for key in ["smart", "gate"]:
+        switch = page.locator("#stress-" + key)
+        expect(switch).to_be_checked()
+        switch.uncheck()
+        ready(page)
+        expect(switch).not_to_be_checked()
+        switch.check()
+        ready(page)
     check_width(page)
     for key, value in (("traffic", 5), ("burst", 65)):
         page.locator("#stress-" + key).evaluate("""(el, value) => {
@@ -454,8 +489,7 @@ def check_camp(page):
 
 
 def check_planning(page):
-    page.locator("#stories").tap()
-    page.locator('[data-story="back40"]').tap()
+    choose_scenario(page, "back40", repeated=True)
     replay_ready(page)
     expect(page.locator(".replay-header")).to_contain_text("Back 40 to GA")
     finish_replay(page)
@@ -504,8 +538,7 @@ def check_planning(page):
 
 
 def check_heights(page):
-    page.locator("#stories").tap()
-    page.locator('[data-story="cars"]').tap()
+    choose_scenario(page, "cars", repeated=True)
     replay_ready(page)
     expect(page.locator(".replay-message")).to_contain_text("blue flag")
     page.locator(".replay-details").tap()
@@ -553,6 +586,8 @@ def check_scenario_link(page):
     expect(page.locator(".replay-header")).to_contain_text("Back 40 to GA")
     finish_replay(page)
     page.locator(".replay-details").tap()
+    page.locator("#caseDetails").tap()
+    expect(page.locator("#trials")).to_have_count(0)
     expect(page.locator("#probeNode")).to_contain_text("Kilowatt")
     check_width(page)
     page.locator("#locateReceiver").tap()
@@ -570,6 +605,47 @@ def check_scenario_link(page):
     expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
     check_width(page)
     print("Scenario URL, narrow screen, locating a miss and layer switching passed", flush=True)
+
+
+def check_single(page):
+    choose_scenario(page, "stages")
+    replay_ready(page)
+    expect(page.locator(".replay-speed")).to_have_value("1")
+    expect(page.locator(".replay-seek")).to_have_attribute("min", "-3")
+    elapsed = page.locator(".replay-seek").evaluate("""async slider => {
+        const t = performance.now(), a = Number(slider.value);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        return [Number(slider.value) - a, (performance.now() - t) / 1000];
+    }""")
+    assert abs(elapsed[0] - elapsed[1]) < 0.3, elapsed
+    page.locator(".replay-details").tap()
+    expect(page.locator(".case-outcome")).to_contain_text(re.compile("Delivered|Not delivered|Unresolved|Still queued|Not sent"))
+    expect(page.locator("dialog select")).to_have_count(0)
+    page.locator("#caseAdjust").tap()
+    page.locator("#preset").select_option("MediumTurbo")
+    page.locator("#beacons").fill("10")
+    ready(page)
+    page.locator("#caseUpdate").tap()
+    expect(page.locator(".case-change")).to_contain_text("Medium Turbo", timeout=TIMEOUT)
+    expect(page.locator(".case-change")).to_contain_text("10 beacons")
+    check_width(page)
+    page.locator("#caseReplay").tap()
+    expect(page.locator(".replay-play")).to_have_text("Pause")
+    page.locator("#sheet").tap()
+    page.locator("#preset").select_option("MediumFast")
+    ready(page)
+    page.locator("#caseUpdate").tap()
+    page.locator("#caseReplay").tap()
+    replay_ready(page)
+    expect(page.locator(".replay-play")).to_have_text("Pause")
+    page.locator(".replay-seek").evaluate("""slider => {
+        slider.value = Number(slider.max) - .5;
+        slider.dispatchEvent(new Event("input", {bubbles: true}));
+    }""")
+    page.locator(".replay-play").tap()
+    expect(page.locator(".case-outcome")).to_be_visible()
+    expect(page.locator("#preset")).to_have_value("MediumFast")
+    print("DM, real-time pre-roll, modem and beacon changes, replay and automatic Review passed", flush=True)
 
 
 def desktop(page):
@@ -631,4 +707,5 @@ if __name__ == "__main__":
         exercise(browser, mobile, 393, 852)
         exercise(browser, desktop, 1440, 900)
         exercise(browser, check_scenario_link, 320, 640)
+        exercise(browser, check_single, 393, 852)
         browser.close()

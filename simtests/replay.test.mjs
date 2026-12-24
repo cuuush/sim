@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replayPlan } from '../web/replay.mjs';
+import { broadcastStatus, replayClock, replayPlan } from '../web/replay.mjs';
 import { simulate } from '../web/network.mjs';
 import { defaults } from '../web/scene.mjs';
 
@@ -51,10 +51,210 @@ test('audience counts separate handheld recipients, selected friends, and camp b
   assert.equal(plan([], 6).at(3).total, 6);
 });
 
-function mock(events) {
+function mock(events, lead = 0) {
   const trial = { events, forward: [{ at: null }, { at: null }], backward: null };
-  return replayPlan({ trial, users: 2, source: 0 });
+  return replayPlan({ trial, users: 2, source: 0, lead });
 }
+
+test('background traffic precedes time zero without moving the request or any TX, reception or ACK', () => {
+  const trial = {
+    events: [
+      { from: 0, t: 0.5, end: 1 },
+      { from: 1, wave: 1, t: 1.5, end: 2 },
+    ],
+    forward: [{ at: null }, { at: 1 }],
+    backward: null,
+  };
+  const replay = replayPlan({ trial, users: 2, source: 0, lead: 3 });
+  const timer = replayClock(replay);
+  assert.equal(replay.start, -3);
+  assert.equal(replay.duration, 2);
+  assert.equal(replay.at(-4).time, -3);
+  assert.equal(replay.at(-1).index, -1);
+  assert.equal(replay.at(-1).next, 0);
+  assert.equal(replay.at(-1).received, 0);
+  assert.equal(replay.at(-1).forwarders, 0);
+  assert.equal(replay.at(-1).confirmed, false);
+  timer.play(0);
+  assert.equal(timer.tick(1000), -2);
+  timer.pause(1250);
+  assert.equal(timer.time, -1.75);
+  timer.play(2000);
+  assert.equal(timer.tick(3750), 0);
+  assert.equal(replay.at(timer.tick(4250)).active, true);
+  assert.equal(replay.at(timer.tick(4750)).received, 1);
+  assert.equal(replay.at(timer.tick(5750)).done, true);
+  timer.play(6000);
+  assert.equal(timer.time, -3);
+  timer.rate(0.5, 7000);
+  assert.equal(timer.tick(9000), -1);
+  timer.rate('auto', 9000);
+  assert.equal(timer.tick(10000), 0);
+  assert.ok(Math.abs(timer.tick(10100) - replay.fromView(0.1)) < 1e-9);
+  timer.seek(-2.5);
+  assert.equal(timer.time, -2.5);
+  assert.equal(timer.playing, false);
+});
+
+test('a message with no transmission or measured wait ends immediately after the background preview', () => {
+  const replay = mock([], 3);
+  const timer = replayClock(replay);
+  assert.equal(replay.at(-1).next, -1);
+  timer.play(0);
+  timer.rate('auto', 1000);
+  assert.equal(timer.tick(2000), -1);
+  assert.equal(timer.tick(3000), 0);
+  assert.equal(timer.playing, false);
+  assert.equal(replay.at(0).done, true);
+  assert.equal(replay.at(0).received, 0);
+});
+
+test('an unsent request remains queued over the measured observation window, including in Auto', () => {
+  const trial = {
+    truncated: true,
+    observationEnd: 170,
+    events: [],
+    forward: [{ reason: 'queued' }, { at: null }],
+  };
+  const replay = replayPlan({ trial, users: 2, source: 0, lead: 3 });
+  assert.equal(replay.duration, 170);
+  assert.equal(replay.at(0).done, false);
+  assert.equal(replay.at(169.999).active, false);
+  assert.equal(replay.at(169.999).index, -1);
+  assert.equal(replay.at(170).done, true);
+  assert.equal(replay.at(170).received, 0);
+  assert.deepEqual(replay.missedIds, []);
+  assert.equal(broadcastStatus(trial), 'No send before cutoff');
+  const timer = replayClock(replay);
+  timer.play(0);
+  assert.equal(timer.tick(13000), 10);
+  timer.rate('auto', 13000);
+  assert.equal(timer.tick(14000), 170);
+  assert.equal(timer.playing, false);
+  assert.equal(replay.fromView(replay.toView(85)), 85);
+});
+
+test('a pending reply continues after the last send and keeps the earlier delivery visible', () => {
+  const trial = {
+    truncated: true,
+    observationEnd: 30,
+    events: [{ from: 0, t: 1, end: 1.2 }],
+    forward: [{ at: null }, { at: 1.2 }],
+    backward: [{ at: null }],
+  };
+  const replay = replayPlan({ trial, users: 2, source: 0 });
+  assert.equal(replay.at(5).active, false);
+  assert.equal(replay.at(5).next, -1);
+  assert.equal(replay.at(5).previous, 0);
+  assert.equal(replay.at(5).done, false);
+  assert.equal(replay.at(30).done, true);
+  assert.equal(replay.at(30).lastArrival, 1.2);
+  assert.equal(replay.at(30).confirmed, false);
+  assert.equal(replay.at(30).index, 0);
+  assert.ok(Math.abs(replay.fromView(replay.toView(10)) - 10) < 1e-9);
+  trial.truncated = false;
+  assert.equal(replayPlan({ trial, users: 2, source: 0 }).duration, 1.2);
+});
+
+test('an in-flight send stops at cutoff and cannot credit a decode beyond the recorded interval', () => {
+  const trial = {
+    truncated: true,
+    observationEnd: 5,
+    events: [{ from: 0, t: 4, end: 6 }],
+    forward: [{ at: null }, { at: 6 }],
+  };
+  const replay = replayPlan({ trial, users: 2, source: 0 });
+  assert.equal(replay.duration, 5);
+  assert.equal(replay.at(6).time, 5);
+  assert.equal(replay.at(6).active, true);
+  assert.equal(replay.at(6).received, 0);
+  assert.equal(replay.lastArrival, undefined);
+  assert.equal(replay.fromView(100), 5);
+  assert.equal(trial.events[0].end, 6, 'original airtime remains unchanged');
+});
+
+test('long loaded scenarios default to 1× including quiet gaps and overlapping packets', () => {
+  const replay = mock([
+    { t: 10, end: 10.2 },
+    { t: 10.01, end: 10.21 },
+    { t: 190, end: 190.2 },
+  ]);
+  const timer = replayClock(replay);
+  timer.play(20);
+  assert.equal(timer.speed, 1);
+  assert.equal(timer.tick(9020), 9);
+  assert.equal(replay.at(timer.time).index, -1);
+  assert.equal(timer.tick(10070), 10.05);
+  assert.equal(replay.at(timer.time).index, 1);
+  assert.equal(timer.tick(169020), 169);
+  assert.equal(timer.playing, true);
+  assert.equal(timer.tick(190220), replay.duration);
+  assert.equal(timer.playing, false);
+});
+
+test('replay pause and rate changes account for time since the last frame at the previous speed', () => {
+  const replay = mock([{ t: 90, end: 91 }]);
+  const timer = replayClock(replay);
+  timer.play(100);
+  timer.tick(180);
+  timer.rate(0.25, 500);
+  assert.equal(timer.time, 0.4);
+  timer.pause(900);
+  assert.equal(timer.time, 0.5);
+  timer.rate('auto', 2000);
+  assert.equal(timer.time, 0.5);
+  timer.play(3000);
+  timer.rate(1, 3300);
+  const autoTime = replay.fromView(replay.toView(0.5) + 0.3);
+  assert.equal(timer.time, autoTime);
+  assert.equal(timer.tick(3700), autoTime + 0.4);
+  timer.seek(90.5);
+  assert.equal(timer.tick(6000), 90.5);
+});
+
+test('background time is excluded whether hidden during playback, preloading or paused', () => {
+  const timer = replayClock(mock([{ t: 10, end: 11 }]));
+  timer.setHidden(true, 0);
+  timer.play(100);
+  assert.equal(timer.tick(50000), 0);
+  timer.setHidden(false, 60000);
+  assert.equal(timer.tick(61000), 1);
+  timer.setHidden(true, 61500);
+  timer.setHidden(false, 120000);
+  assert.equal(timer.tick(120500), 2);
+  timer.pause(120600);
+  timer.setHidden(true, 120700);
+  timer.setHidden(false, 400000);
+  assert.equal(timer.playing, false);
+  assert.equal(timer.time, 2.1);
+});
+
+test('visible delivery time and unique forwarding radios track the playhead independently of ACKs and retries', () => {
+  const trial = {
+    events: [
+      { from: 0, t: 0, end: 1 },
+      { from: 2, t: 2, end: 3, wave: 1 },
+      { from: 3, t: 2, end: 3, wave: 1 },
+      { from: 0, t: 5, end: 6, retry: true },
+      { from: 2, t: 7, end: 8, wave: 1 },
+      { from: 4, t: 9, end: 10, wave: 1, reply: true },
+      { from: 4, t: 30, end: 31, wave: 1 },
+    ],
+    forward: [null, 3, 1, 1, 8].map((at) => ({ at })),
+    backward: [{ at: 10 }],
+  };
+  const replay = replayPlan({ trial, users: 5, source: 0, audience: [1] });
+  assert.equal(replay.at(1).forwarders, 0);
+  assert.equal(replay.at(2).forwarders, 2);
+  assert.equal(replay.at(2).lastArrival, undefined);
+  assert.equal(replay.at(3).lastArrival, 3);
+  assert.equal(replay.at(9).confirmed, false);
+  assert.equal(replay.at(10).confirmed, true);
+  assert.equal(replay.at(10).forwarders, 2);
+  assert.equal(replay.at(31).forwarders, 3);
+  assert.equal(replay.at(31).lastArrival, 3);
+  assert.equal(replay.at(0).lastArrival, undefined);
+});
 
 test('stepping distinguishes tied starts and overlapping packets, including a longer first transmission', () => {
   const replay = mock([

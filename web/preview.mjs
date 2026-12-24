@@ -1,5 +1,19 @@
 import { receptionPath } from './forwarding.mjs';
 
+// The walk slider selects a radio snapshot. Under load, an entire snapshot
+// may pass without a probe getting on air. In that case use a request made
+// in this interval and let replay advance to its actual transmission.
+export function trialForSnapshot(trials, start, frame) {
+  let requested = -1;
+  for (let i = 0; i < trials.length; i++) {
+    const index = (start + i) % trials.length;
+    const trial = trials[index];
+    if (trial.snapshot === frame) return index;
+    if (requested < 0 && Math.round(trial.at / 60) === frame) requested = index;
+  }
+  return requested >= 0 ? requested : start;
+}
+
 // A preview describes the first decode of one simulated broadcast. The
 // coordinate of a receiver alone cannot tell us which relay arrived first.
 export function broadcastPreview(trial, source, users) {

@@ -7,11 +7,18 @@ import { densityOf, matrix } from '../web/rf.mjs';
 
 test('saved chat and propagation downloads retain numeric arrays and JSON field semantics', async () => {
   const margins = [Int8Array.from({ length: 65537 }, (_, i) => i), new Int8Array(0)];
+  const health = {
+    depth: Uint8Array.from({ length: 65537 }, (_, i) => i % 17),
+    drops: Uint16Array.from({ length: 65537 }, (_, i) => i),
+    network: [{ oldest: 3.125, radios: 500 }],
+    areas: [[{ pending: 22 }]],
+  };
   const log = { config: { probeText: '🌲 "load"\n' }, omitted: undefined, results: null };
   for (const traffic of [
     undefined,
     null,
     { load: { margins, messages: [], stations: new Float32Array([1, NaN]) } },
+    { load: { margins, health } },
   ]) {
     const source = { ...log, traffic };
     const expected = JSON.stringify(source, (_, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v));

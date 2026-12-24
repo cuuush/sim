@@ -119,8 +119,7 @@ label > span,
 .panel-foot,
 .dialogTitle,
 .data,
-.populations,
-#motion {
+.populations {
   display: flex;
   align-items: center;
 }
@@ -491,8 +490,7 @@ select {
 .pop,
 .zoom,
 .map-top,
-.txline,
-#motion {
+.txline {
   pointer-events: auto;
 }
 .map-top {
@@ -699,17 +697,6 @@ select {
   padding: 7px 0;
   cursor: pointer;
   font-size: 13px;
-}
-#motion {
-  padding: 9px 14px;
-  width: min(100%, 405px);
-  font-size: 12px;
-  gap: 10px;
-}
-#motion input {
-  width: 100px;
-  flex: 1;
-  margin: 0;
 }
 #tip {
   position: fixed;

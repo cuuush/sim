@@ -52,14 +52,17 @@ export function loadMonitor(users, end, listeners = null) {
   function start(t, finish, wave, born, from, kind, scan) {
     advance(Math.min(end, Math.floor(t)) + 60);
     if (!wave && born >= 0 && born < end) waits.push(t - born);
-    if (t < 0 && finish > 0) entering.push({ from, t, end: finish, kind, wave });
+    // Let a single-message replay reference the same observation, without
+    // duplicating the main transmission log.
+    const event = t < end && finish > 0 ? { from, t, end: finish, kind, wave } : null;
+    if (t < 0 && event) entering.push(event);
     if (t >= 0 && t < end) {
       const row = series[Math.floor(t)];
       row.tx++;
       if (wave) row.relays++;
       else if (kind === 'text' || kind === 'dm' || kind === 'probe') row.textTx++;
       else if (kind === 'position' || kind === 'privateFix') row.posTx++;
-      transmissions.push({ from, t, end: finish, kind, wave });
+      transmissions.push(event);
     }
     // Frames arrive in start order. A simultaneous transmission can extend
     // the local occupied interval, but overlapping airtime counts only once.
@@ -72,6 +75,7 @@ export function loadMonitor(users, end, listeners = null) {
       }
     }
     radioSeconds += Math.max(0, Math.min(end, finish) - Math.max(t, 0));
+    return event;
   }
   function advance(until) {
     while (elapsed < until) {

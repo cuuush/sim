@@ -2,7 +2,9 @@
 
 **[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Read the mobile results](https://cuuush.github.io/sim/study.html)
 
-Test Meshtastic radio settings on your phone or desktop with no installation. Tap a radio to preview the next message. Choose an audience, then tap **Transmit** to send it. Open **Traffic** to watch moving crowds and compare local airtime across seven stages, the entrance and GA camping.
+**[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
+
+Test Meshtastic settings on your phone or desktop. Choose a **Scenario** to watch one message travel through a busy festival. **Review** shows who got it, whether a confirmation came back, what caused a miss and how the result changed. To make your own test, tap any radio, choose an audience and tap **Transmit**.
 
 The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
@@ -14,11 +16,11 @@ The starting scenario puts 500 backpack radios among 50,000 people and five camp
 - [Mobile performance checks](PERFORMANCE.md) · [Field measurement sheet](out/radio-field-log.csv)
 - [Receiver timing and phone app retries](RECEIVER.md) · [Timing and capture experiments](out/festival-receiver.csv) · [Phone client trials](out/festival-phone.csv)
 
-To test congestion, open **Traffic → Chat**. Use **Traffic settings → Phone app retries** to model the relay echo requested by the phone clients. The baseline uses a single origin attempt per channel text. In **Results**, open **How much does radio timing matter?** to replay the same requests with a different assumption about queued transmissions. The original result stays on the map.
+**Network load** starts with a mix of public messages, private groups and one-to-one DMs. Use **Airtime** to watch a stage, the entrance or GA camping. **Queue map** shows where radios are falling behind. [Compare 32 matched runs](out/mixed-study.csv). The web app enables phone-requested broadcast retries by default. Earlier controlled studies used fixed message sizes and one broadcast attempt. To reproduce those settings choose the same audience and turn off **Settings → Phone app retries**. In **Results**, open **How much does radio timing matter?** to rerun the same requests with an alternate receive timer.
 
 ### Earlier studies
 
-These reports describe earlier models. For current forwarding, ACKs, GPS timing, map caches and traffic results, use the festival-wide study above. The [archived radio audit revision](https://github.com/cuuush/sim/tree/cfa54c6) preserves its experimental scripts and the corresponding simulator.
+The following reports describe earlier models. Use the [current audit](LIVE-AUDIT.md) for the live defaults. The [archived radio audit revision](https://github.com/cuuush/sim/tree/cfa54c6) preserves its experimental scripts and simulator.
 
 - [Radio realism audit and field test plan](RADIO-AUDIT.md) · [Reproduce the experiments](scripts/RADIO-AUDIT.md)
 - [Back 40 to GA camping](BACK40.md) · [Modem, hop and beacon trials](out/back40.csv)
@@ -29,7 +31,8 @@ These reports describe earlier models. For current forwarding, ACKs, GPS timing,
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
 
-[![Open Forest Mesh during a stage change with nine local channel readings](charts/forest-mesh.png)](https://cuuush.github.io/sim/)
+<a href="https://cuuush.github.io/sim/?scenario=stages"><img src="charts/relay-mobile.png" width="31%" alt="DM relay from Sherwood Court"><img src="charts/review-mobile.png" width="31%" alt="Review of the same DM"></a>
+<a href="https://cuuush.github.io/sim/"><img src="charts/queues-mobile.png" width="31%" alt="Network load and local queue depth"></a>
 
 ## Run locally
 
@@ -52,11 +55,11 @@ GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuus
 3. **Test modem & hop settings** from the area report. Compare deliveries and total transmission time over eight sends, then tap a row to apply the settings. Start with MediumFast and three hops. Zero tests direct only. The [draft EF27 firmware](TRAFFIC-AUDIT.md) caps forwarding at three for every modem. Values 4–7 simulate a coordinated firmware change.
 4. **Tap the audience button** to choose everyone, a group or one radio. A group of five includes the sender. Shuffle the members or place them individually. A single group broadcast can be forwarded by radios outside the group. **Propagation only** silences unrelated traffic. Turn it off to test alongside background messages.
 5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
-6. **Scenarios** resets placements using the current radio settings. Try **Back 40 to GA** or **Ranch lets out**. Scrub the timeline, step through packets or choose 1× playback. Close the replay to edit the same layout. Change the layer to view crowd density or terrain.
+6. **Scenarios** places the participants using your current radio settings. Playback starts three seconds before one request. Every relay, retry and acknowledgment has its own signal sweep. Use **1×** for elapsed time, **Replay** to rewatch and **Change settings** to compare another run using **Crowd & radios**. **Test eight send times** runs a sequence on the same layout. For a busy end of set, try **Ranch lets out**.
 
 ### Try automatic routing
 
-Choose **One radio → Direct message with ACK**. Automatic mode starts without a route and carries confirmed next hops across eight sends. Compare with **Forget between sends** or **Traceroute first**. Open Delivery to see which next hop was selected, whether the sender heard a relay and whether an ACK returned. A DM receipt confirms that the recipient’s radio replied. Only a human response confirms someone saw the message.
+Choose **One radio → Direct message with ACK**. The radios are assumed to have exchanged keys. Automatic mode uses route evidence learned earlier in the simulation. Try [eight sends](https://cuuush.github.io/sim/?scenario=stages&series=8), **Forget between sends** or **Traceroute first**. Delivery shows the chosen next hop, relay echo and returning ACK. A DM receipt confirms the recipient’s radio replied. Only a human response confirms someone saw it.
 
 Everyone and Group use broadcasts. A five-person private group has four other readers. The optional retry setting tries again after silence, up to three attempts. Hearing any relay stops retries. The site can show which members decoded a simulated packet, information a real group sender does not have.
 
@@ -69,9 +72,9 @@ Select a gold diamond **before** dragging it, or select **Move beacon** and tap 
 
 ## Test a stage change
 
-Open **Traffic → Chat**. One in four people with a radio requests an encrypted group broadcast over a minute during a stage change. The initial group size is five, including the sender. The audience selector changes that size or selects the shared public channel. In Results, expand **Delivery by area** for missed copies by the recipient’s starting location. Use the radio slider to increase the network from 500 to 800 without changing the crowd. Tap **5 camp · 10 ft** for exact fleet sizes, a beacon count slider and mounting heights including an 8 ft canopy. **Results** compares the last 12 completed runs in this session, including messages still waiting when scoring stops. **View peak** jumps to the time and place of the busiest simulated minute.
+Open **Network load → Chat**. One in four people with a radio requests an encrypted group broadcast over a minute as the crowd changes stages. The initial group size is five, including the sender. Select **Mixed** again to keep that surge alongside routine public, private and direct messages. **Results** breaks out each audience, DM confirmations and delays. Expand **Delivery by area** for missed copies by the recipient’s starting location. Try increasing the fleet from 500 to 800 radios, changing beacon height or testing a different modem. Results keeps the last 12 completed runs in this session.
 
-Try **Walking** to isolate movement and automatic traffic, **25% rush** to request those group broadcasts simultaneously, and **All send** for an intentionally extreme case. The live chart compares channel occupancy over the previous minute at one site and the median across handhelds. [Settings](charts/load-mobile.png) adjusts the modem, frame size, relays, movement thresholds, text rate, burst size and spread. Changing the modem or traffic profile starts the clock at 0:00. Use the 2:00 shortcut to jump to a surge.
+Try **Walking** for movement with routine traffic, **25% rush** for simultaneous requests and **All send** for an extreme case. **Airtime** compares local channel occupancy over the previous minute with the median handheld. **Queue map** compares the mean queue within 150 m of a listener with the fleet average. Check the oldest wait, full queues and dropped packets. A dropped forwarded copy may have another route. Changing modem or profile resets the clock. Jump to 2:00 to see the surge.
 
 **Crowd & radios** puts modem, hop limit and handheld TX first. Use **Advanced** for model assumptions including parking. Open the network and battery report for fleet statistics or **?** to export the scenario and results.
 
@@ -83,6 +86,10 @@ Use Node 24 and Python 3.10 or newer from the repository root. The radio studies
 
 ```sh
 node --test simtests/*.test.mjs
+node scripts/broadcast_times.mjs > out/broadcast-times.csv
+node scripts/broadcast_times.mjs --controlled > out/broadcast-controlled.csv
+node scripts/mixed_study.mjs > out/mixed-study.csv
+node scripts/live_rf_check.mjs > out/live-rf-check.csv
 node scripts/festival_paths.mjs > out/festival-paths.csv
 node scripts/festival_uplinks.mjs > out/festival-uplinks.csv
 node scripts/festival_deployment.mjs > out/festival-deployment.csv

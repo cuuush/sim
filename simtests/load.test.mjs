@@ -56,6 +56,75 @@ function run(overrides = {}, observe = true) {
   return simulate(c, [{ nodes, loss }], 0, -1, false, observe);
 }
 
+test('one request can target any instant in the observed window without changing the eight-send default', () => {
+  const schedule = (options) => run(options).trials.map((t) => t.at);
+  const repeated = [10, 40, 70, 100, 130, 160, 190, 220];
+  assert.deepEqual(schedule({}), repeated);
+  for (const probeAt of [0, 0.01, 130, 239.999]) assert.deepEqual(schedule({ probeAt }), [probeAt]);
+  for (const probeAt of [NaN, -1, 240, Infinity, null]) assert.deepEqual(schedule({ probeAt }), repeated);
+  assert.deepEqual(schedule({ probeAt: 90, omitProbes: true }), []);
+});
+
+test('an early departure burst is already audible to the 10 s request, while the default stays at 2:00', () => {
+  const options = { probeAt: 10, burst: 100, burstWindow: 0, gpsSeconds: 0 };
+  const ordinary = run(options);
+  const early = run({ ...options, burstStart: 0 });
+  assert.equal(ordinary.load.series[120].burst, 2);
+  assert.equal(ordinary.trials[0].senderBusy, 0);
+  assert.equal(ordinary.trials[0].distanceAtSend, undefined);
+  assert.equal(early.load.series[0].burst, 2);
+  assert.equal(early.load.series[120].burst, 0);
+  assert.ok(early.trials[0].senderBusy > 0);
+  assert.equal(early.trials[0].at, 10);
+  assert.deepEqual(run({ ...options, burstStart: 120 }), ordinary);
+});
+
+test('request load matches the trailing local minute, including own airtime, independent of chart sampling', () => {
+  const c = { seed: 12, gpsSeconds: 0 };
+  const { trials, load } = run(c);
+  assert.deepEqual(trials, run(c, false).trials);
+  for (const trial of trials) {
+    // Both radios hear everything here. The graph samples time t at index t-1.
+    assert.ok(Math.abs(trial.senderBusy - load.series[trial.at - 1].busy) < 1e-10);
+    assert.equal(trial.busyDeferrals, 0);
+  }
+  assert.ok(trials[1].senderBusy > 0);
+});
+
+test('a beacon measures overlapping frames once up to its request and counts only its own busy deferrals', () => {
+  const c = {
+    ...defaults,
+    seed: 11,
+    users: 3,
+    beacons: 1,
+    traffic: 0,
+    gpsSeconds: 0,
+    hops: 0,
+    burst: 100,
+    burstWindow: 0,
+    probeAt: 120.1,
+  };
+  const nodes = Array.from({ length: 4 }, (_, i) => ({ x: 500 + i, y: 990, beacon: i === 3 }));
+  const loss = new Float32Array(16).fill(100);
+  for (let i = 0; i < 4; i++) loss[i * 4 + i] = Infinity;
+  const scans = [{ nodes, loss }];
+  const {
+    trials: [trial],
+    load,
+    deferrals,
+  } = simulate(c, scans, 3, -1, false, true);
+  const [a, b] = load.transmissions;
+  assert.equal(a.t, b.t);
+  assert.ok(a.t < c.probeAt && a.end > c.probeAt);
+  assert.ok(Math.abs(trial.senderBusy - ((c.probeAt - a.t) * 100) / 60) < 1e-10);
+  assert.equal(deferrals, 3);
+  assert.equal(trial.busyDeferrals, 2);
+  assert.ok(trial.at + trial.events[0].t >= load.transmissions[2].end);
+  const quiet = simulate(c, scans, 3, -1, false, true, true).trials[0];
+  assert.equal(quiet.senderBusy, null);
+  assert.equal(quiet.busyDeferrals, 0);
+});
+
 test('chart sampling never changes the packet schedule or battery, including at high offered load', () => {
   const config = { users: 50, traffic: 20, burst: 100, packetSize: 180, hops: 2, preset: 'LongFast' };
   const r = run(config),

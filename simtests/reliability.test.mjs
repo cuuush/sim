@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simulate } from '../web/network.mjs';
+import { reliability } from '../web/reliability.mjs';
 import { festivalDefaults } from '../web/scene.mjs';
 
 // Directed links deliberately isolate forward, overhear and acknowledgment
@@ -29,6 +30,24 @@ const chain = [
   [1, 2],
 ];
 const origins = (trial) => trial.events.filter((e) => !e.reply && e.wave === 0);
+
+test('only a readable relay echo extends the other pending ACK timers on its sender', () => {
+  for (const readable of [true, false]) {
+    const bucket = new Set();
+    const channel = { pending: [bucket] };
+    const answered = { channel, from: 0, pending: true, deadline: 3 };
+    const other = { channel, from: 0, pending: true, deadline: 4 };
+    bucket.add(answered);
+    bucket.add(other);
+    const history = [];
+    const retry = reliability(null, null, null, (p) => history.push(p));
+    retry.overheard(answered, 0.201216, readable);
+    assert.equal(answered.pending, false);
+    assert.deepEqual(history, [answered]);
+    assert.deepEqual([...bucket], [other]);
+    assert.equal(other.deadline, readable ? 4.201 : 4);
+  }
+});
 
 test('direct PKI ACK teaches the recipient and gets one zero-hop receipt', () => {
   const r = run(pair);

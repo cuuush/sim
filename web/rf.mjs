@@ -408,12 +408,14 @@ export function field(
   values = new Float32Array(size * size),
   start = 0,
   end = size,
+  firstColumn = 0,
+  lastColumn = size,
 ) {
   const delta = (HIGH - LOW) / size;
   const p = { x: 0, y: 0 };
   for (let j = start; j < end; j++) {
     p.y = LOW + (j + 0.5) * delta;
-    for (let i = 0; i < size; i++) {
+    for (let i = firstColumn; i < lastColumn; i++) {
       p.x = LOW + (i + 0.5) * delta;
       // A map pixel represents a wearable standing beside a parked car.
       // Stay in the same camp within 4.5 m. Leave inaccessible pixels blank.

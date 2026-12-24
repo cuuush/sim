@@ -5,13 +5,16 @@ import { sensitivity } from './sensitivity.mjs';
 import { planStudy } from './planning.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
-import { pulseFields, marginCode } from './pulse.mjs';
+import { pulseFields, pulsePositions, marginCode } from './pulse.mjs';
 import { readSite, densityOf, field, modem, txPower } from './rf.mjs';
 import { simulate } from './network.mjs';
+import { sampler } from './field-sampler.mjs';
 
 import { siteTag, unpackPaths, snapshot, rasterKey } from './paths.mjs';
 
 let site, bundle, dayBundle, scans, geometryKey, result, resultKey, fieldKey, heat;
+let displayOnly;
+const sampleFields = sampler((message) => self.postMessage(message, [message.grid.buffer]), true);
 let painting,
   quiet,
   traffic,
@@ -19,9 +22,30 @@ let painting,
   walk = [];
 
 function sendPulse({ id, trial: index, frame, source, c, isolated }) {
-  const trial = (isolated ? quiet : result).trials[index];
+  const run = isolated ? quiet : result;
+  const trial = run.trials[index];
   const raster = scans[frame] && fieldKey === rasterKey(scans[frame], c, source) ? heat : null;
-  const fields = pulseFields(c, scans, trial, raster, source, frame);
+  const events = run.load?.ambient?.map(({ t, end, ...tx }) => ({
+    ...tx,
+    t: t - trial.at,
+    end: end - trial.at,
+  }));
+  // One pass shares margin rows across both layers. Only the selected
+  // message can own the full initial raster, even if it never got on air.
+  const combined = events?.length ? { events: trial.events.concat(events) } : trial;
+  const fields = pulseFields(c, scans, combined, trial.events.length ? raster : null, source, frame);
+  if (run.trials.length === 1) {
+    // Walking continues through silent intervals and a queue timeout.
+    const indexAt = (t) => Math.min(scans.length - 1, Math.round(Math.max(0, trial.at + t) / 60));
+    const last = indexAt(trial.observationEnd ?? trial.end);
+    for (let i = indexAt(-3); i <= last; i++) fields.positions[i] ??= pulsePositions(scans[i].nodes);
+  }
+  if (events) {
+    const margins = fields.margins.splice(trial.events.length);
+    const ambient = { events, fields: { raster: null, margins, positions: fields.positions } };
+    self.postMessage({ id, fields, trial: index, ambient });
+    return;
+  }
   self.postMessage({ id, fields, trial: index });
 }
 
@@ -66,6 +90,21 @@ function advance(job) {
 self.onmessage = ({ data }) => {
   try {
     const { c, source, friend, dm, base, frame, id, key } = data;
+    if (data.waveRequests) {
+      if (key === geometryKey && scans) sampleFields(scans, c, id, data.waveRequests);
+      else if (displayOnly?.id === id && displayOnly.key === key) {
+        // Retain density only for the requested waypoints, usually one
+        // of the five. Never fabricate a reusable matrix from display data.
+        const { frames, terrain } = displayOnly;
+        const wanted = new Set(data.waveRequests.map((e) => e.snapshot));
+        for (const [i, frame] of frames.entries()) {
+          if (!wanted.has(i)) frame.terrain = null;
+          else frame.terrain ??= { ...terrain, density: densityOf(frame.people) };
+        }
+        sampleFields(frames, c, id, data.waveRequests);
+      }
+      return;
+    }
     // A tap in propagation mode needs only the isolated probe. Run the
     // competing-traffic experiment on demand using the same path cache.
     if (data.metrics) {
@@ -91,6 +130,16 @@ self.onmessage = ({ data }) => {
             : sensitivity(data, scans, data.isolated ? quiet : result),
       };
       advance(activeCheck);
+      return;
+    }
+    sampleFields(null, null, id, []);
+    displayOnly = null;
+    if (data.displayFrames) {
+      const terrain =
+        site.occupancy === c.occupancy && site.crowdSeed === c.crowdSeed
+          ? site
+          : { ...site, cars: vehicles(c.occupancy, c.crowdSeed, false).heights };
+      displayOnly = { id, key, frames: data.displayFrames, terrain };
       return;
     }
     if (data.dayCache !== undefined) dayBundle = unpackPaths(data.dayCache);
@@ -191,6 +240,9 @@ self.onmessage = ({ data }) => {
       [
         direct.buffer,
         ...(data.live ? traffic.load.margins.map((m) => m.buffer) : display ? [display.buffer] : []),
+        ...(data.live && traffic.load.health
+          ? [traffic.load.health.depth.buffer, traffic.load.health.drops.buffer]
+          : []),
       ],
     );
     // Ownership moved to the UI's bounded comparison history.
@@ -213,6 +265,6 @@ self.onmessage = ({ data }) => {
       painting.pulse = null;
     }
   } catch (e) {
-    self.postMessage({ id, error: e.message });
+    self.postMessage({ id: data.id, error: e.message });
   }
 };

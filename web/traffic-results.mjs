@@ -7,6 +7,29 @@ export function cohort(messages) {
   return surge.length ? surge : texts;
 }
 
+// Keep all three audiences separate. One public broadcast can have
+// hundreds of targets, while one private group message has only a few.
+// Count requests once, including unsent ones. An ACK belongs to the
+// original DM even if it needed multiple attempts to return.
+export function messageMix(messages) {
+  const audience = () => ({ requests: 0, delivered: 0, targets: 0 });
+  const result = { public: audience(), group: audience(), dm: { ...audience(), confirmed: 0 } };
+  for (const p of messages) {
+    if (p.kind === 'dm') {
+      result.dm.requests++;
+      result.dm.targets++;
+      if (p.delivered) result.dm.delivered++;
+      if (p.confirmed) result.dm.confirmed++;
+    } else if (p.kind === 'text') {
+      const channel = p.private ? result.group : result.public;
+      channel.requests++;
+      channel.delivered += p.reached;
+      channel.targets += p.targets;
+    }
+  }
+  return result;
+}
+
 // Collapse large ephemeral per-radio records before posting to the UI.
 // Unsent requests still contribute every intended recipient to the denominator.
 export function summarizeAreas(load, nodes, users) {
