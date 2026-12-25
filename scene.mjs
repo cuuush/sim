@@ -271,17 +271,34 @@ function onPath(rng) {
 }
 const sample = (i, rng) => (i < 7 ? inStage(i, rng) : i === 7 ? sampleCamp(rng) : onPath(rng));
 
+// Approximate the visitor area between forest paths. A canopy cell marks
+// overhead cover, not a trunk or a guarantee of public access.
+function forestPoint(rng, canopy) {
+  const x = Math.fround(1130 + 200 * rng());
+  const y = Math.fround(490 + 190 * rng());
+  if (!canopy[(Math.floor(y) - LOW) * 2 * W + Math.floor(x) - LOW]) return null;
+  // Stay inside the west and east edges of the mapped forest corridors.
+  if (x < 1185 - 0.32 * (y - 490) || x > 1250 + 0.5 * (y - 490)) return null;
+  for (const s of stages) {
+    if (Math.hypot(x - s.x, y - s.y) < Math.max(s.rx, s.ry) + 6) return null;
+  }
+  return { x, y, name: 'Sherwood Forest' };
+}
+
 // Draw a broad floor with a modest preference toward the stage front. Keep
 // about 7.5 m around the stage itself clear. Tree crowns over the forest
 // stages shade the crowd, so filtering them out would force 2,700 people
 // into just the small gaps between trees at Honeycomb.
-function festivalPoint(i, rng, site, occupied, lone, population) {
+function festivalPoint(i, rng, site, occupied, lone, population, explore) {
   const stage = stages[i];
   const spacing = 0.4 / M; // Assumed torso separation in the starting snapshot.
   const attempts = stage && population > 2 * Math.PI * stage.rx * stage.ry * M * M ? 24 : 192;
   let fallback;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const p = lone ? { x: 175, y: 796, name: 'Camp AC' } : stage ? inStage(i, rng, true) : sample(i, rng);
+    const p = explore
+      ? forestPoint(rng, site.canopy)
+      : lone ? { x: 175, y: 796, name: 'Camp AC' } : stage ? inStage(i, rng, true) : sample(i, rng);
+    if (!p) continue;
     p.x = Math.fround(p.x);
     p.y = Math.fround(p.y);
     if (parked(site, p)) continue;
@@ -373,7 +390,10 @@ export function generate(c, site) {
       start = offset / 2;
     for (let k = 0; k < pop[i]; k++) {
       const lone = c.scene === 'solo' && i === 7 && k === 0;
-      let p = occupied ? festivalPoint(i, crowd, site, occupied, lone, pop[i]) : sample(i, crowd);
+      // Assume one fifth of afternoon path visitors explore off the main
+      // paths. Keep the same population and sample their radios normally.
+      const explore = i === 8 && c.scene === 'day' && site?.canopy && k % 5 === 0;
+      let p = occupied ? festivalPoint(i, crowd, site, occupied, lone, pop[i], explore) : sample(i, crowd);
       // Outdoor dance floors predominantly occupy clearings. Other groups
       // (especially in Sherwood Forest) can legitimately be under the canopy.
       if (!occupied && site?.canopy && i < 3) {
