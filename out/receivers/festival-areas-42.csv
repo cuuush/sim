@@ -1,0 +1,717 @@
+seed,scenario,preset,users,hops,chat_size,crowd_seed,area,targets,delivered,delivery_pct
+42,day,MediumFast,500,3,0,2025,Paths & gates,15593,9096,58.33387
+42,day,MediumFast,500,3,0,2025,Sherwood Court,5242,2822,53.83441
+42,day,MediumFast,500,3,0,2025,Ranch Arena,6489,4346,66.97488
+42,day,MediumFast,500,3,0,2025,Tripolee,4989,2896,58.0477
+42,day,MediumFast,500,3,0,2025,The Observatory,2869,1544,53.81666
+42,day,MediumFast,500,3,0,2025,Honeycomb,2618,1461,55.80596
+42,day,MediumFast,500,3,0,2025,Carousel Club,2371,1258,53.05778
+42,day,MediumFast,500,3,0,2025,Edison,1748,793,45.36613
+42,day,MediumFast,500,3,0,2025,Terawatt,1622,799,49.26017
+42,day,MediumFast,500,3,0,2025,Good Life,1623,914,56.31547
+42,day,MediumFast,500,3,0,2025,Grand Artique,1621,935,57.68044
+42,day,MediumFast,500,3,0,2025,Gigawatt,1249,614,49.15933
+42,day,MediumFast,500,3,0,2025,Camp AC,1121,497,44.33541
+42,day,MediumFast,500,3,0,2025,Sherwood Tent Only,1373,760,55.35324
+42,day,MediumFast,500,3,0,2025,Camp Bass,1246,636,51.04334
+42,day,MediumFast,500,3,0,2025,Maplewoods,1123,569,50.66785
+42,day,MediumFast,500,3,0,2025,Higher Love,998,527,52.80561
+42,day,MediumFast,500,3,0,2025,Lucky Lake,874,421,48.16934
+42,day,MediumFast,500,3,0,2025,Megawatt,873,432,49.48454
+42,day,MediumFast,500,3,0,2025,Kilowatt,873,433,49.59908
+42,day,MediumFast,500,3,0,2025,Good Life Meadow,873,438,50.17182
+42,day,MediumFast,500,3,0,2025,Overdrive,748,339,45.32086
+42,day,MediumFast,500,3,0,2025,Camp DC,749,344,45.9279
+42,day,MediumFast,500,3,0,2025,GA RV,747,347,46.45248
+42,day,MediumFast,500,3,0,2025,Circuit,747,351,46.98795
+42,day,MediumFast,500,3,0,2025,Tesla West,499,230,46.09218
+42,day,MediumFast,500,3,0,2025,Distortion,498,236,47.38956
+42,day,MediumFast,500,3,0,2025,Reverb,499,243,48.69739
+42,day,MediumFast,500,3,0,2025,Camp Jimmy,250,120,48
+42,day,MediumFast,500,3,0,2025,Effortless,250,135,54
+42,day,MediumFast,500,3,5,2025,Paths & gates,133,34,25.56391
+42,day,MediumFast,500,3,5,2025,Ranch Arena,58,12,20.68966
+42,day,MediumFast,500,3,5,2025,Tripolee,43,9,20.93023
+42,day,MediumFast,500,3,5,2025,Sherwood Court,43,13,30.23256
+42,day,MediumFast,500,3,5,2025,The Observatory,24,4,16.66667
+42,day,MediumFast,500,3,5,2025,Honeycomb,24,6,25
+42,day,MediumFast,500,3,5,2025,Carousel Club,19,4,21.05263
+42,day,MediumFast,500,3,5,2025,Grand Artique,17,2,11.76471
+42,day,MediumFast,500,3,5,2025,Edison,16,5,31.25
+42,day,MediumFast,500,3,5,2025,Kilowatt,9,0,0
+42,day,MediumFast,500,3,5,2025,Maplewoods,11,4,36.36364
+42,day,MediumFast,500,3,5,2025,Camp AC,8,1,12.5
+42,day,MediumFast,500,3,5,2025,GA RV,7,0,0
+42,day,MediumFast,500,3,5,2025,Sherwood Tent Only,9,3,33.33333
+42,day,MediumFast,500,3,5,2025,Gigawatt,8,2,25
+42,day,MediumFast,500,3,5,2025,Circuit,6,0,0
+42,day,MediumFast,500,3,5,2025,Terawatt,9,4,44.44444
+42,day,MediumFast,500,3,5,2025,Camp Bass,8,3,37.5
+42,day,MediumFast,500,3,5,2025,Lucky Lake,5,0,0
+42,day,MediumFast,500,3,5,2025,Good Life,7,3,42.85714
+42,day,MediumFast,500,3,5,2025,Good Life Meadow,5,1,20
+42,day,MediumFast,500,3,5,2025,Reverb,5,3,60
+42,day,MediumFast,500,3,5,2025,Megawatt,5,3,60
+42,day,MediumFast,500,3,5,2025,Tesla West,4,2,50
+42,day,MediumFast,500,3,5,2025,Camp DC,3,1,33.33333
+42,day,MediumFast,500,3,5,2025,Effortless,3,1,33.33333
+42,day,MediumFast,500,3,5,2025,Overdrive,4,3,75
+42,day,MediumFast,500,3,5,2025,Distortion,3,2,66.66667
+42,day,MediumFast,500,3,5,2025,Higher Love,3,2,66.66667
+42,day,MediumFast,500,3,5,2025,Camp Jimmy,1,0,0
+42,day,MediumTurbo,500,3,0,2025,Paths & gates,15593,9984,64.02873
+42,day,MediumTurbo,500,3,0,2025,Tripolee,4989,2798,56.08338
+42,day,MediumTurbo,500,3,0,2025,Sherwood Court,5242,3179,60.64479
+42,day,MediumTurbo,500,3,0,2025,Ranch Arena,6489,4876,75.14255
+42,day,MediumTurbo,500,3,0,2025,The Observatory,2869,1841,64.1687
+42,day,MediumTurbo,500,3,0,2025,Edison,1748,741,42.3913
+42,day,MediumTurbo,500,3,0,2025,Honeycomb,2618,1616,61.72651
+42,day,MediumTurbo,500,3,0,2025,Carousel Club,2371,1385,58.41417
+42,day,MediumTurbo,500,3,0,2025,Terawatt,1622,751,46.30086
+42,day,MediumTurbo,500,3,0,2025,Camp AC,1121,455,40.58876
+42,day,MediumTurbo,500,3,0,2025,Good Life,1623,971,59.82748
+42,day,MediumTurbo,500,3,0,2025,Gigawatt,1249,601,48.11849
+42,day,MediumTurbo,500,3,0,2025,Camp Bass,1246,615,49.35795
+42,day,MediumTurbo,500,3,0,2025,Sherwood Tent Only,1373,801,58.3394
+42,day,MediumTurbo,500,3,0,2025,Maplewoods,1123,594,52.89403
+42,day,MediumTurbo,500,3,0,2025,Grand Artique,1621,1120,69.09315
+42,day,MediumTurbo,500,3,0,2025,Lucky Lake,874,393,44.96568
+42,day,MediumTurbo,500,3,0,2025,Megawatt,873,409,46.84994
+42,day,MediumTurbo,500,3,0,2025,Higher Love,998,536,53.70741
+42,day,MediumTurbo,500,3,0,2025,Kilowatt,873,428,49.02635
+42,day,MediumTurbo,500,3,0,2025,Overdrive,748,319,42.64706
+42,day,MediumTurbo,500,3,0,2025,Camp DC,749,326,43.5247
+42,day,MediumTurbo,500,3,0,2025,GA RV,747,331,44.31058
+42,day,MediumTurbo,500,3,0,2025,Circuit,747,332,44.44444
+42,day,MediumTurbo,500,3,0,2025,Good Life Meadow,873,484,55.44101
+42,day,MediumTurbo,500,3,0,2025,Distortion,498,218,43.7751
+42,day,MediumTurbo,500,3,0,2025,Tesla West,499,220,44.08818
+42,day,MediumTurbo,500,3,0,2025,Reverb,499,234,46.89379
+42,day,MediumTurbo,500,3,0,2025,Camp Jimmy,250,115,46
+42,day,MediumTurbo,500,3,0,2025,Effortless,250,143,57.2
+42,day,MediumTurbo,500,3,5,2025,Paths & gates,133,58,43.60902
+42,day,MediumTurbo,500,3,5,2025,Ranch Arena,58,16,27.58621
+42,day,MediumTurbo,500,3,5,2025,Tripolee,43,12,27.90698
+42,day,MediumTurbo,500,3,5,2025,Sherwood Court,43,21,48.83721
+42,day,MediumTurbo,500,3,5,2025,Carousel Club,19,5,26.31579
+42,day,MediumTurbo,500,3,5,2025,The Observatory,24,11,45.83333
+42,day,MediumTurbo,500,3,5,2025,Honeycomb,24,11,45.83333
+42,day,MediumTurbo,500,3,5,2025,Grand Artique,17,5,29.41176
+42,day,MediumTurbo,500,3,5,2025,Edison,16,6,37.5
+42,day,MediumTurbo,500,3,5,2025,Kilowatt,9,2,22.22222
+42,day,MediumTurbo,500,3,5,2025,Camp AC,8,2,25
+42,day,MediumTurbo,500,3,5,2025,GA RV,7,1,14.28571
+42,day,MediumTurbo,500,3,5,2025,Camp Bass,8,3,37.5
+42,day,MediumTurbo,500,3,5,2025,Lucky Lake,5,0,0
+42,day,MediumTurbo,500,3,5,2025,Maplewoods,11,7,63.63636
+42,day,MediumTurbo,500,3,5,2025,Sherwood Tent Only,9,5,55.55556
+42,day,MediumTurbo,500,3,5,2025,Circuit,6,2,33.33333
+42,day,MediumTurbo,500,3,5,2025,Terawatt,9,6,66.66667
+42,day,MediumTurbo,500,3,5,2025,Gigawatt,8,5,62.5
+42,day,MediumTurbo,500,3,5,2025,Good Life,7,4,57.14286
+42,day,MediumTurbo,500,3,5,2025,Good Life Meadow,5,2,40
+42,day,MediumTurbo,500,3,5,2025,Reverb,5,3,60
+42,day,MediumTurbo,500,3,5,2025,Tesla West,4,2,50
+42,day,MediumTurbo,500,3,5,2025,Camp DC,3,1,33.33333
+42,day,MediumTurbo,500,3,5,2025,Megawatt,5,4,80
+42,day,MediumTurbo,500,3,5,2025,Overdrive,4,3,75
+42,day,MediumTurbo,500,3,5,2025,Distortion,3,2,66.66667
+42,day,MediumTurbo,500,3,5,2025,Effortless,3,2,66.66667
+42,day,MediumTurbo,500,3,5,2025,Camp Jimmy,1,0,0
+42,day,MediumTurbo,500,3,5,2025,Higher Love,3,3,100
+42,night,MediumFast,500,3,0,2025,Ranch Arena,17969,11604,64.57788
+42,night,MediumFast,500,3,0,2025,Sherwood Court,14591,8282,56.76102
+42,night,MediumFast,500,3,0,2025,Tripolee,13472,7368,54.69121
+42,night,MediumFast,500,3,0,2025,Honeycomb,3371,2273,67.42806
+42,night,MediumFast,500,3,0,2025,The Observatory,3363,2268,67.43979
+42,night,MediumFast,500,3,0,2025,Paths & gates,2494,1464,58.70088
+42,night,MediumFast,500,3,0,2025,Carousel Club,2248,1271,56.53915
+42,night,MediumFast,500,3,0,2025,Grand Artique,1123,766,68.21015
+42,night,MediumFast,500,3,0,2025,Camp AC,625,305,48.8
+42,night,MediumFast,500,3,0,2025,Edison,499,229,45.89178
+42,night,MediumFast,500,3,0,2025,Overdrive,375,179,47.73333
+42,night,MediumFast,500,3,0,2025,Sherwood Tent Only,374,227,60.69519
+42,night,MediumFast,500,3,0,2025,Tesla West,249,121,48.59438
+42,night,MediumFast,500,3,0,2025,Megawatt,249,122,48.99598
+42,night,MediumFast,500,3,0,2025,Maplewoods,249,135,54.21687
+42,night,MediumFast,500,3,0,2025,Good Life,250,163,65.2
+42,night,MediumFast,500,3,0,2025,Back 40,125,53,42.4
+42,night,MediumFast,500,3,0,2025,Circuit,124,59,47.58065
+42,night,MediumFast,500,3,0,2025,Terawatt,125,62,49.6
+42,night,MediumFast,500,3,0,2025,Reverb,125,66,52.8
+42,night,MediumFast,500,3,0,2025,Camp Bass,125,68,54.4
+42,night,MediumFast,500,3,0,2025,Higher Love,125,72,57.6
+42,night,MediumFast,500,3,0,2025,Good Life Meadow,125,72,57.6
+42,night,MediumFast,500,3,5,2025,Ranch Arena,157,27,17.19745
+42,night,MediumFast,500,3,5,2025,Sherwood Court,116,29,25
+42,night,MediumFast,500,3,5,2025,Tripolee,89,23,25.8427
+42,night,MediumFast,500,3,5,2025,The Observatory,33,16,48.48485
+42,night,MediumFast,500,3,5,2025,Carousel Club,21,5,23.80952
+42,night,MediumFast,500,3,5,2025,Honeycomb,20,7,35
+42,night,MediumFast,500,3,5,2025,Grand Artique,12,2,16.66667
+42,night,MediumFast,500,3,5,2025,Paths & gates,14,5,35.71429
+42,night,MediumFast,500,3,5,2025,Edison,6,0,0
+42,night,MediumFast,500,3,5,2025,Camp AC,6,1,16.66667
+42,night,MediumFast,500,3,5,2025,Overdrive,4,1,25
+42,night,MediumFast,500,3,5,2025,Maplewoods,3,0,0
+42,night,MediumFast,500,3,5,2025,Tesla West,4,2,50
+42,night,MediumFast,500,3,5,2025,Good Life,3,1,33.33333
+42,night,MediumFast,500,3,5,2025,Back 40,2,0,0
+42,night,MediumFast,500,3,5,2025,Circuit,2,0,0
+42,night,MediumFast,500,3,5,2025,Sherwood Tent Only,2,1,50
+42,night,MediumFast,500,3,5,2025,Camp Bass,2,1,50
+42,night,MediumFast,500,3,5,2025,Megawatt,1,0,0
+42,night,MediumFast,500,3,5,2025,Reverb,1,0,0
+42,night,MediumFast,500,3,5,2025,Terawatt,1,0,0
+42,night,MediumFast,500,3,5,2025,Good Life Meadow,1,1,100
+42,night,MediumTurbo,500,3,0,2025,Ranch Arena,17969,10216,56.85347
+42,night,MediumTurbo,500,3,0,2025,Sherwood Court,14591,9194,63.01145
+42,night,MediumTurbo,500,3,0,2025,Tripolee,13472,8593,63.78414
+42,night,MediumTurbo,500,3,0,2025,Honeycomb,3371,2407,71.40314
+42,night,MediumTurbo,500,3,0,2025,The Observatory,3363,2472,73.5058
+42,night,MediumTurbo,500,3,0,2025,Paths & gates,2494,1632,65.43705
+42,night,MediumTurbo,500,3,0,2025,Carousel Club,2248,1414,62.90036
+42,night,MediumTurbo,500,3,0,2025,Camp AC,625,343,54.88
+42,night,MediumTurbo,500,3,0,2025,Grand Artique,1123,844,75.15583
+42,night,MediumTurbo,500,3,0,2025,Edison,499,276,55.31062
+42,night,MediumTurbo,500,3,0,2025,Overdrive,375,205,54.66667
+42,night,MediumTurbo,500,3,0,2025,Sherwood Tent Only,374,252,67.37968
+42,night,MediumTurbo,500,3,0,2025,Tesla West,249,138,55.42169
+42,night,MediumTurbo,500,3,0,2025,Megawatt,249,149,59.83936
+42,night,MediumTurbo,500,3,0,2025,Maplewoods,249,151,60.64257
+42,night,MediumTurbo,500,3,0,2025,Back 40,125,46,36.8
+42,night,MediumTurbo,500,3,0,2025,Good Life,250,177,70.8
+42,night,MediumTurbo,500,3,0,2025,Circuit,124,71,57.25806
+42,night,MediumTurbo,500,3,0,2025,Reverb,125,75,60
+42,night,MediumTurbo,500,3,0,2025,Higher Love,125,77,61.6
+42,night,MediumTurbo,500,3,0,2025,Camp Bass,125,77,61.6
+42,night,MediumTurbo,500,3,0,2025,Terawatt,125,79,63.2
+42,night,MediumTurbo,500,3,0,2025,Good Life Meadow,125,82,65.6
+42,night,MediumTurbo,500,3,5,2025,Ranch Arena,157,36,22.92994
+42,night,MediumTurbo,500,3,5,2025,Sherwood Court,116,35,30.17241
+42,night,MediumTurbo,500,3,5,2025,Tripolee,89,29,32.58427
+42,night,MediumTurbo,500,3,5,2025,The Observatory,33,20,60.60606
+42,night,MediumTurbo,500,3,5,2025,Honeycomb,20,8,40
+42,night,MediumTurbo,500,3,5,2025,Carousel Club,21,10,47.61905
+42,night,MediumTurbo,500,3,5,2025,Grand Artique,12,4,33.33333
+42,night,MediumTurbo,500,3,5,2025,Paths & gates,14,7,50
+42,night,MediumTurbo,500,3,5,2025,Camp AC,6,1,16.66667
+42,night,MediumTurbo,500,3,5,2025,Edison,6,2,33.33333
+42,night,MediumTurbo,500,3,5,2025,Maplewoods,3,0,0
+42,night,MediumTurbo,500,3,5,2025,Overdrive,4,2,50
+42,night,MediumTurbo,500,3,5,2025,Tesla West,4,2,50
+42,night,MediumTurbo,500,3,5,2025,Good Life,3,1,33.33333
+42,night,MediumTurbo,500,3,5,2025,Sherwood Tent Only,2,0,0
+42,night,MediumTurbo,500,3,5,2025,Circuit,2,0,0
+42,night,MediumTurbo,500,3,5,2025,Back 40,2,1,50
+42,night,MediumTurbo,500,3,5,2025,Camp Bass,2,1,50
+42,night,MediumTurbo,500,3,5,2025,Megawatt,1,0,0
+42,night,MediumTurbo,500,3,5,2025,Reverb,1,0,0
+42,night,MediumTurbo,500,3,5,2025,Terawatt,1,0,0
+42,night,MediumTurbo,500,3,5,2025,Good Life Meadow,1,1,100
+42,walk,MediumFast,500,3,0,2025,Tripolee,3124,2013,64.43662
+42,walk,MediumFast,500,3,0,2025,Ranch Arena,4167,3137,75.28198
+42,walk,MediumFast,500,3,0,2025,Sherwood Court,3389,2503,73.85659
+42,walk,MediumFast,500,3,0,2025,Honeycomb,782,528,67.51918
+42,walk,MediumFast,500,3,0,2025,The Observatory,782,562,71.86701
+42,walk,MediumFast,500,3,0,2025,Paths & gates,578,424,73.3564
+42,walk,MediumFast,500,3,0,2025,Carousel Club,520,385,74.03846
+42,walk,MediumFast,500,3,0,2025,Camp AC,145,92,63.44828
+42,walk,MediumFast,500,3,0,2025,Grand Artique,260,211,81.15385
+42,walk,MediumFast,500,3,0,2025,Edison,116,74,63.7931
+42,walk,MediumFast,500,3,0,2025,Overdrive,87,55,63.21839
+42,walk,MediumFast,500,3,0,2025,Megawatt,57,35,61.40351
+42,walk,MediumFast,500,3,0,2025,Tesla West,58,38,65.51724
+42,walk,MediumFast,500,3,0,2025,Maplewoods,58,42,72.41379
+42,walk,MediumFast,500,3,0,2025,Good Life,58,44,75.86207
+42,walk,MediumFast,500,3,0,2025,Back 40,29,16,55.17241
+42,walk,MediumFast,500,3,0,2025,Sherwood Tent Only,87,75,86.2069
+42,walk,MediumFast,500,3,0,2025,Terawatt,29,19,65.51724
+42,walk,MediumFast,500,3,0,2025,Circuit,29,20,68.96552
+42,walk,MediumFast,500,3,0,2025,Reverb,29,20,68.96552
+42,walk,MediumFast,500,3,0,2025,Camp Bass,29,21,72.41379
+42,walk,MediumFast,500,3,0,2025,Higher Love,29,22,75.86207
+42,walk,MediumFast,500,3,0,2025,Good Life Meadow,29,24,82.75862
+42,walk,MediumTurbo,500,3,0,2025,Tripolee,3124,2103,67.31754
+42,walk,MediumTurbo,500,3,0,2025,Sherwood Court,3389,2649,78.16465
+42,walk,MediumTurbo,500,3,0,2025,Ranch Arena,4167,3554,85.28918
+42,walk,MediumTurbo,500,3,0,2025,The Observatory,782,613,78.38875
+42,walk,MediumTurbo,500,3,0,2025,Paths & gates,578,441,76.29758
+42,walk,MediumTurbo,500,3,0,2025,Carousel Club,520,401,77.11538
+42,walk,MediumTurbo,500,3,0,2025,Honeycomb,782,693,88.61893
+42,walk,MediumTurbo,500,3,0,2025,Camp AC,145,95,65.51724
+42,walk,MediumTurbo,500,3,0,2025,Grand Artique,260,216,83.07692
+42,walk,MediumTurbo,500,3,0,2025,Edison,116,77,66.37931
+42,walk,MediumTurbo,500,3,0,2025,Overdrive,87,57,65.51724
+42,walk,MediumTurbo,500,3,0,2025,Megawatt,57,34,59.64912
+42,walk,MediumTurbo,500,3,0,2025,Tesla West,58,39,67.24138
+42,walk,MediumTurbo,500,3,0,2025,Back 40,29,13,44.82759
+42,walk,MediumTurbo,500,3,0,2025,Maplewoods,58,43,74.13793
+42,walk,MediumTurbo,500,3,0,2025,Circuit,29,19,65.51724
+42,walk,MediumTurbo,500,3,0,2025,Camp Bass,29,20,68.96552
+42,walk,MediumTurbo,500,3,0,2025,Terawatt,29,20,68.96552
+42,walk,MediumTurbo,500,3,0,2025,Reverb,29,20,68.96552
+42,walk,MediumTurbo,500,3,0,2025,Sherwood Tent Only,87,79,90.8046
+42,walk,MediumTurbo,500,3,0,2025,Higher Love,29,24,82.75862
+42,walk,MediumTurbo,500,3,0,2025,Good Life Meadow,29,25,86.2069
+42,walk,MediumTurbo,500,3,0,2025,Good Life,58,55,94.82759
+42,spread,MediumFast,500,3,0,2025,Tripolee,13472,6278,46.60036
+42,spread,MediumFast,500,3,0,2025,Ranch Arena,17969,11054,61.51706
+42,spread,MediumFast,500,3,0,2025,Sherwood Court,14591,9361,64.15599
+42,spread,MediumFast,500,3,0,2025,The Observatory,3363,1998,59.41124
+42,spread,MediumFast,500,3,0,2025,Honeycomb,3371,2091,62.02907
+42,spread,MediumFast,500,3,0,2025,Paths & gates,2494,1302,52.20529
+42,spread,MediumFast,500,3,0,2025,Carousel Club,2248,1340,59.60854
+42,spread,MediumFast,500,3,0,2025,Camp AC,625,239,38.24
+42,spread,MediumFast,500,3,0,2025,Grand Artique,1123,749,66.69635
+42,spread,MediumFast,500,3,0,2025,Edison,499,194,38.87776
+42,spread,MediumFast,500,3,0,2025,Overdrive,375,143,38.13333
+42,spread,MediumFast,500,3,0,2025,Sherwood Tent Only,374,226,60.42781
+42,spread,MediumFast,500,3,0,2025,Tesla West,249,102,40.96386
+42,spread,MediumFast,500,3,0,2025,Megawatt,249,103,41.36546
+42,spread,MediumFast,500,3,0,2025,Maplewoods,249,122,48.99598
+42,spread,MediumFast,500,3,0,2025,Good Life,250,163,65.2
+42,spread,MediumFast,500,3,0,2025,Back 40,125,40,32
+42,spread,MediumFast,500,3,0,2025,Circuit,124,50,40.32258
+42,spread,MediumFast,500,3,0,2025,Camp Bass,125,52,41.6
+42,spread,MediumFast,500,3,0,2025,Terawatt,125,55,44
+42,spread,MediumFast,500,3,0,2025,Reverb,125,57,45.6
+42,spread,MediumFast,500,3,0,2025,Higher Love,125,72,57.6
+42,spread,MediumFast,500,3,0,2025,Good Life Meadow,125,73,58.4
+42,spread,MediumFast,500,3,5,2025,Ranch Arena,157,36,22.92994
+42,spread,MediumFast,500,3,5,2025,Sherwood Court,116,32,27.58621
+42,spread,MediumFast,500,3,5,2025,Tripolee,89,25,28.08989
+42,spread,MediumFast,500,3,5,2025,The Observatory,33,14,42.42424
+42,spread,MediumFast,500,3,5,2025,Honeycomb,20,4,20
+42,spread,MediumFast,500,3,5,2025,Carousel Club,21,6,28.57143
+42,spread,MediumFast,500,3,5,2025,Paths & gates,14,4,28.57143
+42,spread,MediumFast,500,3,5,2025,Grand Artique,12,2,16.66667
+42,spread,MediumFast,500,3,5,2025,Camp AC,6,1,16.66667
+42,spread,MediumFast,500,3,5,2025,Edison,6,1,16.66667
+42,spread,MediumFast,500,3,5,2025,Overdrive,4,1,25
+42,spread,MediumFast,500,3,5,2025,Tesla West,4,1,25
+42,spread,MediumFast,500,3,5,2025,Good Life,3,0,0
+42,spread,MediumFast,500,3,5,2025,Maplewoods,3,0,0
+42,spread,MediumFast,500,3,5,2025,Back 40,2,0,0
+42,spread,MediumFast,500,3,5,2025,Circuit,2,0,0
+42,spread,MediumFast,500,3,5,2025,Sherwood Tent Only,2,1,50
+42,spread,MediumFast,500,3,5,2025,Camp Bass,2,1,50
+42,spread,MediumFast,500,3,5,2025,Megawatt,1,0,0
+42,spread,MediumFast,500,3,5,2025,Reverb,1,0,0
+42,spread,MediumFast,500,3,5,2025,Good Life Meadow,1,0,0
+42,spread,MediumFast,500,3,5,2025,Terawatt,1,0,0
+42,spread,MediumFast,500,2,5,2025,Ranch Arena,157,31,19.74522
+42,spread,MediumFast,500,2,5,2025,Tripolee,89,23,25.8427
+42,spread,MediumFast,500,2,5,2025,Sherwood Court,116,52,44.82759
+42,spread,MediumFast,500,2,5,2025,The Observatory,33,14,42.42424
+42,spread,MediumFast,500,2,5,2025,Carousel Club,21,7,33.33333
+42,spread,MediumFast,500,2,5,2025,Honeycomb,20,6,30
+42,spread,MediumFast,500,2,5,2025,Paths & gates,14,4,28.57143
+42,spread,MediumFast,500,2,5,2025,Grand Artique,12,3,25
+42,spread,MediumFast,500,2,5,2025,Camp AC,6,1,16.66667
+42,spread,MediumFast,500,2,5,2025,Edison,6,2,33.33333
+42,spread,MediumFast,500,2,5,2025,Overdrive,4,1,25
+42,spread,MediumFast,500,2,5,2025,Tesla West,4,1,25
+42,spread,MediumFast,500,2,5,2025,Maplewoods,3,0,0
+42,spread,MediumFast,500,2,5,2025,Back 40,2,0,0
+42,spread,MediumFast,500,2,5,2025,Circuit,2,0,0
+42,spread,MediumFast,500,2,5,2025,Good Life,3,2,66.66667
+42,spread,MediumFast,500,2,5,2025,Sherwood Tent Only,2,1,50
+42,spread,MediumFast,500,2,5,2025,Camp Bass,2,1,50
+42,spread,MediumFast,500,2,5,2025,Megawatt,1,0,0
+42,spread,MediumFast,500,2,5,2025,Reverb,1,0,0
+42,spread,MediumFast,500,2,5,2025,Good Life Meadow,1,0,0
+42,spread,MediumFast,500,2,5,2025,Terawatt,1,0,0
+42,spread,MediumTurbo,500,3,0,2025,Ranch Arena,17969,11316,62.97512
+42,spread,MediumTurbo,500,3,0,2025,Tripolee,13472,7242,53.75594
+42,spread,MediumTurbo,500,3,0,2025,Sherwood Court,14591,8485,58.15229
+42,spread,MediumTurbo,500,3,0,2025,The Observatory,3363,1780,52.92893
+42,spread,MediumTurbo,500,3,0,2025,Honeycomb,3371,1943,57.63868
+42,spread,MediumTurbo,500,3,0,2025,Paths & gates,2494,1386,55.57338
+42,spread,MediumTurbo,500,3,0,2025,Carousel Club,2248,1220,54.27046
+42,spread,MediumTurbo,500,3,0,2025,Grand Artique,1123,761,67.76492
+42,spread,MediumTurbo,500,3,0,2025,Camp AC,625,289,46.24
+42,spread,MediumTurbo,500,3,0,2025,Edison,499,228,45.69138
+42,spread,MediumTurbo,500,3,0,2025,Overdrive,375,170,45.33333
+42,spread,MediumTurbo,500,3,0,2025,Sherwood Tent Only,374,240,64.17112
+42,spread,MediumTurbo,500,3,0,2025,Megawatt,249,115,46.18474
+42,spread,MediumTurbo,500,3,0,2025,Tesla West,249,118,47.38956
+42,spread,MediumTurbo,500,3,0,2025,Maplewoods,249,132,53.01205
+42,spread,MediumTurbo,500,3,0,2025,Good Life,250,160,64
+42,spread,MediumTurbo,500,3,0,2025,Back 40,125,42,33.6
+42,spread,MediumTurbo,500,3,0,2025,Circuit,124,57,45.96774
+42,spread,MediumTurbo,500,3,0,2025,Camp Bass,125,61,48.8
+42,spread,MediumTurbo,500,3,0,2025,Terawatt,125,61,48.8
+42,spread,MediumTurbo,500,3,0,2025,Reverb,125,64,51.2
+42,spread,MediumTurbo,500,3,0,2025,Higher Love,125,78,62.4
+42,spread,MediumTurbo,500,3,0,2025,Good Life Meadow,125,82,65.6
+42,spread,MediumTurbo,500,3,5,2025,Ranch Arena,157,41,26.11465
+42,spread,MediumTurbo,500,3,5,2025,Sherwood Court,116,56,48.27586
+42,spread,MediumTurbo,500,3,5,2025,Tripolee,89,30,33.70787
+42,spread,MediumTurbo,500,3,5,2025,The Observatory,33,15,45.45455
+42,spread,MediumTurbo,500,3,5,2025,Carousel Club,21,8,38.09524
+42,spread,MediumTurbo,500,3,5,2025,Honeycomb,20,8,40
+42,spread,MediumTurbo,500,3,5,2025,Paths & gates,14,8,57.14286
+42,spread,MediumTurbo,500,3,5,2025,Grand Artique,12,7,58.33333
+42,spread,MediumTurbo,500,3,5,2025,Camp AC,6,1,16.66667
+42,spread,MediumTurbo,500,3,5,2025,Edison,6,2,33.33333
+42,spread,MediumTurbo,500,3,5,2025,Overdrive,4,1,25
+42,spread,MediumTurbo,500,3,5,2025,Tesla West,4,1,25
+42,spread,MediumTurbo,500,3,5,2025,Good Life,3,1,33.33333
+42,spread,MediumTurbo,500,3,5,2025,Maplewoods,3,2,66.66667
+42,spread,MediumTurbo,500,3,5,2025,Back 40,2,1,50
+42,spread,MediumTurbo,500,3,5,2025,Camp Bass,2,1,50
+42,spread,MediumTurbo,500,3,5,2025,Circuit,2,1,50
+42,spread,MediumTurbo,500,3,5,2025,Megawatt,1,0,0
+42,spread,MediumTurbo,500,3,5,2025,Reverb,1,0,0
+42,spread,MediumTurbo,500,3,5,2025,Good Life Meadow,1,0,0
+42,spread,MediumTurbo,500,3,5,2025,Terawatt,1,0,0
+42,spread,MediumTurbo,500,3,5,2025,Sherwood Tent Only,2,2,100
+42,spread,MediumTurbo,500,2,5,2025,Ranch Arena,157,59,37.57962
+42,spread,MediumTurbo,500,2,5,2025,Sherwood Court,116,58,50
+42,spread,MediumTurbo,500,2,5,2025,Tripolee,89,33,37.07865
+42,spread,MediumTurbo,500,2,5,2025,The Observatory,33,18,54.54545
+42,spread,MediumTurbo,500,2,5,2025,Carousel Club,21,8,38.09524
+42,spread,MediumTurbo,500,2,5,2025,Honeycomb,20,9,45
+42,spread,MediumTurbo,500,2,5,2025,Grand Artique,12,5,41.66667
+42,spread,MediumTurbo,500,2,5,2025,Camp AC,6,1,16.66667
+42,spread,MediumTurbo,500,2,5,2025,Paths & gates,14,10,71.42857
+42,spread,MediumTurbo,500,2,5,2025,Edison,6,2,33.33333
+42,spread,MediumTurbo,500,2,5,2025,Maplewoods,3,0,0
+42,spread,MediumTurbo,500,2,5,2025,Overdrive,4,2,50
+42,spread,MediumTurbo,500,2,5,2025,Tesla West,4,2,50
+42,spread,MediumTurbo,500,2,5,2025,Circuit,2,0,0
+42,spread,MediumTurbo,500,2,5,2025,Back 40,2,1,50
+42,spread,MediumTurbo,500,2,5,2025,Camp Bass,2,1,50
+42,spread,MediumTurbo,500,2,5,2025,Megawatt,1,0,0
+42,spread,MediumTurbo,500,2,5,2025,Good Life Meadow,1,0,0
+42,spread,MediumTurbo,500,2,5,2025,Terawatt,1,0,0
+42,spread,MediumTurbo,500,2,5,2025,Good Life,3,3,100
+42,spread,MediumTurbo,500,2,5,2025,Sherwood Tent Only,2,2,100
+42,spread,MediumTurbo,500,2,5,2025,Reverb,1,1,100
+42,surge,MediumFast,500,3,0,2025,Ranch Arena,17969,9335,51.95058
+42,surge,MediumFast,500,3,0,2025,Tripolee,13472,5755,42.71823
+42,surge,MediumFast,500,3,0,2025,Sherwood Court,14591,7808,53.51244
+42,surge,MediumFast,500,3,0,2025,The Observatory,3363,1568,46.62504
+42,surge,MediumFast,500,3,0,2025,Honeycomb,3371,1693,50.22249
+42,surge,MediumFast,500,3,0,2025,Paths & gates,2494,1166,46.75221
+42,surge,MediumFast,500,3,0,2025,Carousel Club,2248,1053,46.84164
+42,surge,MediumFast,500,3,0,2025,Grand Artique,1123,615,54.76402
+42,surge,MediumFast,500,3,0,2025,Camp AC,625,209,33.44
+42,surge,MediumFast,500,3,0,2025,Edison,499,176,35.27054
+42,surge,MediumFast,500,3,0,2025,Overdrive,375,124,33.06667
+42,surge,MediumFast,500,3,0,2025,Tesla West,249,94,37.751
+42,surge,MediumFast,500,3,0,2025,Sherwood Tent Only,374,222,59.35829
+42,surge,MediumFast,500,3,0,2025,Megawatt,249,101,40.56225
+42,surge,MediumFast,500,3,0,2025,Maplewoods,249,114,45.78313
+42,surge,MediumFast,500,3,0,2025,Good Life,250,140,56
+42,surge,MediumFast,500,3,0,2025,Back 40,125,39,31.2
+42,surge,MediumFast,500,3,0,2025,Circuit,124,48,38.70968
+42,surge,MediumFast,500,3,0,2025,Reverb,125,51,40.8
+42,surge,MediumFast,500,3,0,2025,Camp Bass,125,54,43.2
+42,surge,MediumFast,500,3,0,2025,Terawatt,125,55,44
+42,surge,MediumFast,500,3,0,2025,Good Life Meadow,125,65,52
+42,surge,MediumFast,500,3,0,2025,Higher Love,125,70,56
+42,surge,MediumFast,500,3,5,2025,Ranch Arena,157,52,33.12102
+42,surge,MediumFast,500,3,5,2025,Sherwood Court,116,40,34.48276
+42,surge,MediumFast,500,3,5,2025,Tripolee,89,28,31.46067
+42,surge,MediumFast,500,3,5,2025,The Observatory,33,13,39.39394
+42,surge,MediumFast,500,3,5,2025,Honeycomb,20,5,25
+42,surge,MediumFast,500,3,5,2025,Carousel Club,21,9,42.85714
+42,surge,MediumFast,500,3,5,2025,Paths & gates,14,5,35.71429
+42,surge,MediumFast,500,3,5,2025,Grand Artique,12,4,33.33333
+42,surge,MediumFast,500,3,5,2025,Edison,6,0,0
+42,surge,MediumFast,500,3,5,2025,Camp AC,6,2,33.33333
+42,surge,MediumFast,500,3,5,2025,Overdrive,4,1,25
+42,surge,MediumFast,500,3,5,2025,Tesla West,4,1,25
+42,surge,MediumFast,500,3,5,2025,Maplewoods,3,0,0
+42,surge,MediumFast,500,3,5,2025,Good Life,3,1,33.33333
+42,surge,MediumFast,500,3,5,2025,Back 40,2,0,0
+42,surge,MediumFast,500,3,5,2025,Circuit,2,0,0
+42,surge,MediumFast,500,3,5,2025,Camp Bass,2,1,50
+42,surge,MediumFast,500,3,5,2025,Sherwood Tent Only,2,1,50
+42,surge,MediumFast,500,3,5,2025,Terawatt,1,0,0
+42,surge,MediumFast,500,3,5,2025,Megawatt,1,0,0
+42,surge,MediumFast,500,3,5,2025,Reverb,1,0,0
+42,surge,MediumFast,500,3,5,2025,Good Life Meadow,1,1,100
+42,surge,MediumFast,500,2,5,2025,Ranch Arena,157,45,28.66242
+42,surge,MediumFast,500,2,5,2025,Sherwood Court,116,54,46.55172
+42,surge,MediumFast,500,2,5,2025,Tripolee,89,27,30.33708
+42,surge,MediumFast,500,2,5,2025,The Observatory,33,15,45.45455
+42,surge,MediumFast,500,2,5,2025,Honeycomb,20,6,30
+42,surge,MediumFast,500,2,5,2025,Carousel Club,21,8,38.09524
+42,surge,MediumFast,500,2,5,2025,Paths & gates,14,6,42.85714
+42,surge,MediumFast,500,2,5,2025,Grand Artique,12,4,33.33333
+42,surge,MediumFast,500,2,5,2025,Edison,6,0,0
+42,surge,MediumFast,500,2,5,2025,Camp AC,6,1,16.66667
+42,surge,MediumFast,500,2,5,2025,Maplewoods,3,0,0
+42,surge,MediumFast,500,2,5,2025,Overdrive,4,2,50
+42,surge,MediumFast,500,2,5,2025,Tesla West,4,2,50
+42,surge,MediumFast,500,2,5,2025,Good Life,3,1,33.33333
+42,surge,MediumFast,500,2,5,2025,Circuit,2,0,0
+42,surge,MediumFast,500,2,5,2025,Back 40,2,1,50
+42,surge,MediumFast,500,2,5,2025,Camp Bass,2,1,50
+42,surge,MediumFast,500,2,5,2025,Sherwood Tent Only,2,1,50
+42,surge,MediumFast,500,2,5,2025,Good Life Meadow,1,0,0
+42,surge,MediumFast,500,2,5,2025,Terawatt,1,0,0
+42,surge,MediumFast,500,2,5,2025,Megawatt,1,0,0
+42,surge,MediumFast,500,2,5,2025,Reverb,1,0,0
+42,surge,MediumTurbo,500,3,0,2025,Ranch Arena,17969,9093,50.60382
+42,surge,MediumTurbo,500,3,0,2025,Sherwood Court,14591,7163,49.09191
+42,surge,MediumTurbo,500,3,0,2025,Tripolee,13472,6258,46.4519
+42,surge,MediumTurbo,500,3,0,2025,The Observatory,3363,1591,47.30895
+42,surge,MediumTurbo,500,3,0,2025,Honeycomb,3371,1900,56.3631
+42,surge,MediumTurbo,500,3,0,2025,Paths & gates,2494,1258,50.44106
+42,surge,MediumTurbo,500,3,0,2025,Carousel Club,2248,1033,45.95196
+42,surge,MediumTurbo,500,3,0,2025,Grand Artique,1123,644,57.34639
+42,surge,MediumTurbo,500,3,0,2025,Camp AC,625,262,41.92
+42,surge,MediumTurbo,500,3,0,2025,Edison,499,219,43.88778
+42,surge,MediumTurbo,500,3,0,2025,Overdrive,375,160,42.66667
+42,surge,MediumTurbo,500,3,0,2025,Sherwood Tent Only,374,197,52.6738
+42,surge,MediumTurbo,500,3,0,2025,Megawatt,249,111,44.57831
+42,surge,MediumTurbo,500,3,0,2025,Tesla West,249,111,44.57831
+42,surge,MediumTurbo,500,3,0,2025,Maplewoods,249,134,53.81526
+42,surge,MediumTurbo,500,3,0,2025,Good Life,250,147,58.8
+42,surge,MediumTurbo,500,3,0,2025,Back 40,125,33,26.4
+42,surge,MediumTurbo,500,3,0,2025,Circuit,124,58,46.77419
+42,surge,MediumTurbo,500,3,0,2025,Reverb,125,61,48.8
+42,surge,MediumTurbo,500,3,0,2025,Good Life Meadow,125,63,50.4
+42,surge,MediumTurbo,500,3,0,2025,Terawatt,125,64,51.2
+42,surge,MediumTurbo,500,3,0,2025,Camp Bass,125,65,52
+42,surge,MediumTurbo,500,3,0,2025,Higher Love,125,79,63.2
+42,surge,MediumTurbo,500,3,5,2025,Ranch Arena,157,71,45.22293
+42,surge,MediumTurbo,500,3,5,2025,Tripolee,89,36,40.44944
+42,surge,MediumTurbo,500,3,5,2025,Sherwood Court,116,64,55.17241
+42,surge,MediumTurbo,500,3,5,2025,The Observatory,33,19,57.57576
+42,surge,MediumTurbo,500,3,5,2025,Carousel Club,21,10,47.61905
+42,surge,MediumTurbo,500,3,5,2025,Honeycomb,20,11,55
+42,surge,MediumTurbo,500,3,5,2025,Grand Artique,12,5,41.66667
+42,surge,MediumTurbo,500,3,5,2025,Paths & gates,14,8,57.14286
+42,surge,MediumTurbo,500,3,5,2025,Camp AC,6,1,16.66667
+42,surge,MediumTurbo,500,3,5,2025,Edison,6,1,16.66667
+42,surge,MediumTurbo,500,3,5,2025,Overdrive,4,2,50
+42,surge,MediumTurbo,500,3,5,2025,Tesla West,4,2,50
+42,surge,MediumTurbo,500,3,5,2025,Maplewoods,3,1,33.33333
+42,surge,MediumTurbo,500,3,5,2025,Good Life,3,1,33.33333
+42,surge,MediumTurbo,500,3,5,2025,Back 40,2,1,50
+42,surge,MediumTurbo,500,3,5,2025,Camp Bass,2,1,50
+42,surge,MediumTurbo,500,3,5,2025,Circuit,2,1,50
+42,surge,MediumTurbo,500,3,5,2025,Sherwood Tent Only,2,1,50
+42,surge,MediumTurbo,500,3,5,2025,Terawatt,1,0,0
+42,surge,MediumTurbo,500,3,5,2025,Good Life Meadow,1,1,100
+42,surge,MediumTurbo,500,3,5,2025,Megawatt,1,1,100
+42,surge,MediumTurbo,500,3,5,2025,Reverb,1,1,100
+42,surge,MediumTurbo,500,2,5,2025,Ranch Arena,157,75,47.7707
+42,surge,MediumTurbo,500,2,5,2025,Sherwood Court,116,56,48.27586
+42,surge,MediumTurbo,500,2,5,2025,Tripolee,89,43,48.31461
+42,surge,MediumTurbo,500,2,5,2025,The Observatory,33,19,57.57576
+42,surge,MediumTurbo,500,2,5,2025,Carousel Club,21,14,66.66667
+42,surge,MediumTurbo,500,2,5,2025,Honeycomb,20,14,70
+42,surge,MediumTurbo,500,2,5,2025,Paths & gates,14,9,64.28571
+42,surge,MediumTurbo,500,2,5,2025,Grand Artique,12,7,58.33333
+42,surge,MediumTurbo,500,2,5,2025,Camp AC,6,3,50
+42,surge,MediumTurbo,500,2,5,2025,Edison,6,3,50
+42,surge,MediumTurbo,500,2,5,2025,Overdrive,4,1,25
+42,surge,MediumTurbo,500,2,5,2025,Tesla West,4,2,50
+42,surge,MediumTurbo,500,2,5,2025,Circuit,2,0,0
+42,surge,MediumTurbo,500,2,5,2025,Maplewoods,3,2,66.66667
+42,surge,MediumTurbo,500,2,5,2025,Good Life,3,2,66.66667
+42,surge,MediumTurbo,500,2,5,2025,Camp Bass,2,1,50
+42,surge,MediumTurbo,500,2,5,2025,Sherwood Tent Only,2,1,50
+42,surge,MediumTurbo,500,2,5,2025,Terawatt,1,0,0
+42,surge,MediumTurbo,500,2,5,2025,Megawatt,1,0,0
+42,surge,MediumTurbo,500,2,5,2025,Reverb,1,0,0
+42,surge,MediumTurbo,500,2,5,2025,Back 40,2,2,100
+42,surge,MediumTurbo,500,2,5,2025,Good Life Meadow,1,1,100
+42,spread,MediumFast,800,3,0,2025,Ranch Arena,46141,23471,50.86799
+42,spread,MediumFast,800,3,0,2025,Tripolee,34559,13288,38.45019
+42,spread,MediumFast,800,3,0,2025,Sherwood Court,37346,16865,45.15879
+42,spread,MediumFast,800,3,0,2025,The Observatory,8591,3213,37.3996
+42,spread,MediumFast,800,3,0,2025,Honeycomb,8590,4355,50.69849
+42,spread,MediumFast,800,3,0,2025,Paths & gates,6391,2524,39.49304
+42,spread,MediumFast,800,3,0,2025,Carousel Club,5795,2204,38.03279
+42,spread,MediumFast,800,3,0,2025,Grand Artique,2798,1297,46.35454
+42,spread,MediumFast,800,3,0,2025,Camp AC,1198,369,30.80134
+42,spread,MediumFast,800,3,0,2025,Tesla West,798,229,28.69674
+42,spread,MediumFast,800,3,0,2025,Edison,799,237,29.66208
+42,spread,MediumFast,800,3,0,2025,Good Life,1000,460,46
+42,spread,MediumFast,800,3,0,2025,Sherwood Tent Only,800,343,42.875
+42,spread,MediumFast,800,3,0,2025,Overdrive,600,180,30
+42,spread,MediumFast,800,3,0,2025,Circuit,598,185,30.93645
+42,spread,MediumFast,800,3,0,2025,Megawatt,600,189,31.5
+42,spread,MediumFast,800,3,0,2025,Camp Bass,600,198,33
+42,spread,MediumFast,800,3,0,2025,GA RV,598,201,33.61204
+42,spread,MediumFast,800,3,0,2025,Terawatt,399,127,31.82957
+42,spread,MediumFast,800,3,0,2025,Maplewoods,399,138,34.58647
+42,spread,MediumFast,800,3,0,2025,Higher Love,400,165,41.25
+42,spread,MediumFast,800,3,0,2025,Back 40,200,50,25
+42,spread,MediumFast,800,3,0,2025,Effortless,200,67,33.5
+42,spread,MediumFast,800,3,0,2025,Reverb,200,71,35.5
+42,spread,MediumFast,800,3,0,2025,Good Life Meadow,200,81,40.5
+42,spread,MediumFast,800,3,5,2025,Ranch Arena,233,41,17.59657
+42,spread,MediumFast,800,3,5,2025,Sherwood Court,176,24,13.63636
+42,spread,MediumFast,800,3,5,2025,Tripolee,179,28,15.64246
+42,spread,MediumFast,800,3,5,2025,Honeycomb,58,7,12.06897
+42,spread,MediumFast,800,3,5,2025,Paths & gates,38,4,10.52632
+42,spread,MediumFast,800,3,5,2025,The Observatory,32,6,18.75
+42,spread,MediumFast,800,3,5,2025,Carousel Club,25,7,28
+42,spread,MediumFast,800,3,5,2025,Grand Artique,16,7,43.75
+42,spread,MediumFast,800,3,5,2025,Circuit,6,0,0
+42,spread,MediumFast,800,3,5,2025,Good Life,5,0,0
+42,spread,MediumFast,800,3,5,2025,Edison,5,1,20
+42,spread,MediumFast,800,3,5,2025,Camp AC,5,1,20
+42,spread,MediumFast,800,3,5,2025,Tesla West,3,0,0
+42,spread,MediumFast,800,3,5,2025,Higher Love,3,0,0
+42,spread,MediumFast,800,3,5,2025,Sherwood Tent Only,2,0,0
+42,spread,MediumFast,800,3,5,2025,Terawatt,2,0,0
+42,spread,MediumFast,800,3,5,2025,Overdrive,2,0,0
+42,spread,MediumFast,800,3,5,2025,GA RV,2,0,0
+42,spread,MediumFast,800,3,5,2025,Camp Bass,2,0,0
+42,spread,MediumFast,800,3,5,2025,Megawatt,2,0,0
+42,spread,MediumFast,800,3,5,2025,Maplewoods,2,0,0
+42,spread,MediumFast,800,3,5,2025,Good Life Meadow,1,0,0
+42,spread,MediumFast,800,3,5,2025,Back 40,1,0,0
+42,spread,MediumTurbo,800,3,0,2025,Tripolee,34559,14910,43.14361
+42,spread,MediumTurbo,800,3,0,2025,Sherwood Court,37346,20187,54.05398
+42,spread,MediumTurbo,800,3,0,2025,Ranch Arena,46141,30174,65.3952
+42,spread,MediumTurbo,800,3,0,2025,The Observatory,8591,3967,46.17623
+42,spread,MediumTurbo,800,3,0,2025,Honeycomb,8590,5200,60.53551
+42,spread,MediumTurbo,800,3,0,2025,Paths & gates,6391,3145,49.20983
+42,spread,MediumTurbo,800,3,0,2025,Carousel Club,5795,2675,46.16048
+42,spread,MediumTurbo,800,3,0,2025,Grand Artique,2798,1734,61.97284
+42,spread,MediumTurbo,800,3,0,2025,Camp AC,1198,473,39.48247
+42,spread,MediumTurbo,800,3,0,2025,Edison,799,322,40.30038
+42,spread,MediumTurbo,800,3,0,2025,Tesla West,798,327,40.97744
+42,spread,MediumTurbo,800,3,0,2025,Good Life,1000,581,58.1
+42,spread,MediumTurbo,800,3,0,2025,Overdrive,600,232,38.66667
+42,spread,MediumTurbo,800,3,0,2025,GA RV,598,236,39.46488
+42,spread,MediumTurbo,800,3,0,2025,Circuit,598,245,40.9699
+42,spread,MediumTurbo,800,3,0,2025,Camp Bass,600,248,41.33333
+42,spread,MediumTurbo,800,3,0,2025,Sherwood Tent Only,800,452,56.5
+42,spread,MediumTurbo,800,3,0,2025,Megawatt,600,258,43
+42,spread,MediumTurbo,800,3,0,2025,Terawatt,399,170,42.60652
+42,spread,MediumTurbo,800,3,0,2025,Maplewoods,399,178,44.61153
+42,spread,MediumTurbo,800,3,0,2025,Higher Love,400,207,51.75
+42,spread,MediumTurbo,800,3,0,2025,Back 40,200,52,26
+42,spread,MediumTurbo,800,3,0,2025,Reverb,200,84,42
+42,spread,MediumTurbo,800,3,0,2025,Effortless,200,86,43
+42,spread,MediumTurbo,800,3,0,2025,Good Life Meadow,200,104,52
+42,spread,MediumTurbo,800,3,5,2025,Ranch Arena,233,59,25.32189
+42,spread,MediumTurbo,800,3,5,2025,Tripolee,179,27,15.0838
+42,spread,MediumTurbo,800,3,5,2025,Sherwood Court,176,45,25.56818
+42,spread,MediumTurbo,800,3,5,2025,Honeycomb,58,15,25.86207
+42,spread,MediumTurbo,800,3,5,2025,Paths & gates,38,8,21.05263
+42,spread,MediumTurbo,800,3,5,2025,The Observatory,32,10,31.25
+42,spread,MediumTurbo,800,3,5,2025,Carousel Club,25,5,20
+42,spread,MediumTurbo,800,3,5,2025,Grand Artique,16,4,25
+42,spread,MediumTurbo,800,3,5,2025,Circuit,6,0,0
+42,spread,MediumTurbo,800,3,5,2025,Good Life,5,0,0
+42,spread,MediumTurbo,800,3,5,2025,Edison,5,1,20
+42,spread,MediumTurbo,800,3,5,2025,Camp AC,5,1,20
+42,spread,MediumTurbo,800,3,5,2025,Tesla West,3,1,33.33333
+42,spread,MediumTurbo,800,3,5,2025,Higher Love,3,1,33.33333
+42,spread,MediumTurbo,800,3,5,2025,Sherwood Tent Only,2,0,0
+42,spread,MediumTurbo,800,3,5,2025,Overdrive,2,0,0
+42,spread,MediumTurbo,800,3,5,2025,GA RV,2,0,0
+42,spread,MediumTurbo,800,3,5,2025,Camp Bass,2,0,0
+42,spread,MediumTurbo,800,3,5,2025,Megawatt,2,0,0
+42,spread,MediumTurbo,800,3,5,2025,Maplewoods,2,0,0
+42,spread,MediumTurbo,800,3,5,2025,Terawatt,2,1,50
+42,spread,MediumTurbo,800,3,5,2025,Good Life Meadow,1,0,0
+42,spread,MediumTurbo,800,3,5,2025,Back 40,1,0,0
+42,surge,MediumFast,800,3,0,2025,Ranch Arena,46141,22192,48.09605
+42,surge,MediumFast,800,3,0,2025,Tripolee,34559,12181,35.24697
+42,surge,MediumFast,800,3,0,2025,Sherwood Court,37346,17102,45.79339
+42,surge,MediumFast,800,3,0,2025,The Observatory,8591,3234,37.64405
+42,surge,MediumFast,800,3,0,2025,Honeycomb,8590,4130,48.07916
+42,surge,MediumFast,800,3,0,2025,Paths & gates,6391,2515,39.35221
+42,surge,MediumFast,800,3,0,2025,Carousel Club,5795,2242,38.68852
+42,surge,MediumFast,800,3,0,2025,Grand Artique,2798,1389,49.6426
+42,surge,MediumFast,800,3,0,2025,Camp AC,1198,353,29.46578
+42,surge,MediumFast,800,3,0,2025,Edison,799,226,28.28536
+42,surge,MediumFast,800,3,0,2025,Tesla West,798,233,29.19799
+42,surge,MediumFast,800,3,0,2025,Good Life,1000,507,50.7
+42,surge,MediumFast,800,3,0,2025,Overdrive,600,172,28.66667
+42,surge,MediumFast,800,3,0,2025,Sherwood Tent Only,800,374,46.75
+42,surge,MediumFast,800,3,0,2025,Circuit,598,178,29.76589
+42,surge,MediumFast,800,3,0,2025,Megawatt,600,188,31.33333
+42,surge,MediumFast,800,3,0,2025,Camp Bass,600,191,31.83333
+42,surge,MediumFast,800,3,0,2025,GA RV,598,195,32.6087
+42,surge,MediumFast,800,3,0,2025,Terawatt,399,127,31.82957
+42,surge,MediumFast,800,3,0,2025,Maplewoods,399,135,33.83459
+42,surge,MediumFast,800,3,0,2025,Higher Love,400,151,37.75
+42,surge,MediumFast,800,3,0,2025,Back 40,200,55,27.5
+42,surge,MediumFast,800,3,0,2025,Effortless,200,66,33
+42,surge,MediumFast,800,3,0,2025,Reverb,200,67,33.5
+42,surge,MediumFast,800,3,0,2025,Good Life Meadow,200,87,43.5
+42,surge,MediumFast,800,3,5,2025,Ranch Arena,233,43,18.45494
+42,surge,MediumFast,800,3,5,2025,Tripolee,179,23,12.84916
+42,surge,MediumFast,800,3,5,2025,Sherwood Court,176,25,14.20455
+42,surge,MediumFast,800,3,5,2025,Honeycomb,58,10,17.24138
+42,surge,MediumFast,800,3,5,2025,Paths & gates,38,4,10.52632
+42,surge,MediumFast,800,3,5,2025,The Observatory,32,6,18.75
+42,surge,MediumFast,800,3,5,2025,Carousel Club,25,5,20
+42,surge,MediumFast,800,3,5,2025,Grand Artique,16,5,31.25
+42,surge,MediumFast,800,3,5,2025,Circuit,6,0,0
+42,surge,MediumFast,800,3,5,2025,Edison,5,0,0
+42,surge,MediumFast,800,3,5,2025,Good Life,5,0,0
+42,surge,MediumFast,800,3,5,2025,Camp AC,5,1,20
+42,surge,MediumFast,800,3,5,2025,Higher Love,3,0,0
+42,surge,MediumFast,800,3,5,2025,Tesla West,3,0,0
+42,surge,MediumFast,800,3,5,2025,Overdrive,2,0,0
+42,surge,MediumFast,800,3,5,2025,Sherwood Tent Only,2,0,0
+42,surge,MediumFast,800,3,5,2025,Maplewoods,2,0,0
+42,surge,MediumFast,800,3,5,2025,GA RV,2,0,0
+42,surge,MediumFast,800,3,5,2025,Camp Bass,2,0,0
+42,surge,MediumFast,800,3,5,2025,Terawatt,2,1,50
+42,surge,MediumFast,800,3,5,2025,Megawatt,2,1,50
+42,surge,MediumFast,800,3,5,2025,Good Life Meadow,1,0,0
+42,surge,MediumFast,800,3,5,2025,Back 40,1,1,100
+42,surge,MediumTurbo,800,3,0,2025,Ranch Arena,46141,24702,53.5359
+42,surge,MediumTurbo,800,3,0,2025,Tripolee,34559,13686,39.60184
+42,surge,MediumTurbo,800,3,0,2025,Sherwood Court,37346,17199,46.05312
+42,surge,MediumTurbo,800,3,0,2025,The Observatory,8591,3538,41.18263
+42,surge,MediumTurbo,800,3,0,2025,Honeycomb,8590,4776,55.59953
+42,surge,MediumTurbo,800,3,0,2025,Paths & gates,6391,2847,44.54702
+42,surge,MediumTurbo,800,3,0,2025,Carousel Club,5795,2402,41.44953
+42,surge,MediumTurbo,800,3,0,2025,Grand Artique,2798,1575,56.29021
+42,surge,MediumTurbo,800,3,0,2025,Camp AC,1198,433,36.14357
+42,surge,MediumTurbo,800,3,0,2025,Edison,799,284,35.54443
+42,surge,MediumTurbo,800,3,0,2025,Tesla West,798,283,35.46366
+42,surge,MediumTurbo,800,3,0,2025,Good Life,1000,576,57.6
+42,surge,MediumTurbo,800,3,0,2025,Overdrive,600,211,35.16667
+42,surge,MediumTurbo,800,3,0,2025,Camp Bass,600,214,35.66667
+42,surge,MediumTurbo,800,3,0,2025,GA RV,598,213,35.61873
+42,surge,MediumTurbo,800,3,0,2025,Megawatt,600,219,36.5
+42,surge,MediumTurbo,800,3,0,2025,Circuit,598,227,37.95987
+42,surge,MediumTurbo,800,3,0,2025,Sherwood Tent Only,800,437,54.625
+42,surge,MediumTurbo,800,3,0,2025,Terawatt,399,146,36.59148
+42,surge,MediumTurbo,800,3,0,2025,Maplewoods,399,155,38.84712
+42,surge,MediumTurbo,800,3,0,2025,Higher Love,400,180,45
+42,surge,MediumTurbo,800,3,0,2025,Back 40,200,47,23.5
+42,surge,MediumTurbo,800,3,0,2025,Effortless,200,77,38.5
+42,surge,MediumTurbo,800,3,0,2025,Reverb,200,80,40
+42,surge,MediumTurbo,800,3,0,2025,Good Life Meadow,200,102,51
+42,surge,MediumTurbo,800,3,5,2025,Ranch Arena,233,60,25.75107
+42,surge,MediumTurbo,800,3,5,2025,Tripolee,179,38,21.22905
+42,surge,MediumTurbo,800,3,5,2025,Sherwood Court,176,51,28.97727
+42,surge,MediumTurbo,800,3,5,2025,Honeycomb,58,7,12.06897
+42,surge,MediumTurbo,800,3,5,2025,Paths & gates,38,4,10.52632
+42,surge,MediumTurbo,800,3,5,2025,The Observatory,32,7,21.875
+42,surge,MediumTurbo,800,3,5,2025,Carousel Club,25,7,28
+42,surge,MediumTurbo,800,3,5,2025,Grand Artique,16,9,56.25
+42,surge,MediumTurbo,800,3,5,2025,Circuit,6,1,16.66667
+42,surge,MediumTurbo,800,3,5,2025,Edison,5,1,20
+42,surge,MediumTurbo,800,3,5,2025,Good Life,5,1,20
+42,surge,MediumTurbo,800,3,5,2025,Camp AC,5,1,20
+42,surge,MediumTurbo,800,3,5,2025,Tesla West,3,0,0
+42,surge,MediumTurbo,800,3,5,2025,Higher Love,3,1,33.33333
+42,surge,MediumTurbo,800,3,5,2025,Sherwood Tent Only,2,0,0
+42,surge,MediumTurbo,800,3,5,2025,GA RV,2,0,0
+42,surge,MediumTurbo,800,3,5,2025,Camp Bass,2,0,0
+42,surge,MediumTurbo,800,3,5,2025,Overdrive,2,1,50
+42,surge,MediumTurbo,800,3,5,2025,Maplewoods,2,1,50
+42,surge,MediumTurbo,800,3,5,2025,Terawatt,2,1,50
+42,surge,MediumTurbo,800,3,5,2025,Megawatt,2,1,50
+42,surge,MediumTurbo,800,3,5,2025,Good Life Meadow,1,0,0
+42,surge,MediumTurbo,800,3,5,2025,Back 40,1,1,100

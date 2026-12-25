@@ -92,7 +92,7 @@ class Crowd:
             arrive = START + (rng.uniform(22, 30) * 3600 if late else rng.uniform(0, 6 * 3600))
             early = rng.random() < p.early_leave_frac
             leave = (START + rng.uniform(3 * 86400 + 6 * 3600, 3 * 86400 + 18 * 3600)) if early else END + 1
-            lost = START + rng.expovariate(p.lost_per_day / 86400.0)
+            lost = START + rng.expovariate(p.lost_per_day / 86400.0) if p.lost_per_day else math.inf
             cap = min(120.0, max(12.0, rng.lognormvariate(math.log(36), 0.4)))
             pr = Person(i, node, camp, [rng.lognormvariate(0, 0.6) for _ in geo.STAGES],
                         rng.random() < p.squad_frac, rng.random() < p.proxy_frac,
@@ -154,6 +154,13 @@ class Crowd:
         pr.area = area
 
     # --------------------------------------------------------------- step
+    def warm_up(self, until: float, dt: float = 60.0) -> None:
+        """Replay the same moves and battery use as a continuous run from Thursday."""
+        t = START
+        while t < until:
+            self.step(t, min(dt, until - t))
+            t += dt
+
     def step(self, t: float, dt: float) -> None:
         rng = self.rng
         active = self.tt.active(t)

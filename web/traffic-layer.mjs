@@ -1,0 +1,316 @@
+// Walkers move between waypoints. Packet fields, transmitter badges and
+// receiver samples all use the RF snapshot chosen at the start of the frame.
+import { LOW, HIGH, clamp } from './scene.mjs';
+import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
+import { PulseLayer, pulsePositions } from './pulse.mjs';
+import { roundedRect } from './canvas.mjs';
+
+const turn = 2 * Math.PI,
+  size = 420,
+  step = (HIGH - LOW) / size;
+const colors = {
+  text: [182, 255, 145],
+  position: [120, 230, 255],
+  relay: [255, 191, 87],
+  other: [215, 181, 255],
+};
+
+export function trafficKind(event) {
+  if (event.wave > 0) return 'relay';
+  if (event.kind === 'text' || event.kind === 'dm' || event.kind === 'probe') return 'text';
+  if (event.kind === 'position' || event.kind === 'privateFix') return 'position';
+  return 'other';
+}
+
+// Include every second touched by each frame, then test the actual [t,end)
+// interval. Seeking both ways preserves exact concurrency and air duration.
+export function airtimeIndex(events, earliest = 0) {
+  const bins = [];
+  for (const [i, event] of events.entries()) {
+    for (let s = Math.max(earliest, Math.floor(event.t)); s < event.end; s++) (bins[s] ??= []).push(i);
+  }
+  return (t) => (bins[Math.floor(t)] || []).filter((i) => events[i].t <= t && t < events[i].end);
+}
+
+function interpolate(frames, t) {
+  const slot = clamp(t / 60, 0, frames.length - 1),
+    i = Math.floor(slot);
+  return [frames[i], frames[i + 1] || frames[i], slot - i];
+}
+
+export function radioPositions(frames, t, out = new Float32Array(frames[0].length * 2)) {
+  const [a, b, f] = interpolate(frames, t);
+  for (let i = 0; i < a.length; i++) {
+    out[2 * i] = a[i].x + (b[i].x - a[i].x) * f;
+    out[2 * i + 1] = a[i].y + (b[i].y - a[i].y) * f;
+  }
+  return out;
+}
+
+// Ordered groups of attendees tend to walk together. Bound small batches
+// at both endpoints. Their interpolated bounds contain every intermediate
+// point, so we can reject offscreen batches without moving any dot or
+// changing the original compositing order.
+const block = 128 * 2;
+function crowdBounds(a, b) {
+  const bounds = new Float64Array(Math.ceil(a.length / block) * 8);
+  for (let i = 0, j = 0; i < a.length; i += block, j += 8) {
+    const last = Math.min(i + block, a.length);
+    for (let k = 0; k < 4; k++) {
+      const p = k < 2 ? a : b;
+      let lo = Infinity,
+        hi = -Infinity;
+      for (let m = i + (k % 2); m < last; m += 2) {
+        lo = Math.min(lo, p[m]);
+        hi = Math.max(hi, p[m]);
+      }
+      bounds[j + k * 2] = lo;
+      bounds[j + k * 2 + 1] = hi;
+    }
+  }
+  return { a, b, bounds };
+}
+
+function dot(ctx, x, y, r, fill, outline, width = 1) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, turn);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (outline) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+  }
+}
+
+// Center badges are tied to active frames only. The arc tracks elapsed airtime.
+function emitter(ctx, x, y, event, t, wave, dropping) {
+  const kind = trafficKind(event),
+    rgb = colors[kind],
+    color = 'rgb(' + rgb.join(',') + ')';
+  const r = kind === 'text' ? 11 : 9;
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
+  glow.addColorStop(0, color);
+  glow.addColorStop(1, 'rgba(' + rgb.join(',') + ',0)');
+  dot(ctx, x, y, r * 2.5, glow);
+  // An active badge covers the radio dot. Carry any recent drop ring
+  // around the badge so starting a transmission cannot hide that loss.
+  if (dropping) dot(ctx, x, y, r + 4, '#310f28', heatLegend[4][0], 2.5);
+  dot(ctx, x, y, r, '#04111c', '#f4f8ff75', 1.4);
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI / 2, (turn * (t - event.t)) / (event.end - event.t) - Math.PI / 2);
+  ctx.strokeStyle = wave;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  if (kind === 'text') {
+    ctx.beginPath();
+    roundedRect(ctx, x - 6, y - 5, 12, 8, 2);
+    ctx.moveTo(x - 4, y + 2);
+    ctx.lineTo(x - 4, y + 6);
+    ctx.lineTo(x + 1, y + 2);
+    ctx.fill();
+  } else if (kind === 'relay') {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (const dx of [-4, 0]) {
+      ctx.moveTo(x + dx, y - 4);
+      ctx.lineTo(x + dx + 4, y);
+      ctx.lineTo(x + dx, y + 4);
+    }
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  } else if (kind === 'position') {
+    dot(ctx, x, y - 1.5, 4, color);
+    ctx.beginPath();
+    ctx.moveTo(x - 3.6, y);
+    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x + 3.6, y);
+    ctx.fill();
+    dot(ctx, x, y - 1.5, 1.6, '#04111c');
+  } else dot(ctx, x, y, 4, color);
+}
+
+export class TrafficLayer extends PulseLayer {
+  constructor({ frames, load, people, heatmap = false }) {
+    super({ events: load.transmissions }, load.margins);
+    this.frames = frames;
+    this.load = load;
+    this.people = people;
+    this.heatmap = heatmap;
+    this.air = airtimeIndex(load.transmissions);
+    this.xy = radioPositions(frames, 0);
+  }
+  dispose() {
+    super.dispose();
+    if (this.grid) this.grid.canvas.width = 0;
+    if (this.glow) this.glow.canvas.width = 0;
+  }
+  // The same fixed coordinates were used to calculate all link margins
+  // in this snapshot. Do not shift those samples with the walking dots.
+  packetPositions(snapshot) {
+    if (this.frames.length === 1) return this.xy;
+    const positions = (this.rfPositions ??= []);
+    return (positions[snapshot] ??= pulsePositions(this.frames[snapshot]));
+  }
+  tile(i) {
+    const e = this.load.transmissions[i],
+      n = this.frames[0].length;
+    const key = e.snapshot * n + e.from;
+    const cached = this.tiles.get(key);
+    if (cached && cached.grid === this.grids?.get(e)) return cached;
+    const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
+    return this.sampledTile(e, key, this.packetPositions(e.snapshot), margins);
+  }
+
+  crowd(ctx, sx, sy, z, w, h) {
+    const [a, b, f] = interpolate(this.people, this.time);
+    // At walking zoom, draw individual attendees. At venue zoom, use a
+    // six-metre density grid refreshed every quarter simulation second.
+    if (z > 2) {
+      const r = Math.max(0.65, 0.14 * z);
+      ctx.fillStyle = '#ffd3a262';
+      if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
+      const { bounds } = this.blocks;
+      const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
+      for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
+        if (sx(at(j)) > w || sx(at(j + 1)) < 0 || sy(at(j + 2)) >= h || sy(at(j + 3)) < 0) continue;
+        const last = Math.min(start + block, a.length);
+        for (let i = start; i < last; i += 2) {
+          const x = sx(a[i] + (b[i] - a[i]) * f);
+          if (x < 0 || x > w) continue;
+          const y = sy(a[i + 1] + (b[i + 1] - a[i + 1]) * f);
+          if (y >= 0 && y < h) ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      }
+      return;
+    }
+    if (!this.grid) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      this.grid = canvas.getContext('2d');
+      this.im = this.grid.createImageData(size, size);
+    }
+    const tick = this.people.length > 1 ? Math.floor(this.time * 4) : 0;
+    if (tick !== this.tick) {
+      this.tick = tick;
+      const data = this.im.data;
+      data.fill(0);
+      for (let i = 0; i < a.length; i += 2) {
+        const x = Math.floor((a[i] + (b[i] - a[i]) * f - LOW) / step);
+        const y = Math.floor((a[i + 1] + (b[i + 1] - a[i + 1]) * f - LOW) / step);
+        const k = (x + y * size) * 4;
+        data[k] = 255;
+        data[k + 1] = 196;
+        data[k + 2] = 129;
+        data[k + 3] = Math.min(120, data[k + 3] + 9);
+      }
+      this.grid.putImageData(this.im, 0, 0);
+    }
+    ctx.drawImage(this.grid.canvas, sx(LOW), sy(LOW), (HIGH - LOW) * z, (HIGH - LOW) * z);
+  }
+  queueField(ctx, sample, x, y, extent) {
+    if (!this.glow) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = this.image.width;
+      this.glow = canvas.getContext('2d');
+    }
+    if (this.glowSecond !== sample.second) {
+      // Sample walkers at the measurement instant. Never depend on the
+      // first animation frame that happened to land in this second.
+      const xy =
+        this.frames.length > 1
+          ? radioPositions(this.frames, sample.second, (this.queueXY ??= new Float32Array(this.xy.length)))
+          : this.xy;
+      queueGlow(this.image.data, xy, sample.depth, this.scratch);
+      this.glow.putImageData(this.image, 0, 0);
+      this.glowSecond = sample.second;
+    }
+    ctx.drawImage(this.glow.canvas, x, y, extent, extent);
+  }
+  draw({ effect: ctx, w, h, zoom: z, cx, cy, ratio, layers }, force = false) {
+    const t = this.time,
+      active = this.air(t);
+    // A silent, stationary map changes only at queue sample boundaries.
+    // Erase the previous emitter and always honor map invalidation.
+    const idle = this.frames.length === 1 && !active.length;
+    const health = this.heatmap && this.load.health;
+    const second = health ? clamp(Math.floor(t), 0, health.duration) : -1;
+    if (!force && idle && this.idle && this.healthSecond === second) return;
+    this.idle = idle;
+    this.healthSecond = second;
+    if (health && this.sample?.second !== second) this.sample = queueSample(health, second);
+    const sample = health && this.sample;
+    const sx = (x) => (x - cx) * z + w / 2,
+      sy = (y) => (y - cy) * z + h / 2;
+    const xy = this.frames.length > 1 ? radioPositions(this.frames, t, this.xy) : this.xy;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#050b1a52';
+    ctx.fillRect(0, 0, w, h);
+    if (this.people?.length && layers.people) this.crowd(ctx, sx, sy, z, w, h);
+    if (sample && z <= 2) this.queueField(ctx, sample, sx(LOW), sy(LOW), (HIGH - LOW) * z);
+    this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z, w, h);
+    const radius = clamp(1.5 + z, 1.8, 6),
+      radios = this.frames[0];
+    // Draw the busiest queues last, keeping them visible in dense crowds.
+    for (let b = 0; layers.users && b < (sample ? sample.bands.length : 1); b++) {
+      const ids = sample && sample.bands[b];
+      if (ids && !ids.length) continue;
+      const r = sample && b ? radius + 0.8 : radius;
+      ctx.beginPath();
+      for (let j = 0; j < (ids ? ids.length : radios.length); j++) {
+        const i = ids ? ids[j] : j;
+        if (radios[i].beacon) continue;
+        const x = sx(xy[2 * i]),
+          y = sy(xy[2 * i + 1]);
+        if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, turn);
+      }
+      ctx.fillStyle = sample ? heatLegend[b][0] : '#c8e0ea';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#0c2233ee';
+      ctx.stroke();
+    }
+    for (let i = 0; i < radios.length; i++) {
+      if (!radios[i].beacon) continue;
+      const x = sx(xy[2 * i]),
+        y = sy(xy[2 * i + 1]);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = sample ? heatLegend[queueBand(sample.depth[i])][0] : '#322b25';
+      ctx.strokeStyle = '#ffbf57';
+      ctx.lineWidth = 1.7;
+      ctx.fillRect(-4, -4, 8, 8);
+      ctx.strokeRect(-4, -4, 8, 8);
+      ctx.restore();
+    }
+    if (sample) dropRings(ctx, sample.lost, xy, sx, sy, radius, w, h, radios, layers.users);
+    for (const i of active) {
+      const e = this.load.transmissions[i],
+        at = this.packetPositions(e.snapshot),
+        x = sx(at[2 * e.from]),
+        y = sy(at[2 * e.from + 1]);
+      if (x < -28 || x > w + 28 || y < -28 || y > h + 28) continue;
+      const wave = this.colors.get(e.from).hex;
+      // A drop belongs to the moving radio. Only carry its ring onto
+      // the packet badge when the badge would obscure the radio.
+      const dropping =
+        sample &&
+        health.drops[second * health.n + e.from] &&
+        Math.hypot(sx(xy[2 * e.from]) - x, sy(xy[2 * e.from + 1]) - y) < 10;
+      // Leave the queue colors visible in crowds at festival zoom.
+      if (sample && z < 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        const scale = clamp(0.65 + z * 0.35, 0.7, 1);
+        ctx.scale(scale, scale);
+        emitter(ctx, 0, 0, e, t, wave, dropping);
+        ctx.restore();
+      } else emitter(ctx, x, y, e, t, wave, dropping);
+    }
+  }
+}

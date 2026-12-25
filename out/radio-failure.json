@@ -1,0 +1,168 @@
+{
+  "seed": 74,
+  "crowdSeed": 2053,
+  "source": 276,
+  "friend": 270,
+  "extra": 506,
+  "thresholdDbm": -126.52059991327963,
+  "send_s": 160,
+  "cases": [
+    {
+      "height_m": 0,
+      "skipCancel": false,
+      "deliveries": "AHHAAHHA",
+      "beaconToFriendDbm": null,
+      "beaconStatus": "weak",
+      "beaconReceived_s": null,
+      "friendStatus": "destination",
+      "bestAtFriendDbm": -111.87083435058594,
+      "duplicate": [],
+      "route": [
+        {
+          "from": 276,
+          "to": 309,
+          "dbm": -124.33808898925781,
+          "received_s": 0.6315126604461057
+        },
+        {
+          "from": 309,
+          "to": 366,
+          "dbm": -111.90902709960938,
+          "received_s": 2.3755126604461054
+        },
+        {
+          "from": 366,
+          "to": 307,
+          "dbm": -112.09553527832031,
+          "received_s": 3.7601919563124966
+        },
+        {
+          "from": 307,
+          "to": 270,
+          "dbm": -111.87083435058594,
+          "received_s": 5.2690559563125134
+        }
+      ],
+      "missed": []
+    },
+    {
+      "height_m": 3,
+      "skipCancel": false,
+      "deliveries": "AAAHHHHH",
+      "beaconToFriendDbm": -129.05836486816406,
+      "beaconStatus": "forwarded",
+      "beaconReceived_s": 1.9485358036225762,
+      "friendStatus": "destination",
+      "bestAtFriendDbm": -98.75312805175781,
+      "duplicate": [],
+      "route": [
+        {
+          "from": 276,
+          "to": 506,
+          "dbm": -41.218475341796875,
+          "received_s": 1.9485358036225762
+        },
+        {
+          "from": 506,
+          "to": 349,
+          "dbm": -108.83877563476562,
+          "received_s": 3.5957678036225786
+        },
+        {
+          "from": 349,
+          "to": 270,
+          "dbm": -108.1339111328125,
+          "received_s": 4.0929198036225785
+        }
+      ],
+      "missed": []
+    },
+    {
+      "height_m": 5,
+      "skipCancel": false,
+      "deliveries": "H-AA--HH",
+      "beaconToFriendDbm": -121.33760070800781,
+      "beaconStatus": "suppressed",
+      "beaconReceived_s": 0.2891520000000014,
+      "friendStatus": "weak",
+      "bestAtFriendDbm": -141.5380401611328,
+      "duplicate": [
+        {
+          "from": 263,
+          "to": 506,
+          "time_s": 2.963027343063544,
+          "atBeaconDbm": -43.90320587158203,
+          "atFriendDbm": -161.42401123046875
+        }
+      ],
+      "route": [],
+      "missed": [
+        {
+          "time_s": 40,
+          "beacon": "suppressed",
+          "friend": "weak",
+          "bestDbm": -131.3691864013672
+        },
+        {
+          "time_s": 130,
+          "beacon": "suppressed",
+          "friend": "weak",
+          "bestDbm": -141.5380401611328
+        },
+        {
+          "time_s": 160,
+          "beacon": "suppressed",
+          "friend": "weak",
+          "bestDbm": -141.5380401611328
+        }
+      ]
+    },
+    {
+      "height_m": 5,
+      "skipCancel": true,
+      "deliveries": "H-AA-AHA",
+      "beaconToFriendDbm": -121.33760070800781,
+      "beaconStatus": "forwarded",
+      "beaconReceived_s": 0.2891520000000014,
+      "friendStatus": "destination",
+      "bestAtFriendDbm": -89.86578369140625,
+      "duplicate": [
+        {
+          "from": 263,
+          "to": 506,
+          "time_s": 2.963027343063544,
+          "atBeaconDbm": -43.90320587158203,
+          "atFriendDbm": -161.42401123046875
+        }
+      ],
+      "route": [
+        {
+          "from": 276,
+          "to": 506,
+          "dbm": -44.265602111816406,
+          "received_s": 0.2891520000000014
+        },
+        {
+          "from": 506,
+          "to": 270,
+          "dbm": -121.33760070800781,
+          "received_s": 11.302264098229415
+        }
+      ],
+      "missed": [
+        {
+          "time_s": 40,
+          "beacon": "suppressed",
+          "friend": "weak",
+          "bestDbm": -131.3691864013672
+        },
+        {
+          "time_s": 130,
+          "beacon": "suppressed",
+          "friend": "weak",
+          "bestDbm": -141.5380401611328
+        }
+      ]
+    }
+  ]
+}

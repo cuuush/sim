@@ -1,0 +1,65 @@
+// Rebuild the optional starting path cache after changing the model or map.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { festivalDefaults as defaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
+import { readSite, densityOf, field } from '../web/rf.mjs';
+import { grow } from '../web/growth.mjs';
+import { setup } from '../web/journeys.mjs';
+import { vehicles } from '../web/vehicles.mjs';
+import { siteTag, snapshot, packPaths } from '../web/paths.mjs';
+const asset = (name) => new URL('../web/data/' + name + '.bin.gz', import.meta.url);
+function read(name) {
+  const data = gunzipSync(readFileSync(asset(name)));
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+}
+// Optional disjoint subsets can be computed by independent workers.
+const filter = process.argv
+  .find((arg) => arg.startsWith('--sets='))
+  ?.slice(7)
+  .split(',');
+const include = (name) => !filter || filter.includes(name);
+const site = readSite(read('site'), read('canopy'));
+site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
+site.tag = siteTag(site);
+// Cache only physical paths. The Back 40 scenario assigns two radios by
+// location, so its geometry and the source of its signal field are distinct.
+if (!process.argv.includes('--growth-only') && !process.argv.includes('--walk-only')) {
+  const day = { ...defaults, ...festivalScenarios.day, scene: 'day' };
+  for (const name of ['afternoon', 'back40']) {
+    if (!include(name)) continue;
+    const {
+      config: c,
+      base,
+      source,
+    } = name === 'back40'
+      ? setup(defaults, 'back40', site)
+      : { config: day, base: generate(day, site), source: 0 };
+    const terrain = { ...site, density: densityOf(base.people) };
+    const { tag, loss } = snapshot(terrain, c, base.nodes);
+    const heat = field(terrain, c, base.nodes[source]);
+    writeFileSync(asset(name), gzipSync(packPaths(tag, loss, c.users, heat, c.power, source), { level: 9 }));
+  }
+}
+if (process.argv.includes('--day-only')) process.exit(0);
+
+for (const kind of process.argv.includes('--growth-only') ? ['growth'] : ['walk', 'daywalk', 'exit', 'growth']) {
+  const c = kind === 'daywalk'
+    ? { ...defaults, ...festivalScenarios.day, scene: 'day' }
+    : kind === 'growth' ? { ...defaults, users: 800 } : defaults;
+  const base =
+    kind === 'exit'
+      ? setup(c, 'exit', site).base
+      : kind === 'growth'
+        ? grow(generate(defaults, site), defaults, site, c.users)
+        : generate(c, site);
+  for (let minute = kind === 'exit' || kind === 'daywalk' ? 1 : 0; minute <= (kind.endsWith('walk') ? 10 : 4); minute++) {
+    if (!minute && process.argv.includes('--walk-only')) continue;
+    const name = minute || kind === 'growth' ? kind + '-' + minute : 'paths';
+    if (!include(name)) continue;
+    const { people, nodes } = movement(base, c, minute * 60);
+    const terrain = { ...site, density: densityOf(people) };
+    const { tag, loss } = snapshot(terrain, c, nodes);
+    const heat = field(terrain, c, nodes[0]);
+    writeFileSync(asset(name), gzipSync(packPaths(tag, loss, c.users, heat, c.power), { level: 9 }));
+  }
+}

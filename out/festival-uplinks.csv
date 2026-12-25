@@ -1,0 +1,925 @@
+seed,crowd_seed,scene,preset,scope,area,cards,can_uplink,can_hear,no_uplink,hear_only,neither,one_uplink,multiple_uplinks,uplink_pct,downlink_pct,best_uplink_median_db,mast_height_m,card_tx_dbm,mast_tx_dbm,sites_in_mast_order
+42,2025,day,MediumFast,fleet,All cards,500,493,499,7,6,1,21,472,98.6,99.8,26.257,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,cohort,Stages,210,203,209,7,6,1,20,183,96.667,99.524,14.453,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Ranch Arena,52,52,52,0,0,0,0,52,100,100,14.101,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Sherwood Court,42,37,41,5,4,1,7,30,88.095,97.619,7.334,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,35.455,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Carousel Club,19,19,19,0,0,0,4,15,100,100,8.916,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,The Observatory,23,23,23,0,0,0,7,16,100,100,10.415,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Honeycomb,21,21,21,0,0,0,0,21,100,100,24.743,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Grand Artique,13,11,13,2,2,0,2,9,84.615,100,9.586,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,cohort,Camps,165,165,165,0,0,0,1,164,100,100,39.634,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Circuit,6,6,6,0,0,0,0,6,100,100,37.438,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Good Life Meadow,7,7,7,0,0,0,0,7,100,100,27.112,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Terawatt,13,13,13,0,0,0,0,13,100,100,45.018,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Sherwood Tent Only,11,11,11,0,0,0,0,11,100,100,41.739,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Tesla West,4,4,4,0,0,0,0,4,100,100,23.735,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Camp AC,9,9,9,0,0,0,0,9,100,100,20.834,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Edison,14,14,14,0,0,0,0,14,100,100,29.042,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Good Life,13,13,13,0,0,0,0,13,100,100,54.581,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Higher Love,8,8,8,0,0,0,1,7,100,100,53.013,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Lucky Lake,7,7,7,0,0,0,0,7,100,100,34.869,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Distortion,4,4,4,0,0,0,0,4,100,100,27.264,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Kilowatt,7,7,7,0,0,0,0,7,100,100,63.058,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Gigawatt,10,10,10,0,0,0,0,10,100,100,44.432,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Maplewoods,9,9,9,0,0,0,0,9,100,100,55.475,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Megawatt,7,7,7,0,0,0,0,7,100,100,38.011,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Camp DC,6,6,6,0,0,0,0,6,100,100,36.348,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,GA RV,6,6,6,0,0,0,0,6,100,100,38.341,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Camp Bass,10,10,10,0,0,0,0,10,100,100,46.544,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Overdrive,6,6,6,0,0,0,0,6,100,100,21.388,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Reverb,4,4,4,0,0,0,0,4,100,100,38.838,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,39.112,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Effortless,2,2,2,0,0,0,0,2,100,100,64.627,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,cohort,Paths & gates,125,125,125,0,0,0,0,125,100,100,26.875,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumFast,place,Paths & gates,125,125,125,0,0,0,0,125,100,100,26.875,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,fleet,All cards,500,475,495,25,20,5,43,432,95,99,23.247,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,cohort,Stages,210,189,205,21,16,5,35,154,90,97.619,11.443,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Ranch Arena,52,51,52,1,1,0,2,49,98.077,100,11.091,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Sherwood Court,42,33,38,9,5,4,15,18,78.571,90.476,4.323,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Tripolee,40,40,40,0,0,0,0,40,100,100,32.444,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Carousel Club,19,16,19,3,3,0,9,7,84.211,100,5.905,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,The Observatory,23,18,23,5,5,0,3,15,78.261,100,7.405,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Honeycomb,21,21,21,0,0,0,0,21,100,100,21.733,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Grand Artique,13,10,12,3,2,1,6,4,76.923,92.308,6.576,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,cohort,Camps,165,165,165,0,0,0,4,161,100,100,36.624,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Circuit,6,6,6,0,0,0,0,6,100,100,34.427,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Good Life Meadow,7,7,7,0,0,0,0,7,100,100,24.102,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Terawatt,13,13,13,0,0,0,0,13,100,100,42.008,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Sherwood Tent Only,11,11,11,0,0,0,0,11,100,100,38.729,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Tesla West,4,4,4,0,0,0,0,4,100,100,20.725,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Camp AC,9,9,9,0,0,0,0,9,100,100,17.823,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Edison,14,14,14,0,0,0,0,14,100,100,26.032,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Good Life,13,13,13,0,0,0,0,13,100,100,51.571,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Higher Love,8,8,8,0,0,0,1,7,100,100,50.002,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Lucky Lake,7,7,7,0,0,0,0,7,100,100,31.858,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Distortion,4,4,4,0,0,0,0,4,100,100,24.254,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Kilowatt,7,7,7,0,0,0,0,7,100,100,60.048,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Gigawatt,10,10,10,0,0,0,0,10,100,100,41.421,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Maplewoods,9,9,9,0,0,0,0,9,100,100,52.465,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Megawatt,7,7,7,0,0,0,0,7,100,100,35.001,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Camp DC,6,6,6,0,0,0,0,6,100,100,33.338,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,GA RV,6,6,6,0,0,0,2,4,100,100,35.331,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Camp Bass,10,10,10,0,0,0,0,10,100,100,43.533,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Overdrive,6,6,6,0,0,0,1,5,100,100,18.378,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Reverb,4,4,4,0,0,0,0,4,100,100,35.828,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,36.101,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Effortless,2,2,2,0,0,0,0,2,100,100,61.617,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,cohort,Paths & gates,125,121,125,4,4,0,4,117,96.8,100,23.864,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,MediumTurbo,place,Paths & gates,125,121,125,4,4,0,4,117,96.8,100,23.864,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,fleet,All cards,500,499,500,1,1,0,3,496,99.8,100,31.257,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,cohort,Stages,210,209,210,1,1,0,2,207,99.524,100,19.453,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Ranch Arena,52,52,52,0,0,0,0,52,100,100,19.101,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Sherwood Court,42,41,42,1,1,0,2,39,97.619,100,12.334,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,40.455,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Carousel Club,19,19,19,0,0,0,0,19,100,100,13.916,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,The Observatory,23,23,23,0,0,0,0,23,100,100,15.415,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Honeycomb,21,21,21,0,0,0,0,21,100,100,29.743,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Grand Artique,13,13,13,0,0,0,0,13,100,100,14.586,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,cohort,Camps,165,165,165,0,0,0,1,164,100,100,44.634,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Circuit,6,6,6,0,0,0,0,6,100,100,42.438,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Good Life Meadow,7,7,7,0,0,0,0,7,100,100,32.112,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Terawatt,13,13,13,0,0,0,0,13,100,100,50.018,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Sherwood Tent Only,11,11,11,0,0,0,0,11,100,100,46.739,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Tesla West,4,4,4,0,0,0,0,4,100,100,28.735,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Camp AC,9,9,9,0,0,0,0,9,100,100,25.834,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Edison,14,14,14,0,0,0,0,14,100,100,34.042,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Good Life,13,13,13,0,0,0,0,13,100,100,59.581,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Higher Love,8,8,8,0,0,0,1,7,100,100,58.013,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Lucky Lake,7,7,7,0,0,0,0,7,100,100,39.869,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Distortion,4,4,4,0,0,0,0,4,100,100,32.264,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Kilowatt,7,7,7,0,0,0,0,7,100,100,68.058,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Gigawatt,10,10,10,0,0,0,0,10,100,100,49.432,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Maplewoods,9,9,9,0,0,0,0,9,100,100,60.475,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Megawatt,7,7,7,0,0,0,0,7,100,100,43.011,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Camp DC,6,6,6,0,0,0,0,6,100,100,41.348,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,GA RV,6,6,6,0,0,0,0,6,100,100,43.341,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Camp Bass,10,10,10,0,0,0,0,10,100,100,51.544,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Overdrive,6,6,6,0,0,0,0,6,100,100,26.388,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Reverb,4,4,4,0,0,0,0,4,100,100,43.838,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,44.112,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Effortless,2,2,2,0,0,0,0,2,100,100,69.627,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,cohort,Paths & gates,125,125,125,0,0,0,0,125,100,100,31.875,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,day,LongFast,place,Paths & gates,125,125,125,0,0,0,0,125,100,100,31.875,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,fleet,All cards,500,465,491,35,26,9,60,405,93,98.2,14.659,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,cohort,Stages,450,415,441,35,26,9,59,356,92.222,98,12.454,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Ranch Arena,144,140,144,4,4,0,17,123,97.222,100,9.137,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Sherwood Court,117,87,109,30,22,8,37,50,74.359,93.162,4.215,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,29.69,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Carousel Club,18,18,18,0,0,0,3,15,100,100,13.168,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,The Observatory,27,26,26,1,0,1,2,24,96.296,96.296,12.934,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Honeycomb,27,27,27,0,0,0,0,27,100,100,26.609,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Grand Artique,9,9,9,0,0,0,0,9,100,100,18.108,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,cohort,Camps,30,30,30,0,0,0,0,30,100,100,32.437,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Camp AC,5,5,5,0,0,0,0,5,100,100,27.003,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Edison,4,4,4,0,0,0,0,4,100,100,29.921,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Higher Love,1,1,1,0,0,0,0,1,100,100,44.562,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Camp Bass,1,1,1,0,0,0,0,1,100,100,43.084,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,38.79,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Overdrive,3,3,3,0,0,0,0,3,100,100,25.601,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Good Life Meadow,1,1,1,0,0,0,0,1,100,100,32.759,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Good Life,2,2,2,0,0,0,0,2,100,100,65.317,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Terawatt,1,1,1,0,0,0,0,1,100,100,60.596,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Maplewoods,2,2,2,0,0,0,0,2,100,100,67.262,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Tesla West,2,2,2,0,0,0,0,2,100,100,26.631,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Sherwood Tent Only,3,3,3,0,0,0,0,3,100,100,40.175,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Circuit,1,1,1,0,0,0,0,1,100,100,36.738,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Reverb,1,1,1,0,0,0,0,1,100,100,54.812,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Back 40,1,1,1,0,0,0,0,1,100,100,12.498,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,cohort,Paths & gates,20,20,20,0,0,0,1,19,100,100,40.171,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumFast,place,Paths & gates,20,20,20,0,0,0,1,19,100,100,40.171,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,fleet,All cards,500,428,477,72,49,23,84,344,85.6,95.4,11.649,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,cohort,Stages,450,379,427,71,48,23,83,296,84.222,94.889,9.444,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Ranch Arena,144,129,143,15,14,1,35,94,89.583,99.306,6.127,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Sherwood Court,117,67,96,50,29,21,38,29,57.265,82.051,1.205,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Tripolee,108,108,108,0,0,0,0,108,100,100,26.68,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Carousel Club,18,16,18,2,2,0,7,9,88.889,100,10.157,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,The Observatory,27,23,26,4,3,1,3,20,85.185,96.296,9.924,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Honeycomb,27,27,27,0,0,0,0,27,100,100,23.598,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Grand Artique,9,9,9,0,0,0,0,9,100,100,15.098,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,cohort,Camps,30,30,30,0,0,0,1,29,100,100,29.427,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Camp AC,5,5,5,0,0,0,0,5,100,100,23.992,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Edison,4,4,4,0,0,0,1,3,100,100,26.911,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Higher Love,1,1,1,0,0,0,0,1,100,100,41.551,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Camp Bass,1,1,1,0,0,0,0,1,100,100,40.073,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Megawatt,2,2,2,0,0,0,0,2,100,100,35.78,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Overdrive,3,3,3,0,0,0,0,3,100,100,22.591,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Good Life Meadow,1,1,1,0,0,0,0,1,100,100,29.749,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Good Life,2,2,2,0,0,0,0,2,100,100,62.307,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Terawatt,1,1,1,0,0,0,0,1,100,100,57.585,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Maplewoods,2,2,2,0,0,0,0,2,100,100,64.252,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Tesla West,2,2,2,0,0,0,0,2,100,100,23.621,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Sherwood Tent Only,3,3,3,0,0,0,0,3,100,100,37.165,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Circuit,1,1,1,0,0,0,0,1,100,100,33.728,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Reverb,1,1,1,0,0,0,0,1,100,100,51.802,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Back 40,1,1,1,0,0,0,0,1,100,100,9.488,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,cohort,Paths & gates,20,19,20,1,1,0,0,19,95,100,37.161,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,MediumTurbo,place,Paths & gates,20,19,20,1,1,0,0,19,95,100,37.161,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,fleet,All cards,500,493,500,7,7,0,17,476,98.6,100,19.659,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,cohort,Stages,450,443,450,7,7,0,17,426,98.444,100,17.454,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Ranch Arena,144,144,144,0,0,0,0,144,100,100,14.137,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Sherwood Court,117,111,117,6,6,0,17,94,94.872,100,9.215,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,34.69,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Carousel Club,18,18,18,0,0,0,0,18,100,100,18.168,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,The Observatory,27,26,27,1,1,0,0,26,96.296,100,17.934,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Honeycomb,27,27,27,0,0,0,0,27,100,100,31.609,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Grand Artique,9,9,9,0,0,0,0,9,100,100,23.108,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,cohort,Camps,30,30,30,0,0,0,0,30,100,100,37.437,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Camp AC,5,5,5,0,0,0,0,5,100,100,32.003,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Edison,4,4,4,0,0,0,0,4,100,100,34.921,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Higher Love,1,1,1,0,0,0,0,1,100,100,49.562,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Camp Bass,1,1,1,0,0,0,0,1,100,100,48.084,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,43.79,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Overdrive,3,3,3,0,0,0,0,3,100,100,30.601,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Good Life Meadow,1,1,1,0,0,0,0,1,100,100,37.759,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Good Life,2,2,2,0,0,0,0,2,100,100,70.317,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Terawatt,1,1,1,0,0,0,0,1,100,100,65.596,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Maplewoods,2,2,2,0,0,0,0,2,100,100,72.262,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Tesla West,2,2,2,0,0,0,0,2,100,100,31.631,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Sherwood Tent Only,3,3,3,0,0,0,0,3,100,100,45.175,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Circuit,1,1,1,0,0,0,0,1,100,100,41.738,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Reverb,1,1,1,0,0,0,0,1,100,100,59.812,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Back 40,1,1,1,0,0,0,0,1,100,100,17.498,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,cohort,Paths & gates,20,20,20,0,0,0,0,20,100,100,45.171,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+42,2025,night,LongFast,place,Paths & gates,20,20,20,0,0,0,0,20,100,100,45.171,3,20,24.5,Good Life|Maplewoods|Higher Love|Kilowatt|Good Life
+43,2026,day,MediumFast,fleet,All cards,500,314,373,186,59,127,63,251,62.8,74.6,6.437,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,cohort,Stages,210,75,107,135,32,103,24,51,35.714,50.952,-3.823,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Ranch Arena,52,22,31,30,9,21,17,5,42.308,59.615,-1.928,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Sherwood Court,42,4,11,38,7,31,3,1,9.524,26.19,-8.123,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,23.387,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Carousel Club,19,2,6,17,4,13,1,1,10.526,31.579,-7.502,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,The Observatory,23,2,8,21,6,15,1,1,8.696,34.783,-5.461,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Honeycomb,21,1,3,20,2,18,1,0,4.762,14.286,-9.99,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Grand Artique,13,4,8,9,4,5,1,3,30.769,61.538,-3.018,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,cohort,Camps,165,149,159,16,10,6,8,141,90.303,96.364,43.743,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Edison,18,18,18,0,0,0,0,18,100,100,43.159,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Camp Bass,12,12,12,0,0,0,0,12,100,100,39.093,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Tesla West,5,5,5,0,0,0,0,5,100,100,46.269,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Higher Love,10,10,10,0,0,0,0,10,100,100,20.048,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Good Life,14,7,10,7,3,4,6,1,50,71.429,0.216,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Kilowatt,12,12,12,0,0,0,0,12,100,100,45.771,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Overdrive,13,13,13,0,0,0,0,13,100,100,47.719,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Megawatt,6,6,6,0,0,0,0,6,100,100,37.198,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,GA RV,8,8,8,0,0,0,0,8,100,100,49.951,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Effortless,2,2,2,0,0,0,0,2,100,100,40.501,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Terawatt,13,13,13,0,0,0,0,13,100,100,56.766,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Gigawatt,7,7,7,0,0,0,0,7,100,100,70.07,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Camp AC,8,8,8,0,0,0,0,8,100,100,44.849,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,81.629,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Good Life Meadow,5,1,4,4,3,1,1,0,20,80,-2.967,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Reverb,3,3,3,0,0,0,0,3,100,100,46.635,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Circuit,3,3,3,0,0,0,0,3,100,100,59.997,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Camp DC,5,5,5,0,0,0,0,5,100,100,47.647,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Back 40,1,1,1,0,0,0,1,0,100,100,2.115,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Sherwood Tent Only,7,2,6,5,4,1,0,2,28.571,85.714,-2.732,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Lucky Lake,4,4,4,0,0,0,0,4,100,100,75.622,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,48.41,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Maplewoods,5,5,5,0,0,0,0,5,100,100,34.54,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,cohort,Paths & gates,125,90,107,35,17,18,31,59,72,85.6,4.538,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumFast,place,Paths & gates,125,90,107,35,17,18,31,59,72,85.6,4.538,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,fleet,All cards,500,276,332,224,56,168,44,232,55.2,66.4,3.426,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,cohort,Stages,210,62,86,148,24,124,19,43,29.524,40.952,-6.833,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Ranch Arena,52,14,26,38,12,26,12,2,26.923,50,-4.938,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Sherwood Court,42,2,7,40,5,35,2,0,4.762,16.667,-11.133,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Tripolee,40,40,40,0,0,0,0,40,100,100,20.376,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Carousel Club,19,1,4,18,3,15,1,0,5.263,21.053,-10.512,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,The Observatory,23,2,3,21,1,20,2,0,8.696,13.043,-8.472,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Honeycomb,21,0,1,21,1,20,0,0,0,4.762,-13.001,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Grand Artique,13,3,5,10,2,8,2,1,23.077,38.462,-6.028,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,cohort,Camps,165,146,151,19,5,14,7,139,88.485,91.515,40.732,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Edison,18,18,18,0,0,0,0,18,100,100,40.148,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Camp Bass,12,12,12,0,0,0,0,12,100,100,36.082,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Tesla West,5,5,5,0,0,0,0,5,100,100,43.259,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Higher Love,10,10,10,0,0,0,0,10,100,100,17.038,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Good Life,14,5,7,9,2,7,4,1,35.714,50,-2.794,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Kilowatt,12,12,12,0,0,0,0,12,100,100,42.761,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Overdrive,13,13,13,0,0,0,0,13,100,100,44.709,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Megawatt,6,6,6,0,0,0,0,6,100,100,34.188,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,GA RV,8,8,8,0,0,0,0,8,100,100,46.941,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Effortless,2,2,2,0,0,0,0,2,100,100,37.491,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Terawatt,13,13,13,0,0,0,0,13,100,100,53.756,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Gigawatt,7,7,7,0,0,0,0,7,100,100,67.06,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Camp AC,8,8,8,0,0,0,0,8,100,100,41.839,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Distortion,2,2,2,0,0,0,0,2,100,100,78.619,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Good Life Meadow,5,1,2,4,1,3,1,0,20,40,-5.977,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Reverb,3,3,3,0,0,0,0,3,100,100,43.625,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Circuit,3,3,3,0,0,0,0,3,100,100,56.986,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Camp DC,5,5,5,0,0,0,0,5,100,100,44.637,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Back 40,1,0,1,1,1,0,0,0,0,100,-0.895,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Sherwood Tent Only,7,2,3,5,1,4,2,0,28.571,42.857,-5.742,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Lucky Lake,4,4,4,0,0,0,0,4,100,100,72.612,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,45.4,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Maplewoods,5,5,5,0,0,0,0,5,100,100,31.53,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,cohort,Paths & gates,125,68,95,57,27,30,18,50,54.4,76,1.527,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,MediumTurbo,place,Paths & gates,125,68,95,57,27,30,18,50,54.4,76,1.527,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,fleet,All cards,500,378,440,122,62,60,70,308,75.6,88,11.437,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,cohort,Stages,210,110,155,100,45,55,31,79,52.381,73.81,1.177,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Ranch Arena,52,31,45,21,14,7,13,18,59.615,86.538,3.072,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Sherwood Court,42,14,23,28,9,19,4,10,33.333,54.762,-3.123,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,28.387,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Carousel Club,19,6,11,13,5,8,2,4,31.579,57.895,-2.502,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,The Observatory,23,8,15,15,7,8,6,2,34.783,65.217,-0.461,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Honeycomb,21,3,10,18,7,11,3,0,14.286,47.619,-4.99,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Grand Artique,13,8,11,5,3,2,3,5,61.538,84.615,1.982,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,cohort,Camps,165,159,163,6,4,2,12,147,96.364,98.788,48.743,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Edison,18,18,18,0,0,0,0,18,100,100,48.159,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Camp Bass,12,12,12,0,0,0,0,12,100,100,44.093,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Tesla West,5,5,5,0,0,0,0,5,100,100,51.269,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Higher Love,10,10,10,0,0,0,0,10,100,100,25.048,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Good Life,14,10,14,4,4,0,8,2,71.429,100,5.216,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Kilowatt,12,12,12,0,0,0,0,12,100,100,50.771,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Overdrive,13,13,13,0,0,0,0,13,100,100,52.719,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Megawatt,6,6,6,0,0,0,0,6,100,100,42.198,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,GA RV,8,8,8,0,0,0,0,8,100,100,54.951,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Effortless,2,2,2,0,0,0,0,2,100,100,45.501,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Terawatt,13,13,13,0,0,0,0,13,100,100,61.766,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Gigawatt,7,7,7,0,0,0,0,7,100,100,75.07,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Camp AC,8,8,8,0,0,0,0,8,100,100,49.849,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,86.629,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Good Life Meadow,5,4,4,1,0,1,1,3,80,80,2.033,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Reverb,3,3,3,0,0,0,0,3,100,100,51.635,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Circuit,3,3,3,0,0,0,0,3,100,100,64.997,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Camp DC,5,5,5,0,0,0,0,5,100,100,52.647,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Back 40,1,1,1,0,0,0,1,0,100,100,7.115,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Sherwood Tent Only,7,6,6,1,0,1,2,4,85.714,85.714,2.268,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Lucky Lake,4,4,4,0,0,0,0,4,100,100,80.622,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,53.41,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Maplewoods,5,5,5,0,0,0,0,5,100,100,39.54,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,cohort,Paths & gates,125,109,122,16,13,3,27,82,87.2,97.6,9.538,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,day,LongFast,place,Paths & gates,125,109,122,16,13,3,27,82,87.2,97.6,9.538,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,fleet,All cards,500,208,260,292,52,240,44,164,41.6,52,-3.717,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,cohort,Stages,450,166,213,284,47,237,38,128,36.889,47.333,-5.137,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Ranch Arena,144,26,60,118,34,84,18,8,18.056,41.667,-5.335,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Sherwood Court,117,11,16,106,5,101,6,5,9.402,13.675,-13.792,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Tripolee,108,108,108,0,0,0,1,107,100,100,21.294,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Carousel Club,18,5,9,13,4,9,3,2,27.778,50,-4.302,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,The Observatory,27,4,6,23,2,21,3,1,14.815,22.222,-7.724,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Honeycomb,27,5,7,22,2,20,4,1,18.519,25.926,-9.262,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Grand Artique,9,7,7,2,0,2,3,4,77.778,77.778,3.074,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,cohort,Camps,30,27,29,3,2,1,2,25,90,96.667,42.969,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Megawatt,3,3,3,0,0,0,0,3,100,100,47.785,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Camp AC,2,2,2,0,0,0,0,2,100,100,46.472,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Maplewoods,3,3,3,0,0,0,0,3,100,100,33.29,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Terawatt,2,2,2,0,0,0,0,2,100,100,47.591,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Good Life,5,2,4,3,2,1,2,0,40,80,-0.983,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Camp Bass,2,2,2,0,0,0,0,2,100,100,34.595,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Higher Love,3,3,3,0,0,0,0,3,100,100,20.434,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Edison,5,5,5,0,0,0,0,5,100,100,43.932,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Reverb,1,1,1,0,0,0,0,1,100,100,65.405,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Distortion,1,1,1,0,0,0,0,1,100,100,53.535,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Overdrive,1,1,1,0,0,0,0,1,100,100,50.739,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,GA RV,1,1,1,0,0,0,0,1,100,100,53.369,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,73.704,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,cohort,Paths & gates,20,15,18,5,3,2,4,11,75,90,6.383,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumFast,place,Paths & gates,20,15,18,5,3,2,4,11,75,90,6.383,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,fleet,All cards,500,181,226,319,45,274,29,152,36.2,45.2,-6.727,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,cohort,Stages,450,144,180,306,36,270,25,119,32,40,-8.147,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Ranch Arena,144,16,36,128,20,108,11,5,11.111,25,-8.345,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Sherwood Court,117,10,14,107,4,103,7,3,8.547,11.966,-16.803,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Tripolee,108,108,108,0,0,0,1,107,100,100,18.284,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Carousel Club,18,2,5,16,3,13,1,1,11.111,27.778,-7.313,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,The Observatory,27,2,4,25,2,23,2,0,7.407,14.815,-10.734,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Honeycomb,27,1,6,26,5,21,1,0,3.704,22.222,-12.273,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Grand Artique,9,5,7,4,2,2,2,3,55.556,77.778,0.063,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,cohort,Camps,30,25,29,5,4,1,0,25,83.333,96.667,39.958,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Megawatt,3,3,3,0,0,0,0,3,100,100,44.775,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Camp AC,2,2,2,0,0,0,0,2,100,100,43.462,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Maplewoods,3,3,3,0,0,0,0,3,100,100,30.28,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Terawatt,2,2,2,0,0,0,0,2,100,100,44.581,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Good Life,5,0,4,5,4,1,0,0,0,80,-3.993,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Camp Bass,2,2,2,0,0,0,0,2,100,100,31.585,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Higher Love,3,3,3,0,0,0,0,3,100,100,17.424,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Edison,5,5,5,0,0,0,0,5,100,100,40.921,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Reverb,1,1,1,0,0,0,0,1,100,100,62.395,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Distortion,1,1,1,0,0,0,0,1,100,100,50.525,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Overdrive,1,1,1,0,0,0,0,1,100,100,47.728,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,GA RV,1,1,1,0,0,0,0,1,100,100,50.359,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,70.694,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,cohort,Paths & gates,20,12,17,8,5,3,4,8,60,85,3.373,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,MediumTurbo,place,Paths & gates,20,12,17,8,5,3,4,8,60,85,3.373,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,fleet,All cards,500,271,369,229,98,131,62,209,54.2,73.8,1.283,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,cohort,Stages,450,222,319,228,97,131,55,167,49.333,70.889,-0.137,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Ranch Arena,144,67,125,77,58,19,36,31,46.528,86.806,-0.335,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Sherwood Court,117,16,31,101,15,86,6,10,13.675,26.496,-8.792,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,26.294,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Carousel Club,18,10,13,8,3,5,3,7,55.556,72.222,0.698,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,The Observatory,27,6,19,21,13,8,2,4,22.222,70.37,-2.724,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Honeycomb,27,8,14,19,6,13,6,2,29.63,51.852,-4.262,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Grand Artique,9,7,9,2,2,0,2,5,77.778,100,8.074,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,cohort,Camps,30,30,30,0,0,0,4,26,100,100,47.969,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Megawatt,3,3,3,0,0,0,0,3,100,100,52.785,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Camp AC,2,2,2,0,0,0,0,2,100,100,51.472,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Maplewoods,3,3,3,0,0,0,0,3,100,100,38.29,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Terawatt,2,2,2,0,0,0,0,2,100,100,52.591,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Good Life,5,5,5,0,0,0,4,1,100,100,4.017,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Camp Bass,2,2,2,0,0,0,0,2,100,100,39.595,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Higher Love,3,3,3,0,0,0,0,3,100,100,25.434,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Edison,5,5,5,0,0,0,0,5,100,100,48.932,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Reverb,1,1,1,0,0,0,0,1,100,100,70.405,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Distortion,1,1,1,0,0,0,0,1,100,100,58.535,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Overdrive,1,1,1,0,0,0,0,1,100,100,55.739,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,GA RV,1,1,1,0,0,0,0,1,100,100,58.369,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,78.704,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,cohort,Paths & gates,20,19,20,1,1,0,3,16,95,100,11.383,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+43,2026,night,LongFast,place,Paths & gates,20,19,20,1,1,0,3,16,95,100,11.383,3,20,24.5,Terawatt|Distortion|Gigawatt|Lucky Lake|GA RV
+44,2027,day,MediumFast,fleet,All cards,500,468,488,32,20,12,174,294,93.6,97.6,27.113,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,cohort,Stages,210,181,199,29,18,11,104,77,86.19,94.762,17.996,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Ranch Arena,52,52,52,0,0,0,35,17,100,100,18.072,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Sherwood Court,42,21,33,21,12,9,16,5,50,78.571,-0.32,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,25.648,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Carousel Club,19,13,17,6,4,2,9,4,68.421,89.474,4.475,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,The Observatory,23,23,23,0,0,0,16,7,100,100,22.823,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Honeycomb,21,21,21,0,0,0,20,1,100,100,30.262,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Grand Artique,13,11,13,2,2,0,8,3,84.615,100,8.001,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,cohort,Camps,165,165,165,0,0,0,19,146,100,100,45.194,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Gigawatt,12,12,12,0,0,0,0,12,100,100,54.564,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Reverb,5,5,5,0,0,0,0,5,100,100,61.074,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Camp DC,5,5,5,0,0,0,0,5,100,100,66.942,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Circuit,2,2,2,0,0,0,0,2,100,100,51.588,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Camp AC,7,7,7,0,0,0,0,7,100,100,38.685,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Terawatt,18,18,18,0,0,0,0,18,100,100,57.834,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Sherwood Tent Only,17,17,17,0,0,0,10,7,100,100,35.163,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Good Life,6,6,6,0,0,0,5,1,100,100,67.055,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Tesla West,5,5,5,0,0,0,0,5,100,100,41.778,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Higher Love,10,10,10,0,0,0,1,9,100,100,13.04,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Kilowatt,15,15,15,0,0,0,0,15,100,100,59.906,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Effortless,4,4,4,0,0,0,0,4,100,100,55.586,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Good Life Meadow,4,4,4,0,0,0,3,1,100,100,23.739,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Maplewoods,9,9,9,0,0,0,0,9,100,100,66.18,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Overdrive,8,8,8,0,0,0,0,8,100,100,44.985,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Megawatt,6,6,6,0,0,0,0,6,100,100,34.718,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,GA RV,6,6,6,0,0,0,0,6,100,100,33.259,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Edison,10,10,10,0,0,0,0,10,100,100,39.653,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Camp Bass,8,8,8,0,0,0,0,8,100,100,39.381,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,70.714,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,72.02,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Back 40,1,1,1,0,0,0,0,1,100,100,19.617,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Lucky Lake,3,3,3,0,0,0,0,3,100,100,38.25,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,cohort,Paths & gates,125,122,124,3,2,1,51,71,97.6,99.2,28.432,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumFast,place,Paths & gates,125,122,124,3,2,1,51,71,97.6,99.2,28.432,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,fleet,All cards,500,453,472,47,19,28,188,265,90.6,94.4,24.103,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,cohort,Stages,210,172,184,38,12,26,113,59,81.905,87.619,14.986,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Ranch Arena,52,52,52,0,0,0,46,6,100,100,15.062,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Sherwood Court,42,14,22,28,8,20,9,5,33.333,52.381,-3.331,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Tripolee,40,40,40,0,0,0,0,40,100,100,22.637,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Carousel Club,19,12,14,7,2,5,8,4,63.158,73.684,1.464,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,The Observatory,23,23,23,0,0,0,20,3,100,100,19.812,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Honeycomb,21,21,21,0,0,0,21,0,100,100,27.252,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Grand Artique,13,10,12,3,2,1,9,1,76.923,92.308,4.99,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,cohort,Camps,165,164,165,1,1,0,22,142,99.394,100,42.183,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Gigawatt,12,12,12,0,0,0,0,12,100,100,51.553,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Reverb,5,5,5,0,0,0,0,5,100,100,58.064,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Camp DC,5,5,5,0,0,0,0,5,100,100,63.932,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Circuit,2,2,2,0,0,0,0,2,100,100,48.578,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Camp AC,7,7,7,0,0,0,0,7,100,100,35.675,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Terawatt,18,18,18,0,0,0,0,18,100,100,54.823,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Sherwood Tent Only,17,17,17,0,0,0,13,4,100,100,32.153,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Good Life,6,6,6,0,0,0,5,1,100,100,64.044,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Tesla West,5,5,5,0,0,0,0,5,100,100,38.768,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Higher Love,10,9,10,1,1,0,1,8,90,100,10.03,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Kilowatt,15,15,15,0,0,0,0,15,100,100,56.896,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Effortless,4,4,4,0,0,0,0,4,100,100,52.576,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Good Life Meadow,4,4,4,0,0,0,3,1,100,100,20.729,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Maplewoods,9,9,9,0,0,0,0,9,100,100,63.169,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Overdrive,8,8,8,0,0,0,0,8,100,100,41.975,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Megawatt,6,6,6,0,0,0,0,6,100,100,31.707,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,GA RV,6,6,6,0,0,0,0,6,100,100,30.249,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Edison,10,10,10,0,0,0,0,10,100,100,36.642,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Camp Bass,8,8,8,0,0,0,0,8,100,100,36.371,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,67.703,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Distortion,2,2,2,0,0,0,0,2,100,100,69.009,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Back 40,1,1,1,0,0,0,0,1,100,100,16.607,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Lucky Lake,3,3,3,0,0,0,0,3,100,100,35.24,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,cohort,Paths & gates,125,117,123,8,6,2,53,64,93.6,98.4,25.421,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,MediumTurbo,place,Paths & gates,125,117,123,8,6,2,53,64,93.6,98.4,25.421,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,fleet,All cards,500,490,498,10,8,2,113,377,98,99.6,32.113,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,cohort,Stages,210,201,209,9,8,1,73,128,95.714,99.524,22.996,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Ranch Arena,52,52,52,0,0,0,13,39,100,100,23.072,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Sherwood Court,42,35,41,7,6,1,23,12,83.333,97.619,4.68,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,30.648,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Carousel Club,19,17,19,2,2,0,7,10,89.474,100,9.475,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,The Observatory,23,23,23,0,0,0,11,12,100,100,27.823,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Honeycomb,21,21,21,0,0,0,14,7,100,100,35.262,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Grand Artique,13,13,13,0,0,0,5,8,100,100,13.001,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,cohort,Camps,165,165,165,0,0,0,11,154,100,100,50.194,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Gigawatt,12,12,12,0,0,0,0,12,100,100,59.564,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Reverb,5,5,5,0,0,0,0,5,100,100,66.074,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Camp DC,5,5,5,0,0,0,0,5,100,100,71.942,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Circuit,2,2,2,0,0,0,0,2,100,100,56.588,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Camp AC,7,7,7,0,0,0,0,7,100,100,43.685,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Terawatt,18,18,18,0,0,0,0,18,100,100,62.834,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Sherwood Tent Only,17,17,17,0,0,0,6,11,100,100,40.163,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Good Life,6,6,6,0,0,0,4,2,100,100,72.055,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Tesla West,5,5,5,0,0,0,0,5,100,100,46.778,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Higher Love,10,10,10,0,0,0,0,10,100,100,18.04,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Kilowatt,15,15,15,0,0,0,0,15,100,100,64.906,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Effortless,4,4,4,0,0,0,0,4,100,100,60.586,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Good Life Meadow,4,4,4,0,0,0,1,3,100,100,28.739,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Maplewoods,9,9,9,0,0,0,0,9,100,100,71.18,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Overdrive,8,8,8,0,0,0,0,8,100,100,49.985,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Megawatt,6,6,6,0,0,0,0,6,100,100,39.718,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,GA RV,6,6,6,0,0,0,0,6,100,100,38.259,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Edison,10,10,10,0,0,0,0,10,100,100,44.653,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Camp Bass,8,8,8,0,0,0,0,8,100,100,44.381,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Camp Jimmy,2,2,2,0,0,0,0,2,100,100,75.714,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,77.02,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Back 40,1,1,1,0,0,0,0,1,100,100,24.617,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Lucky Lake,3,3,3,0,0,0,0,3,100,100,43.25,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,cohort,Paths & gates,125,124,124,1,0,1,29,95,99.2,99.2,33.432,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,day,LongFast,place,Paths & gates,125,124,124,1,0,1,29,95,99.2,99.2,33.432,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,fleet,All cards,500,421,457,79,36,43,190,231,84.2,91.4,13.599,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,cohort,Stages,450,371,407,79,36,43,185,186,82.444,90.444,12.047,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Ranch Arena,144,140,144,4,4,0,86,54,97.222,100,10.175,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Sherwood Court,117,50,77,67,27,40,42,8,42.735,65.812,-1.279,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,25.84,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Carousel Club,18,11,15,7,4,3,7,4,61.111,83.333,1.613,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,The Observatory,27,26,27,1,1,0,20,6,96.296,100,16.214,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Honeycomb,27,27,27,0,0,0,26,1,100,100,28.384,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Grand Artique,9,9,9,0,0,0,4,5,100,100,13.843,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,cohort,Camps,30,30,30,0,0,0,2,28,100,100,50.273,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Distortion,3,3,3,0,0,0,0,3,100,100,68.658,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,71.727,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Terawatt,4,4,4,0,0,0,0,4,100,100,64.641,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Circuit,2,2,2,0,0,0,0,2,100,100,48.347,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Edison,2,2,2,0,0,0,0,2,100,100,41.334,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Kilowatt,2,2,2,0,0,0,0,2,100,100,58.617,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Sherwood Tent Only,1,1,1,0,0,0,1,0,100,100,34.71,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Overdrive,3,3,3,0,0,0,0,3,100,100,42.942,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Camp Bass,1,1,1,0,0,0,0,1,100,100,37.39,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Camp AC,3,3,3,0,0,0,0,3,100,100,38.924,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,48.886,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,33.422,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Good Life,3,3,3,0,0,0,1,2,100,100,61.74,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,GA RV,1,1,1,0,0,0,0,1,100,100,26.093,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Camp DC,1,1,1,0,0,0,0,1,100,100,68.613,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,cohort,Paths & gates,20,20,20,0,0,0,3,17,100,100,26.229,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumFast,place,Paths & gates,20,20,20,0,0,0,3,17,100,100,26.229,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,fleet,All cards,500,391,438,109,47,62,202,189,78.2,87.6,10.589,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,cohort,Stages,450,341,388,109,47,62,193,148,75.778,86.222,9.037,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Ranch Arena,144,130,144,14,14,0,103,27,90.278,100,7.165,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Sherwood Court,117,34,61,83,27,56,29,5,29.06,52.137,-4.289,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Tripolee,108,108,108,0,0,0,0,108,100,100,22.83,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Carousel Club,18,8,12,10,4,6,7,1,44.444,66.667,-1.397,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,The Observatory,27,25,27,2,2,0,22,3,92.593,100,13.203,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Honeycomb,27,27,27,0,0,0,26,1,100,100,25.374,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Grand Artique,9,9,9,0,0,0,6,3,100,100,10.832,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,cohort,Camps,30,30,30,0,0,0,3,27,100,100,47.262,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Distortion,3,3,3,0,0,0,0,3,100,100,65.648,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,68.716,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Terawatt,4,4,4,0,0,0,0,4,100,100,61.631,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Circuit,2,2,2,0,0,0,0,2,100,100,45.336,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Edison,2,2,2,0,0,0,0,2,100,100,38.324,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Kilowatt,2,2,2,0,0,0,0,2,100,100,55.607,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Sherwood Tent Only,1,1,1,0,0,0,1,0,100,100,31.7,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Overdrive,3,3,3,0,0,0,0,3,100,100,39.932,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Camp Bass,1,1,1,0,0,0,0,1,100,100,34.38,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Camp AC,3,3,3,0,0,0,0,3,100,100,35.914,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,45.876,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Megawatt,2,2,2,0,0,0,0,2,100,100,30.412,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Good Life,3,3,3,0,0,0,2,1,100,100,58.73,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,GA RV,1,1,1,0,0,0,0,1,100,100,23.083,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Camp DC,1,1,1,0,0,0,0,1,100,100,65.603,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,cohort,Paths & gates,20,20,20,0,0,0,6,14,100,100,23.219,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,MediumTurbo,place,Paths & gates,20,20,20,0,0,0,6,14,100,100,23.219,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,fleet,All cards,500,458,483,42,25,17,130,328,91.6,96.6,18.599,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,cohort,Stages,450,408,433,42,25,17,129,279,90.667,96.222,17.047,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Ranch Arena,144,144,144,0,0,0,30,114,100,100,15.175,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Sherwood Court,117,78,101,39,23,16,59,19,66.667,86.325,3.721,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,30.84,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Carousel Club,18,15,17,3,2,1,4,11,83.333,94.444,6.613,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,The Observatory,27,27,27,0,0,0,17,10,100,100,21.214,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Honeycomb,27,27,27,0,0,0,19,8,100,100,33.384,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Grand Artique,9,9,9,0,0,0,0,9,100,100,18.843,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,cohort,Camps,30,30,30,0,0,0,0,30,100,100,55.273,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Distortion,3,3,3,0,0,0,0,3,100,100,73.658,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,76.727,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Terawatt,4,4,4,0,0,0,0,4,100,100,69.641,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Circuit,2,2,2,0,0,0,0,2,100,100,53.347,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Edison,2,2,2,0,0,0,0,2,100,100,46.334,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Kilowatt,2,2,2,0,0,0,0,2,100,100,63.617,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Sherwood Tent Only,1,1,1,0,0,0,0,1,100,100,39.71,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Overdrive,3,3,3,0,0,0,0,3,100,100,47.942,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Camp Bass,1,1,1,0,0,0,0,1,100,100,42.39,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Camp AC,3,3,3,0,0,0,0,3,100,100,43.924,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,53.886,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,38.422,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Good Life,3,3,3,0,0,0,0,3,100,100,66.74,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,GA RV,1,1,1,0,0,0,0,1,100,100,31.093,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Camp DC,1,1,1,0,0,0,0,1,100,100,73.613,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,cohort,Paths & gates,20,20,20,0,0,0,1,19,100,100,31.229,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+44,2027,night,LongFast,place,Paths & gates,20,20,20,0,0,0,1,19,100,100,31.229,3,20,24.5,Terawatt|Distortion|Good Life|Camp Jimmy|Maplewoods
+45,2028,day,MediumFast,fleet,All cards,500,473,491,27,18,9,94,379,94.6,98.2,27.626,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,cohort,Stages,210,186,203,24,17,7,64,122,88.571,96.667,13.659,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Ranch Arena,52,52,52,0,0,0,1,51,100,100,17.103,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Sherwood Court,42,27,38,15,11,4,18,9,64.286,90.476,1.914,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,43.75,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Carousel Club,19,12,18,7,6,1,11,1,63.158,94.737,1.633,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,The Observatory,23,22,22,1,0,1,14,8,95.652,95.652,11.003,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Honeycomb,21,21,21,0,0,0,14,7,100,100,25.242,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Grand Artique,13,12,12,1,0,1,6,6,92.308,92.308,5.381,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,cohort,Camps,165,165,165,0,0,0,9,156,100,100,40.619,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Circuit,8,8,8,0,0,0,0,8,100,100,32.375,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Gigawatt,8,8,8,0,0,0,0,8,100,100,38.561,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Camp Jimmy,3,3,3,0,0,0,0,3,100,100,66.118,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Maplewoods,14,14,14,0,0,0,0,14,100,100,64.505,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Camp Bass,4,4,4,0,0,0,0,4,100,100,56.768,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,GA RV,11,11,11,0,0,0,2,9,100,100,47.684,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Tesla West,3,3,3,0,0,0,0,3,100,100,30.791,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Good Life,15,15,15,0,0,0,0,15,100,100,55.058,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Higher Love,4,4,4,0,0,0,0,4,100,100,39.72,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Megawatt,5,5,5,0,0,0,0,5,100,100,58.35,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Edison,9,9,9,0,0,0,0,9,100,100,31.845,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Sherwood Tent Only,13,13,13,0,0,0,4,9,100,100,32.53,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Camp AC,6,6,6,0,0,0,0,6,100,100,26.887,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Terawatt,13,13,13,0,0,0,0,13,100,100,35.051,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Overdrive,6,6,6,0,0,0,0,6,100,100,30.41,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Camp DC,9,9,9,0,0,0,0,9,100,100,40.619,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Kilowatt,15,15,15,0,0,0,0,15,100,100,49.211,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Good Life Meadow,5,5,5,0,0,0,3,2,100,100,24.061,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Reverb,8,8,8,0,0,0,0,8,100,100,41.57,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Lucky Lake,2,2,2,0,0,0,0,2,100,100,44.616,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Distortion,4,4,4,0,0,0,0,4,100,100,35.564,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,cohort,Paths & gates,125,122,123,3,1,2,21,101,97.6,98.4,21.263,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumFast,place,Paths & gates,125,122,123,3,1,2,21,101,97.6,98.4,21.263,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,fleet,All cards,500,451,481,49,30,19,110,341,90.2,96.2,24.616,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,cohort,Stages,210,167,193,43,26,17,60,107,79.524,91.905,10.648,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Ranch Arena,52,52,52,0,0,0,6,46,100,100,14.093,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Sherwood Court,42,19,31,23,12,11,15,4,45.238,73.81,-1.097,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Tripolee,40,40,40,0,0,0,0,40,100,100,40.74,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Carousel Club,19,8,15,11,7,4,8,0,42.105,78.947,-1.378,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,The Observatory,23,19,22,4,3,1,13,6,82.609,95.652,7.993,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Honeycomb,21,21,21,0,0,0,15,6,100,100,22.231,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Grand Artique,13,8,12,5,4,1,3,5,61.538,92.308,2.371,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,cohort,Camps,165,165,165,0,0,0,14,151,100,100,37.609,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Circuit,8,8,8,0,0,0,0,8,100,100,29.364,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Gigawatt,8,8,8,0,0,0,0,8,100,100,35.55,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Camp Jimmy,3,3,3,0,0,0,0,3,100,100,63.107,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Maplewoods,14,14,14,0,0,0,0,14,100,100,61.495,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Camp Bass,4,4,4,0,0,0,0,4,100,100,53.758,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,GA RV,11,11,11,0,0,0,3,8,100,100,44.674,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Tesla West,3,3,3,0,0,0,0,3,100,100,27.781,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Good Life,15,15,15,0,0,0,1,14,100,100,52.048,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Higher Love,4,4,4,0,0,0,0,4,100,100,36.71,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Megawatt,5,5,5,0,0,0,0,5,100,100,55.34,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Edison,9,9,9,0,0,0,0,9,100,100,28.834,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Sherwood Tent Only,13,13,13,0,0,0,7,6,100,100,29.519,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Camp AC,6,6,6,0,0,0,0,6,100,100,23.877,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Terawatt,13,13,13,0,0,0,0,13,100,100,32.041,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Overdrive,6,6,6,0,0,0,0,6,100,100,27.4,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Camp DC,9,9,9,0,0,0,0,9,100,100,37.609,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Kilowatt,15,15,15,0,0,0,0,15,100,100,46.201,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Good Life Meadow,5,5,5,0,0,0,3,2,100,100,21.051,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Reverb,8,8,8,0,0,0,0,8,100,100,38.56,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Lucky Lake,2,2,2,0,0,0,0,2,100,100,41.605,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Distortion,4,4,4,0,0,0,0,4,100,100,32.554,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,cohort,Paths & gates,125,119,123,6,4,2,36,83,95.2,98.4,18.253,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,MediumTurbo,place,Paths & gates,125,119,123,6,4,2,36,83,95.2,98.4,18.253,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,fleet,All cards,500,492,499,8,7,1,52,440,98.4,99.8,32.626,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,cohort,Stages,210,203,209,7,6,1,41,162,96.667,99.524,18.659,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Ranch Arena,52,52,52,0,0,0,0,52,100,100,22.103,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Sherwood Court,42,38,41,4,3,1,19,19,90.476,97.619,6.914,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,48.75,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Carousel Club,19,18,19,1,1,0,9,9,94.737,100,6.633,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,The Observatory,23,22,23,1,1,0,8,14,95.652,100,16.003,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Honeycomb,21,21,21,0,0,0,3,18,100,100,30.242,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Grand Artique,13,12,13,1,1,0,2,10,92.308,100,10.381,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,cohort,Camps,165,165,165,0,0,0,2,163,100,100,45.619,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Circuit,8,8,8,0,0,0,0,8,100,100,37.375,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Gigawatt,8,8,8,0,0,0,0,8,100,100,43.561,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Camp Jimmy,3,3,3,0,0,0,0,3,100,100,71.118,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Maplewoods,14,14,14,0,0,0,0,14,100,100,69.505,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Camp Bass,4,4,4,0,0,0,0,4,100,100,61.768,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,GA RV,11,11,11,0,0,0,1,10,100,100,52.684,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Tesla West,3,3,3,0,0,0,0,3,100,100,35.791,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Good Life,15,15,15,0,0,0,0,15,100,100,60.058,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Higher Love,4,4,4,0,0,0,0,4,100,100,44.72,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Megawatt,5,5,5,0,0,0,0,5,100,100,63.35,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Edison,9,9,9,0,0,0,0,9,100,100,36.845,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Sherwood Tent Only,13,13,13,0,0,0,1,12,100,100,37.53,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Camp AC,6,6,6,0,0,0,0,6,100,100,31.887,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Terawatt,13,13,13,0,0,0,0,13,100,100,40.051,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Overdrive,6,6,6,0,0,0,0,6,100,100,35.41,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Camp DC,9,9,9,0,0,0,0,9,100,100,45.619,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Kilowatt,15,15,15,0,0,0,0,15,100,100,54.211,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Good Life Meadow,5,5,5,0,0,0,0,5,100,100,29.061,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Reverb,8,8,8,0,0,0,0,8,100,100,46.57,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Lucky Lake,2,2,2,0,0,0,0,2,100,100,49.616,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Distortion,4,4,4,0,0,0,0,4,100,100,40.564,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,cohort,Paths & gates,125,124,125,1,1,0,9,115,99.2,100,26.263,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,day,LongFast,place,Paths & gates,125,124,125,1,1,0,9,115,99.2,100,26.263,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,fleet,All cards,500,427,474,73,47,26,101,326,85.4,94.8,12.398,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,cohort,Stages,450,377,424,73,47,26,100,277,83.778,94.222,10.472,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Ranch Arena,144,135,144,9,9,0,20,115,93.75,100,9.696,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Sherwood Court,117,59,91,58,32,26,44,15,50.427,77.778,0.117,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,37.676,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Carousel Club,18,14,18,4,4,0,11,3,77.778,100,3.602,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,The Observatory,27,25,27,2,2,0,11,14,92.593,100,10.238,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Honeycomb,27,27,27,0,0,0,14,13,100,100,24.002,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Grand Artique,9,9,9,0,0,0,0,9,100,100,10.61,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,cohort,Camps,30,30,30,0,0,0,0,30,100,100,43.019,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,37.761,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,47.863,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Circuit,2,2,2,0,0,0,0,2,100,100,34.831,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Gigawatt,2,2,2,0,0,0,0,2,100,100,51.351,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Sherwood Tent Only,2,2,2,0,0,0,0,2,100,100,38.853,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Maplewoods,2,2,2,0,0,0,0,2,100,100,72.853,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Camp DC,1,1,1,0,0,0,0,1,100,100,43.908,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,60.619,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Higher Love,2,2,2,0,0,0,0,2,100,100,36.783,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Back 40,2,2,2,0,0,0,0,2,100,100,19.828,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Edison,1,1,1,0,0,0,0,1,100,100,41.385,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Tesla West,1,1,1,0,0,0,0,1,100,100,39.609,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Good Life,3,3,3,0,0,0,0,3,100,100,51.424,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Overdrive,2,2,2,0,0,0,0,2,100,100,32.62,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Camp Bass,2,2,2,0,0,0,0,2,100,100,55.908,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Terawatt,2,2,2,0,0,0,0,2,100,100,40.609,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Camp AC,1,1,1,0,0,0,0,1,100,100,26.561,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,cohort,Paths & gates,20,20,20,0,0,0,1,19,100,100,20.408,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumFast,place,Paths & gates,20,20,20,0,0,0,1,19,100,100,20.408,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,fleet,All cards,500,387,443,113,56,57,114,273,77.4,88.6,9.388,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,cohort,Stages,450,337,393,113,56,57,111,226,74.889,87.333,7.462,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Ranch Arena,144,121,139,23,18,5,32,89,84.028,96.528,6.686,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Sherwood Court,117,37,68,80,31,49,31,6,31.624,58.12,-2.893,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Tripolee,108,108,108,0,0,0,0,108,100,100,34.665,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Carousel Club,18,12,16,6,4,2,11,1,66.667,88.889,0.592,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,The Observatory,27,23,26,4,3,1,17,6,85.185,96.296,7.228,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Honeycomb,27,27,27,0,0,0,18,9,100,100,20.991,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Grand Artique,9,9,9,0,0,0,2,7,100,100,7.6,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,cohort,Camps,30,30,30,0,0,0,0,30,100,100,40.008,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Distortion,2,2,2,0,0,0,0,2,100,100,34.751,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,44.853,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Circuit,2,2,2,0,0,0,0,2,100,100,31.821,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Gigawatt,2,2,2,0,0,0,0,2,100,100,48.341,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Sherwood Tent Only,2,2,2,0,0,0,0,2,100,100,35.843,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Maplewoods,2,2,2,0,0,0,0,2,100,100,69.843,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Camp DC,1,1,1,0,0,0,0,1,100,100,40.898,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Megawatt,2,2,2,0,0,0,0,2,100,100,57.608,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Higher Love,2,2,2,0,0,0,0,2,100,100,33.772,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Back 40,2,2,2,0,0,0,0,2,100,100,16.818,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Edison,1,1,1,0,0,0,0,1,100,100,38.375,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Tesla West,1,1,1,0,0,0,0,1,100,100,36.598,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Good Life,3,3,3,0,0,0,0,3,100,100,48.413,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Overdrive,2,2,2,0,0,0,0,2,100,100,29.61,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Camp Bass,2,2,2,0,0,0,0,2,100,100,52.897,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Terawatt,2,2,2,0,0,0,0,2,100,100,37.599,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Camp AC,1,1,1,0,0,0,0,1,100,100,23.551,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,cohort,Paths & gates,20,20,20,0,0,0,3,17,100,100,17.398,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,MediumTurbo,place,Paths & gates,20,20,20,0,0,0,3,17,100,100,17.398,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,fleet,All cards,500,474,488,26,14,12,73,401,94.8,97.6,17.398,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,cohort,Stages,450,424,438,26,14,12,73,351,94.222,97.333,15.472,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Ranch Arena,144,144,144,0,0,0,4,140,100,100,14.696,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Sherwood Court,117,91,105,26,14,12,55,36,77.778,89.744,5.117,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,42.676,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Carousel Club,18,18,18,0,0,0,5,13,100,100,8.602,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,The Observatory,27,27,27,0,0,0,4,23,100,100,15.238,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Honeycomb,27,27,27,0,0,0,5,22,100,100,29.002,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Grand Artique,9,9,9,0,0,0,0,9,100,100,15.61,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,cohort,Camps,30,30,30,0,0,0,0,30,100,100,48.019,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,42.761,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,52.863,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Circuit,2,2,2,0,0,0,0,2,100,100,39.831,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Gigawatt,2,2,2,0,0,0,0,2,100,100,56.351,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Sherwood Tent Only,2,2,2,0,0,0,0,2,100,100,43.853,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Maplewoods,2,2,2,0,0,0,0,2,100,100,77.853,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Camp DC,1,1,1,0,0,0,0,1,100,100,48.908,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,65.619,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Higher Love,2,2,2,0,0,0,0,2,100,100,41.783,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Back 40,2,2,2,0,0,0,0,2,100,100,24.828,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Edison,1,1,1,0,0,0,0,1,100,100,46.385,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Tesla West,1,1,1,0,0,0,0,1,100,100,44.609,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Good Life,3,3,3,0,0,0,0,3,100,100,56.424,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Overdrive,2,2,2,0,0,0,0,2,100,100,37.62,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Camp Bass,2,2,2,0,0,0,0,2,100,100,60.908,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Terawatt,2,2,2,0,0,0,0,2,100,100,45.609,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Camp AC,1,1,1,0,0,0,0,1,100,100,31.561,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,cohort,Paths & gates,20,20,20,0,0,0,0,20,100,100,25.408,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+45,2028,night,LongFast,place,Paths & gates,20,20,20,0,0,0,0,20,100,100,25.408,3,20,24.5,Effortless|Camp Bass|Higher Love|Good Life|Megawatt
+46,2029,day,MediumFast,fleet,All cards,500,387,427,113,40,73,47,340,77.4,85.4,15.69,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,cohort,Stages,210,130,159,80,29,51,28,102,61.905,75.714,4.656,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Ranch Arena,52,45,52,7,7,0,7,38,86.538,100,10.416,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Sherwood Court,42,11,17,31,6,25,5,6,26.19,40.476,-6.57,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,54.788,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Carousel Club,19,6,8,13,2,11,5,1,31.579,42.105,-5.844,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,The Observatory,23,9,15,14,6,8,3,6,39.13,65.217,-1.584,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Honeycomb,21,10,16,11,6,5,6,4,47.619,76.19,-1.769,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Grand Artique,13,9,11,4,2,2,2,7,69.231,84.615,4.358,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,cohort,Camps,165,161,163,4,2,2,12,149,97.576,98.788,35.051,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Camp Bass,6,6,6,0,0,0,0,6,100,100,65.307,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,GA RV,10,10,10,0,0,0,4,6,100,100,27.383,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Kilowatt,10,10,10,0,0,0,0,10,100,100,64.907,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Circuit,9,9,9,0,0,0,0,9,100,100,40.021,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Camp AC,14,14,14,0,0,0,0,14,100,100,23.693,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Lucky Lake,4,4,4,0,0,0,0,4,100,100,52.328,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Distortion,4,4,4,0,0,0,0,4,100,100,36.791,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Back 40,5,4,4,1,0,1,0,4,80,80,10.669,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Good Life,18,18,18,0,0,0,5,13,100,100,10.216,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Sherwood Tent Only,5,4,4,1,0,1,2,2,80,80,2.779,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Higher Love,6,6,6,0,0,0,1,5,100,100,21.476,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Megawatt,13,13,13,0,0,0,0,13,100,100,54.737,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Edison,12,12,12,0,0,0,0,12,100,100,34.839,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Overdrive,10,10,10,0,0,0,0,10,100,100,29.391,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Gigawatt,5,5,5,0,0,0,0,5,100,100,51.759,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Maplewoods,7,7,7,0,0,0,0,7,100,100,45.823,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Terawatt,5,5,5,0,0,0,0,5,100,100,52.742,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Tesla West,6,6,6,0,0,0,0,6,100,100,33.036,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Camp Jimmy,4,4,4,0,0,0,0,4,100,100,44.169,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Good Life Meadow,2,0,2,2,2,0,0,0,0,100,-3.117,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Reverb,5,5,5,0,0,0,0,5,100,100,41.921,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Effortless,3,3,3,0,0,0,0,3,100,100,56.852,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Camp DC,2,2,2,0,0,0,0,2,100,100,33.895,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,cohort,Paths & gates,125,96,105,29,9,20,7,89,76.8,84,15.091,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumFast,place,Paths & gates,125,96,105,29,9,20,7,89,76.8,84,15.091,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,fleet,All cards,500,356,398,144,42,102,47,309,71.2,79.6,12.68,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,cohort,Stages,210,110,138,100,28,72,26,84,52.381,65.714,1.646,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Ranch Arena,52,39,49,13,10,3,9,30,75,94.231,7.406,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Sherwood Court,42,10,13,32,3,29,7,3,23.81,30.952,-9.58,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Tripolee,40,40,40,0,0,0,0,40,100,100,51.778,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Carousel Club,19,1,6,18,5,13,1,0,5.263,31.579,-8.855,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,The Observatory,23,7,11,16,4,12,3,4,30.435,47.826,-4.594,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Honeycomb,21,5,10,16,5,11,3,2,23.81,47.619,-4.779,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Grand Artique,13,8,9,5,1,4,3,5,61.538,69.231,1.347,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,cohort,Camps,165,156,161,9,5,4,11,145,94.545,97.576,32.041,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Camp Bass,6,6,6,0,0,0,0,6,100,100,62.297,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,GA RV,10,10,10,0,0,0,4,6,100,100,24.373,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Kilowatt,10,10,10,0,0,0,0,10,100,100,61.896,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Circuit,9,9,9,0,0,0,0,9,100,100,37.011,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Camp AC,14,14,14,0,0,0,0,14,100,100,20.683,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Lucky Lake,4,4,4,0,0,0,0,4,100,100,49.318,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Distortion,4,4,4,0,0,0,0,4,100,100,33.781,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Back 40,5,4,4,1,0,1,1,3,80,80,7.659,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Good Life,18,15,18,3,3,0,4,11,83.333,100,7.206,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Sherwood Tent Only,5,2,4,3,2,1,1,1,40,80,-0.231,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Higher Love,6,6,6,0,0,0,1,5,100,100,18.466,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Megawatt,13,13,13,0,0,0,0,13,100,100,51.727,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Edison,12,12,12,0,0,0,0,12,100,100,31.829,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Overdrive,10,10,10,0,0,0,0,10,100,100,26.381,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Gigawatt,5,5,5,0,0,0,0,5,100,100,48.749,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Maplewoods,7,7,7,0,0,0,0,7,100,100,42.813,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Terawatt,5,5,5,0,0,0,0,5,100,100,49.732,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Tesla West,6,6,6,0,0,0,0,6,100,100,30.025,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Camp Jimmy,4,4,4,0,0,0,0,4,100,100,41.159,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Good Life Meadow,2,0,0,2,0,2,0,0,0,0,-6.127,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Reverb,5,5,5,0,0,0,0,5,100,100,38.911,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Effortless,3,3,3,0,0,0,0,3,100,100,53.842,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Camp DC,2,2,2,0,0,0,0,2,100,100,30.884,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,cohort,Paths & gates,125,90,99,35,9,26,10,80,72,79.2,12.081,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,MediumTurbo,place,Paths & gates,125,90,99,35,9,26,10,80,72,79.2,12.081,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,fleet,All cards,500,433,471,67,38,29,43,390,86.6,94.2,20.69,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,cohort,Stages,210,163,192,47,29,18,27,136,77.619,91.429,9.656,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Ranch Arena,52,52,52,0,0,0,3,49,100,100,15.416,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Sherwood Court,42,18,33,24,15,9,6,12,42.857,78.571,-1.57,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Tripolee,40,40,40,0,0,0,0,40,100,100,59.788,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Carousel Club,19,9,14,10,5,5,6,3,47.368,73.684,-0.844,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,The Observatory,23,17,20,6,3,3,7,10,73.913,86.957,3.416,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Honeycomb,21,16,20,5,4,1,5,11,76.19,95.238,3.231,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Grand Artique,13,11,13,2,2,0,0,11,84.615,100,9.358,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,cohort,Camps,165,163,165,2,2,0,6,157,98.788,100,40.051,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Camp Bass,6,6,6,0,0,0,0,6,100,100,70.307,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,GA RV,10,10,10,0,0,0,2,8,100,100,32.383,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Kilowatt,10,10,10,0,0,0,0,10,100,100,69.907,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Circuit,9,9,9,0,0,0,0,9,100,100,45.021,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Camp AC,14,14,14,0,0,0,0,14,100,100,28.693,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Lucky Lake,4,4,4,0,0,0,0,4,100,100,57.328,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Distortion,4,4,4,0,0,0,0,4,100,100,41.791,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Back 40,5,4,5,1,1,0,0,4,80,100,15.669,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Good Life,18,18,18,0,0,0,1,17,100,100,15.216,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Sherwood Tent Only,5,4,5,1,1,0,1,3,80,100,7.779,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Higher Love,6,6,6,0,0,0,1,5,100,100,26.476,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Megawatt,13,13,13,0,0,0,0,13,100,100,59.737,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Edison,12,12,12,0,0,0,0,12,100,100,39.839,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Overdrive,10,10,10,0,0,0,0,10,100,100,34.391,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Gigawatt,5,5,5,0,0,0,0,5,100,100,56.759,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Maplewoods,7,7,7,0,0,0,0,7,100,100,50.823,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Terawatt,5,5,5,0,0,0,0,5,100,100,57.742,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Tesla West,6,6,6,0,0,0,0,6,100,100,38.036,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Camp Jimmy,4,4,4,0,0,0,0,4,100,100,49.169,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Good Life Meadow,2,2,2,0,0,0,1,1,100,100,1.883,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Reverb,5,5,5,0,0,0,0,5,100,100,46.921,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Effortless,3,3,3,0,0,0,0,3,100,100,61.852,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Camp DC,2,2,2,0,0,0,0,2,100,100,38.895,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,cohort,Paths & gates,125,107,114,18,7,11,10,97,85.6,91.2,20.091,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,day,LongFast,place,Paths & gates,125,107,114,18,7,11,10,97,85.6,91.2,20.091,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,fleet,All cards,500,342,385,158,43,115,63,279,68.4,77,5.45,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,cohort,Stages,450,296,339,154,43,111,60,236,65.778,75.333,4.412,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Ranch Arena,144,128,144,16,16,0,35,93,88.889,100,5.341,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Sherwood Court,117,20,34,97,14,83,11,9,17.094,29.06,-10.384,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,52.759,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Carousel Club,18,4,9,14,5,9,0,4,22.222,50,-4.815,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,The Observatory,27,15,17,12,2,10,5,10,55.556,62.963,2.307,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Honeycomb,27,12,18,15,6,9,7,5,44.444,66.667,-0.855,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Grand Artique,9,9,9,0,0,0,2,7,100,100,6.607,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,cohort,Camps,30,30,30,0,0,0,2,28,100,100,42.789,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Camp Jimmy,1,1,1,0,0,0,0,1,100,100,50.099,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Good Life,5,5,5,0,0,0,0,5,100,100,8.928,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Camp DC,1,1,1,0,0,0,0,1,100,100,56.729,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,44.824,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Maplewoods,4,4,4,0,0,0,0,4,100,100,40.459,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,GA RV,4,4,4,0,0,0,1,3,100,100,25.961,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Good Life Meadow,1,1,1,0,0,0,0,1,100,100,8.024,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Kilowatt,3,3,3,0,0,0,0,3,100,100,66.627,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,43.053,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Edison,1,1,1,0,0,0,0,1,100,100,32.005,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Sherwood Tent Only,1,1,1,0,0,0,1,0,100,100,2.462,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Reverb,1,1,1,0,0,0,0,1,100,100,44.608,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Overdrive,1,1,1,0,0,0,0,1,100,100,31.162,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Terawatt,1,1,1,0,0,0,0,1,100,100,46.801,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,49.865,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,57.7,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,cohort,Paths & gates,20,16,16,4,0,4,1,15,80,80,19.249,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumFast,place,Paths & gates,20,16,16,4,0,4,1,15,80,80,19.249,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,fleet,All cards,500,301,363,199,62,137,61,240,60.2,72.6,2.44,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,cohort,Stages,450,256,317,194,61,133,58,198,56.889,70.444,1.402,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Ranch Arena,144,105,137,39,32,7,36,69,72.917,95.139,2.331,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Sherwood Court,117,14,26,103,12,91,11,3,11.966,22.222,-13.395,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Tripolee,108,108,108,0,0,0,0,108,100,100,49.749,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Carousel Club,18,4,7,14,3,11,1,3,22.222,38.889,-7.826,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,The Observatory,27,10,16,17,6,11,5,5,37.037,59.259,-0.704,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Honeycomb,27,8,14,19,6,13,4,4,29.63,51.852,-3.866,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Grand Artique,9,7,9,2,2,0,1,6,77.778,100,3.597,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,cohort,Camps,30,29,30,1,1,0,2,27,96.667,100,39.778,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Camp Jimmy,1,1,1,0,0,0,0,1,100,100,47.089,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Good Life,5,5,5,0,0,0,1,4,100,100,5.917,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Camp DC,1,1,1,0,0,0,0,1,100,100,53.719,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,41.814,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Maplewoods,4,4,4,0,0,0,0,4,100,100,37.449,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,GA RV,4,4,4,0,0,0,1,3,100,100,22.951,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Good Life Meadow,1,1,1,0,0,0,0,1,100,100,5.014,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Kilowatt,3,3,3,0,0,0,0,3,100,100,63.617,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Distortion,2,2,2,0,0,0,0,2,100,100,40.043,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Edison,1,1,1,0,0,0,0,1,100,100,28.995,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Sherwood Tent Only,1,0,1,1,1,0,0,0,0,100,-0.548,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Reverb,1,1,1,0,0,0,0,1,100,100,41.597,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Overdrive,1,1,1,0,0,0,0,1,100,100,28.152,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Terawatt,1,1,1,0,0,0,0,1,100,100,43.791,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,46.855,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Megawatt,2,2,2,0,0,0,0,2,100,100,54.689,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,cohort,Paths & gates,20,16,16,4,0,4,1,15,80,80,16.239,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,MediumTurbo,place,Paths & gates,20,16,16,4,0,4,1,15,80,80,16.239,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,fleet,All cards,500,387,429,113,42,71,36,351,77.4,85.8,10.45,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,cohort,Stages,450,341,379,109,38,71,34,307,75.778,84.222,9.412,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Ranch Arena,144,144,144,0,0,0,5,139,100,100,10.341,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Sherwood Court,117,35,54,82,19,63,15,20,29.915,46.154,-5.384,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Tripolee,108,108,108,0,0,0,0,108,100,100,57.759,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Carousel Club,18,9,15,9,6,3,2,7,50,83.333,0.185,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,The Observatory,27,17,24,10,7,3,4,13,62.963,88.889,7.307,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Honeycomb,27,19,25,8,6,2,7,12,70.37,92.593,4.145,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Grand Artique,9,9,9,0,0,0,1,8,100,100,11.607,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,cohort,Camps,30,30,30,0,0,0,1,29,100,100,47.789,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Camp Jimmy,1,1,1,0,0,0,0,1,100,100,55.099,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Good Life,5,5,5,0,0,0,0,5,100,100,13.928,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Camp DC,1,1,1,0,0,0,0,1,100,100,61.729,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Gigawatt,1,1,1,0,0,0,0,1,100,100,49.824,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Maplewoods,4,4,4,0,0,0,0,4,100,100,45.459,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,GA RV,4,4,4,0,0,0,1,3,100,100,30.961,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Good Life Meadow,1,1,1,0,0,0,0,1,100,100,13.024,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Kilowatt,3,3,3,0,0,0,0,3,100,100,71.627,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Distortion,2,2,2,0,0,0,0,2,100,100,48.053,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Edison,1,1,1,0,0,0,0,1,100,100,37.005,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Sherwood Tent Only,1,1,1,0,0,0,0,1,100,100,7.462,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Reverb,1,1,1,0,0,0,0,1,100,100,49.608,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Overdrive,1,1,1,0,0,0,0,1,100,100,36.162,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Terawatt,1,1,1,0,0,0,0,1,100,100,51.801,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Lucky Lake,1,1,1,0,0,0,0,1,100,100,54.865,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Megawatt,2,2,2,0,0,0,0,2,100,100,62.7,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,cohort,Paths & gates,20,16,20,4,4,0,1,15,80,100,24.249,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt
+46,2029,night,LongFast,place,Paths & gates,20,16,20,4,4,0,1,15,80,100,24.249,3,20,24.5,Camp Bass|Camp Bass|Kilowatt|Terawatt|Kilowatt

@@ -1,0 +1,271 @@
+import { receivers } from './receivers.mjs';
+import { summarizeAreas } from './traffic-results.mjs';
+import { measureLoad, loadMinutes } from './load-controls.mjs';
+import { campStudy } from './beacons.mjs';
+import { sensitivity } from './sensitivity.mjs';
+import { planStudy } from './planning.mjs';
+import { optimizePlacement } from './optimization.mjs';
+import { inboundStudy } from './inbound.mjs';
+import { vehicles } from './vehicles.mjs';
+import { movement } from './scene.mjs';
+import { pulseFields, pulsePositions, marginCode } from './pulse.mjs';
+import { readSite, densityOf, field, txPower } from './rf.mjs';
+import { simulate } from './network.mjs';
+import { sampler } from './field-sampler.mjs';
+
+import { siteTag, unpackPaths, snapshot, rasterKey } from './paths.mjs';
+
+let site, bundle, extraBundle, scans, geometryKey, result, resultKey, fieldKey, heat;
+let displayOnly;
+const sampleFields = sampler((message) => self.postMessage(message, [message.grid.buffer]), true);
+let painting,
+  quiet,
+  traffic,
+  motion,
+  walk = [];
+
+function sendPulse({ id, trial: index, frame, source, c, isolated }) {
+  const run = isolated ? quiet : result;
+  const trial = run.trials[index];
+  const raster = scans[frame] && fieldKey === rasterKey(scans[frame], c, source) ? heat : null;
+  // Other traffic competes for the channel but only this message, its
+  // relays and its replies need signal fields for playback.
+  const fields = pulseFields(c, scans, trial, trial.events.length ? raster : null, source, frame);
+  if (scans.length > 1) {
+    // Walking continues through silent intervals and a queue timeout.
+    const indexAt = (t) => Math.min(scans.length - 1, Math.round(Math.max(0, trial.at + t) / 60));
+    const last = indexAt(trial.observationEnd ?? trial.end);
+    for (let i = indexAt(0); i <= last; i++) fields.positions[i] ??= pulsePositions(scans[i].nodes);
+  }
+  self.postMessage({ id, fields, trial: index });
+}
+
+// A full 44,100-ray field can take seconds. Yield while computing it so the
+// worker can replay measured links immediately and cancel outdated rasters.
+function paint(job) {
+  if (painting !== job) return;
+  try {
+    const until = performance.now() + 22;
+    do {
+      field(job.terrain, job.c, job.sender, 210, job.data, job.row, job.row + 1);
+      job.row++;
+    } while (job.row < 210 && performance.now() < until);
+    if (job.row < 210) return setTimeout(() => paint(job), 0);
+    painting = null;
+    heat = job.data;
+    fieldKey = job.key;
+    self.postMessage({ id: job.id, heatReady: heat });
+    if (job.pulse) sendPulse(job.pulse);
+  } catch (e) {
+    painting = null;
+    self.postMessage({ id: job.id, error: e.message });
+  }
+}
+
+// Yield between matched runs and while reconstructing cached path terms.
+// Changing the model or closing the comparison cancels the remaining work.
+let activeCheck;
+function advance(job) {
+  if (job !== activeCheck) return;
+  try {
+    const { value, done } = job.rows.next();
+    self.postMessage({ id: job.id, check: job.check, row: value, done });
+    if (!done) setTimeout(() => advance(job), 0);
+    else activeCheck = null;
+  } catch (e) {
+    self.postMessage({ id: job.id, check: job.check, error: e.message });
+    activeCheck = null;
+  }
+}
+
+self.onmessage = ({ data }) => {
+  try {
+    const { c, source, friend, dm, base, frame, id, key } = data;
+    if (data.waveRequests) {
+      if (key === geometryKey && scans) sampleFields(scans, c, id, data.waveRequests);
+      else if (displayOnly?.id === id && displayOnly.key === key) {
+        // Retain density only for the requested waypoints, usually one
+        // of the five. Never fabricate a reusable matrix from display data.
+        const { frames, terrain } = displayOnly;
+        const wanted = new Set(data.waveRequests.map((e) => e.snapshot));
+        for (const [i, frame] of frames.entries()) {
+          if (!wanted.has(i)) frame.terrain = null;
+          else frame.terrain ??= { ...terrain, density: densityOf(frame.people) };
+        }
+        sampleFields(frames, c, id, data.waveRequests);
+      }
+      return;
+    }
+    // A tap in propagation mode needs only the isolated probe. Run the
+    // competing-traffic experiment on demand using the same path cache.
+    if (data.metrics) {
+      result ??= simulate(c, scans, source, friend, dm, true);
+      self.postMessage({ id, networkReport: result });
+      return;
+    }
+    if (data.pulse) {
+      if (painting?.id === id) painting.pulse = data;
+      sendPulse(data);
+      return;
+    }
+    activeCheck = null;
+    if (data.cancelCheck) return;
+    if (data.check) {
+      activeCheck = {
+        id,
+        check: data.check,
+        rows: data.inbound
+          ? inboundStudy(data, scans)
+          : data.optimize
+            ? optimizePlacement(data, scans, data.isolated ? quiet : result)
+            : data.plan
+              ? planStudy(data, scans, data.isolated ? quiet : result)
+              : data.beacon != null
+                ? campStudy(data, scans)
+                : sensitivity(data, scans, data.isolated ? quiet : result),
+      };
+      advance(activeCheck);
+      return;
+    }
+    sampleFields(null, null, id, []);
+    displayOnly = null;
+    if (data.displayFrames) {
+      const terrain =
+        site.occupancy === c.occupancy && site.crowdSeed === c.crowdSeed
+          ? site
+          : { ...site, cars: vehicles(c.occupancy, c.crowdSeed, false).heights };
+      displayOnly = { id, key, frames: data.displayFrames, terrain };
+      return;
+    }
+    if (data.extraCache !== undefined) extraBundle = unpackPaths(data.extraCache);
+    if (data.walkCache) walk = data.walkCache.map(unpackPaths);
+    if (data.buffer) {
+      site = readSite(data.buffer, data.fine);
+      bundle = unpackPaths(data.paths);
+    }
+    if (site.occupancy !== c.occupancy || site.crowdSeed !== c.crowdSeed) {
+      site.crowdSeed = c.crowdSeed;
+      site.occupancy = c.occupancy;
+      site.cars = vehicles(c.occupancy, c.crowdSeed, false).heights;
+      site.tag = siteTag(site);
+    }
+    if (data.prepare) return;
+    const starting = data.extraKey ? extraBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
+    const minutes = data.live || data.timing ? loadMinutes(c) : 4;
+    const steps = c.move ? minutes : 0;
+    if (key !== geometryKey || scans?.length !== steps + 1) {
+      const crowd = base ?? scans[0].movementBase;
+      const frames = [];
+      motion = [];
+      for (let i = 0; i <= steps; i++) {
+        const { nodes, people } = movement(crowd, c, i * 60);
+        // Reuse the RF model's exact waypoints for the live display.
+        // A second 50,000-person simulation would block the UI thread.
+        if (c.move && i) motion.push({ nodes, people });
+        const terrain = { ...site, density: densityOf(people) };
+        frames.push(
+          snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting, null, data.extensions?.[i]),
+        );
+        if (c.move) self.postMessage({ id, step: i + 1, total: steps + 1 });
+      }
+      if (c.move) frames[0].movementBase = crowd;
+      scans = frames;
+      geometryKey = key;
+    }
+    const current = scans[frame],
+      n = current.nodes.length;
+    if (data.timing) {
+      // A matched run of the same offered messages, independent of the
+      // current playback. No new display matrices, timeline or probe traffic.
+      const alt = simulate({ ...c, loadMinutes: minutes, omitProbes: true, rxRearm: true }, scans, source, -1, false, true);
+      const timing = measureLoad(c, alt);
+      timing.rxRearms = alt.rxRearms;
+      self.postMessage({ id, timing });
+      return;
+    }
+    const k = JSON.stringify([key, c, source, friend, dm]);
+    if (resultKey !== k) {
+      result = null;
+      resultKey = k;
+      quiet = traffic = null;
+    }
+    // Background probes are useful for link reports, but should not inject
+    // synthetic test traffic into the passive monitoring run.
+    if (!data.live && !data.isolated) result ??= simulate(c, scans, source, friend, dm, true);
+    if (!data.live && data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
+    const liveOptions = data.live ? { ...c, loadMinutes: minutes, omitProbes: true, collectText: true } : null;
+    if (data.live && !traffic) {
+      traffic = simulate(liveOptions, scans, source, -1, false, true);
+      summarizeAreas(traffic.load, scans[0].nodes, c.users);
+      // Compact dB display samples, separate from the full-precision receiver tests.
+      const { levels: thresholds } = receivers(c, n);
+      traffic.load.margins = scans.map(({ nodes, loss }) => {
+        const levels = new Int8Array(loss.length);
+        for (let i = 0; i < n; i++) {
+          const power = txPower(c, nodes[i]);
+          for (let j = 0; j < n; j++) {
+            const k = i * n + j;
+            levels[k] = marginCode(power - loss[k] - thresholds[j]);
+          }
+        }
+        return levels;
+      });
+      // Airborne warm-up frames remain visible until their actual end.
+      traffic.load.transmissions.unshift(...traffic.load.entering);
+      for (const event of traffic.load.transmissions)
+        event.snapshot = Math.max(0, Math.min(scans.length - 1, Math.round(event.t / 60)));
+    }
+    const power = txPower(c, current.nodes[source]);
+    const fk = rasterKey(current, c, source);
+    const cached = frame ? walk[frame - 1] : starting;
+    if (source === cached?.heatSource && cached.tag === current.tag && cached.power === power) {
+      fieldKey = fk;
+      heat = cached.heat;
+    }
+    // The median display raster is independent of packet delivery. Return
+    // usable results as soon as the actual link and traffic models finish.
+    const direct = Float32Array.from(current.loss.subarray(source * n, (source + 1) * n), (l) => power - l);
+    // A cached heat map shares storage with the complete path triangle.
+    // A structured clone of that subarray would copy the entire file.
+    const display = !data.live && fieldKey === fk ? heat.slice() : null;
+    self.postMessage(
+      {
+        id,
+        heat: display,
+        direct,
+        result: data.live ? null : result,
+        quiet: !data.live && data.isolated ? quiet : null,
+        traffic: data.live ? traffic : null,
+        motion: data.live ? motion : null,
+      },
+      [
+        direct.buffer,
+        ...(data.live ? traffic.load.margins.map((m) => m.buffer) : display ? [display.buffer] : []),
+        ...(data.live && traffic.load.health
+          ? [traffic.load.health.depth.buffer, traffic.load.health.drops.buffer]
+          : []),
+      ],
+    );
+    // Ownership moved to the UI's bounded comparison history.
+    if (data.live) traffic = null;
+    if (data.live || fieldKey === fk) painting = null;
+    else if (painting?.key !== fk) {
+      const job = {
+        id,
+        key: fk,
+        terrain: current.terrain,
+        c,
+        sender: current.nodes[source],
+        row: 0,
+        data: new Float32Array(210 * 210),
+      };
+      painting = job;
+      setTimeout(() => paint(job), 0);
+    } else if (id !== painting.id) {
+      painting.id = id;
+      painting.pulse = null;
+    }
+  } catch (e) {
+    self.postMessage({ id: data.id, error: e.message });
+  }
+};

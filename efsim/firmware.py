@@ -23,25 +23,33 @@ from dataclasses import dataclass
 from meshtastic.protobuf import mesh_pb2, portnums_pb2, telemetry_pb2
 
 from . import geo
-from .radio import HEADER
+from .radio import BW, HEADER, SF
 from .schedule import local_hour
 
 POS_INTERVAL = 900
-SMART_MIN_S = 30
-SMART_MIN_M = 100.0
 TELEMETRY_S = 1800
 NODEINFO_S = 3 * 3600
 SEC_MIN_S = 900
-SEC_KEEPALIVE_S = 7200
-# Proposed variant (not in the committed patch): squad members send the forest-chat copy on its
-# own timer as well, independent of the primary send. None = off (committed behaviour).
-SEC_TIMER_S = None
-# EF firmware as decided 12-22 (Will): sendSecondaryPositions() is ALSO called from the position
-# module's own runOnce tick (polite-gated), not only with a primary send. Per channel it sends on a
-# cell change at that channel's precision or after SEC_KEEPALIVE_S (1800 in that build), at most one
-# round per SEC_MIN_S. POSITION packets only. Set by run_sim.py --sec-own.
-SEC_OWN = False
-HOP_LIMIT = 3
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Per-run settings. Defaults reproduce the original efcell scenario."""
+    smart_min_s: float = 30
+    smart_min_m: float = 100.0
+    sec_keepalive_s: float = 7200
+    sec_timer_s: float | None = None  # proposed forced timer
+    sec_own: bool = False             # EF27 checks for a change or keepalive on its own tick
+    hop_limit: int = 3
+
+    def __post_init__(self):
+        if not 0 <= self.hop_limit <= 7:
+            raise ValueError("hop limit must be 0..7")
+        if self.smart_min_s < 0 or self.smart_min_m < 0 or self.sec_keepalive_s <= 0:
+            raise ValueError("invalid smart position thresholds or keepalive")
+        if self.sec_timer_s is not None and self.sec_timer_s <= 0:
+            raise ValueError("secondary timer must be positive")
+
 
 # Poisson text rates per awake node-hour (guesses).
 RATE = {"txt_fc": 0.15, "txt_mf": 0.10, "txt_sq": 0.40, "dm": 0.15}
@@ -122,13 +130,13 @@ class FwState:
     was_on: bool = False
 
 
-def congestion_coef(online: int, event_mode: bool) -> float:
+def congestion_coef(online: int, event_mode: bool, sf: int = SF, bw: float = BW) -> float:
     """Default::congestionScalingCoefficient (firmware master 7e9e4b7, Default.h):
     1 + (online - 40) * 2^SF / (BW_kHz * d), d = 100, or 25 with USERPREFS_EVENT_MODE.
     MediumFast: 0.02048 per node over 40, 0.08192 in event mode."""
     if online <= 40:
         return 1.0
-    return 1.0 + (online - 40) * (512 / (250 * (25 if event_mode else 100)))
+    return 1.0 + (online - 40) * ((1 << sf) / (bw / 1000 * (25 if event_mode else 100)))
 
 
 STATIONARY_FLOOR_S = 6 * 3600 + 6 * 60    # default_position_stationary_broadcast_secs (2.8)
@@ -142,8 +150,13 @@ class Firmware:
     the node is still in the same cell. scale: congestion scaling on/off. gate: channel-util gates."""
 
     def __init__(self, fw: str, bits: int, seed: int = 11, t_start: float | None = None,
-                 event_mode: bool = True, stationary_floor: bool = True, scale: bool = True, gate: bool = True):
+                 event_mode: bool = True, stationary_floor: bool = True, scale: bool = True, gate: bool = True,
+                 settings: Settings = Settings(), sf: int = SF, bw: float = BW, generate_texts: bool = True):
         assert fw in ("stock", "ef15", "efcell")
+        self.settings = settings
+        self.sf = sf
+        self.bw = bw
+        self.generate_texts = generate_texts
         self.t_start = t_start
         self.fw = fw
         self.bits = bits
@@ -160,15 +173,15 @@ class Firmware:
         where cell = (lat_trunc, lon_trunc) at the packet's precision for positions.
         util: channel utilisation the node measured over the last minute; online: nodes
         it counts as online (capped by its node DB size)."""
+        if not pr.on:
+            self.state.pop(pr.idx, None)
+            return []
         st = self.state.get(pr.idx)
         if st is None:
             st = self.state[pr.idx] = FwState()
-        if not pr.on:
-            st.was_on = False
-            return []
         rng = self.rng
         out = []
-        coef = congestion_coef(min(online, getattr(pr, "db_cap", 120)), self.event_mode) if self.scale else 1.0
+        coef = congestion_coef(min(online, getattr(pr, "db_cap", 120)), self.event_mode, self.sf, self.bw) if self.scale else 1.0
         polite_ok = (not self.gate) or util < POLITE_UTIL
         ni_ok = (not self.gate) or util < MAX_UTIL
         if not st.was_on:
@@ -180,13 +193,13 @@ class Firmware:
             st.last_tel = t - rng.uniform(0, TELEMETRY_S)
             st.last_pos_t = t - rng.uniform(0, POS_INTERVAL)
             st.last_pos_x, st.last_pos_y = pr.x, pr.y
-            if SEC_OWN:
+            if self.settings.sec_own:
                 # a reboot clears the secondary state (secondaryLastMs = 0, cell unknown): it sends at
                 # once. At the sim's warm start, use a random phase instead of a site-wide boot burst.
                 if warm:
                     la0, lo0 = ll_i(pr.x, pr.y)
                     st.sec_cell = (truncate(la0, self.bits), truncate(lo0, self.bits))
-                    st.sec_last_t = st.sec_last_round = t - rng.uniform(0, SEC_KEEPALIVE_S)
+                    st.sec_last_t = st.sec_last_round = t - rng.uniform(0, self.settings.sec_keepalive_s)
                 else:
                     st.sec_cell, st.sec_last_t, st.sec_last_round = (None, None), -1e12, -1e12
         lat, lon = ll_i(pr.x, pr.y)
@@ -200,8 +213,8 @@ class Firmware:
         ts = None
         if st.last_pos_t + interval <= t + dt:
             ts = max(t, st.last_pos_t + interval)
-        elif moved >= SMART_MIN_M and t + dt - st.last_pos_t >= SMART_MIN_S:
-            ts = max(t + rng.uniform(0, dt), st.last_pos_t + SMART_MIN_S)
+        elif moved >= self.settings.smart_min_m and t + dt - st.last_pos_t >= self.settings.smart_min_s:
+            ts = max(t + rng.uniform(0, dt), st.last_pos_t + self.settings.smart_min_s)
         if ts is not None and not polite_ok:
             self.skipped["pos"] += 1             # a policy skip leaves lastGpsSend alone: retried next tick
             ts = None
@@ -216,12 +229,12 @@ class Firmware:
             else:
                 # forest-chat is the only position channel: full cadence there
                 out.append((ts, "pos_fc", pr.x, pr.y, (truncate(lat, self.bits), truncate(lon, self.bits))))
-        if SEC_TIMER_S and st.sec_last_t < -1e11:
-            st.sec_last_t = t - rng.uniform(0, SEC_TIMER_S)   # random phase, no boot burst
-        if (SEC_TIMER_S and pr.squad and self.fw != "stock" and polite_ok
-                and t + dt - st.sec_last_t >= SEC_TIMER_S):
-            self._secondary(st, max(t, st.sec_last_t + SEC_TIMER_S), pr, lat, lon, out, force=True)
-        if SEC_OWN and pr.squad and self.fw == "efcell" and polite_ok:
+        if self.settings.sec_timer_s and st.sec_last_t < -1e11:
+            st.sec_last_t = t - rng.uniform(0, self.settings.sec_timer_s)   # random phase, no boot burst
+        if (self.settings.sec_timer_s and pr.squad and self.fw != "stock" and polite_ok
+                and t + dt - st.sec_last_t >= self.settings.sec_timer_s):
+            self._secondary(st, max(t, st.sec_last_t + self.settings.sec_timer_s), pr, lat, lon, out, force=True)
+        if self.settings.sec_own and pr.squad and self.fw == "efcell" and polite_ok:
             self._secondary(st, t + rng.uniform(0, dt), pr, lat, lon, out)
         # ---- telemetry (scaled, polite-gated) / nodeinfo (3 h, unscaled, gated at 40 %)
         if st.last_tel + TELEMETRY_S * coef <= t + dt:
@@ -237,6 +250,9 @@ class Firmware:
                 st.next_ni += NODEINFO_S
             else:
                 self.skipped["ni"] += 1
+        # The packet model supplies its own independent demand and ACKs.
+        if not self.generate_texts:
+            return out
         # ---- texts (never gated)
         h = local_hour(t)
         awake = 1.0 if (h >= 10 or h < 3) else 0.2
@@ -254,7 +270,7 @@ class Firmware:
         cell = (truncate(lat, self.bits), truncate(lon, self.bits))
         if self.fw == "efcell" and not force:
             moved = cell != st.sec_cell
-            keep = (ts - st.sec_last_t) >= SEC_KEEPALIVE_S
+            keep = (ts - st.sec_last_t) >= self.settings.sec_keepalive_s
             if not (moved or keep):
                 return
         out.append((ts, "pos_fc", pr.x, pr.y, cell))

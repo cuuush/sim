@@ -1,0 +1,33 @@
+test,preset,hops,public_requests,public_copies,public_targets,group_requests,group_copies,group_targets,dm_requests,dm_received,dm_ack,surge_requests,surge_copies,surge_targets,surge_all,started_in_60s,scored_requests,wait_p95_s,pending_packets_240s,pending_texts_240s,lost_texts_240s,origin_drops_240s,relay_drops_240s,peak_queue_site,peak_queue_time_s,peak_queue_mean,busiest_site,peak_busy_pct,offered_positions,held_positions,stale_positions
+normal,MediumFast,2,12,2878,5988,17,63,68,5,5,2,0,,,,29,29,11.2471,263,1,0,0,0,Ranch Arena,40,1.9655,Sherwood Court,92.8748,65,62,0
+normal,MediumFast,3,12,2394,5988,17,56,68,5,5,3,0,,,,29,29,12.9755,729,0,0,0,0,Ranch Arena,233,3.4828,Sherwood Court,93.2523,65,63,0
+normal,MediumTurbo,2,12,2616,5988,17,66,68,5,5,2,0,,,,29,29,2.2525,433,0,0,0,0,Ranch Arena,231,2.4069,Sherwood Court,80.7572,75,54,0
+normal,MediumTurbo,3,12,3190,5988,17,68,68,5,5,2,0,,,,29,29,1.6489,420,0,0,0,0,Entrance,58,2.209,Sherwood Court,86.6754,78,74,0
+walking,MediumFast,2,12,2535,5988,17,40,68,5,4,3,0,,,,28,29,16.8191,2697,1,0,0,0,The Observatory,240,6.9497,Grand Artique,98.2383,426,204,0
+walking,MediumFast,3,12,3357,5988,17,53,68,5,5,4,0,,,,29,29,20.1473,3405,2,0,2,12,Ranch Arena,231,8.9677,Grand Artique,98.3689,427,206,0
+walking,MediumTurbo,2,12,2754,5988,17,56,68,5,5,3,0,,,,29,29,9.6687,2576,1,0,1,0,The Observatory,240,6.1195,Grand Artique,95.9095,450,216,0
+walking,MediumTurbo,3,12,3469,5988,17,56,68,5,5,2,0,,,,28,29,17.6135,3107,1,0,2,3,The Observatory,240,8.1887,The Observatory,95.5839,455,224,0
+meetup,MediumFast,2,12,2370,5988,142,218,568,5,4,3,125,182,500,13,122,125,37.694,7603,3,0,159,20704,Sherwood Court,189,16,The Observatory,99.1209,549,385,0
+meetup,MediumFast,3,12,3016,5988,142,207,568,5,5,4,125,163,500,8,119,125,42.623,7590,4,0,158,22322,Sherwood Court,187,16,The Observatory,98.8928,551,385,0
+meetup,MediumTurbo,2,12,2637,5988,142,252,568,5,5,3,125,209,500,20,125,125,11.5479,7439,1,0,163,26888,Sherwood Court,191,16,The Observatory,96.98,572,394,0
+meetup,MediumTurbo,3,12,3340,5988,142,247,568,5,5,3,125,202,500,13,124,125,12.1277,7666,0,0,163,31873,Sherwood Court,180,16,The Observatory,97.0692,580,413,0
+simultaneous,MediumFast,2,12,2250,5988,142,240,568,5,4,2,125,202,500,12,123,125,24.6574,7555,2,0,163,24755,Ranch Arena,149,16,Grand Artique,98.8516,538,368,0
+simultaneous,MediumFast,3,12,3156,5988,142,231,568,5,5,4,125,194,500,9,123,125,27.4217,7689,1,0,170,29627,Ranch Arena,141,16,The Observatory,98.914,539,365,0
+simultaneous,MediumTurbo,2,12,2627,5988,142,300,568,5,5,3,125,258,500,20,125,125,8.0823,7470,1,0,174,36114,Carousel Club,126,16,The Observatory,96.5717,569,379,0
+simultaneous,MediumTurbo,3,12,3408,5988,142,302,568,5,5,3,125,257,500,20,125,125,13.4696,7729,1,0,166,49145,Sherwood Court,136,16,The Observatory,96.9697,582,413,0
+meetup_no_gate,MediumFast,2,12,2241,5988,142,193,568,5,4,4,125,161,500,6,120,125,52.1872,7597,4,0,815,24066,Sherwood Court,171,16,The Observatory,99.163,916,0,0
+meetup_no_gate,MediumFast,3,12,2736,5988,142,195,568,5,4,3,125,155,500,6,123,125,37.4691,7682,2,0,981,25059,The Observatory,221,16,The Observatory,99.3107,1044,0,0
+meetup_no_gate,MediumTurbo,2,12,2126,5988,142,261,568,5,4,3,125,223,500,18,125,125,21.3489,7430,2,0,801,26459,Sherwood Court,201,16,The Observatory,97.2048,982,0,0
+meetup_no_gate,MediumTurbo,3,12,2833,5988,142,247,568,5,4,3,125,212,500,19,125,125,15.9616,7683,1,0,846,33923,Honeycomb,231,16,The Observatory,97.331,972,0,0
+meetup_no_retries,MediumFast,2,12,2755,5988,142,200,568,5,4,3,125,167,500,11,122,125,33.5767,7499,4,0,172,7924,Carousel Club,226,16,The Observatory,98.8726,535,360,0
+meetup_no_retries,MediumFast,3,12,2545,5988,142,201,568,5,5,4,125,160,500,10,122,125,36.0898,7601,1,0,169,11492,Carousel Club,237,16,The Observatory,99.0088,533,356,0
+meetup_no_retries,MediumTurbo,2,12,2727,5988,142,278,568,5,5,3,125,234,500,20,125,125,10.0629,7182,1,0,151,13245,Ranch Arena,171,16,The Observatory,96.7137,552,359,0
+meetup_no_retries,MediumTurbo,3,12,3414,5988,142,267,568,5,5,3,125,222,500,25,125,125,21.4029,7599,1,0,172,21029,Sherwood Court,180,16,The Observatory,97.3801,565,385,0
+meetup_rx_restart,MediumFast,2,12,2968,5988,142,224,568,5,5,3,125,180,500,10,118,125,24.5547,7696,3,0,160,41419,The Observatory,183,16,The Observatory,91.1809,552,389,0
+meetup_rx_restart,MediumFast,3,12,4920,5988,142,214,568,5,5,3,125,169,500,6,122,125,35.5307,7851,2,0,163,46324,The Observatory,188,16,The Observatory,90.3739,553,389,0
+meetup_rx_restart,MediumTurbo,2,12,4662,5988,142,269,568,5,5,3,125,223,500,19,120,125,29.2438,7708,4,0,168,51185,Ranch Arena,142,16,The Observatory,74.6284,581,410,0
+meetup_rx_restart,MediumTurbo,3,12,4726,5988,142,256,568,5,5,4,125,208,500,17,122,125,3.6784,7878,1,0,167,55497,The Observatory,187,16,The Observatory,74.9198,588,418,0
+meetup_noise,MediumFast,2,12,1926,5988,142,202,568,5,4,4,125,165,500,6,124,125,36.8973,7485,0,0,164,18654,Sherwood Court,163,16,The Observatory,96.8915,551,373,0
+meetup_noise,MediumFast,3,12,2290,5988,142,196,568,5,5,3,125,157,500,6,125,125,35.3923,7589,1,0,158,19805,Sherwood Court,167,16,The Observatory,97.2779,548,378,0
+meetup_noise,MediumTurbo,2,12,2898,5988,142,271,568,5,4,4,125,228,500,15,125,125,15.9482,7268,0,0,160,20190,Sherwood Court,194,16,Grand Artique,94.1416,577,382,0
+meetup_noise,MediumTurbo,3,12,2660,5988,142,268,568,5,5,3,125,224,500,18,125,125,14.9222,7552,0,0,165,28459,Sherwood Court,180,16,Grand Artique,94.0088,576,394,0

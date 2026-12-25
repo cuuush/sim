@@ -1,0 +1,11 @@
+preset,baseline_dbm,g13_dbm,beacon,above_current,above_mixed,above_all_g13,return_current
+MediumFast,-126.52,-130,1,370,406,426,290
+MediumFast,-126.52,-130,2,323,342,359,268
+MediumFast,-126.52,-130,3,263,290,325,180
+MediumFast,-126.52,-130,4,270,293,311,210
+MediumFast,-126.52,-130,5,346,371,411,249
+MediumTurbo,-123.51,-127.5,1,321,359,388,231
+MediumTurbo,-123.51,-127.5,2,292,317,333,230
+MediumTurbo,-123.51,-127.5,3,209,252,277,133
+MediumTurbo,-123.51,-127.5,4,224,259,285,175
+MediumTurbo,-123.51,-127.5,5,273,325,375,194

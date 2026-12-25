@@ -31,7 +31,7 @@ def _pr(squad=True, x=0.0, y=0.0):
 
 def _run(fw, pr, minutes, move=None, **kw):
     f = fwm.Firmware(fw, 18, seed=3, **kw)
-    fwm.RATE.update({k: 0.0 for k in fwm.RATE})          # no texts in these tests
+    f.generate_texts = False
     out = []
     t = 0.0
     for m in range(minutes):
@@ -103,7 +103,6 @@ def test_stage_geojson_is_labelled_fake():
     assert "FAKE" in gj["name"] and all(f["properties"]["fake"] for f in gj["features"])
 
 
-def test_proposed_sec_timer_sends_copy_every_30_min_when_stationary(monkeypatch):
-    monkeypatch.setattr(fwm, "SEC_TIMER_S", 1800)
-    n = len(_run("efcell", _pr(), 600))
+def test_proposed_sec_timer_sends_copy_every_30_min_when_stationary():
+    n = len(_run("efcell", _pr(), 600, settings=fwm.Settings(sec_timer_s=1800)))
     assert 19 <= n <= 22         # one per 30 min, independent of the (scaled) primary

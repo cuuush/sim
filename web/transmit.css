@@ -1,0 +1,1124 @@
+/* The editor and the player share one bottom dock. */
+#editor,
+#mapPick {
+  width: min(100%, 552px);
+  padding: 12px 14px 8px;
+  pointer-events: auto;
+}
+#editor .txline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+}
+#editor .txline button {
+  padding: 0 10px;
+  gap: 9px;
+  height: 52px;
+  font-size: 14px;
+}
+#editor #sender,
+#editor #recipient {
+  display: flex;
+  max-width: none;
+  justify-content: start;
+  text-align: left;
+  background: #1b292f;
+  border: 1px solid var(--edge);
+}
+#editor .txline button span {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#editor .txline button small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #b1c1c6;
+}
+#editor #sourceText,
+#editor #friendText {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#editor #recipient i:last-child,
+#editor #sender i:last-child {
+  display: inline-flex;
+  width: 14px;
+  color: #b1c1c6;
+  margin-left: auto;
+}
+#editor #swap {
+  width: 100%;
+  padding: 0;
+  color: var(--blue);
+}
+#editor #swap:disabled {
+  pointer-events: none;
+  opacity: 1;
+  color: var(--muted);
+}
+#editor #swap:disabled i {
+  display: none;
+}
+#editor #swap:disabled::after {
+  content: '→';
+  font-size: 20px;
+}
+#editor #pulse {
+  padding: 0 19px;
+}
+.editor-foot,
+#mapPick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#editor .editor-foot {
+  padding: 5px 2px 0;
+}
+#editor .editor-foot button {
+  gap: 5px;
+  font-size: 12px;
+  color: #b9cbd1;
+  height: 32px;
+  padding: 0;
+  width: auto;
+}
+#editor .editor-foot i {
+  width: 15px;
+  height: 15px;
+}
+#editor #playAgain {
+  color: var(--lime);
+}
+#editor #outcome {
+  color: var(--blue);
+}
+#editor #path span {
+  display: inline;
+}
+#editor #senderHint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#mapPick {
+  padding: 12px 18px;
+  color: var(--lime);
+  font-size: 14px;
+}
+#cancelPick {
+  background: #23323a;
+  padding: 10px;
+  color: white;
+}
+#metrics {
+  color: var(--blue);
+  font-size: 12px;
+  width: 100%;
+  justify-content: start;
+  margin-top: 11px;
+}
+#metrics i:last-child {
+  margin-left: auto;
+}
+.playing .legend {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: fit-content;
+  gap: 11px;
+}
+.playing .legend span {
+  white-space: nowrap;
+}
+.playing .legend em {
+  border-radius: 50%;
+}
+.playing .feedback {
+  top: 110px;
+}
+#sendModes button {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 56px;
+  padding: 7px 3px;
+}
+#sendModes button i {
+  width: 20px;
+  height: 20px;
+}
+#mapPick.choosing-recipient #mapPickPrompt {
+  flex: 1;
+}
+#sendOptions {
+  margin: 14px 0 10px;
+}
+#body .composer > label,
+#body #sendOptions > label {
+  min-height: 45px;
+  border-top: 1px solid var(--edge);
+}
+#body #tapFriend {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  color: var(--blue);
+}
+#tapFriend span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: #fff;
+}
+#tapFriend small {
+  display: block;
+  font-weight: 600;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#routing {
+  margin: 6px 0;
+}
+#routing button {
+  min-height: 38px;
+}
+#body #ackHelp {
+  font-size: 12px;
+  margin: 0;
+}
+#body #sendNow {
+  min-height: 48px;
+  font-size: 14px;
+}
+.group-actions,
+.roster-title,
+#roster button,
+.probe-line,
+.leg,
+.probe-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#body .group-actions {
+  margin-bottom: 10px;
+}
+#body .group-actions label {
+  display: block;
+  flex: 1;
+}
+.group-actions label small {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+}
+#body .group-actions input {
+  width: 70px;
+  min-height: 38px;
+  text-align: center;
+  padding: 0;
+  font-weight: 700;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.group-actions input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.group-actions button {
+  width: 38px;
+  height: 38px;
+  background: #24343b;
+  color: var(--lime);
+  font-size: 19px;
+}
+#newGroup {
+  color: var(--blue);
+  height: 36px;
+  font-size: 12px;
+}
+#roster {
+  margin: 5px 0 9px;
+  padding: 0 12px;
+  max-height: min(200px, 26dvh);
+  overflow-y: auto;
+  border-radius: 9px;
+  background: #0c151a;
+  scrollbar-width: thin;
+}
+#roster button {
+  width: 100%;
+  height: 43px;
+  font-size: 12px;
+}
+#roster button + button {
+  border-top: 1px solid var(--edge);
+}
+#roster button b {
+  color: #ffb9dc;
+}
+#roster button span {
+  margin-left: auto;
+  color: #c1cdd1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#roster button i {
+  width: 15px;
+  color: var(--blue);
+}
+#parkingTests,
+#order {
+  margin-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+#body #faq summary {
+  min-height: 44px;
+  padding-block: 12px;
+  line-height: 1.45;
+  border-bottom: 1px solid #ffffff12;
+}
+#body #faq details[open] summary {
+  color: var(--blue);
+  margin-bottom: 4px;
+}
+#body summary {
+  padding-top: 14px;
+  color: #bfe7f5;
+  cursor: pointer;
+  font-weight: 700;
+}
+#body details[open] summary {
+  margin-bottom: 14px;
+}
+.probe-report .probe-line {
+  color: #b7c8cc;
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.probe-report .probe-line b {
+  color: #fff;
+}
+.probe-report .probe-result {
+  margin: 6px 0;
+  color: var(--lime);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.65px;
+}
+.probe-report .probe-result.bad {
+  color: #ffaba8;
+}
+#body .probe-report p {
+  margin: 8px 0;
+}
+#receiver-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  margin: 17px 0 10px;
+}
+#body #receiver-list select {
+  min-width: 0;
+  font-size: 12px;
+  padding: 0 5px;
+  height: 40px;
+  text-overflow: ellipsis;
+}
+.probe-node {
+  background: #0c161b;
+  border: 1px solid var(--edge);
+  padding: 13px 12px;
+  border-radius: 11px;
+}
+.probe-node h4 {
+  margin: 10px 0;
+  color: var(--gold);
+}
+#body .probe-node .advice {
+  color: #ffe1af;
+}
+.leg {
+  padding: 8px 0;
+  font-size: 11px;
+  border-top: 1px solid var(--edge);
+}
+.leg span {
+  color: #b9ccd2;
+}
+.leg b {
+  text-align: right;
+}
+.probe-actions {
+  gap: 6px;
+  margin-top: 14px;
+}
+.probe-actions button {
+  background: #1d333b;
+  color: var(--blue);
+  padding: 0 7px;
+  min-height: 38px;
+  flex: 1;
+  font-size: 12px;
+}
+.probe-actions button:last-child {
+  color: var(--lime);
+}
+#trials button.partial {
+  background: #4d3b20;
+  color: #ffd292;
+}
+#eventList {
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#eventList button {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  justify-content: start;
+  text-align: left;
+  gap: 10px;
+  min-height: 48px;
+  width: 100%;
+  border-top: 1px solid var(--edge);
+}
+#eventList button b {
+  color: var(--blue);
+}
+#eventList button span:first-child,
+#eventList small {
+  color: #afc2c9;
+}
+#eventList small {
+  display: block;
+  font-weight: 500;
+  font-size: 11px;
+}
+@media (hover: hover) {
+  #eventList button:hover,
+  #roster button:hover {
+    background: #25343b;
+  }
+  #editor #recipient:hover,
+  #editor #sender:hover {
+    border-color: #7ba39e;
+  }
+}
+@media (max-width: 1100px) {
+  #editor #sender i:first-child,
+  #editor #recipient i:first-child {
+    display: none;
+  }
+  #editor #pulse {
+    padding: 0 13px;
+  }
+}
+@media (max-width: 760px) {
+  #editor {
+    padding: 10px 11px 6px;
+  }
+  #editor .txline {
+    grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  #editor .txline button {
+    padding: 0 8px;
+    font-size: 13px;
+    gap: 3px;
+    height: 48px;
+  }
+  #editor #pulse {
+    gap: 5px;
+    padding-inline: 12px;
+  }
+  #editor #sourceText,
+  #editor #friendText {
+    font-size: 12px;
+  }
+  #editor .editor-foot {
+    font-size: 11px;
+    padding-top: 4px;
+  }
+  #editor .editor-foot button {
+    font-size: 11px;
+    height: 32px;
+  }
+  .playing .legend {
+    gap: 9px;
+  }
+  .playing .legend span {
+    font-size: 10px;
+  }
+  .playing .legend em {
+    margin-right: 0;
+  }
+}
+@media (min-width: 761px) and (max-width: 824px), (max-width: 420px) {
+  #editor .txline button {
+    padding: 0 7px;
+  }
+  #editor #sender i:last-child,
+  #editor #recipient i:last-child {
+    display: none;
+  }
+  #editor #pulse {
+    padding-inline: 11px;
+  }
+  #editor #pulse i {
+    width: 14px;
+  }
+}
+@media (max-width: 375px) {
+  #editor #pulse i,
+  #editor #outcome i {
+    display: none;
+  }
+  #editor #pulse {
+    padding-inline: 9px;
+  }
+  #editor #sourceText,
+  #editor #friendText {
+    font-size: 11px;
+  }
+  #editor .txline {
+    grid-template-columns: minmax(0, 1fr) 17px minmax(0, 1fr) auto;
+    gap: 3px;
+  }
+  #editor .editor-foot {
+    gap: 4px;
+  }
+  #editor .editor-foot button {
+    gap: 3px;
+    font-size: 10.5px;
+  }
+  #editor #path i {
+    display: none;
+  }
+  .playing .legend {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+  .playing .legend span {
+    font-size: 9px;
+  }
+  #body #receiver-list select {
+    font-size: 11px;
+  }
+  .probe-actions button {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+}
+@media (max-width: 340px) {
+  #editor {
+    padding: 8px 7px 4px;
+  }
+  #editor #pulse {
+    font-size: 12px;
+  }
+  #editor .txline button {
+    padding-inline: 4px;
+  }
+  #editor #playAgain i {
+    display: none;
+  }
+  #sheet #summary {
+    font-size: 10px;
+  }
+  #sheet #sceneName {
+    font-size: 12px;
+  }
+  .probe-actions button {
+    white-space: normal;
+  }
+}
+@media (max-height: 510px) {
+  #editor {
+    padding: 6px 9px;
+  }
+  #editor .txline button {
+    height: 40px;
+  }
+  #editor .editor-foot {
+    padding-top: 0;
+  }
+  #editor .editor-foot button {
+    height: 25px;
+  }
+}
+
+/* Traffic and packet playback use the same map, with separate controls. */
+#loadTest[aria-pressed='true'] {
+  background: #1c3842;
+  color: #a3efff;
+  border-color: #78e6ff90;
+}
+.monitoring #panel,
+.monitoring .map-top,
+.monitoring #select {
+  display: none;
+}
+.monitoring .map-ui {
+  left: 334px;
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
+}
+.monitoring .legend {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.monitoring .legend .radio-sampling {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--muted);
+}
+.monitoring .map-info {
+  top: 50px;
+  bottom: auto;
+}
+.monitoring .legend em {
+  border-radius: 50%;
+}
+.monitoring .legend span {
+  white-space: nowrap;
+}
+#trafficProfiles {
+  align-self: flex-start;
+  padding: 4px;
+  gap: 3px;
+}
+#trafficProfiles button {
+  height: 35px;
+  font-size: 13px;
+  padding: 0 15px;
+}
+#liveWait {
+  padding: 10px 14px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--lime);
+}
+#liveWait button {
+  padding: 8px;
+  font-weight: 700;
+  background: #24343b;
+  font-size: 12px;
+}
+#stations {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  width: 300px;
+  padding: 16px;
+}
+#stations h3 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+#stations p {
+  font-weight: 500;
+  color: #b7c5ca;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 3px 0 11px;
+}
+#stations [data-listener] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  text-align: left;
+  font-size: 13px;
+  background: #16252b;
+  width: 100%;
+  margin: 6px 0;
+  border: 1px solid transparent;
+  padding: 8px 11px;
+}
+#stations [data-listener][aria-pressed='true'] {
+  background: #1a373d;
+  border-color: #78e6ff80;
+  color: #aeedff;
+}
+#stations [data-listener] svg {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 33px;
+  color: #c0ed9c;
+}
+#stations [data-listener] b {
+  color: var(--lime);
+  font-weight: 800;
+  font-size: 15px;
+}
+#stations [data-load='high'] b {
+  color: #ff9b8f;
+}
+#stations [data-load='medium'] b {
+  color: #ffbf57;
+}
+.station-foot {
+  font-size: 13px;
+  padding-top: 9px;
+}
+#areaSettings {
+  min-height: 39px;
+  width: 100%;
+  color: var(--blue);
+  border: 1px solid var(--edge);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .monitoring .map-ui {
+    left: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #stations {
+    display: none;
+  }
+  #trafficProfiles button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .monitoring .legend {
+    gap: 10px;
+    display: flex;
+  }
+}
+@media (max-width: 360px) {
+  #trafficProfiles button {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .monitoring .legend {
+    gap: 6px;
+  }
+}
+@media (max-height: 520px) {
+  .monitoring .map-info {
+    display: none;
+  }
+  .monitoring .map-ui {
+    inset: 5px;
+  }
+  #stations {
+    display: none;
+  }
+}
+#legend.hop-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#legend.hop-key span {
+  white-space: nowrap;
+  gap: 5px;
+}
+#legend.hop-key em {
+  border-radius: 50%;
+}
+#tryReceiver {
+  font-size: 12px;
+  background: var(--lime);
+  color: #0c1d12;
+  padding: 8px;
+}
+#mapPickPrompt small {
+  display: block;
+  color: white;
+  font-size: 12px;
+  margin-top: 3px;
+}
+#mapPickPrompt {
+  min-width: 0;
+  line-height: 1.6;
+  max-height: 22dvh;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  #legend.hop-key {
+    gap: 8px;
+    font-size: 10px;
+  }
+  #mapPick {
+    flex-wrap: wrap;
+  }
+  #mapPickPrompt {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 365px) {
+  #legend.hop-key {
+    gap: 6px;
+    font-size: 9px;
+  }
+}
+@media (max-height: 520px) {
+  #legend.hop-key {
+    display: none;
+  }
+  .map-info {
+    bottom: auto;
+    top: 46px;
+  }
+}
+#surgeNote {
+  color: #ebf7f7;
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+#stations [data-listener] {
+  margin: 4px 0;
+  padding: 6px 10px;
+  gap: 1px;
+}
+#stations [data-listener] svg {
+  height: 21px;
+}
+@media (max-width: 760px) {
+  #surgeNote {
+    font-size: 11px;
+  }
+}
+#body .checks {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+#body .checks td,
+#body .checks th {
+  padding: 9px 4px;
+}
+.checks .highlight {
+  background: #b6ff9114;
+  color: var(--lime);
+  font-weight: 700;
+}
+.checks.recent td:not(:first-child) {
+  white-space: nowrap;
+}
+#body .check-lead,
+#body .story-message {
+  margin: 9px 0;
+  color: #d7f3e6;
+  font-size: 13px;
+}
+#body .warn {
+  color: #ffbe77;
+}
+#body #testPhysics {
+  margin: 10px 0 4px;
+  color: var(--lime);
+}
+#body #checkStatus {
+  margin: 10px 0;
+  color: var(--blue);
+  font-size: 12px;
+}
+#body #campSend {
+  margin: 12px 0 0;
+}
+#body #campTune {
+  margin: 0 0 15px;
+}
+.camp-actions {
+  display: flex;
+  gap: 9px;
+}
+#body .camp-actions select {
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+}
+.camp-actions button {
+  height: 44px;
+  color: var(--lime);
+  background: #263a40;
+  padding: 0 18px;
+}
+.power-readout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.power-readout div {
+  padding: 9px 5px;
+  background: #1d2c31;
+  border-radius: 8px;
+  font-size: 11px;
+  text-align: center;
+}
+.power-readout b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--lime);
+}
+#editor #moveBeacon,
+#editor #checkBeacon {
+  min-height: 42px;
+  color: #ffda7f;
+  padding-inline: 5px;
+}
+#editor #checkBeacon {
+  color: var(--blue);
+}
+#editor:has(#moveBeacon:not([hidden])) #path span {
+  display: none;
+}
+#campReport {
+  width: 100%;
+  font-size: 12px;
+  min-height: 42px;
+  margin: 12px 0 0;
+  gap: 8px;
+}
+#campReport i {
+  width: 16px;
+  height: 16px;
+}
+.replay-message {
+  font-size: 12px;
+  color: #c8e6da;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 375px) {
+  #editor:has(#moveBeacon:not([hidden])) #path i {
+    display: block;
+  }
+  #body .checks {
+    font-size: 11px;
+  }
+}
+#trafficLab {
+  pointer-events: auto;
+  align-self: flex-start;
+  width: min(455px, calc(100% - 53px));
+  padding: 6px 9px 3px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#trafficLab #trafficProfiles {
+  width: 100%;
+  display: flex;
+  padding: 0 0 2px;
+  gap: 2px;
+}
+#trafficLab #trafficProfiles button {
+  flex: 1 0 auto;
+  min-width: 0;
+  justify-content: center;
+  padding: 0 5px;
+  font-size: 12px;
+  height: 34px;
+}
+.growth-line,
+#campHeight label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 9px;
+}
+.growth-line label,
+.growth-line button {
+  white-space: nowrap;
+}
+#trafficLab output {
+  font-weight: 800;
+  color: var(--lime);
+}
+#trafficLab input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  --fill: var(--lime);
+}
+#trafficLab input::-webkit-slider-thumb {
+  width: 19px;
+  height: 19px;
+  margin-top: -7.5px;
+}
+#trafficLab #liveBeacons,
+#trafficLab #liveMast {
+  --fill: var(--gold);
+}
+.growth-line button {
+  font-size: 12px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #253540;
+}
+#campToggle {
+  color: var(--gold);
+}
+.growth-note {
+  border-top: 1px solid var(--edge);
+  margin-top: 2px;
+  font-size: 11px;
+  color: #d4e4e9;
+}
+#runHistory {
+  color: var(--blue);
+  padding: 0;
+  background: none;
+  font-size: 12px;
+}
+#profileNote {
+  line-height: 1.25;
+}
+.monitoring .map-info {
+  top: 124px;
+}
+#campHeight {
+  padding: 6px 0 9px;
+  border-top: 1px solid var(--edge);
+  max-height: calc(100dvh - 205px);
+  overflow: auto;
+}
+#campHeight label {
+  margin-top: 6px;
+}
+#campHeight .growth-line {
+  gap: 4px;
+}
+#campHeight .growth-line button {
+  flex: 1;
+}
+#campHeight button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #101b1d;
+}
+#campHeight p {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #d5e0e4;
+}
+#heightDone {
+  width: 100%;
+  min-height: 39px;
+}
+.camp-edit .map-info {
+  display: none;
+}
+.camp-edit #trafficLab {
+  z-index: 6;
+  background: #101b21;
+}
+#body .checks small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #adbdc7;
+}
+.monitoring .map-info #scale {
+  display: none;
+}
+@media (max-width: 405px), (min-width: 761px) and (max-width: 805px) {
+  #trafficLab {
+    font-size: 11px;
+    padding-inline: 6px;
+    width: calc(100% - 45px);
+  }
+  #trafficLab #trafficProfiles button,
+  .growth-line button,
+  #runHistory {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  .growth-line {
+    gap: 6px;
+  }
+}
+@media (max-width: 350px) {
+  #trafficLab #trafficProfiles button,
+  .growth-line button,
+  #runHistory {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+  .growth-note {
+    font-size: 10px;
+    gap: 4px;
+  }
+}
+@media (max-height: 570px) {
+  #trafficLab {
+    width: min(440px, calc(100% - 50px));
+    padding-block: 2px;
+  }
+  #trafficLab #trafficProfiles button {
+    height: 27px;
+  }
+  #trafficLab .growth-line button {
+    min-height: 27px;
+  }
+  #trafficLab input {
+    height: 25px;
+  }
+  #campHeight {
+    max-height: calc(100dvh - 157px);
+  }
+}
+
+#body #seekPeak {
+  width: 100%;
+  min-height: 40px;
+}
+#campHeight [data-fleet][aria-pressed='true'] {
+  background: var(--lime);
+}
+
+/* The audience remains selectable without covering the live chart. */
+#trafficChannel {
+  width: 100px;
+  min-width: 0;
+  min-height: 34px;
+  align-self: center;
+  margin: 0;
+  padding: 4px 3px;
+  color: var(--lime);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #1f303b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.growth-note #profileNote {
+  flex: 1;
+  text-align: center;
+  text-wrap: balance;
+}
+#areaTraffic .checks td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  #trafficChannel {
+    width: 84px;
+    font-size: 11px;
+  }
+  .growth-note {
+    gap: 4px;
+  }
+}

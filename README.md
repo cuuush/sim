@@ -1,28 +1,196 @@
 # Forest Mesh
 
-**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Play Back 40 to GA](https://cuuush.github.io/sim/?scenario=back40)
+**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Read the mobile results](https://cuuush.github.io/sim/study.html) · [Contribute](#contributing)
 
-Simulate 10 to 1,000 backpack radios among 50,000 festivalgoers on your phone or desktop. Tap a radio to see its estimated direct range. Tap the pie chart to find missed areas and compare modem and hop settings. Select one person, a group or everyone, then tap **Transmit** to watch delivery.
+**[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
-Open **Traffic → Chat** to watch stage crowds move while a quarter of radio users text over a minute. Use the slider to grow from 500 to 800 radios. Tap **5 camp · 10 ft** to change beacon count and height. **Results** compares runs and lets you jump to the busiest local minute. Try **25% rush** and **All send** to stress the channel.
+Choose a message in **Scenarios**. **Live** starts at the first transmission at ½×. The opening excerpt shows up to ten seconds of the send. Open **•••** for the full timeline including queue delays, later relays and acknowledgments. **Steps** groups every recorded transmission by hop, with a final reply step when needed. **Review** always uses the complete experiment. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
 
-- [Test the Back 40 to GA route](https://github.com/cuuush/sim/blob/festival-radio/BACK40.md) with a canopy-height camp beacon. Check both deliveries and acknowledgments.
-- [Review the traffic model](https://github.com/cuuush/sim/blob/festival-radio/TRAFFIC-AUDIT.md) and [tree coverage](https://github.com/cuuush/sim/blob/festival-radio/TREES.md).
-- [Compare 500 and 800 users](https://github.com/cuuush/sim/blob/festival-radio/GROWTH.md) across 160 simulated runs.
-- [Check camp hardware, battery and Higher Love coverage](https://github.com/cuuush/sim/blob/festival-radio/BEACONS.md) in both directions.
-- [Compare modem presets during a surge](https://github.com/cuuush/sim/blob/festival-radio/TRAFFIC.md). These are planning estimates that need field testing.
+| Scenario | What to look for |
+|---|---|
+| DM a friend | Did the message reach Tripolee? Did confirmation make it back? |
+| Text my group | Which friends got the text, and how long did the last one wait? |
+| Broadcast to everyone | How many radios received it? Where were the most misses? |
+| Reach a lone camper | Does adding camp beacons make the difference? |
 
-[Web simulator and instructions](https://github.com/cuuush/sim/tree/festival-radio) · [Simulation results](https://github.com/cuuush/sim/blob/festival-radio/FIELD.md) · [Model and assumptions](https://github.com/cuuush/sim/blob/festival-radio/SIMULATION.md)
+To see what the hop limit changes, run **Broadcast to everyone**, open **Review → Settings**, set the limit to one and tap **Play changes**. In Steps, compare the number of handhelds reached by the end of each hop. In Live, **So far** compares both runs at the same elapsed time since the request. **Full run** includes later copies. A peach ring marks a radio reached only in the earlier run. A mint ring marks one reached only with the new settings.
 
-[![Open the simulator during an Electric Forest stage change](https://raw.githubusercontent.com/cuuush/sim/festival-radio/charts/forest-mesh.png)](https://cuuush.github.io/sim/)
+The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
+
+The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+
+### Current receiver and timing checks
+
+[Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched card mixes](out/receivers/mixed.csv) · [Repeated DM routes](out/receivers/routes.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
+
+In the quiet gate example the four friends received the group broadcast within 1.32 seconds. Relays continued through 34.64 seconds. With routine traffic the first send alone waited 14.91 seconds for the channel. The numbers describe one simulated layout. A broadcast gives the sender no per-friend receipts.
+
+To repeat these checks, run the following from the repository root with Node 24.
+
+```sh
+node scripts/scenario_timing.mjs > out/receivers/scenarios.csv
+node scripts/receiver_study.mjs > out/receivers/mixed.csv
+node scripts/festival_routes.mjs --live > out/receivers/routes.csv
+node scripts/festival_study.mjs --part 42 out/receivers
+```
+
+### Save a setup
+
+The [simulator](https://cuuush.github.io/sim/) remembers edited settings, including **Advanced**, crowd and traffic controls, and camp beacon locations and heights. Under **Crowd & radios → Saved presets**, just below **Modem preset**, enter a name and tap **Save**. You can load, replace or delete a saved setup. Reset clears the current setup and keeps named presets.
+
+Settings stay in local storage in this browser on this device. Clearing site data removes them. A reload creates a fresh run, so a replay, chat, temporary route or manually dragged handheld won’t resume. Shared scenario and radio links start from the documented defaults and leave your automatic save alone. You can explicitly save a preset from a shared example.
+
+The following multi-layout studies use earlier receiver assumptions. Their historical results are preserved for comparison.
+
+**[Whole-festival findings and validation plan](FESTIVAL.md)** · [118 load experiments](out/festival-traffic.csv) · [Summaries](out/festival-summary.csv) · [Delivery by starting area](out/festival-areas.csv)
+
+- [Repeated direct messages and path discovery](out/festival-routes.csv) · [When a delivery report is possible](FESTIVAL.md#what-a-sender-can-know)
+- [Direct path estimates](out/festival-paths.csv) · [Camp coverage by stage](out/festival-uplinks.csv) · [Heights and locations](out/festival-deployment.csv)
+- [20 additional layouts](out/festival-holdout.csv) · [Effect of one more camp beacon under load](out/festival-delivery.csv)
+- [Mobile performance checks](PERFORMANCE.md) · [Field measurement sheet](out/radio-field-log.csv)
+- [Receiver timing and phone app retries](RECEIVER.md) · [Timing and capture experiments](out/festival-receiver.csv) · [Phone client trials](out/festival-phone.csv)
+
+**Network load** starts with a mix of public messages, private groups and one-to-one DMs. Use **Airtime** to watch a stage, the entrance or GA camping. **Queue map** shows where radios are falling behind. [Compare 32 matched runs](out/mixed-study.csv). The web app enables phone-requested broadcast retries by default. Earlier controlled studies used fixed message sizes and one broadcast attempt. To reproduce those settings choose the same audience and turn off **Settings → Phone app retries**. In **Results**, open **How much does radio timing matter?** to rerun the same requests with an alternate receive timer.
+
+### Earlier studies
+
+The following reports describe earlier models. Use the [current audit](LIVE-AUDIT.md) for the live defaults. The [archived radio audit revision](https://github.com/cuuush/sim/tree/cfa54c6) preserves its experimental scripts and simulator.
+
+- [Radio realism audit and field test plan](RADIO-AUDIT.md) · [Reproduce the experiments](scripts/RADIO-AUDIT.md)
+- [Back 40 to GA camping](BACK40.md) · [Modem, hop and beacon trials](out/back40.csv)
+- [Live traffic audit](TRAFFIC-AUDIT.md) · [Tree coverage and density audit](TREES.md)
+- [How 500 and 800 radios compare](GROWTH.md) · [Traffic and mast data](out/growth.csv)
+- [Camp hardware, battery and Higher Love outage tests](BEACONS.md) · [80 matched runs](out/beacons.csv)
+- [What happens when 125 people text together](TRAFFIC.md) · [Seven-stage runs](out/venues.csv)
+- [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
+- [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
+
+<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/relay-mobile.png" width="31%" alt="Grouped Hop 1 showing 45 transmitters for one group message"></a>
+<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/review-mobile.png" width="31%" alt="Group review showing three friends reached and one pending"></a>
+<a href="https://cuuush.github.io/sim/"><img src="charts/queues-mobile.png" width="31%" alt="Network load and local queue depth"></a>
+
+## Run locally
+
+Serve the static files from the repository root.
+
+```sh
+python3 -m http.server 3000 --directory web
+```
+
+Open [localhost on port 3000](http://localhost:3000/) in a current browser, or use the computer’s LAN address on a phone on the same network. A static host can serve the contents of `web/` directly. No npm install, firmware, broker, radio, or external map token is needed. Simulation runs in a Web Worker on your device. The optional aerial layer loads on demand.
+
+## Contributing
+
+Fork [cuuush/sim](https://github.com/cuuush/sim), create a branch from `main`, and [run the simulator locally](#run-locally). Open your pull request against **`cuuush/sim:main`**. GitHub may preselect the upstream repository.
+
+- Edit [web/](web/) for the browser app. Start with [scene.mjs](web/scene.mjs) for crowds, [rf.mjs](web/rf.mjs) for signal loss, or [network.mjs](web/network.mjs) for packet timing and routing.
+- Add regression tests in [simtests/](simtests/) and run `npm test` with Node 24. For changes to the radio model, include the scenario, seed, settings and before-and-after results.
+- For interface changes, include a phone-sized screenshot. Maintainers build and publish the site from merged source.
+
+## Publishing updates to GitHub Pages
+
+GitHub Pages serves the root of the [`gh-pages` branch](https://github.com/cuuush/sim/tree/gh-pages). Build the release from `main` with Node 24 and npm. This combines the browser modules into two independent files at the existing `app.mjs` and `engine.mjs` URLs and puts the styles in the page. A stale individual module can no longer break a new release.
+
+```sh
+npm ci
+npm run build
+python3 -m http.server 3002 --directory out/raw/pages
+```
+
+In another terminal, run `python3 scripts/check_startup.py` and `FOREST_MESH_URL=http://localhost:3002/ python3 scripts/check_ui.py` with Playwright and Chromium installed. Publish the contents of **`out/raw/pages/`**, including `.nojekyll`, at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions).
+
+**Try again** reloads the same link and keeps saved presets. The map needs the terrain and canopy grids. If the optional radio path cache fails, the worker computes those paths from the grids. Older browsers without native gzip support use the local [Pako inflater](web/vendor/pako-inflate.mjs).
+
+## Find coverage gaps
+
+1. **Tap a sender** on the Signal layer. The [map](charts/reach-mobile.png) previews the next send. The thin blue edge estimates where a backpack radio falls below direct sensitivity. Green shading means stronger signal. A radio outside the edge can still hear a forwarded copy. Tap empty ground to hide the signal.
+2. **Tap the pie chart** for reach by area. Misses come first. A red × marks one or more missed radios. Zoom in to separate them. For Direct, **Link details → Packet trace** shows each hop’s simulated arrival time and signal strength, then any returning ACK. For Everyone or Group, tap **Link details** and pick a radio on the map. The [route can appear before the shading](SIMULATION.md#reading-a-route) because the packet engine checks the actual radio locations first.
+3. **Test modem & hop settings** from the area report. Compare deliveries and total transmission time over eight sends, then tap a row to apply the settings. Start with MediumFast and three hops. Zero is a direct-only simulation. EF27 uses the configured limit for a phone request with an ACK and zero hops. The [draft EF27 firmware](TRAFFIC-AUDIT.md) caps forwarding at three for every modem. Values 4–7 simulate a coordinated firmware change.
+4. **Tap the audience button** next to the arrows. Choose **Everyone** for a public broadcast. **Group** lets you shuffle the members or tap one to replace them on the map. A group of five includes the sender. Choose **Direct** and tap a receiving radio to set up a DM in one step. **Transmit** sends it. New group tests include background traffic by default. Enable **Propagation only** for a quiet channel.
+5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
+6. **Scenarios → Steps** groups transmissions by relay depth. **Direct** includes the sender’s attempts. **Hop 1** shows the first relays. Tap a hop to see all its transmitters together or drag its slider to inspect the wave. Each radio lights up on its first decode, including beacons and radios that can forward an encrypted message without reading it. Some relays reach no new radios. The **ACK** step follows any replies and receipts.
+7. **Live** shows real transmission order starting at the first send. Select 1× to follow simulated time. Tap a hop to isolate its links. Open **•••** or **Full** for individual transmissions from the request through the final observed packet. **Review** scores the complete run wherever you pause.
+
+### Who can reach this radio?
+
+Select a radio on the map. With **Everyone** or **Group** selected, tap the two arrows between the sender and audience. The selected radio becomes the receiver. Each other handheld in the audience tries one separate DM. For a handheld in the default fleet, that gives 499 tests from Everyone or four from a group of five.
+
+Green marks direct arrivals, blue marks arrivals through relays and red marks misses. Untested radios stay gray. Open **By area** or **Group** to compare deliveries and returned ACKs. Tap a sender to see its route. **Open DM** sets up a fresh test of that pair. Tap the arrows again in the incoming view to return to the original broadcast.
+
+These tests freeze the crowd and silence unrelated traffic. To test congestion, open a pair and turn off **Propagation only**, or use **Network load** for simultaneous messages. With a single receiver already selected, the arrows simply reverse the pair.
+
+### Try automatic routing
+
+Choose **Direct** and tap a receiver. DMs request an acknowledgment (ACK) by default. Reopen the audience button to change routing. **Auto** uses route evidence learned earlier in the simulation. **Fresh** forgets it between sends. **Trace** first tries a traceroute. The radios are assumed to have exchanged keys. Try [eight sends](https://cuuush.github.io/sim/?scenario=stages&series=8). Delivery shows the chosen next hop, relay echo and returning ACK. An ACK confirms the recipient’s radio replied. Only a human response confirms someone saw it.
+
+Everyone and Group use broadcasts. **Track one radio** scores a public broadcast at one chosen receiver. A private group sends one encrypted broadcast that other radios can relay. This assumes a group secret has replaced the public EF27 squad placeholder. The optional retry setting tries again after silence, up to three attempts. Hearing a relay stops retries. The simulator can show which members decoded a packet, information a real group sender does not have.
+
+## Check a camp beacon
+
+Expand **Camp beacons** in **Reach by area** or **Delivery**. Each row shows whether that beacon forwarded the message and what happened if it didn't. Tap a row for its route. A first-delivery route can omit a beacon that also transmitted.
+
+Compare the same public broadcast from [Camp AC to Sherwood Court](https://cuuush.github.io/sim/?source=461&inspect=145) and [in reverse](https://cuuush.github.io/sim/?source=145&inspect=461). These links select one sender and highlight a receiver on the default Peak night map. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
+
+Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
+
+- **Coverage** or **Crowd & radios → Camp coverage** checks both directions, battery needs and performance with the chosen radio offline. Adjust that beacon’s height independently. The 24.5 dBm default is the US kit’s stated ceiling. Confirm the antenna and hardware before deployment.
+- **Test a location** compares no change with an additional camp radio at 2.4, 3 or 5 m above local ground. From **Link details**, focus the same test on one receiver. Tap a height to add the beacon. The [Back 40 study](BACK40.md) shows why to check acknowledgments as well as delivery.
+- **Optimize placement** searches up to 52 camp sites at the current crowd snapshot. It keeps the same radios and heights. Check the proposed moves against two-way range, backup coverage, matched message deliveries and total airtime per send. A gain in direct coverage can make little difference to end-to-end delivery. **Apply placement** moves the beacons. **Undo placement** restores the previous layout until the next geometry change or refresh. Save a named preset to keep the original longer. See [placement assumptions](BEACONS.md).
+
+## Test a stage change
+
+A fresh map starts in **Afternoon**. Saved settings still restore your last crowd. Choose **Peak night** for the concentrated stage crowds used by the published stress tests.
+
+Open **Network load → Chat**. One in four people with a radio requests an encrypted group broadcast over a minute as the crowd changes stages. The initial group size is five, including the sender. Select **Mixed** again to keep that surge alongside routine public, private and direct messages. **Results** breaks out each audience, DM confirmations and delays. Expand **Delivery by area** for missed copies by the recipient’s starting location. Try increasing the fleet from 500 to 800 radios, changing beacon height or testing a different modem. Results keeps the last 12 completed runs in this session.
+
+Try **Walking** for ten minutes of movement with routine traffic, **25% rush** for simultaneous requests and **All send** for an extreme case. **Airtime** compares local channel occupancy over the previous minute with the median handheld. Green marks the planning target below 25%. Yellow starts at 25% and red at 40%, where the modeled firmware restricts more automatic traffic. Gray shows the rest of the simulated run. **Queue map** compares the mean queue within 150 m of a listener with the fleet average. **Drops** charts queue rejections and evictions within 150 m during the trailing minute. Orange counts packets generated by those radios, blue counts relay copies. Tap the area status for fleet totals, waiting texts and requests dropped before their first transmission. Weak signals and collisions are separate reception failures. A dropped forwarded copy may have another route. Changing modem or profile resets the clock. Jump to 2:00 to see the surge.
+
+**Crowd & radios** puts modem, hop limit and handheld TX first. Use **Advanced** for model assumptions including parking. Open the network and battery report for fleet statistics or **?** to export the scenario and results.
+
+All results are simulated. The map uses physical path estimates and packet events. The animated sweep stretches propagation across packet airtime for visibility. Individual reflections and actual delivery remain uncertain without field measurements.
+
+## Reproduce the comparisons
+
+Use Node 24 and Python 3.10 or newer from the repository root. The radio studies use the packaged terrain, tree cover and path grids. The browser checks need Python Playwright and Chromium. The complete traffic study can take several minutes. The individual runs check that paired settings use the same offered messages. These commands regenerate results with the checked-out model. Use [the previous source](https://github.com/cuuush/sim/tree/281fd99) for the older receiver assumptions.
+
+```sh
+npm test
+node scripts/broadcast_times.mjs > out/broadcast-times.csv
+node scripts/broadcast_times.mjs --controlled > out/broadcast-controlled.csv
+node scripts/mixed_study.mjs > out/mixed-study.csv
+node scripts/live_rf_check.mjs > out/live-rf-check.csv
+node scripts/festival_paths.mjs > out/festival-paths.csv
+node scripts/festival_uplinks.mjs > out/festival-uplinks.csv
+node scripts/festival_deployment.mjs > out/festival-deployment.csv
+node scripts/festival_deployment.mjs --holdout > out/festival-holdout.csv
+node scripts/festival_study.mjs
+node scripts/festival_delivery.mjs
+node scripts/festival_routes.mjs > out/festival-routes.csv
+node --single-threaded scripts/festival_receiver.mjs > out/festival-receiver.csv
+node --single-threaded scripts/festival_receiver.mjs --phone > out/festival-phone.csv
+python3 scripts/festival_summary.py
+python3 scripts/festival_page.py
+```
+
+The final two commands check the paired totals and rebuild the standalone results page. For one traffic seed, e.g. 42, use `node scripts/festival_study.mjs --part 42` for temporary output in `out/raw/festival/`.
+
+The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
+
+After changing geometry or radio paths, run `node scripts/build_paths.mjs` followed by `node scripts/build_extensions.mjs` to regenerate the optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
+
+For focused phone checks, run `python3 scripts/check_audience.py` for receiver selection and `python3 scripts/check_incoming.py` for incoming DMs and direction changes. [Saved presets](scripts/check_settings.py) and [beacon placement](scripts/check_placement.py) have separate checks on the same server.
 
 ## Original Python simulator
 
-Synthetic Electric Forest simulation for EF Mesh 2027. Results and recommendations: **REPORT.md**.
+The following section describes the original grid model, which remains available for historical comparisons. The JavaScript site simulation is separate. See [the review](REVIEW.md) for fixes and remaining limits.
+
+For local Python runs without the ingest pipeline, install `meshtastic==2.7.11` and `pytest` in a virtual environment and run `python3 -m pytest -q simtests`. For pipeline runs, point `INGEST_DIR` to a checkout of [efmesh/ingest](https://github.com/efmesh/ingest/tree/3995fa0eac86b6f5790997865507354628756476) with its test fixtures. Set `PYTHON` to the environment’s Python interpreter when using `sim.sh`. The default late start now replays crowd history. Use `--cold-start` for the historical reset.
+
+The original EF Mesh 2027 study appears in [REPORT.md](REPORT.md).
 It is the evidence behind the firmware position settings and the broker's per-IP limits. GPL-3.0-or-later, Copyright (C) 2026 EF Mesh contributors (`LICENSE`;
 it runs the GPL efmesh-ingest code in-process). Overview of all EF Mesh repos: `docs/HANDOVER.md` in efmesh-deploy.
 
-Everything is synthetic: the stage polygons, camps and gateway sites are FAKE (invented near
+In the Python study, the stage polygons, camps and gateway sites are synthetic (invented near
 Rothbury, MI) and every packet is generated. Nothing here touches a network, a broker or a radio:
 the ingest is the real `efmesh_ingest` code from `~/code/efmesh-ingest`, called in-process.
 
@@ -40,7 +208,7 @@ the ingest is the real `efmesh_ingest` code from `~/code/efmesh-ingest`, called 
 
 Run (uses the efmesh-ingest venv; waits for 1-min load < 12, runs under `nice -n 10`):
 
-    ./sim.sh -m pytest -q simtests        # 19 model tests
+    ./sim.sh -m pytest -q simtests        # model tests, including optional pipeline check
     ./sim.sh -m pytest -q bugs            # 4 ingest bug cases, all FAIL on efmesh-ingest a0ebf34
     ./runs.sh                             # every scenario in REPORT.md (~1 h on an idle Mac), out/*.json
     ./sim.sh run_cgnat.py                 # CGNAT / Starlink study, out/cgnat.json

@@ -1,0 +1,103 @@
+#reachCard:disabled {
+  opacity: 0.9;
+}
+#editor:not(.incoming) :is(#incomingOpen, .incoming-foot),
+#editor.incoming :is(#pulse, .editor-foot) {
+  display: none;
+}
+#editor.incoming #recipient {
+  order: -2;
+}
+#editor.incoming #swap {
+  order: -1;
+  background: #153b43;
+  color: #8fefef;
+}
+#editor.incoming #incomingOpen {
+  min-width: 64px;
+  padding-inline: 9px;
+  font-size: 13px;
+}
+#editor.incoming .incoming-foot {
+  display: flex;
+  gap: 6px;
+  min-height: 37px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #d5e5ed;
+}
+#editor.incoming #incomingTry {
+  height: 34px;
+  font-size: 12px;
+  color: var(--lime);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+#incomingAreas details {
+  margin: 6px 0;
+  padding: 0 10px;
+}
+#incomingAreas summary,
+#incomingAreas button {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 9px;
+  align-items: center;
+  min-height: 43px;
+  padding: 6px 0;
+  font-size: 13px;
+  text-align: left;
+}
+#incomingAreas summary small {
+  color: var(--muted);
+  min-width: 58px;
+  text-align: right;
+}
+#incomingAreas summary span::before {
+  content: '› ';
+  color: var(--blue);
+}
+#incomingAreas details[open] summary span::before {
+  content: '⌄ ';
+}
+#incomingAreas button {
+  width: 100%;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  font-size: 12px;
+}
+#incomingAreas button small {
+  font-size: 11px;
+  color: var(--muted);
+}
+#incomingAreas button:hover {
+  background: #16252c;
+}
+@media (max-width: 450px) {
+  #editor .txline {
+    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  #editor.incoming #incomingOpen {
+    min-width: 50px;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  #incomingAreas button {
+    grid-template-columns: 1fr auto;
+    gap: 3px;
+  }
+  #incomingAreas button small {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 365px) {
+  #editor.incoming .incoming-foot {
+    font-size: 11px;
+  }
+  #editor.incoming :is(#sender, #recipient) i {
+    display: none;
+  }
+}

@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from efsim.crowd import Params
+from efsim.firmware import Settings
 from efsim.sim import RunCfg, run
 
 
@@ -33,35 +34,32 @@ def main(argv=None):
     ap.add_argument("--nodes", type=int, default=1200)
     ap.add_argument("--days", type=float, default=4.0)
     ap.add_argument("--start-h", type=float, default=0.0)
+    ap.add_argument("--cold-start", action="store_true",
+                    help="historical --start-h behavior: reset crowd and batteries at the chosen start")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--sec-timer", type=float, default=None,
                     help="proposed: squad forest-chat copy also on its own timer (s), independent of the primary")
-    ap.add_argument("--hop-limit", type=int, default=None, help="hop limit (default 3)")
-    ap.add_argument("--smart-min-s", type=float, default=None, help="smart position minimum interval (default 30)")
-    ap.add_argument("--smart-min-m", type=float, default=None, help="smart position minimum distance (default 100)")
+    ap.add_argument("--hop-limit", type=int, default=3, help="hop limit (default 3)")
+    ap.add_argument("--smart-min-s", type=float, default=30, help="smart position minimum interval (default 30)")
+    ap.add_argument("--smart-min-m", type=float, default=100, help="smart position minimum distance (default 100)")
     ap.add_argument("--sec-own", action="store_true",
                     help="EF firmware 12-22: forest-chat copy also on the position module's own tick (cell change / keepalive)")
-    ap.add_argument("--sec-keepalive", type=float, default=None, help="secondary keepalive (s), default 7200")
+    ap.add_argument("--sec-keepalive", type=float, default=7200, help="secondary keepalive (s), default 7200")
     ap.add_argument("--small-stages", action="store_true", help="add two FAKE small stages (Honeycomb / Grand Artique size)")
     ap.add_argument("--xstage", action="store_true", help="record where each counted node really stood")
     a = ap.parse_args(argv)
-    from efsim import firmware as _fw
-    if a.sec_timer is not None:
-        _fw.SEC_TIMER_S = a.sec_timer
-    if a.sec_own:
-        _fw.SEC_OWN = True
-    if a.sec_keepalive is not None:
-        _fw.SEC_KEEPALIVE_S = a.sec_keepalive
+    if not 0 <= a.start_h < 96 or a.days <= 0 or a.nodes < 1 or a.r_node <= 0 or a.rho < 0:
+        ap.error("need start-h in [0,96), positive days, nodes and range, and nonnegative rho")
+    if not 1 <= a.bits <= 32 or not 0 <= a.hop_limit <= 7:
+        ap.error("need bits in 1..32 and hop-limit in 0..7")
+    if a.no_pipeline and (a.variants or a.xstage):
+        ap.error("--variants and --xstage require the ingest pipeline")
+    settings = Settings(sec_timer_s=a.sec_timer, sec_own=a.sec_own, sec_keepalive_s=a.sec_keepalive,
+                        smart_min_m=a.smart_min_m, smart_min_s=a.smart_min_s, hop_limit=a.hop_limit)
     if a.small_stages:
         from efsim import geo as _geo
         _geo.add_small_stages()
-    if a.hop_limit is not None:
-        _fw.HOP_LIMIT = a.hop_limit
-    if a.smart_min_s is not None:
-        _fw.SMART_MIN_S = a.smart_min_s
-    if a.smart_min_m is not None:
-        _fw.SMART_MIN_M = a.smart_min_m
-    rc = RunCfg(fw=a.fw, bits=a.bits, pipeline=not a.no_pipeline, variants=a.variants, tm=tri(a.tm), event_mode=tri(a.event),
+    rc = RunCfg(settings=settings, cold_start=a.cold_start, fw=a.fw, bits=a.bits, pipeline=not a.no_pipeline, variants=a.variants, tm=tri(a.tm), event_mode=tri(a.event),
                 stationary_floor=tri(a.floor), scale=not a.no_scale, gate=not a.no_gate,
                 r_node=a.r_node, rho=a.rho, days=a.days, start_offset_h=a.start_h, seed=a.seed,
                 crowd=Params(n_nodes=a.nodes), name=a.name, xstage=a.xstage)

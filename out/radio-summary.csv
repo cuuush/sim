@@ -1,0 +1,10 @@
+case,layouts,sends,heard,ack,via_extra,ack_via_extra,extra_to_far_usable,far_to_extra_usable,mean_extra_down,mean_extra_up,mean_far_median_db,mean_extra_to_far_db,mean_tx_sec_per_send,complete_misses,no_acks
+none-MediumFast-3,30,240,166,63,0,0,,,,,,,6.036833,0,5
+none-MediumFast-2,30,240,145,37,0,0,,,,,,,4.01974,1,11
+none-MediumTurbo-3,30,240,149,30,0,0,,,,,,,2.918883,3,12
+back40-2.4-MediumFast-3,30,240,208,93,48,28,5,1,212.566667,158.166667,-3.67693,-4.713897,7.702503,0,0
+back40-3-MediumFast-3,30,240,210,100,47,43,10,3,242.8,186.833333,-1.58551,-2.62248,7.63583,0,0
+back40-3-MediumFast-2,30,240,180,60,34,21,10,3,242.8,186.833333,-1.58551,-2.62248,5.015913,1,5
+back40-3-MediumTurbo-3,30,240,212,86,64,48,3,0,205.6,150.166667,-4.59581,-5.63278,4.112413,0,2
+back40-5-MediumFast-3,30,240,193,91,50,31,24,16,322.033333,268.6,6.092603,5.05564,7.583957,1,2
+kilowatt-3-MediumFast-3,30,240,171,68,28,2,29,20,312.166667,264.533333,7.849543,7.082643,6.371823,0,4

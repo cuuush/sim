@@ -1,0 +1,258 @@
+#stressContainer {
+  --hot: #ff9c95;
+  --warm: #fac17a;
+  line-height: 1.4;
+}
+#stressContainer .high {
+  color: var(--hot);
+}
+#stressContainer .warn {
+  color: var(--warm);
+}
+#stressContainer .good {
+  color: var(--lime);
+}
+.stress-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.stress-line strong {
+  color: #f4f8fa;
+  font-size: 14px;
+  font-weight: 800;
+}
+#stress-state {
+  color: var(--blue);
+  font-weight: 800;
+}
+#stress-summary,
+.stress-air {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 13px 0 16px;
+  color: #b1bec5;
+  font-size: 12px;
+}
+#stress-summary > div + div,
+.stress-air > div + div {
+  border-left: 1px solid var(--edge);
+  padding-left: 15px;
+}
+#stress-summary b,
+.stress-air b {
+  display: block;
+  font-size: 21px;
+  color: #fff;
+  letter-spacing: -0.45px;
+  margin-top: 2px;
+}
+.stress-air b {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+}
+.stress-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 235px;
+  align-items: start;
+  gap: 20px;
+}
+.stress-chart {
+  position: relative;
+  min-width: 0;
+}
+.stress-chart:has(#timeline:empty) {
+  min-height: 270px;
+}
+.pending .stress-result,
+.pending #timeline {
+  opacity: 0.35;
+}
+.pending .stress-chart::after {
+  content: 'Simulating…';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 9px 15px;
+  color: var(--lime);
+  background: #0e191e;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.stress-options {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 15px;
+}
+#body .stress-options label {
+  padding: 0;
+  font-size: 12px;
+  cursor: pointer;
+  gap: 4px;
+}
+#body #stress-preset,
+#body #stress-positionProfile {
+  min-width: 0;
+  width: 100%;
+  padding-inline: 6px;
+}
+.stress-options input[type='range'] {
+  margin: 0;
+  height: 31px;
+}
+.stress-range {
+  min-width: 0;
+}
+.stress-range small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+#stress-burst {
+  --fill: var(--gold);
+}
+.stress-range:has(#stress-burst) output {
+  color: var(--gold);
+}
+#stress-radio,
+#stress-detail {
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.stress-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+.stress-grid .data {
+  font-size: 12px;
+}
+#body #stressContainer .stress-help {
+  color: #b4c2cb;
+  font-size: 12px;
+  margin: 9px 0 0;
+}
+@media (min-width: 700px) {
+  .stress-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .stress-options input[type='range'] {
+    height: 25px;
+  }
+  #body .stress-options label[for='stress-move'] {
+    min-height: 28px;
+  }
+  .stress-chart .tl-chart canvas {
+    height: 164px;
+  }
+}
+@media (max-width: 699px) {
+  .stress-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .stress-options {
+    column-gap: 20px;
+  }
+  #stress-summary {
+    margin: 10px 0 12px;
+    font-size: 11px;
+  }
+  #stress-summary b {
+    font-size: 18px;
+  }
+  #stress-summary > div + div,
+  .stress-air > div + div {
+    padding-left: 9px;
+  }
+}
+@media (max-width: 529px) {
+  .stress-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stress-air {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+  .stress-air > div:nth-child(3) {
+    border: 0;
+    padding: 0;
+  }
+  #body #stress-preset {
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .stress-line {
+    font-size: 11px;
+  }
+}
+@media (max-width: 389px) {
+  .stress-options {
+    column-gap: 13px;
+  }
+  #body #stress-preset,
+  #body #stress-positionProfile {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+  .stress-options .stress-range:has(input[type='checkbox']) {
+    grid-column: 1 / -1;
+  }
+  #stress-summary {
+    font-size: 10px;
+  }
+  #stress-summary b {
+    font-size: 16px;
+  }
+  #stress-summary > div + div {
+    padding-left: 5px;
+  }
+}
+#stress-local > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px 48px 52px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 12px;
+  color: #daebf4;
+  font-variant-numeric: tabular-nums;
+}
+#stress-local > div :not(:first-child) {
+  text-align: right;
+}
+#stress-local > div:first-child {
+  color: var(--muted);
+}
+#stress-burst-report {
+  font-size: 13px;
+}
+#stress-burst-report h3 {
+  margin: 16px 0 6px;
+}
+#stress-burst-report b {
+  color: var(--lime);
+}
+#stressContainer .stress-chart:has(#timeline:empty) {
+  min-height: 0;
+}
+#fleetTrend {
+  margin-top: 7px;
+}
+@media (max-width: 699px) {
+  .stress-options {
+    grid-row: 1;
+  }
+}
+
+#stress-positionProfile {
+  font-size: 12px;
+  padding-inline: 5px;
+}

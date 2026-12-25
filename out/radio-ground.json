@@ -1,0 +1,1157 @@
+{
+  "seed": 42,
+  "quantiles": [
+    0.05,
+    0.5,
+    0.95,
+    1
+  ],
+  "delta": "positive means more loss than baseline",
+  "variants": {
+    "real15": {
+      "epsilon": [
+        15,
+        0
+      ]
+    },
+    "loam10": {
+      "epsilon": [
+        6.804266147758879,
+        -0.6129372535577116
+      ]
+    },
+    "loam30": {
+      "epsilon": [
+        18.804121497887873,
+        -1.497006117517817
+      ]
+    },
+    "loam30rough10cm": {
+      "epsilon": [
+        18.804121497887873,
+        -1.497006117517817
+      ],
+      "sigmaH": 0.1
+    },
+    "horizontal15": {
+      "epsilon": [
+        15,
+        0
+      ],
+      "pol": "H"
+    }
+  },
+  "test": {
+    "trials": 14400,
+    "maxAbsDiff_dB": 2.051713465789362e-8
+  },
+  "examples": [
+    {
+      "h1": 1.22,
+      "h2": 1.22,
+      "distance": 10,
+      "real15": 0.17766,
+      "loam10": 1.23662,
+      "loam30": -0.27525,
+      "loam30rough10cm": -0.18857,
+      "horizontal15": 4.23388
+    },
+    {
+      "h1": 1.22,
+      "h2": 1.22,
+      "distance": 30,
+      "real15": -2.00313,
+      "loam10": -2.48878,
+      "loam30": -1.74038,
+      "loam30rough10cm": -1.66602,
+      "horizontal15": -4.02709
+    },
+    {
+      "h1": 1.22,
+      "h2": 1.22,
+      "distance": 100,
+      "real15": 5.34167,
+      "loam10": 5.40714,
+      "loam30": 5.433,
+      "loam30rough10cm": 5.42983,
+      "horizontal15": 5.0444
+    },
+    {
+      "h1": 1.22,
+      "h2": 1.22,
+      "distance": 300,
+      "real15": 14.22395,
+      "loam10": 14.45132,
+      "loam30": 14.257,
+      "loam30rough10cm": 14.25328,
+      "horizontal15": 14.44179
+    },
+    {
+      "h1": 1.22,
+      "h2": 1.22,
+      "distance": 1000,
+      "real15": 24.47301,
+      "loam10": 24.75813,
+      "loam30": 24.48446,
+      "loam30rough10cm": 24.48306,
+      "horizontal15": 24.87399
+    },
+    {
+      "h1": 1.22,
+      "h2": 1.22,
+      "distance": 2000,
+      "real15": 30.45041,
+      "loam10": 30.748,
+      "loam30": 30.45715,
+      "loam30rough10cm": 30.45642,
+      "horizontal15": 30.89086
+    },
+    {
+      "h1": 3,
+      "h2": 1.22,
+      "distance": 10,
+      "real15": -1.21694,
+      "loam10": -0.12765,
+      "loam30": -1.42624,
+      "loam30rough10cm": -0.61537,
+      "horizontal15": 2.89108
+    },
+    {
+      "h1": 3,
+      "h2": 1.22,
+      "distance": 30,
+      "real15": -0.46511,
+      "loam10": -1.03449,
+      "loam30": -0.48083,
+      "loam30rough10cm": -0.40575,
+      "horizontal15": -2.91973
+    },
+    {
+      "h1": 3,
+      "h2": 1.22,
+      "distance": 100,
+      "real15": -1.02887,
+      "loam10": -1.27749,
+      "loam30": -0.85895,
+      "loam30rough10cm": -0.83681,
+      "horizontal15": -2.11716
+    },
+    {
+      "h1": 3,
+      "h2": 1.22,
+      "distance": 300,
+      "real15": 6.91636,
+      "loam10": 6.94863,
+      "loam30": 6.99453,
+      "loam30rough10cm": 6.99404,
+      "horizontal15": 6.70832
+    },
+    {
+      "h1": 3,
+      "h2": 1.22,
+      "distance": 1000,
+      "real15": 16.96252,
+      "loam10": 17.09459,
+      "loam30": 17.00441,
+      "loam30rough10cm": 17.0034,
+      "horizontal15": 17.07005
+    },
+    {
+      "h1": 3,
+      "h2": 1.22,
+      "distance": 2000,
+      "real15": 22.90463,
+      "loam10": 23.05825,
+      "loam30": 22.93844,
+      "loam30rough10cm": 22.93783,
+      "horizontal15": 23.08035
+    },
+    {
+      "h1": 5,
+      "h2": 1.22,
+      "distance": 10,
+      "real15": 0.70997,
+      "loam10": 0.63948,
+      "loam30": 0.87128,
+      "loam30rough10cm": 0.38216,
+      "horizontal15": -3.0343
+    },
+    {
+      "h1": 5,
+      "h2": 1.22,
+      "distance": 30,
+      "real15": 0.10371,
+      "loam10": 0.22716,
+      "loam30": 0.22345,
+      "loam30rough10cm": 0.16988,
+      "horizontal15": -1.72858
+    },
+    {
+      "h1": 5,
+      "h2": 1.22,
+      "distance": 100,
+      "real15": -3.41159,
+      "loam10": -3.8892,
+      "loam30": -3.19248,
+      "loam30rough10cm": -3.13266,
+      "horizontal15": -5.14911
+    },
+    {
+      "h1": 5,
+      "h2": 1.22,
+      "distance": 300,
+      "real15": 2.90162,
+      "loam10": 2.83484,
+      "loam30": 3.00593,
+      "loam30rough10cm": 3.00946,
+      "horizontal15": 2.42984
+    },
+    {
+      "h1": 5,
+      "h2": 1.22,
+      "distance": 1000,
+      "real15": 12.65976,
+      "loam10": 12.73984,
+      "loam30": 12.71242,
+      "loam30rough10cm": 12.71162,
+      "horizontal15": 12.65074
+    },
+    {
+      "h1": 5,
+      "h2": 1.22,
+      "distance": 2000,
+      "real15": 18.55782,
+      "loam10": 18.66964,
+      "loam30": 18.59871,
+      "loam30rough10cm": 18.5981,
+      "horizontal15": 18.64913
+    }
+  ],
+  "samples": [
+    {
+      "kind": "night",
+      "extra_m": 0,
+      "n": 505,
+      "pairedLinks": 127260,
+      "domain": {
+        "blocked": 341,
+        "clears": 37,
+        "supported": 5,
+        "floating": 32
+      },
+      "runs": {
+        "real15": {
+          "delta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "absDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "usable": 75119,
+          "flips": 0,
+          "beacon": {
+            "down": 263,
+            "up": 180,
+            "both": 180,
+            "mediumTurboDown": 209,
+            "mediumTurboUp": 133
+          },
+          "supportedDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "loam10": {
+          "delta_dB": [
+            -0.21687,
+            0.25735,
+            0.28953,
+            1.56334
+          ],
+          "absDelta_dB": [
+            0.04954,
+            0.26185,
+            0.29494,
+            1.59867
+          ],
+          "usable": 74727,
+          "flips": 392,
+          "beacon": {
+            "down": 262,
+            "up": 178,
+            "both": 178,
+            "mediumTurboDown": 209,
+            "mediumTurboUp": 133
+          },
+          "supportedDelta_dB": [
+            0.11177,
+            0.1126,
+            0.11326,
+            0.11335
+          ]
+        },
+        "loam30": {
+          "delta_dB": [
+            0.00966,
+            0.02183,
+            0.18092,
+            0.55066
+          ],
+          "absDelta_dB": [
+            0.01005,
+            0.02201,
+            0.18636,
+            0.55066
+          ],
+          "usable": 75080,
+          "flips": 39,
+          "beacon": {
+            "down": 262,
+            "up": 179,
+            "both": 179,
+            "mediumTurboDown": 209,
+            "mediumTurboUp": 133
+          },
+          "supportedDelta_dB": [
+            0.04884,
+            0.04911,
+            0.04912,
+            0.04942
+          ]
+        },
+        "loam30rough10cm": {
+          "delta_dB": [
+            0.00854,
+            0.01917,
+            0.20337,
+            1.80926
+          ],
+          "absDelta_dB": [
+            0.00884,
+            0.01932,
+            0.21078,
+            2.72723
+          ],
+          "usable": 75081,
+          "flips": 38,
+          "beacon": {
+            "down": 262,
+            "up": 179,
+            "both": 179,
+            "mediumTurboDown": 209,
+            "mediumTurboUp": 133
+          },
+          "supportedDelta_dB": [
+            0.04761,
+            0.04788,
+            0.04789,
+            0.04819
+          ]
+        },
+        "horizontal15": {
+          "delta_dB": [
+            -1.20294,
+            0.31282,
+            0.4147,
+            16.0134
+          ],
+          "absDelta_dB": [
+            0.10243,
+            0.35352,
+            1.25279,
+            16.0134
+          ],
+          "usable": 74740,
+          "flips": 387,
+          "beacon": {
+            "down": 262,
+            "up": 179,
+            "both": 179,
+            "mediumTurboDown": 209,
+            "mediumTurboUp": 133
+          },
+          "supportedDelta_dB": [
+            0.0433,
+            0.04596,
+            0.04802,
+            0.04831
+          ]
+        }
+      },
+      "absRoughnessEffect_dB": [
+        0.00102,
+        0.00243,
+        0.02618,
+        3.07029
+      ]
+    },
+    {
+      "kind": "back40",
+      "extra_m": 0,
+      "n": 505,
+      "pairedLinks": 127260,
+      "domain": null,
+      "runs": {
+        "real15": {
+          "delta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "absDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "usable": 64327,
+          "flips": 0,
+          "dm": {
+            "sends": 8,
+            "heard": 1,
+            "ack": 0,
+            "airtime": 1.16128,
+            "directMargin_dB": -49.64207
+          }
+        },
+        "loam10": {
+          "delta_dB": [
+            0.07346,
+            0.27143,
+            0.29392,
+            1.56303
+          ],
+          "absDelta_dB": [
+            0.11418,
+            0.27233,
+            0.29438,
+            1.59878
+          ],
+          "usable": 63697,
+          "flips": 630,
+          "dm": {
+            "sends": 8,
+            "heard": 3,
+            "ack": 0,
+            "airtime": 3.14445,
+            "directMargin_dB": -49.92746
+          }
+        },
+        "loam30": {
+          "delta_dB": [
+            0.00812,
+            0.0166,
+            0.08556,
+            0.55068
+          ],
+          "absDelta_dB": [
+            0.00814,
+            0.01664,
+            0.08706,
+            0.55068
+          ],
+          "usable": 64249,
+          "flips": 78,
+          "dm": {
+            "sends": 8,
+            "heard": 4,
+            "ack": 0,
+            "airtime": 4.69274,
+            "directMargin_dB": -49.65343
+          }
+        },
+        "loam30rough10cm": {
+          "delta_dB": [
+            0.00719,
+            0.01453,
+            0.08244,
+            1.8137
+          ],
+          "absDelta_dB": [
+            0.0072,
+            0.01457,
+            0.08379,
+            2.71005
+          ],
+          "usable": 64253,
+          "flips": 74,
+          "dm": {
+            "sends": 8,
+            "heard": 4,
+            "ack": 1,
+            "airtime": 5.15475,
+            "directMargin_dB": -49.65204
+          }
+        },
+        "horizontal15": {
+          "delta_dB": [
+            -0.25371,
+            0.3576,
+            0.42885,
+            16.01623
+          ],
+          "absDelta_dB": [
+            0.08425,
+            0.366,
+            0.43395,
+            16.01623
+          ],
+          "usable": 63681,
+          "flips": 658,
+          "dm": {
+            "sends": 8,
+            "heard": 2,
+            "ack": 0,
+            "airtime": 2.58682,
+            "directMargin_dB": -50.0439
+          }
+        }
+      },
+      "absRoughnessEffect_dB": [
+        0.00092,
+        0.00199,
+        0.0047,
+        3.06176
+      ]
+    },
+    {
+      "kind": "back40",
+      "extra_m": 2.4,
+      "n": 506,
+      "pairedLinks": 127765,
+      "domain": {
+        "blocked": 227,
+        "clears": 223,
+        "supported": 5,
+        "floating": 215
+      },
+      "runs": {
+        "real15": {
+          "delta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "absDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "usable": 64725,
+          "flips": 0,
+          "beacon": {
+            "down": 222,
+            "up": 166,
+            "both": 166,
+            "mediumTurboDown": 191,
+            "mediumTurboUp": 130
+          },
+          "supportedDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 3,
+            "airtime": 8.79526,
+            "directMargin_dB": -49.64207,
+            "campToGA_dB": -10.60313,
+            "gaToCamp_dB": -15.10313
+          }
+        },
+        "loam10": {
+          "delta_dB": [
+            0.07398,
+            0.27128,
+            0.29392,
+            1.56303
+          ],
+          "absDelta_dB": [
+            0.11439,
+            0.27218,
+            0.29438,
+            1.59878
+          ],
+          "usable": 64090,
+          "flips": 635,
+          "beacon": {
+            "down": 221,
+            "up": 162,
+            "both": 162,
+            "mediumTurboDown": 187,
+            "mediumTurboUp": 128
+          },
+          "supportedDelta_dB": [
+            0.1488,
+            0.15431,
+            0.15531,
+            0.16579
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 2,
+            "airtime": 9.17376,
+            "directMargin_dB": -49.92746,
+            "campToGA_dB": -10.76396,
+            "gaToCamp_dB": -15.26396
+          }
+        },
+        "loam30": {
+          "delta_dB": [
+            0.00812,
+            0.01666,
+            0.08533,
+            0.55068
+          ],
+          "absDelta_dB": [
+            0.00815,
+            0.0167,
+            0.08687,
+            0.55068
+          ],
+          "usable": 64645,
+          "flips": 80,
+          "beacon": {
+            "down": 221,
+            "up": 165,
+            "both": 165,
+            "mediumTurboDown": 189,
+            "mediumTurboUp": 130
+          },
+          "supportedDelta_dB": [
+            0.03436,
+            0.03866,
+            0.03868,
+            0.04071
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 3,
+            "airtime": 9.63258,
+            "directMargin_dB": -49.65343,
+            "campToGA_dB": -10.63936,
+            "gaToCamp_dB": -15.13936
+          }
+        },
+        "loam30rough10cm": {
+          "delta_dB": [
+            0.00719,
+            0.01458,
+            0.08215,
+            1.8137
+          ],
+          "absDelta_dB": [
+            0.00721,
+            0.01462,
+            0.08357,
+            2.71005
+          ],
+          "usable": 64649,
+          "flips": 76,
+          "beacon": {
+            "down": 221,
+            "up": 165,
+            "both": 165,
+            "mediumTurboDown": 189,
+            "mediumTurboUp": 130
+          },
+          "supportedDelta_dB": [
+            0.03343,
+            0.03747,
+            0.0375,
+            0.03943
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 2,
+            "airtime": 8.28205,
+            "directMargin_dB": -49.65204,
+            "campToGA_dB": -10.63831,
+            "gaToCamp_dB": -15.13831
+          }
+        },
+        "horizontal15": {
+          "delta_dB": [
+            -0.25244,
+            0.3571,
+            0.42881,
+            16.01623
+          ],
+          "absDelta_dB": [
+            0.08465,
+            0.36562,
+            0.4339,
+            16.01623
+          ],
+          "usable": 64074,
+          "flips": 663,
+          "beacon": {
+            "down": 221,
+            "up": 162,
+            "both": 162,
+            "mediumTurboDown": 187,
+            "mediumTurboUp": 128
+          },
+          "supportedDelta_dB": [
+            0.12941,
+            0.14685,
+            0.15002,
+            0.18316
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 2,
+            "airtime": 8.56,
+            "directMargin_dB": -50.0439,
+            "campToGA_dB": -10.77061,
+            "gaToCamp_dB": -15.27061
+          }
+        }
+      },
+      "absRoughnessEffect_dB": [
+        0.00092,
+        0.00198,
+        0.0047,
+        3.06176
+      ]
+    },
+    {
+      "kind": "back40",
+      "extra_m": 3,
+      "n": 506,
+      "pairedLinks": 127765,
+      "domain": {
+        "blocked": 226,
+        "clears": 216,
+        "supported": 3,
+        "floating": 204
+      },
+      "runs": {
+        "real15": {
+          "delta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "absDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "usable": 64780,
+          "flips": 0,
+          "beacon": {
+            "down": 246,
+            "up": 197,
+            "both": 197,
+            "mediumTurboDown": 219,
+            "mediumTurboUp": 157
+          },
+          "supportedDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 0,
+            "airtime": 8.81242,
+            "directMargin_dB": -49.64207,
+            "campToGA_dB": -8.39407,
+            "gaToCamp_dB": -12.89407
+          }
+        },
+        "loam10": {
+          "delta_dB": [
+            0.07398,
+            0.27128,
+            0.29392,
+            1.56303
+          ],
+          "absDelta_dB": [
+            0.11426,
+            0.27218,
+            0.29438,
+            1.59878
+          ],
+          "usable": 64149,
+          "flips": 631,
+          "beacon": {
+            "down": 245,
+            "up": 197,
+            "both": 197,
+            "mediumTurboDown": 215,
+            "mediumTurboUp": 157
+          },
+          "supportedDelta_dB": [
+            0.11053,
+            0.11995,
+            0.11995,
+            0.12754
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 1,
+            "airtime": 8.63834,
+            "directMargin_dB": -49.92746,
+            "campToGA_dB": -8.52805,
+            "gaToCamp_dB": -13.02805
+          }
+        },
+        "loam30": {
+          "delta_dB": [
+            0.00812,
+            0.01666,
+            0.08533,
+            0.55068
+          ],
+          "absDelta_dB": [
+            0.00815,
+            0.0167,
+            0.08687,
+            0.55068
+          ],
+          "usable": 64702,
+          "flips": 78,
+          "beacon": {
+            "down": 246,
+            "up": 197,
+            "both": 197,
+            "mediumTurboDown": 218,
+            "mediumTurboUp": 157
+          },
+          "supportedDelta_dB": [
+            0.04358,
+            0.04639,
+            0.04639,
+            0.04987
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 3,
+            "airtime": 9.39213,
+            "directMargin_dB": -49.65343,
+            "campToGA_dB": -8.43526,
+            "gaToCamp_dB": -12.93526
+          }
+        },
+        "loam30rough10cm": {
+          "delta_dB": [
+            0.00719,
+            0.01458,
+            0.08215,
+            1.8137
+          ],
+          "absDelta_dB": [
+            0.00721,
+            0.01462,
+            0.08357,
+            2.71005
+          ],
+          "usable": 64706,
+          "flips": 74,
+          "beacon": {
+            "down": 246,
+            "up": 197,
+            "both": 197,
+            "mediumTurboDown": 218,
+            "mediumTurboUp": 157
+          },
+          "supportedDelta_dB": [
+            0.0425,
+            0.04523,
+            0.04523,
+            0.04863
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 0,
+            "airtime": 8.64525,
+            "directMargin_dB": -49.65204,
+            "campToGA_dB": -8.43426,
+            "gaToCamp_dB": -12.93426
+          }
+        },
+        "horizontal15": {
+          "delta_dB": [
+            -0.25244,
+            0.3571,
+            0.42881,
+            16.01623
+          ],
+          "absDelta_dB": [
+            0.08286,
+            0.36562,
+            0.4339,
+            16.01623
+          ],
+          "usable": 64133,
+          "flips": 659,
+          "beacon": {
+            "down": 245,
+            "up": 197,
+            "both": 197,
+            "mediumTurboDown": 216,
+            "mediumTurboUp": 157
+          },
+          "supportedDelta_dB": [
+            0.03941,
+            0.06919,
+            0.06919,
+            0.09319
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 1,
+            "airtime": 9.39213,
+            "directMargin_dB": -50.0439,
+            "campToGA_dB": -8.50761,
+            "gaToCamp_dB": -13.00761
+          }
+        }
+      },
+      "absRoughnessEffect_dB": [
+        0.00092,
+        0.00198,
+        0.0047,
+        3.06176
+      ]
+    },
+    {
+      "kind": "back40",
+      "extra_m": 5,
+      "n": 506,
+      "pairedLinks": 127765,
+      "domain": {
+        "blocked": 212,
+        "clears": 212,
+        "supported": 8,
+        "floating": 184
+      },
+      "runs": {
+        "real15": {
+          "delta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "absDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "usable": 64950,
+          "flips": 0,
+          "beacon": {
+            "down": 332,
+            "up": 281,
+            "both": 281,
+            "mediumTurboDown": 298,
+            "mediumTurboUp": 239
+          },
+          "supportedDelta_dB": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 2,
+            "airtime": 10.09818,
+            "directMargin_dB": -49.64207,
+            "campToGA_dB": -0.94894,
+            "gaToCamp_dB": -5.44894
+          }
+        },
+        "loam10": {
+          "delta_dB": [
+            0.07023,
+            0.27128,
+            0.29392,
+            1.90192
+          ],
+          "absDelta_dB": [
+            0.11012,
+            0.27218,
+            0.29438,
+            1.90192
+          ],
+          "usable": 64315,
+          "flips": 635,
+          "beacon": {
+            "down": 331,
+            "up": 277,
+            "both": 277,
+            "mediumTurboDown": 297,
+            "mediumTurboUp": 237
+          },
+          "supportedDelta_dB": [
+            0.06658,
+            0.06907,
+            0.08612,
+            1.90192
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 0,
+            "airtime": 8.66746,
+            "directMargin_dB": -49.92746,
+            "campToGA_dB": -1.03181,
+            "gaToCamp_dB": -5.53181
+          }
+        },
+        "loam30": {
+          "delta_dB": [
+            0.00812,
+            0.01666,
+            0.08533,
+            0.55068
+          ],
+          "absDelta_dB": [
+            0.00815,
+            0.0167,
+            0.08687,
+            0.55068
+          ],
+          "usable": 64870,
+          "flips": 80,
+          "beacon": {
+            "down": 332,
+            "up": 279,
+            "both": 279,
+            "mediumTurboDown": 298,
+            "mediumTurboUp": 238
+          },
+          "supportedDelta_dB": [
+            -0.49292,
+            0.05649,
+            0.05702,
+            0.0576
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 7,
+            "ack": 1,
+            "airtime": 9.11098,
+            "directMargin_dB": -49.65343,
+            "campToGA_dB": -1.00058,
+            "gaToCamp_dB": -5.50058
+          }
+        },
+        "loam30rough10cm": {
+          "delta_dB": [
+            0.00719,
+            0.01458,
+            0.08215,
+            1.8137
+          ],
+          "absDelta_dB": [
+            0.00721,
+            0.01462,
+            0.08357,
+            2.71005
+          ],
+          "usable": 64874,
+          "flips": 76,
+          "beacon": {
+            "down": 332,
+            "up": 279,
+            "both": 279,
+            "mediumTurboDown": 298,
+            "mediumTurboUp": 238
+          },
+          "supportedDelta_dB": [
+            -0.73083,
+            0.05571,
+            0.05625,
+            0.05683
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 1,
+            "airtime": 10.04166,
+            "directMargin_dB": -49.65204,
+            "campToGA_dB": -0.99977,
+            "gaToCamp_dB": -5.49977
+          }
+        },
+        "horizontal15": {
+          "delta_dB": [
+            -0.25246,
+            0.3571,
+            0.42881,
+            16.01623
+          ],
+          "absDelta_dB": [
+            0.07944,
+            0.36562,
+            0.4339,
+            16.01623
+          ],
+          "usable": 64303,
+          "flips": 659,
+          "beacon": {
+            "down": 332,
+            "up": 280,
+            "both": 280,
+            "mediumTurboDown": 299,
+            "mediumTurboUp": 239
+          },
+          "supportedDelta_dB": [
+            -0.05167,
+            -0.0438,
+            0.01009,
+            13.14542
+          ],
+          "dm": {
+            "sends": 8,
+            "heard": 8,
+            "ack": 2,
+            "airtime": 9.6617,
+            "directMargin_dB": -50.0439,
+            "campToGA_dB": -0.94876,
+            "gaToCamp_dB": -5.44876
+          }
+        }
+      },
+      "absRoughnessEffect_dB": [
+        0.00091,
+        0.00198,
+        0.0047,
+        3.06176
+      ]
+    }
+  ]
+}

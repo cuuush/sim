@@ -12,13 +12,6 @@ from dataclasses import asdict, dataclass, field
 
 from meshtastic.protobuf import mesh_pb2, mqtt_pb2, portnums_pb2, telemetry_pb2
 
-from efmesh_ingest import busy as ebusy
-from efmesh_ingest.config import Config
-from efmesh_ingest.ingest import Ingestor
-from efmesh_ingest.position import coarsen_i
-from efmesh_ingest.storage import Storage
-from tests import synth  # efmesh-ingest/tests/synth.py: firmware-identical encryption
-
 from . import firmware as fwm
 from . import geo
 from .crowd import Crowd, Params
@@ -30,6 +23,8 @@ from .schedule import END, START, Timetable, build, local_hour
 class RunCfg:
     fw: str = "efcell"
     bits: int = 18
+    settings: fwm.Settings = field(default_factory=fwm.Settings)
+    cold_start: bool = False
     pipeline: bool = True
     variants: bool = False          # extra presence windows / padded polygons (main run only)
     tm: bool | None = None          # 2.8 Traffic Management relay dedup of unchanged positions (None: on for EF builds)
@@ -70,6 +65,7 @@ def _envelope(root: str, channel: str, gw: str, pkt: mesh_pb2.MeshPacket, hop_li
 def _data(kind: str, pr, ev_cell, bits: int, rng: random.Random) -> mesh_pb2.Data:
     bf = 0 if pr.optout else 1
     if kind == "pos_fc":
+        from efmesh_ingest.position import coarsen_i
         la, lo = ev_cell
         pos = mesh_pb2.Position(latitude_i=coarsen_i(la, bits), longitude_i=coarsen_i(lo, bits),
                                 altitude=252, time=1_782_400_000, location_source=1,
@@ -103,27 +99,25 @@ def truth_counts(crowd: Crowd) -> dict[str, dict[str, int]]:
     return out
 
 
-def _xstage_tally(db, stages, now: float, window_s: float, by_node: dict, xconf: dict) -> None:
-    """Same stage assignment as efmesh_ingest.busy.present_nodes (5x5 samples per cell, the stage
-    covering most samples), but keeping the node id so the sim can look up where that person
-    really is. xconf[assigned stage][true place] += 1; true place = stage containing the person,
-    else 'outside'."""
-    rows = db.conn.execute(
-        "SELECT node, cell_lat_i, cell_lon_i, cell_bits FROM nodes "
-        "WHERE last_trusted_heard >= ? AND cell_lat_i IS NOT NULL", (now - window_s,)).fetchall()
-    steps = (-0.4, -0.2, 0.0, 0.2, 0.4)
-    for node, lat_i, lon_i, bits in rows:
-        half = (1 << (31 - bits)) if bits and 0 < bits < 32 else 0
-        best, best_hits = None, 0
-        for s in stages:
-            hits = sum(s.contains((lon_i + dx * 2 * half) * 1e-7, (lat_i + dy * 2 * half) * 1e-7)
-                       for dx in steps for dy in steps)
-            if hits > best_hits:
-                best, best_hits = s, hits
+def _xstage_tally(ing, stages, now: float, window_s: float, by_node: dict, xconf: dict) -> None:
+    """Join simulated people in memory only. Ingest rotates pseudonyms at 06:00."""
+    from efmesh_ingest.busy import assign_stage
+
+    if hasattr(ing, "day_keys"):
+        people = {pseud: pr for node, pr in by_node.items() for pseud in ing.day_keys.lookup(node)}
+        column = "pseud"
+    else:  # pre-rotation ingest used by the original report
+        people = by_node
+        column = "node"
+    rows = ing.db.conn.execute(
+        f"SELECT {column}, cell_lat_i, cell_lon_i, cell_bits FROM nodes "
+        "WHERE last_trusted_heard >= ? AND cell_lat_i IS NOT NULL", (now - window_s,))
+    for key, lat_i, lon_i, bits in rows:
+        best = assign_stage(stages, lat_i, lon_i, bits)
         if best is None:
             continue
-        pr = by_node.get(node)
-        true = next((g.name for g in geo.STAGES if pr is not None and pr.present and g.contains(pr.x, pr.y)), "outside")
+        pr = people[key]
+        true = next((g.name for g in geo.STAGES if pr.present and g.contains(pr.x, pr.y)), "outside")
         xconf[best.name][true] += 1
 
 
@@ -133,17 +127,23 @@ def run(rc: RunCfg, log=print) -> dict:
     tt = Timetable(build())
     rc.crowd.seed = rc.seed
     crowd = Crowd(rc.crowd, tt)
+    t0 = START + rc.start_offset_h * 3600
+    t_end = min(END, t0 + rc.days * 86400)
+    if not START <= t0 < t_end or rc.dt <= 0:
+        raise ValueError("expected a nonempty interval within the festival and a positive time step")
+    if not rc.cold_start:
+        crowd.warm_up(t0, rc.dt)
     ef = rc.fw != "stock"
     for k in ("tm", "event_mode", "stationary_floor"):
         if getattr(rc, k) is None:
             setattr(rc, k, ef)
-    fw = fwm.Firmware(rc.fw, rc.bits, seed=rc.seed + 5, t_start=START + rc.start_offset_h * 3600,
+    fw = fwm.Firmware(rc.fw, rc.bits, seed=rc.seed + 5, t_start=t0, settings=rc.settings,
                       event_mode=rc.event_mode, stationary_floor=rc.stationary_floor, scale=rc.scale, gate=rc.gate)
     step_air_prev: dict = {}
     util_trace = []
     sizes = fwm.size_table()
     air_s = {k: airtime(v) for k, v in sizes.items()}
-    hop = HopModel(rc.r_node, rc.r_gw, fwm.HOP_LIMIT, rc.rho)
+    hop = HopModel(rc.r_node, rc.r_gw, rc.settings.hop_limit, rc.rho)
     acc = AirtimeAccumulator(900, 250.0)
     zg = hop.zones
     gws = geo.GATEWAYS
@@ -158,13 +158,21 @@ def run(rc: RunCfg, log=print) -> dict:
             v = zone_gws[z] = [i for i, g in enumerate(gws) if math.hypot(g.x - cx, g.y - cy) <= rc.r_gw]
         return v
 
-    cfg = Config()
-    stages_tight = ebusy.load_stages(geo.stages_geojson(0.0))
-    stages_pad = ebusy.load_stages(geo.stages_geojson(rc.pad_m))
-    db = Storage(":memory:") if rc.pipeline else None
-    ing = Ingestor(db, cfg, batch_size=20000) if rc.pipeline else None
-    pub = ebusy.Publisher(cfg, random.Random(rc.noise_seed))
-    feed = []
+    ing = None
+    if rc.pipeline:
+        from efmesh_ingest import busy as ebusy
+        from efmesh_ingest.config import Config
+        from efmesh_ingest.ingest import Ingestor
+        from efmesh_ingest.storage import Storage
+        from tests import synth
+
+        cfg = Config()
+        stages_tight = ebusy.load_stages(geo.stages_geojson(0.0))
+        stages_pad = ebusy.load_stages(geo.stages_geojson(rc.pad_m))
+        db = Storage(":memory:")
+        ing = Ingestor(db, cfg, batch_size=20000)
+        pub = ebusy.Publisher(cfg, random.Random(rc.noise_seed))
+        pending = []
     series = []
     by_node = {pr.node: pr for pr in crowd.people}
     xconf: dict = defaultdict(Counter)
@@ -173,13 +181,12 @@ def run(rc: RunCfg, log=print) -> dict:
     util_prev: dict = {}
     cur_bin = None
     tm_last: dict = {}
-    t0 = START + rc.start_offset_h * 3600
-    t_end = min(END, t0 + rc.days * 86400)
     t = t0
     next_tick = t0
     nsteps = 0
     while t < t_end:
-        crowd.step(t, rc.dt)
+        dt = min(rc.dt, t_end - t)
+        crowd.step(t, dt)
         b = int(t // 900)
         if b != cur_bin:
             # utilisation of the finished bin at each relay zone centre (for the loss model)
@@ -210,9 +217,7 @@ def run(rc: RunCfg, log=print) -> dict:
         envs = []
         deliver_cache = {}
         for pr in crowd.people:
-            if not pr.on:
-                continue
-            for ts, kind, x, y, cell in fw.events(pr, t, rc.dt, zutil.get(zg.key(pr.x, pr.y), 0.0), n_on):
+            for ts, kind, x, y, cell in fw.events(pr, t, dt, zutil.get(zg.key(pr.x, pr.y), 0.0), n_on):
                 kinds[kind] += 1
                 a = air_s[kind]
                 z0 = zg.key(x, y)
@@ -260,6 +265,7 @@ def run(rc: RunCfg, log=print) -> dict:
                 ch = fwm.UPLINK_CH[kind]
                 pid = rng.getrandbits(32) or 1
                 pkt = synth.encrypted_packet(ch, pr.node, pid, _data(kind, pr, cell, rc.bits, rng))
+                pkt.hop_start = rc.settings.hop_limit
                 for gi, (wave, ncov) in tg.items():
                     g = gws[gi]
                     u = util_prev.get(zg.key(g.x, g.y), 0.0)
@@ -271,7 +277,7 @@ def run(rc: RunCfg, log=print) -> dict:
                     rssi = int(max(-125, min(-40, -60 - 30 * math.log10(max(d, 10) / 10))))
                     snr = round(max(-15.0, min(12.0, (rssi + 120) / 4)), 2)
                     arr = ts + rng.uniform(0.2, 1.0) + wave * rng.uniform(0.3, 1.2)
-                    envs.append((arr, *_envelope("EFT", ch, g.gid, pkt, fwm.HOP_LIMIT - wave, rssi, snr)))
+                    envs.append((arr, *_envelope("EFT", ch, g.gid, pkt, rc.settings.hop_limit - wave, rssi, snr)))
                     env_stats["trusted"] += 1
                 # phone proxies: count all, feed k_proxy of them (dedupe makes the rest identical dups)
                 seen_q = {}
@@ -286,20 +292,26 @@ def run(rc: RunCfg, log=print) -> dict:
                     chosen = rng.sample(chosen, rc.k_proxy)
                 for q, wave in chosen:
                     arr = ts + rng.uniform(0.5, 4.0) + wave * rng.uniform(0.3, 1.2)
-                    envs.append((arr, *_envelope("EF", ch, f"!{q.node:08x}", pkt, fwm.HOP_LIMIT - wave,
+                    envs.append((arr, *_envelope("EF", ch, f"!{q.node:08x}", pkt, rc.settings.hop_limit - wave,
                                                  -100, 2.0)))
                     env_stats["proxy_fed"] += 1
         step_air_prev = step_air
         if rc.pipeline:
             if rc.feed_hook is not None:
                 envs = rc.feed_hook(t, envs)
+            # A copy crossing a minute boundary must wait for its actual arrival.
+            envs.extend(pending)
+            pending = []
             envs.sort(key=lambda e: e[0])
             rh = rc.result_hook
             for arr, topic, payload in envs:
+                if arr > t + dt:
+                    pending.append((arr, topic, payload))
+                    continue
                 r = ing.ingest(topic, payload, arr)
                 if rh is not None:
                     rh(ing, r, arr)
-        t += rc.dt
+        t += dt
         nsteps += 1
         # ---------------- publish tick + ground truth
         h = local_hour(t)
@@ -308,6 +320,8 @@ def run(rc: RunCfg, log=print) -> dict:
             next_tick = t + (300 if day_part else 1800)
             row = {"t": t, "truth": truth_counts(crowd)}
             if rc.pipeline:
+                if hasattr(ing, "advance"):
+                    ing.advance(t)
                 ing.flush()
                 pj = json.loads(pub.busy_json(db, stages_tight, t))
                 bi = pub.busy_index(db, stages_tight, t)        # same noise (cached per window)
@@ -315,7 +329,7 @@ def run(rc: RunCfg, log=print) -> dict:
                 row["raw_level"] = {s["stage"]: s["level"] for s in bi["stages"]}
                 pres = ebusy.present_nodes(db, stages_tight, t, cfg.presence_window_s)
                 if rc.xstage and (h >= 12 or h < 3):
-                    _xstage_tally(db, stages_tight, t, cfg.presence_window_s, by_node, xconf)
+                    _xstage_tally(ing, stages_tight, t, cfg.presence_window_s, by_node, xconf)
                 row["present"] = {k: len(v) for k, v in pres.items()}
                 row["rf"] = ebusy.rf_counts(db, stages_tight, t, cfg.presence_window_s)
                 if rc.variants:
@@ -335,8 +349,10 @@ def run(rc: RunCfg, log=print) -> dict:
     points.update({c.name: (c.cx, c.cy) for c in geo.CAMPS})
     points.update({w.name: (w.cx, w.cy) for w in geo.WANDER})
     util = {}
-    for bb in sorted(acc.air):
-        util[bb * 900] = acc.utilisation(bb, points, rc.r_node)
+    for bb in range(int(t0 // 900), math.ceil(t_end / 900)):
+        duration = min(t_end, (bb + 1) * 900) - max(t0, bb * 900)
+        values = acc.utilisation(bb, points, rc.r_node)
+        util[bb * 900] = {k: v * (900 / duration) for k, v in values.items()}
     # site grid at the peak bin, for the heat map
     peak_bin = max(util, key=lambda k: max(util[k].values())) // 900
     x0, y0, x1, y1 = geo.bounds()
@@ -350,6 +366,8 @@ def run(rc: RunCfg, log=print) -> dict:
             xx += step
         yy += step
     heat = acc.utilisation(peak_bin, grid_pts, rc.r_node)
+    duration = min(t_end, (peak_bin + 1) * 900) - max(t0, peak_bin * 900)
+    heat = {k: v * (900 / duration) for k, v in heat.items()}
     res = {
         "cfg": {k: v for k, v in asdict(rc).items() if k not in ("feed_hook", "result_hook")},
         "sizes_pl": sizes,

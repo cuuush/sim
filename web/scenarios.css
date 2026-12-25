@@ -1,0 +1,278 @@
+/* Shared message setup and review. Keep the map and player visible while
+   comparing radios. Details and previous runs use the scrolling sheet. */
+#body .case-review p {
+  margin: 8px 0 12px;
+  color: #d4e0e1;
+  line-height: 1.5;
+  font-size: 13px;
+}
+#body .case-picker .scenario {
+  margin: 0;
+  padding: 12px 14px;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+#body .case-picker > .scenario + .scenario {
+  margin-top: 8px;
+}
+#body .case-picker .scenario i {
+  color: var(--lime);
+  width: 16px;
+}
+#body .case-picker .scenario svg {
+  width: 100%;
+}
+#body .case-picker .scenario:is(:hover, :focus-visible) {
+  background-color: #263c33;
+}
+#body .case-picker summary {
+  padding: 14px 0;
+  margin: 4px 0 -12px;
+}
+#body .case-picker details[open] summary {
+  margin-bottom: 0;
+}
+#body .case-picker summary span {
+  display: none;
+  float: right;
+  color: var(--lime);
+}
+#body .case-picker details:not([open]):has(input:checked) summary span {
+  display: inline;
+}
+#body .case-picker details .scenario {
+  font-size: 13px;
+  min-height: 44px;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--edge);
+  background: transparent;
+  border-radius: 0;
+}
+#body .case-picker details .scenario i {
+  color: var(--muted);
+  width: 12px;
+}
+#body .case-picker h3 {
+  margin: 18px 0 2px;
+  font-size: 12px;
+}
+#body .case-series {
+  min-height: 44px;
+  cursor: pointer;
+}
+#panel.comparing :is(#scenes, #shuffle, #focusRow) {
+  display: none;
+}
+#panel.comparing .panel-foot {
+  gap: 6px;
+}
+#panel.comparing #leaveStory {
+  padding: 0 6px;
+  flex: 0 0 auto;
+}
+#panel.comparing #caseUpdate {
+  flex: 1;
+  padding: 0 5px;
+  background: var(--lime);
+  color: #102315;
+  font-weight: 750;
+}
+#body .case-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: #d4e7ef;
+}
+#body .case-outcome {
+  display: block;
+  font-size: clamp(21px, 5vw, 26px);
+  letter-spacing: -0.65px;
+  line-height: 1.2;
+  margin: 5px 0;
+}
+.case-review .ok {
+  color: var(--lime);
+}
+.case-review .warn {
+  color: #ffd497;
+}
+#body .case-review .case-note {
+  margin: 5px 0 0;
+}
+#body .case-review .case-clock {
+  font-size: 12px;
+  color: #b6cbd1;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.case-friends {
+  list-style: none;
+  padding: 0;
+  margin: 9px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.case-friends li {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  background: #1d2c32;
+  color: #d4e0e1;
+}
+.case-friends b {
+  font-size: 14px;
+}
+.case-change {
+  border-left: 2px solid var(--blue);
+  line-height: 1.5;
+  color: #dceff5;
+  padding-left: 10px;
+  margin: 12px 0;
+}
+.case-change b {
+  display: block;
+  font-size: 12px;
+  color: var(--blue);
+}
+#body .case-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 16px 0 2px;
+}
+#body .case-actions button {
+  margin: 0;
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 0 4px;
+}
+#body .case-actions button:only-child {
+  grid-column: 1 / -1;
+}
+#caseReplay {
+  background: #25363c;
+  color: white;
+}
+#body .case-links {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 -5px -10px;
+}
+#body .case-links button {
+  color: var(--blue);
+  padding: 0 7px;
+  font-size: 13px;
+  min-height: 44px;
+}
+#caseMore::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: -3px 0 0 2px;
+}
+#caseMore[aria-expanded='true']::after {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+#body .case-review summary {
+  padding: 12px 0;
+  font-size: 13px;
+}
+.case-stats {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  padding-block: 11px;
+  background: #18292f;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  margin: 14px 0 12px;
+}
+.case-stats div {
+  text-align: center;
+  color: #b5c8ce;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.case-stats div + div {
+  border-left: 1px solid var(--edge);
+}
+.case-stats b {
+  display: block;
+  color: white;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+#body .case-log p {
+  font-size: 12px;
+  padding-block: 8px;
+  border-top: 1px solid var(--edge);
+}
+#body #caseDetails {
+  margin: 0 0 6px;
+}
+@media (max-width: 700px) {
+  dialog:has(.case-review) {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #101b20;
+    border-bottom: 0;
+  }
+  dialog:has(.case-review)::backdrop {
+    backdrop-filter: none;
+    background: #0411153b;
+  }
+  dialog:has(.case-review) .dialogTitle {
+    background: #101b20;
+    padding: 10px 16px 5px;
+    border-bottom: 0;
+  }
+  dialog:has(.case-review) #body {
+    padding: 4px 16px 15px;
+  }
+  body:has(dialog[open] .case-review) :is(.map-ui, #panel) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 435px) {
+  #loadTest i,
+  #stories i {
+    display: none;
+  }
+  #loadTest {
+    padding-inline: 5px;
+  }
+  #stories {
+    margin-right: 2px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+}
+@media (max-width: 390px) {
+  .brand img {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  nav #loadTest,
+  nav #stories {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .brand {
+    font-size: 13px;
+    letter-spacing: -0.5px;
+  }
+}

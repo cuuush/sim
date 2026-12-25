@@ -1,0 +1,302 @@
+import { profiles, profileFor, loadControls, audienceValue, audiencePatch } from './load-controls.mjs';
+import { createLive, liveTrace } from './live.mjs';
+import { stress } from './stress.mjs';
+import { heatLegend } from './health-map.mjs';
+import { meanQueue, queueValue, queueTrace, queueReport } from './queue-view.mjs';
+
+const $ = (id) => document.getElementById(id);
+const key = (hex, label) =>
+  '<span><em class="dot" style="background:' + hex + ';box-shadow:none"></em>' + label + '</span>';
+
+export { profileFor };
+
+// One simulation clock drives the map, the local receivers and the time series.
+// A display listener never becomes a network participant.
+export function trafficMode({ map, c, base, track, open, exit, apply, checkTiming }) {
+  let player,
+    initial = 0,
+    preset = c.preset,
+    channel = audienceValue(c),
+    selected = 0,
+    speed = 1,
+    heatmap = false,
+    drops = false,
+    resume = true,
+    closed = false,
+    trace;
+  const lab = loadControls({
+    c,
+    base,
+    apply,
+    checkTiming,
+    open,
+    track,
+    showPeak(index, end, queues = false) {
+      resume = false;
+      player.mode(queues);
+      player.select(index);
+      player.seek(end);
+      $('dialog').close();
+    },
+  });
+  // Match the two rules hiding the desktop station panel in transmit.css.
+  // Keep the selected graph live on phones without preparing nine hidden
+  // SVG paths each second. Restore the same timestamp on resize, even paused.
+  const compact = matchMedia('(max-width: 760px), (max-height: 520px)');
+  const legend = () => {
+    $('legend').innerHTML = heatmap
+      ? heatLegend.map(([hex, label]) => key(hex, label)).join('')
+      : key('#b6ff91', 'Text') +
+        key('#78e6ff', 'Position') +
+        key('#ffbf57', 'Relay') +
+        key('#d7b5ff', 'Other');
+    if (c.move)
+      $('legend').insertAdjacentHTML(
+        'beforeend',
+        '<small class="radio-sampling">Radio positions · nearest minute</small>',
+      );
+  };
+  const controls = () => {
+    lab.controls();
+    const profile = profileFor(c);
+    for (const b of $('trafficProfiles').children)
+      b.setAttribute('aria-pressed', b.dataset.profile === profile);
+    legend();
+  };
+  document.body.classList.add('monitoring');
+  document.body.classList.remove('playing');
+  $('loadTest').setAttribute('aria-pressed', 'true');
+  $('trafficProfiles').hidden = false;
+  $('leaveTraffic').onclick = exit;
+  function suspend() {
+    compact.onchange = null;
+    if (!player) return;
+    initial = player.time;
+    selected = player.selected;
+    speed = player.speed;
+    if (!$('dialog').open) resume = player.playing;
+    player.destroy();
+    player = null;
+  }
+  function wait() {
+    suspend();
+    // The same clock time is useful for matched settings, except when
+    // switching modems or audiences. Mixed and Public share chatSize=0.
+    if (preset !== c.preset || channel !== audienceValue(c)) initial = 0;
+    channel = audienceValue(c);
+    preset = c.preset;
+    trace = undefined;
+    lab.wait();
+    map.stopTraffic();
+    $('live').hidden = $('stations').hidden = $('surgeNote').hidden = true;
+    $('liveWait').hidden = false;
+    $('liveWait').firstElementChild.textContent = 'Computing local airtime…';
+    $('status').hidden = true;
+    if ($('feedback')) $('feedback').hidden = true;
+    controls();
+  }
+  for (const b of $('trafficProfiles').children)
+    b.onclick = () => {
+      const { move, burst, burstWindow } = profiles[b.dataset.profile];
+      suspend();
+      initial = 0;
+      resume = true;
+      // Chat starts with groups of five. Other profiles retain the
+      // selected audience so demand can change without changing membership.
+      apply({
+        move,
+        burst,
+        burstWindow,
+        ...(b.dataset.profile === 'chat' && (c.mixedTraffic || !c.chatSize) ? audiencePatch('5') : {}),
+      });
+    };
+  function settings() {
+    $('dialog').returnValue = '';
+    resume = false;
+    stress({
+      c,
+      open,
+      track,
+      apply: (patch) => {
+        resume = true;
+        apply(patch);
+      },
+      result: trace,
+    });
+  }
+  const afterModal = () => {
+    if ($('dialog').returnValue === 'watch') {
+      resume = true;
+      $('dialog').returnValue = '';
+    }
+    if (!closed && resume && player && !$('dialog').open) player.play();
+  };
+  $('dialog').addEventListener('close', afterModal);
+  function ready(result, motion) {
+    if (trace && player) return;
+    trace = result;
+    lab.ready(result);
+    const load = result.load;
+    const snaps = [base, ...motion];
+    const data = { frames: snaps.map((s) => s.nodes), people: snaps.map((s) => s.people), load, heatmap };
+    $('liveWait').hidden = true;
+    $('live').hidden = $('stations').hidden = false;
+    $('stations').innerHTML =
+      '<h3></h3><p></p>' +
+      load.monitors
+        .map(
+          (point, i) => `<button data-listener="${i}"><span>${point.name}</span><b></b>
+        <svg viewBox="0 0 ${load.series.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${load.series.length} M0 60H${load.series.length}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-preview" fill="none" stroke="#bac7d0" opacity="0.58" stroke-width="1.4" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
+        )
+        .join('') +
+      '<div class="station-foot"><b>' +
+      c.users +
+      ' handhelds · ' +
+      c.preset +
+      '</b><p>' +
+      (c.move
+        ? c.departureShare
+          ? 'Ranch lets out. Other stages stay put. About one in five departing radios texts in the first minute.'
+          : 'Stage crowds are walking. Camp radios stay put.'
+        : 'Radios stay in place. Position updates and texts continue.') +
+      '</p>' +
+      (c.burst
+        ? '<p>At 2:00, ' +
+          load.burst +
+          ' handhelds request a text ' +
+          (c.burstWindow ? 'over ' + c.burstWindow + ' s.' : 'at once.') +
+          ' Each radio still waits for channel access.</p>'
+        : '') +
+      '<button id="areaSettings">Traffic settings</button></div>';
+    const rows = [...$('stations').querySelectorAll('[data-listener]')].map((button, i) => {
+      button.onclick = () => player.select(i);
+      return { button, reading: button.querySelector('b'), line: button.querySelector('.station-trace'), preview: button.querySelector('.station-preview') };
+    });
+    const surge = load.messages.filter((p) => p.burst);
+    const note = $('surgeNote');
+    note.hidden = !surge.length;
+    $('areaSettings').onclick = settings;
+    let previous = -1,
+      last = -1;
+    function updateStations() {
+      if (compact.matches) return;
+      rows.forEach(({ button, reading, line, preview }, i) => {
+        const end = load.series.length;
+        if (preview.dataset.mode !== String(heatmap)) {
+          preview.dataset.mode = String(heatmap);
+          const trace = heatmap
+            ? queueTrace(load.health.areas[i], end)
+            : liveTrace(load.monitors[i].busy, load.initial.monitors[i], end);
+          preview.setAttribute('d', trace);
+          line.setAttribute('d', trace);
+          line.setAttribute('stroke', heatmap ? 'currentColor' : 'url(#airtime-risk)');
+        }
+        const percent = (100 * (previous + 1)) / end;
+        preview.style.clipPath = `inset(0 0 0 ${percent}%)`;
+        line.style.clipPath = `inset(0 ${100 - percent}% 0 0)`;
+        button.setAttribute('aria-pressed', last === i);
+        if (heatmap) {
+          const samples = load.health.areas[i],
+            sample = samples[previous + 1];
+          reading.textContent = queueValue(meanQueue(sample));
+          button.dataset.load = sample.full ? 'high' : sample.pending ? 'medium' : 'low';
+          return;
+        }
+        const initial = load.initial.monitors[i];
+        const values = load.monitors[i].busy;
+        const value = previous < 0 ? initial : values[previous];
+        reading.textContent = value.toFixed(1) + '%';
+        button.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
+      });
+    }
+    compact.onchange = updateStations;
+    player = createLive($('live'), {
+      load,
+      c,
+      initTime: initial,
+      speed,
+      heatmap,
+      drops,
+      onMode(queues, showDrops) {
+        drops = showDrops;
+        heatmap = data.heatmap = queues;
+        if (map.live?.load === load) {
+          map.live.heatmap = queues;
+          map.redraw();
+        }
+        legend();
+        last = -1;
+        $('stations').querySelector('h3').textContent = queues ? 'Average queue' : 'Local airtime';
+        $('stations').querySelector('p').textContent = queues
+          ? 'Packets waiting per radio within ' + load.health.radius + ' m of each listener'
+          : 'Target <25% · Busy ≥25% · High ≥40%';
+        const end = load.series.length;
+        for (const { button } of rows)
+          button
+            .querySelector('path')
+            .setAttribute('d', queues ? `M0 50H${end}` : `M0 75H${end} M0 60H${end}`);
+      },
+      onInspect(index, second) {
+        open(load.monitors[index].name + ' · Network load', queueReport(load.health, index, second, drops ? 'drops' : heatmap));
+      },
+      selected,
+      playing: resume && !$('dialog').open,
+      onSettings: settings,
+      onClose: exit,
+      onSeek(t, id) {
+        const j = Math.min(load.series.length, Math.floor(t)) - 1;
+        const changed = previous !== j || last !== id;
+        if (changed && surge.length)
+          note.textContent =
+            t < 120
+              ? surge.length + ' text requests from 2:00'
+              : surge.filter((m) => m.start !== null && m.start < j + 1).length +
+                ' / ' +
+                surge.length +
+                ' surge texts started';
+        map.traffic(data, t, id);
+        if (!changed) return;
+        previous = j;
+        last = id;
+        updateStations();
+      },
+    });
+  }
+  return {
+    wait,
+    controls,
+    ready,
+    pause() {
+      if (player) {
+        resume = player.playing;
+        player.pause();
+      }
+    },
+    get selected() {
+      return player?.selected ?? selected;
+    },
+    get stationName() {
+      return trace?.load.monitors[this.selected]?.name ?? 'the selected receiver';
+    },
+    progress(msg) {
+      $('liveWait').firstElementChild.textContent = msg;
+    },
+    destroy() {
+      closed = true;
+      lab.destroy();
+      $('dialog').removeEventListener('close', afterModal);
+      suspend();
+      $('surgeNote').hidden =
+        $('stations').hidden =
+        $('trafficProfiles').hidden =
+        $('liveWait').hidden =
+        $('live').hidden =
+          true;
+      $('stations').textContent = '';
+      for (const b of $('trafficProfiles').children) b.onclick = null;
+      document.body.classList.remove('monitoring');
+      $('loadTest').setAttribute('aria-pressed', 'false');
+      map.stopTraffic();
+    },
+  };
+}

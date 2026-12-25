@@ -1,0 +1,11 @@
+{
+  "name": "forest-mesh-site",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build_pages.mjs",
+    "test": "node --test --test-isolation=none simtests/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -6,14 +6,14 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 INGEST=${INGEST_DIR:-$HOME/code/efmesh-ingest}
+PYTHON=${PYTHON:-$INGEST/.venv/bin/python}
 waited=0
-while :; do
+while [ "$(uname -s)" = Darwin ] && [ "${NO_WAIT:-0}" != 1 ]; do
   load=$(sysctl -n vm.loadavg | awk '{print $2}')
   awk "BEGIN{exit !($load < 12)}" && break
-  [ "${NO_WAIT:-0}" = 1 ] && break
   [ $waited -ge 7200 ] && { echo "ABORT: load $load >= 12 for 2 h" >&2; exit 2; }
   [ $((waited % 300)) -eq 0 ] && echo "load $load >= 12, waiting" >&2
   sleep 30; waited=$((waited + 30))
 done
 cd "$HERE"
-PYTHONPATH="$HERE:$INGEST" exec nice -n 10 "$INGEST/.venv/bin/python" "$@"
+PYTHONPATH="$HERE:$INGEST" exec nice -n 10 "$PYTHON" "$@"

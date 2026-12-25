@@ -1,0 +1,58 @@
+{
+  "chromium": "156.0.8078.79",
+  "slowdown": 1,
+  "ready_ms": 3478,
+  "send_ms": 90,
+  "replay_frame": {
+    "median_ms": 17,
+    "p95_ms": 50
+  },
+  "select_500_ms": 194,
+  "stationary_500_ms": 1441,
+  "chat_500_ms": 4675,
+  "score500": "Results · 23.8% ›",
+  "traffic_frame": {
+    "median_ms": 17,
+    "p95_ms": 33
+  },
+  "chat_800_ms": 6401,
+  "score800": "Results · 17.3% ›",
+  "page800": {
+    "usedSize": 9286000,
+    "totalSize": 11014144,
+    "embedderHeapUsedSize": 3593184,
+    "backingStorageSize": 33838819
+  },
+  "chat_1000_ms": 6852,
+  "score1000": "Results · 11.9% ›",
+  "page1000": {
+    "usedSize": 9000352,
+    "totalSize": 9703424,
+    "embedderHeapUsedSize": 3618880,
+    "backingStorageSize": 40503311
+  },
+  "rapid_edits": [
+    [
+      7,
+      25
+    ],
+    [
+      10,
+      100
+    ]
+  ],
+  "all1000": "Results · 8.3% ›",
+  "page_all1000": {
+    "usedSize": 9174324,
+    "totalSize": 9965568,
+    "embedderHeapUsedSize": 3451328,
+    "backingStorageSize": 40550797
+  },
+  "burst_frame": {
+    "median_ms": 17,
+    "p95_ms": 17
+  },
+  "back_500_ms": 41,
+  "main_longest_ms": 705,
+  "main_long_count": 49
+}

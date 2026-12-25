@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1519" />
+    <title>Forest Mesh · Electric Forest radio simulator</title>
+    <link rel="modulepreload" href="./app.mjs" />
+    <link rel="modulepreload" href="./network.mjs" />
+    <link rel="preload" as="fetch" href="./data/site.bin.gz" crossorigin />
+    <link rel="preload" as="fetch" href="./data/canopy.bin.gz" crossorigin />
+    <link rel="preload" as="fetch" href="./data/afternoon.bin.gz" crossorigin fetchpriority="low" />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./timeline.css" />
+    <link rel="stylesheet" href="./stress.css" />
+    <link rel="stylesheet" href="./transmit.css" />
+    <link rel="stylesheet" href="./replay.css" />
+    <link rel="stylesheet" href="./live.css" />
+    <link rel="stylesheet" href="./plan.css" />
+    <link rel="stylesheet" href="./delivery.css" />
+    <link rel="stylesheet" href="./scenarios.css" />
+    <link rel="stylesheet" href="./inbound.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="mark.svg" alt="" width="36" height="36" />Forest Mesh</div>
+      <span class="venue"><i data-icon="pin"></i>Electric Forest 2025 <span>Rothbury, MI</span></span>
+      <nav>
+        <button id="stories" class="outline" title="Play scenarios"><i data-icon="play"></i>Scenarios</button>
+        <button
+          id="loadTest"
+          class="outline"
+          aria-label="Network load"
+          aria-pressed="false"
+          title="Simulate traffic, airtime and congestion"
+        >
+          <i data-icon="activity"></i>Network load
+        </button>
+        <button id="notes" aria-label="Help" title="Help"><i data-icon="help"></i></button>
+        <button id="reset" aria-label="Reset simulation" title="Reset simulation">
+          <i data-icon="reset"></i>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <canvas
+        id="map"
+        aria-label="Interactive map of Electric Forest. Tap a radio to transmit from it. Select a camp beacon before dragging it. Pinch or scroll to zoom."
+        tabindex="0"
+      ></canvas>
+      <canvas id="waves" aria-hidden="true"></canvas>
+      <div class="map-ui">
+        <section id="trafficLab" class="glass" aria-label="Traffic scenarios" hidden>
+          <div id="trafficProfiles" class="segments" role="group" aria-label="Traffic presets" hidden>
+            <button data-profile="normal" title="Stationary crowd with routine traffic">Normal</button>
+            <button data-profile="walk" title="Walk between stages with smart GPS updates">Walking</button>
+            <button data-profile="chat" title="Walk between stages with 25% texting over a minute">Chat</button>
+            <button data-profile="rush" title="Walk between stages with 25% texting simultaneously">25% rush</button>
+            <button data-profile="all" title="Every handheld requests a text at the same time">All send</button>
+          </div>
+          <div class="growth-line">
+            <label for="networkSize"><output id="networkCount">500</output> radios</label>
+            <input id="networkSize" aria-label="Handheld radios" type="range" min="10" max="1000" step="10" />
+            <button id="campToggle" aria-controls="campHeight" aria-expanded="false" title="Adjust beacons and antenna height">5 camp · 10 ft</button>
+          </div>
+          <div class="growth-line growth-note"><select id="trafficChannel" aria-label="Text audience" title="Mix public and private traffic or test one channel audience"></select><span id="profileNote"></span><button id="runHistory">Results</button></div>
+          <div id="campHeight" hidden>
+            <div class="growth-line">
+              <b>Handhelds</b><button data-fleet="500">500</button><button data-fleet="800">800</button><button data-fleet="1000">1,000</button>
+            </div>
+            <label for="liveBeacons">Camp beacons <output id="campCount"></output></label>
+            <input id="liveBeacons" type="range" min="0" max="20" />
+            <label for="liveMast">Height above ground <output id="antennaHeight"></output></label>
+            <input id="liveMast" type="range" min="1" max="10" step="0.1" />
+            <div class="growth-line">
+              <button data-mast="2.4">Canopy · 8 ft</button>
+              <button data-mast="3">10 ft</button>
+              <button data-mast="5">Pole · 16 ft</button>
+            </div>
+            <p>Sets every beacon to this height above local ground, replacing individual heights.</p>
+            <button id="heightDone" class="accent">Watch traffic</button>
+          </div>
+        </section>
+        <div class="map-top">
+          <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers" aria-controls="layerbox" aria-expanded="false">
+            <i data-icon="layers"></i>
+          </button>
+          <button id="basemap" class="glass iconbtn" title="Map view and style" aria-label="Map view and style" aria-controls="mapbox" aria-expanded="false">
+            <i data-icon="map"></i>
+          </button>
+          <div id="layerbox" class="glass pop" hidden></div>
+          <div id="mapbox" class="glass pop" hidden>
+            <h3>Map view</h3>
+            <div id="views" class="segments" role="group" aria-label="Map view">
+              <button data-v="signal" aria-pressed="true"><i data-icon="radio"></i>Signal</button>
+              <button data-v="crowd" aria-pressed="false"><i data-icon="people"></i>Crowd</button>
+              <button data-v="terrain" aria-pressed="false"><i data-icon="mountain"></i>Terrain</button>
+            </div>
+            <h3>Base map</h3>
+            <div id="mapStyles" class="segments" role="group" aria-label="Base map">
+              <button data-style="festival" aria-pressed="true">Festival</button>
+              <button data-style="aerial" aria-pressed="false">Aerial</button>
+            </div>
+          </div>
+        </div>
+        <div class="zoom">
+          <div class="compass" title="Grid north">
+            N<svg viewBox="0 0 20 25">
+              <path d="M10 0L2 24L10 19Z" fill="white" />
+              <path d="M10 0L18 24L10 19Z" fill="#80a398" />
+            </svg>
+          </div>
+          <div class="glass">
+            <button id="plus" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+            <button id="minus" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button>
+          </div>
+          <button id="fit" class="glass iconbtn" aria-label="Fit all nodes" title="Fit all nodes">
+            <i data-icon="fit"></i>
+          </button>
+          <button
+            id="select"
+            class="glass iconbtn"
+            aria-label="Choose transmitter or move radio"
+            title="Choose transmitter or move radio"
+          >
+            <i data-icon="crosshair"></i>
+          </button>
+        </div>
+        <div class="map-info">
+          <div class="legend glass" id="legend"></div>
+          <button id="reachCard" class="glass" aria-label="Reach by area" hidden></button>
+          <div id="surgeNote" class="glass" hidden></div>
+          <div id="scale"></div>
+        </div>
+        <div class="feedback" id="feedback">
+          <span role="status" id="status">Opening Forest Mesh…</span>
+          <button type="button" id="retryLoad" class="accent" hidden>Try again</button>
+        </div>
+        <div class="dock">
+          <div id="live" hidden></div>
+          <div id="liveWait" class="glass" hidden>
+            <span>Simulating traffic…</span><button id="leaveTraffic">Exit load view</button>
+          </div>
+          <div id="replay" hidden></div>
+          <div class="glass" id="mapPick" hidden>
+            <span id="mapPickPrompt"></span><button id="showProfile" hidden>Link details</button><button id="tryReceiver" hidden>Send here</button
+            ><button id="cancelPick">Cancel</button>
+          </div>
+          <div class="glass" id="editor">
+            <div class="txline">
+              <button id="sender" title="Choose or move sender">
+                <i data-icon="radio"></i><span><small>From</small><b id="sourceText">Node 001</b></span
+                ><i data-icon="down"></i>
+              </button>
+              <button id="swap" title="Reverse direction" aria-label="Reverse direction">
+                <i data-icon="swap"></i>
+              </button>
+              <button id="recipient" title="Choose who to send to">
+                <i data-icon="people"></i
+                ><span><small id="modeName">Broadcast</small><b id="friendText">Everyone</b></span
+                ><i data-icon="down"></i>
+              </button>
+              <button id="pulse" class="accent" disabled><i data-icon="play"></i>Transmit</button>
+              <button id="incomingOpen" class="accent">By area</button>
+            </div>
+            <div class="incoming-foot">
+              <span id="incomingHint" role="status"></span>
+              <button id="incomingTry" hidden>Open DM</button>
+            </div>
+            <div class="editor-foot">
+              <span id="senderHint">Choose a sender on the map</span>
+              <button id="moveBeacon" hidden>Move beacon</button>
+              <button id="checkBeacon" hidden>Coverage</button>
+              <button id="playAgain" hidden><i data-icon="reset"></i><span>Replay scenario</span></button>
+              <button id="outcome" hidden><i data-icon="nodes"></i>Delivery</button>
+              <button id="path" aria-label="Link details" title="Link details">
+                <i data-icon="route"></i><span>Link details</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="tip" hidden></div>
+      </div>
+      <section id="stations" class="glass" aria-label="Local traffic readings" hidden></section>
+      <aside class="glass" id="panel">
+        <button id="sheet" aria-expanded="false">
+          <span class="handle"></span><i data-icon="adjust"></i><b id="sceneName">Crowd &amp; radios</b
+          ><span id="summary">500 nodes · 5 beacons</span><i data-icon="up"></i>
+        </button>
+        <div id="controls">
+          <div class="block">
+            <div class="heading">
+              <h2>Radio settings</h2>
+              <button id="advanced">Advanced<i data-icon="adjust"></i></button>
+            </div>
+            <div class="row">
+              <label for="preset">Modem preset</label
+              ><select id="preset"></select>
+            </div>
+            <button id="savedPresets" aria-haspopup="dialog">
+              Saved presets<span id="presetHint">Save &amp; load</span><i data-icon="right"></i>
+            </button>
+            <label for="hops">Hop limit <output id="hopVal"></output></label>
+            <input id="hops" type="range" min="0" max="7" step="1" />
+            <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+            <p id="hopHint"></p>
+            <label for="power">Handheld TX <output id="powerVal"></output></label>
+            <input id="power" type="range" min="1" max="22" />
+            <button id="metrics" class="outline" disabled>
+              <i data-icon="activity"></i>Network &amp; battery report<i data-icon="right"></i>
+            </button>
+          </div>
+          <div class="block">
+            <div class="heading">
+              <h2>Crowd layout</h2>
+              <span class="time" id="time"></span>
+            </div>
+            <div id="scenes" class="segments">
+              <button data-scene="day" aria-pressed="true"><i data-icon="sun"></i>Afternoon</button>
+              <button data-scene="night"><i data-icon="moon"></i>Peak night</button>
+              <button data-scene="solo"><i data-icon="tent"></i>One stage</button>
+            </div>
+            <div class="populations">
+              <button id="people">
+                <i data-icon="people"></i><span><b id="peopleVal">50,000</b>Attendees</span>
+              </button>
+              <button id="users">
+                <i data-icon="nodes"></i><span><b id="usersVal">500</b>Mesh nodes</span>
+              </button>
+            </div>
+            <div id="stageRow">
+              <label for="stage">Nodes at stages <output id="stageVal"></output></label>
+              <input id="stage" type="range" min="0" max="100" step="1" />
+            </div>
+            <div id="focusRow" hidden>
+              <label for="focus">Gather at</label
+              ><select id="focus"></select>
+            </div>
+            <button id="distribution" title="Adjust distribution">
+              <div id="splits"></div>
+              <i data-icon="edit"></i>
+            </button>
+          </div>
+          <div class="block" id="campBlock">
+            <label for="beacons"
+              ><span><i data-icon="beacon"></i>Camp beacons</span><output id="beaconVal"></output
+            ></label>
+            <input id="beacons" type="range" min="0" max="20" />
+            <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
+            <div class="camp-tools">
+              <button id="campReport" class="outline"><i data-icon="beacon"></i>Camp coverage</button>
+              <button id="placeCamp" class="outline"><i data-icon="plus"></i>Test a location</button>
+            </div>
+            <div class="camp-tools">
+              <button id="optimizeCamp" class="outline" disabled><i data-icon="crosshair"></i>Optimize placement</button>
+              <button id="undoPlacement" class="outline" hidden><i data-icon="reset"></i>Undo placement</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <button id="leaveStory" hidden>Exit scenario</button>
+          <button id="caseUpdate" hidden>Play changes</button>
+          <button id="shuffle"><i data-icon="shuffle"></i>Randomize nodes</button
+          ><button id="reroll" title="Randomize only beacons" aria-label="Randomize only beacons">
+            <i data-icon="beacon"></i>
+          </button>
+        </div>
+      </aside>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+      <div class="dialogTitle">
+        <h2 id="dialogTitle" tabindex="-1" autofocus></h2>
+        <button id="dialogHelp" aria-label="Help for this dialog" title="Help for this dialog" aria-controls="dialogGuide" aria-expanded="false" hidden><i data-icon="help"></i></button>
+        <button id="close" aria-label="Close"><i data-icon="x"></i></button>
+      </div>
+      <div id="body"></div>
+      <div id="dialogGuide" hidden>
+        <button id="guideBack" class="outline">← Back</button>
+        <div id="guideText"></div>
+      </div>
+    </dialog>
+    <script>
+      // This guard must run even when the application module cannot be evaluated.
+      (() => {
+        const message = document.getElementById('status');
+        const retry = document.getElementById('retryLoad');
+        const panel = document.getElementById('feedback');
+        const offerRetry = () => {
+          panel.hidden = message.hidden = retry.hidden = false;
+        };
+        // A cached, pre-bundle app may finish without the new ready event.
+        const slow = setTimeout(() => {
+          if (!message.hidden && document.getElementById('metrics').disabled) offerRetry();
+        }, 12000);
+        document.addEventListener('forest-ready', () => {
+          clearTimeout(slow);
+          retry.hidden = true;
+        }, { once: true });
+        retry.onclick = async () => {
+          retry.disabled = true;
+          message.textContent = 'Reconnecting…';
+          // Refresh just the code at its existing address. Leave local
+          // preferences, saved layouts and the original link untouched.
+          const refresh = name => fetch(name, {cache: 'reload'}).then(r => r.arrayBuffer());
+          await Promise.race([
+            Promise.allSettled([refresh('./app.mjs'), refresh('./engine.mjs')]),
+            new Promise(resolve => setTimeout(resolve, 3000)),
+          ]);
+          location.reload();
+        };
+        import('./app.mjs').catch(error => {
+          console.error('Forest Mesh could not start', error);
+          message.textContent = 'Couldn’t load the simulator.';
+          offerRetry();
+        });
+      })();
+    </script>
+  </body>
+</html>
