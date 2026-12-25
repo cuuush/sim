@@ -5,9 +5,9 @@ import { loadVerdict, queueSummary, queueValue } from './queue-view.mjs';
 export const profiles = {
   normal: { label: 'Normal', move: false, burst: 0, burstWindow: 5 },
   walk: { label: 'Walking', move: true, burst: 0, burstWindow: 5 },
-  chat: { label: 'Group chat', chatSize: 5, move: true, burst: 25, burstWindow: 60 },
-  rush: { label: '25% rush', move: true, burst: 25, burstWindow: 0 },
-  all: { label: 'All send', move: true, burst: 100, burstWindow: 0 },
+  chat: { label: '25% text in 1 min', chatSize: 5, move: true, burst: 25, burstWindow: 60 },
+  rush: { label: '25% text at once', move: true, burst: 25, burstWindow: 0 },
+  all: { label: 'All text at once', move: true, burst: 100, burstWindow: 0 },
 };
 export const loadMinutes = (c) => c.move && !c.burst && !c.departureShare ? 10 : 4;
 export function profileFor(c) {
@@ -60,6 +60,9 @@ export function measureLoad(c, r) {
     { peak: -1, name: '' },
   );
   return {
+    transmissions: r.load.series?.reduce((sum, row) => sum + row.tx, 0),
+    relays: r.load.series?.reduce((sum, row) => sum + row.relays, 0),
+    opaqueRelays: r.load.opaqueRelays,
     minutes: (r.load.series?.length || 240) / 60,
     users: c.users,
     mast: c.mast,
@@ -343,6 +346,9 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
           : '') +
         mixTable(r) +
         queueResult(r.queues, r.names, r.minutes) +
+        (r.transmissions && r.opaqueRelays != null
+          ? `<p class="sub">Relays accounted for ${r.relays} of ${r.transmissions} transmission starts. In ${r.opaqueRelays} of those relays the radio forwarded a packet it could not decrypt.</p>`
+          : '') +
         '<h3>Local congestion</h3><p>' +
         r.at +
         ' had the busiest minute at ' +
@@ -413,7 +419,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         (r.mixedTraffic ? `<p class="sub">${mixedAssumptions}</p>` : '') +
         '<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
         '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum when enabled. Start times assume an already running fleet.</p>' +
-        '<p class="sub">Chat keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. Rush requests them at once. Use the audience menu to compare with public broadcasts under the same demand. All send is an extreme test. These fractions are adjustable assumptions.</p></details>',
+        '<p class="sub">The one-minute text preset keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. The simultaneous presets request all their texts at 2:00. Use the audience menu to compare with public broadcasts under the same demand. Having everyone text at once is an extreme test. These fractions are adjustable assumptions.</p></details>',
     );
     $('seekPeak').onclick = () => showPeak(r.index, r.end);
     if ($('seekQueues'))

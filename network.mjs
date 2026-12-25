@@ -608,6 +608,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
         from,
         p.kind,
         scan,
+        opaque,
       );
       // Root identity excludes this probe, all its relays and both kinds of
       // ACK. Keep unrelated receipts, even during warm-up and drain when the
