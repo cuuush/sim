@@ -33,6 +33,17 @@ export function queueTrace(samples, end, followCursor = false, scale = queueCapa
   return drawing && followCursor ? path + 'h1' : path;
 }
 
+// Cumulative counters are attributed at the time of each queue event.
+// Subtract before rounding, even if nobody remains in the area now.
+export function recentDrops(samples, second) {
+  const current = samples[second], prior = samples[Math.max(0, second - 60)];
+  return {
+    total: current.drops - prior.drops,
+    origin: current.originDrops - (prior.originDrops ?? 0),
+    relay: current.relayDrops - (prior.relayDrops ?? 0),
+  };
+}
+
 // State observable symptoms. A dropped relay is not a lost application
 // message. Don't infer a delivery failure from an RF occupancy threshold.
 export function queueStatus(sample, previous) {
@@ -97,7 +108,10 @@ export function queueReport(health, index, second, queues = false) {
   const s = health.areas[index][second];
   const limit = queueCapacity;
   const time = Math.floor(second / 60) + ':' + String(second % 60).padStart(2, '0');
-  const description = queues
+  const recent = recentDrops(health.areas[index], second);
+  const description = queues === 'drops'
+    ? 'The lines show local queue drops in the trailing 60 seconds, starting at 0:00. Orange counts packets created here, including retries. Blue counts relayed copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
+    : queues
     ? 'Green tracks the average number of packets waiting per radio here. Blue shows the fleet average. Both lines use the same scale for the whole run. A gap means no radios were nearby.'
     : 'Aim for green below 25% airtime. Yellow starts at 25%, when radios normally hold scheduled positions and telemetry. Red starts at 40%, when they also skip node information. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion. Blue shows the median handheld.';
   return `<p>${description} Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.</p>
@@ -111,6 +125,10 @@ export function queueReport(health, index, second, queues = false) {
     ${metric('Oldest queued packet', waiting(s.pending ? s.oldest : null))}
     <p class="sub">Queues include texts, updates, retries and forwarded copies. The mean includes idle radios. The 60-second warm-up can leave packets waiting at 0:00. Starting a transmission removes that packet from the queue.</p>
     <p class="sub">On the queue map each dot shows one radio’s queue. The glow estimates the mean within 42 m. A pink ring marks a queue drop during the last complete second. A full queue of ${limit} can reject packets or replace lower-priority ones.</p>
+    <h3>Queue drops in the past 60 seconds</h3>
+    ${metric('Local packets / relays', recent.origin + ' / ' + recent.relay)}
+    ${metric('Local total', recent.total)}
+    ${health.network ? metric('Whole fleet', recentDrops(health.network, second).total) : ''}
     <h3>Queue losses here since 0:00</h3>
     ${metric('Origin drops', s.originDrops)}
     ${metric('Relay drops', s.relayDrops)}

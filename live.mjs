@@ -1,5 +1,5 @@
 import { healthAt, queueCapacity } from './health.mjs';
-import { meanQueue, queueValue, waiting, queueStatus, queueScale, queueTrace } from './queue-view.mjs';
+import { recentDrops, meanQueue, queueValue, waiting, queueStatus, queueScale, queueTrace } from './queue-view.mjs';
 
 // The map and monitor use the same second index. At the end of the run
 // keep showing the last observation instead of wrapping to zero.
@@ -128,6 +128,7 @@ export function createLive(
     onMode,
     onInspect,
     heatmap = false,
+    drops = false,
     initTime = 0,
     selected = 0,
     speed = 1,
@@ -154,6 +155,7 @@ export function createLive(
       <div role="group" aria-label="Map and chart">
         <button type="button" class="live-airtime">Airtime</button>
         <button type="button" class="live-queues" title="Show waiting packets per radio. Pink rings indicate queue drops in the last second.">Queue map</button>
+        <button type="button" class="live-loss" title="Queue drops in the last 60 seconds">Drops</button>
       </div>
       <button type="button" class="live-health" title="Inspect queues and learn how to read the chart" aria-haspopup="dialog">
         ${health?.radius ?? ''} m · <b></b> ›
@@ -190,7 +192,13 @@ export function createLive(
       <span><b class="live-average"></b>Avg queue</span>
       <span><b class="live-oldest"></b>Oldest wait</span>
       <span><b class="live-full"></b>Full radios</span>
-      <span><b class="live-drops"></b>Origin drops</span>
+      <span><b class="live-drops"></b>Drops · 60 s</span>
+    </div>
+    <div class="live-queue-stats live-loss-stats" hidden>
+      <span><b class="live-total"></b>Drops so far</span>
+      <span><b class="live-pending"></b>Queued now</span>
+      <span><b class="live-unsent"></b>Texts waiting</span>
+      <span><b class="live-lost"></b>Texts dropped</span>
     </div>
     <div class="live-counts" title="Network transmissions in the last completed second. Position and text counts exclude relays.">
       <span>Fleet · last 1 s</span>
@@ -220,6 +228,7 @@ export function createLive(
     elapsed = find('time');
   const counters = ['tx', 'positions', 'texts'].map((key) => [key, find(key)]);
   const stats = ['average', 'oldest', 'full', 'drops'].map(find);
+  const lossStats = ['total', 'pending', 'unsent', 'lost'].map(find);
   const upperGuide = find('40'),
     lowerGuide = find('25');
   const localStatus = find('health');
@@ -230,7 +239,13 @@ export function createLive(
     stats[0].textContent = queueValue(meanQueue(sample));
     stats[1].textContent = waiting(sample.pending ? sample.oldest : null);
     stats[2].textContent = sample.radios ? sample.full + ' / ' + sample.radios : '—';
-    stats[3].textContent = sample.originDrops;
+    stats[3].textContent = recentDrops(health.areas[selected], last).total;
+    if (drops) {
+      lossStats[0].textContent = sample.drops;
+      lossStats[1].textContent = sample.pending;
+      lossStats[2].textContent = sample.textsPending;
+      lossStats[3].textContent = sample.textsDropped;
+    }
   };
   for (const [i, m] of monitors.entries()) monitor.add(new Option(m.name, i));
   for (const x of rates) rate.add(new Option(x + '×', x));
@@ -248,11 +263,23 @@ export function createLive(
   // during playback. Queue scales include the preview so peaks stay visible.
   function drawTraces() {
     const local = heatmap ? health.areas[selected] : null;
-    const scale = heatmap ? queueScale(local, health.network, duration) : 100;
-    const fleet = heatmap ? queueTrace(health.network, duration, false, scale)
-      : liveTrace(medians, load.initial?.busy, duration);
-    const area = heatmap ? queueTrace(local, duration, false, scale)
-      : liveTrace(monitors[selected].busy, load.initial?.monitors[selected], duration);
+    let scale, fleet, area;
+    if (drops) {
+      const samples = local.map((_, i) => recentDrops(local, i));
+      const peak = samples.reduce((n, d) => Math.max(n, d.origin, d.relay), 0);
+      scale = Math.max(2, Math.ceil(peak / 2) * 2);
+      const trace = (key) => liveTrace(samples.slice(1).map((d) => 100 * d[key] / scale), 0, duration);
+      area = trace('origin');
+      fleet = trace('relay');
+    } else if (heatmap) {
+      scale = queueScale(local, health.network, duration);
+      fleet = queueTrace(health.network, duration, false, scale);
+      area = queueTrace(local, duration, false, scale);
+    } else {
+      scale = 100;
+      fleet = liveTrace(medians, load.initial?.busy, duration);
+      area = liveTrace(monitors[selected].busy, load.initial?.monitors[selected], duration);
+    }
     fleetLine.setAttribute('d', fleet);
     localLine.setAttribute('d', area);
     find('next-fleet').setAttribute('d', fleet);
@@ -282,7 +309,18 @@ export function createLive(
       const area = healthAt(load, t, selected);
       if (area) updateHealth(area, healthAt(load, last - 1, selected));
       elapsed.textContent = clock(t);
-      if (heatmap) {
+      if (drops) {
+        const counts = recentDrops(health.areas[selected], last);
+        upperGuide.textContent = scale;
+        lowerGuide.textContent = scale / 2;
+        busy.textContent = counts.total + ' drops';
+        find('local-key').textContent = 'Origin ' + counts.origin;
+        median.textContent = counts.relay;
+        gate.textContent = 'Last 60 s';
+        bar.dataset.gate = 0;
+        graph.style.setProperty('--busy', (counts.origin * 100) / scale + '%');
+        graph.classList.remove('no-sample');
+      } else if (heatmap) {
         const average = meanQueue(area);
         upperGuide.textContent = scale;
         lowerGuide.textContent = scale / 2;
@@ -309,7 +347,7 @@ export function createLive(
           monitor.selectedOptions[0].text +
           ' ' +
           busy.textContent +
-          (heatmap ? ' average packets waiting' : ' busy'),
+          (drops ? ' in the past minute' : heatmap ? ' average packets waiting' : ' busy'),
       );
     }
     onSeek(t, selected);
@@ -347,24 +385,29 @@ export function createLive(
   }
   function mode(queues) {
     if (destroyed) return;
-    heatmap = !!health && queues;
+    drops = !!health && queues === 'drops';
+    heatmap = !!health && !!queues;
+    bar.classList.toggle('is-drops', drops);
+    find('loss-stats').hidden = !drops;
+    find('queue-stats').hidden = !health || drops;
+    find('loss').setAttribute('aria-pressed', String(drops));
     bar.classList.toggle('is-queues', heatmap);
     find('airtime').setAttribute('aria-pressed', String(!heatmap));
-    find('queues').setAttribute('aria-pressed', String(heatmap));
+    find('queues').setAttribute('aria-pressed', String(heatmap && !drops));
     find('local-key').textContent = heatmap ? 'Local mean' : 'Local · 60 s';
-    find('fleet-key').textContent = heatmap ? 'Fleet mean' : 'Fleet median';
-    busy.title = heatmap ? 'Average packets waiting per radio' : 'Airtime over the last 60 seconds';
+    find('fleet-key').textContent = drops ? 'Relay' : heatmap ? 'Fleet mean' : 'Fleet median';
+    busy.title = drops ? 'Local queue drops in the past 60 seconds' : heatmap ? 'Average packets waiting per radio' : 'Airtime over the last 60 seconds';
     if (!heatmap) {
       upperGuide.textContent = '40%';
       lowerGuide.textContent = '25%';
     }
     find('history').setAttribute(
       'aria-label',
-      heatmap
+      drops ? 'Local origin and relay queue drops in the trailing minute' : heatmap
         ? 'Mean packets waiting per radio in this area and across the fleet'
         : 'Local airtime and fleet median. Gray shows the remaining simulation. Target below 25%, busy from 25%, high from 40%.',
     );
-    onMode?.(heatmap);
+    onMode?.(heatmap, drops);
     select(selected);
   }
   function destroy() {
@@ -382,6 +425,7 @@ export function createLive(
   seekBar.oninput = () => seek(seekBar.valueAsNumber);
   monitor.onchange = () => select(Number(monitor.value));
   find('airtime').onclick = () => mode(false);
+  find('loss').onclick = () => mode('drops');
   find('queues').onclick = () => mode(true);
   localStatus.onclick = () => onInspect(selected, Math.floor(timer.time));
   rate.onchange = () => {
@@ -401,7 +445,7 @@ export function createLive(
     timer.play(performance.now());
     frame = requestAnimationFrame(tick);
   }
-  mode(heatmap);
+  mode(drops ? 'drops' : heatmap);
   return {
     play,
     pause,

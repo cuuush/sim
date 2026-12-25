@@ -20,6 +20,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     selected = 0,
     speed = 1,
     heatmap = false,
+    drops = false,
     resume = true,
     closed = false,
     trace;
@@ -215,7 +216,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       initTime: initial,
       speed,
       heatmap,
-      onMode(queues) {
+      drops,
+      onMode(queues, showDrops) {
+        drops = showDrops;
         heatmap = data.heatmap = queues;
         if (map.live?.load === load) {
           map.live.heatmap = queues;
@@ -234,7 +237,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
             .setAttribute('d', queues ? `M0 50H${end}` : `M0 75H${end} M0 60H${end}`);
       },
       onInspect(index, second) {
-        open(load.monitors[index].name + ' · Network load', queueReport(load.health, index, second, heatmap));
+        open(load.monitors[index].name + ' · Network load', queueReport(load.health, index, second, drops ? 'drops' : heatmap));
       },
       selected,
       playing: resume && !$('dialog').open,

@@ -504,3 +504,28 @@
     width: 55px;
   }
 }
+.live-bar .live-queue-stats[hidden] {
+  display: none;
+}
+.live-bar.is-drops {
+  --local: #ffb166;
+}
+.live-bar.is-drops .live-busy {
+  font-size: 15px;
+}
+.live-bar .live-drops,
+.live-bar .live-lost {
+  color: var(--coral);
+}
+@container (max-width: 330px) {
+  .live-bar .live-view button {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+  .live-bar .live-health {
+    padding-inline: 0;
+  }
+  .live-bar .live-loss-stats {
+    font-size: 9px;
+  }
+}
