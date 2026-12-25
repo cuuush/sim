@@ -145,7 +145,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       load.monitors
         .map(
           (point, i) => `<button data-listener="${i}"><span>${point.name}</span><b></b>
-        <svg viewBox="0 0 ${load.series.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${load.series.length} M0 60H${load.series.length}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
+        <svg viewBox="0 0 ${load.series.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${load.series.length} M0 60H${load.series.length}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-preview" fill="none" stroke="#bac7d0" opacity="0.58" stroke-width="1.4" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
         )
         .join('') +
       '<div class="station-foot"><b>' +
@@ -169,7 +169,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       '<button id="areaSettings">Traffic settings</button></div>';
     const rows = [...$('stations').querySelectorAll('[data-listener]')].map((button, i) => {
       button.onclick = () => player.select(i);
-      return { button, reading: button.querySelector('b'), line: button.querySelector('.station-trace') };
+      return { button, reading: button.querySelector('b'), line: button.querySelector('.station-trace'), preview: button.querySelector('.station-preview') };
     });
     const surge = load.messages.filter((p) => p.burst);
     const note = $('surgeNote');
@@ -179,14 +179,26 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       last = -1;
     function updateStations() {
       if (compact.matches) return;
-      rows.forEach(({ button, reading, line }, i) => {
+      rows.forEach(({ button, reading, line, preview }, i) => {
+        const end = load.series.length;
+        if (preview.dataset.mode !== String(heatmap)) {
+          preview.dataset.mode = String(heatmap);
+          const trace = heatmap
+            ? queueTrace(load.health.areas[i], end)
+            : liveTrace(load.monitors[i].busy, load.initial.monitors[i], end);
+          preview.setAttribute('d', trace);
+          line.setAttribute('d', trace);
+          line.setAttribute('stroke', heatmap ? 'currentColor' : 'url(#airtime-risk)');
+        }
+        const percent = (100 * (previous + 1)) / end;
+        preview.style.clipPath = `inset(0 0 0 ${percent}%)`;
+        line.style.clipPath = `inset(0 ${100 - percent}% 0 0)`;
         button.setAttribute('aria-pressed', last === i);
         if (heatmap) {
           const samples = load.health.areas[i],
             sample = samples[previous + 1];
           reading.textContent = queueValue(meanQueue(sample));
           button.dataset.load = sample.full ? 'high' : sample.pending ? 'medium' : 'low';
-          line.setAttribute('d', queueTrace(samples, previous + 1));
           return;
         }
         const initial = load.initial.monitors[i];
@@ -194,7 +206,6 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
         const value = previous < 0 ? initial : values[previous];
         reading.textContent = value.toFixed(1) + '%';
         button.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
-        line.setAttribute('d', liveTrace(values, initial, previous + 1));
       });
     }
     compact.onchange = updateStations;
@@ -215,7 +226,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
         $('stations').querySelector('h3').textContent = queues ? 'Average queue' : 'Local airtime';
         $('stations').querySelector('p').textContent = queues
           ? 'Packets waiting per radio within ' + load.health.radius + ' m of each listener'
-          : 'Detectable RF airtime over the last 60 seconds';
+          : 'Target <25% · Busy ≥25% · High ≥40%';
         const end = load.series.length;
         for (const { button } of rows)
           button

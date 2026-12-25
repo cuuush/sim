@@ -19,6 +19,7 @@ import {
 import { WaveWindow } from './wave-window.mjs';
 import { trafficHistory } from './traffic-results.mjs';
 import { scenarioBlob } from './export.mjs';
+import { loadMinutes } from './load-controls.mjs';
 import { explainReason } from './network.mjs';
 import { grow } from './growth.mjs';
 import { showCamp, showChecks, heightTable } from './checks.mjs';
@@ -647,9 +648,11 @@ async function calculate(id, timing) {
   if (dayKey && worker.dayKey !== dayKey) dayCache = await optionalPath(dayKey);
   if (c.seed === defaults.seed && c.scene === defaults.scene) {
     const kind = base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
-    if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== kind) {
-      cacheKey = kind;
-      const indices = kind === 'growth' ? [1, 2, 3, 4, 0] : [1, 2, 3, 4];
+    const longWalk = live && kind === 'walk' && loadMinutes(c) === 10;
+    const cacheName = longWalk ? 'walk10' : kind;
+    if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== cacheName) {
+      cacheKey = cacheName;
+      const indices = kind === 'growth' ? [1, 2, 3, 4, 0] : Array.from({ length: longWalk ? 10 : 4 }, (_, i) => i + 1);
       walkCache = await Promise.all(indices.map((i) => optionalPath(kind + '-' + i)));
     } else if (!c.move && kind === 'growth' && worker.walk !== 'growth' && worker.walk !== 'static800') {
       cacheKey = 'static800';
@@ -1010,7 +1013,7 @@ function receive({ data: d, versionId, cached }) {
     return;
   }
   if (d.step) {
-    const msg = 'Walking · map snapshot ' + d.step + ' / 5';
+    const msg = 'Walking · map snapshot ' + d.step + ' / ' + d.total;
     if (live) live.progress(msg);
     else status(msg);
     return;
@@ -2293,13 +2296,13 @@ function notes() {
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
   <p>Live shows the start of the send. Tap a hop to highlight links. Open ••• or Full to inspect every packet in order, including queue time. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
-  <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for four minutes with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
+  <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for ten minutes on Walking and four minutes on other presets with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
   <h3>Snapshot assumptions</h3>
   <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from the Oceana project, surveyed in April 2017. The 1.5 m tree layer combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
   <p>Afternoon assumes one in five people in the paths and gates category explore under the trees in Sherwood Forest. Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
-  <p><b>Network load → Walking</b> models four minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
+  <p><b>Network load → Walking</b> models ten minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
 
   <p>Vehicles use the <a target="_blank" href="https://electricforest.com/passes/">current 12 × 35 ft plots</a> on the 2025 layout. Paired rows share an estimated 5.5 m aisle. Zoom into GA camping to see cars and RVs. In Advanced, set parking occupancy to zero to compare the same radio locations without vehicle roofs.</p>
   </details><details><summary>Radio model and limitations</summary>

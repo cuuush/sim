@@ -1,6 +1,6 @@
 import { receivers } from './receivers.mjs';
 import { summarizeAreas } from './traffic-results.mjs';
-import { measureLoad } from './load-controls.mjs';
+import { measureLoad, loadMinutes } from './load-controls.mjs';
 import { campStudy } from './beacons.mjs';
 import { sensitivity } from './sensitivity.mjs';
 import { planStudy } from './planning.mjs';
@@ -151,11 +151,14 @@ self.onmessage = ({ data }) => {
     }
     if (data.prepare) return;
     const starting = data.dayKey ? dayBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
-    if (key !== geometryKey) {
+    const minutes = data.live || data.timing ? loadMinutes(c) : 4;
+    const steps = c.move ? minutes : 0;
+    if (key !== geometryKey || scans?.length !== steps + 1) {
+      const crowd = base ?? scans[0].movementBase;
       const frames = [];
       motion = [];
-      for (let i = 0; i <= (c.move ? 4 : 0); i++) {
-        const { nodes, people } = movement(base, c, i * 60);
+      for (let i = 0; i <= steps; i++) {
+        const { nodes, people } = movement(crowd, c, i * 60);
         // Reuse the RF model's exact waypoints for the live display.
         // A second 50,000-person simulation would block the UI thread.
         if (c.move && i) motion.push({ nodes, people });
@@ -163,9 +166,9 @@ self.onmessage = ({ data }) => {
         frames.push(
           snapshot(terrain, c, nodes, scans?.[i], i ? walk[i - 1] : starting, null, data.extensions?.[i]),
         );
-        if (c.move) self.postMessage({ id, step: i + 1 });
+        if (c.move) self.postMessage({ id, step: i + 1, total: steps + 1 });
       }
-      if (c.move) frames[0].movementBase = base;
+      if (c.move) frames[0].movementBase = crowd;
       scans = frames;
       geometryKey = key;
     }
@@ -174,7 +177,7 @@ self.onmessage = ({ data }) => {
     if (data.timing) {
       // A matched run of the same offered messages, independent of the
       // current playback. No new display matrices, timeline or probe traffic.
-      const alt = simulate({ ...c, omitProbes: true, rxRearm: true }, scans, source, -1, false, true);
+      const alt = simulate({ ...c, loadMinutes: minutes, omitProbes: true, rxRearm: true }, scans, source, -1, false, true);
       const timing = measureLoad(c, alt);
       timing.rxRearms = alt.rxRearms;
       self.postMessage({ id, timing });
@@ -190,7 +193,7 @@ self.onmessage = ({ data }) => {
     // synthetic test traffic into the passive monitoring run.
     if (!data.live && !data.isolated) result ??= simulate(c, scans, source, friend, dm, true);
     if (!data.live && data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
-    const liveOptions = data.live ? { ...c, omitProbes: true, collectText: true } : null;
+    const liveOptions = data.live ? { ...c, loadMinutes: minutes, omitProbes: true, collectText: true } : null;
     if (data.live && !traffic) {
       traffic = simulate(liveOptions, scans, source, -1, false, true);
       summarizeAreas(traffic.load, scans[0].nodes, c.users);

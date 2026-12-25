@@ -175,3 +175,16 @@ test('saturation accounts for queued requests beyond the observation window and 
   assert.ok(r.unsent > 0);
   assert.ok(r.load.wait95 > 10);
 });
+
+test('extended walking continues traffic and queue measurements after the original four minutes', () => {
+  const config = { omitProbes: true, collectText: true, move: true, traffic: 300, users: 5 };
+  const short = run(config).load;
+  const long = run({ ...config, loadMinutes: 10 }).load;
+  assert.equal(long.series.length, 600);
+  assert.equal(long.health.network.length, 601);
+  assert.deepEqual(long.series.slice(0, 240), short.series);
+  assert.deepEqual(long.health.network.slice(0, 241), short.health.network);
+  assert.ok(long.messages.some((m) => m.born > 540));
+  assert.ok(long.health.network[600].textsOffered > long.health.network[240].textsOffered);
+  assert.equal(run({ loadMinutes: 10 }).load.series.length, 240);
+});

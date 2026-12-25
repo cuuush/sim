@@ -109,7 +109,7 @@ class Events {
   }
 }
 
-// Warm up for one minute. Score four minutes, allowing the final flood to drain.
+// Warm up for one minute. Score the requested window, allowing the final flood to drain.
 // scans[0] is the starting matrix, subsequent scans are at one-minute waypoints.
 export function simulate(
   c,
@@ -138,7 +138,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     throw Error('Choose a different recipient');
   const radio = modem(c),
     n = scans[0].nodes.length,
-    end = 240;
+    end = c.omitProbes && c.loadMinutes === 10 ? 600 : 240;
   const probeTimes = c.omitProbes
     ? []
     : Number.isFinite(c.probeAt) && c.probeAt >= 0 && c.probeAt < end
@@ -386,7 +386,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     if (t >= 0 && t < end) {
       load?.offered(t, kind, p.air);
       // Keep a request cohort separate from the timestamped on-air chart.
-      // Requests can still be waiting after the four-minute chart ends.
+      // Requests can still be waiting after the visible chart ends.
       if (messages && (kind === 'text' || kind === 'dm')) {
         p.message = {
           kind,
@@ -553,8 +553,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
           resume: [from],
         };
       if (!wave && p.born >= 0 && p.born < end && (p.kind === 'position' || p.kind === 'privateFix')) {
-        // The request cohort drains to 5:00. Only the first four minutes
-        // belong to the live observation window.
+        // The final minute of queue draining is outside the chart.
         onAirPos++;
         if (t < end) positionStartsInWindow++;
       }
@@ -612,7 +611,7 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
       );
       // Root identity excludes this probe, all its relays and both kinds of
       // ACK. Keep unrelated receipts, even during warm-up and drain when the
-      // four-minute chart may have no entry. Times here are still absolute.
+      // visible chart may have no entry. Times here are still absolute.
       if (ambient && !p.root && finish > probeTimes[0] - 3) {
         const tx = observed ?? { from, t, end: finish, kind: p.kind, wave };
         tx.snapshot = scan;
@@ -1040,11 +1039,17 @@ function run(c, scans, source, friend, dmProbe, monitor, isolated, batch) {
     });
     const rate = ((0.4 + (squad ? 0.4 : 0)) * c.traffic) / 3600;
     if (rate === 0) continue;
-    for (let t = -60 - Math.log(1 - texts()) / rate; t < end; t -= Math.log(1 - texts()) / rate) {
-      const { kind, size } = routineMessage(c, squad, texts(), lengths);
-      const to = peer(c.users, i, texts(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
-      events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
-    }
+    // Keep the original four-minute demand identical when extending a walk.
+    // A Poisson arrival process can restart at the boundary without bias.
+    const offer = (start, stop, texts, lengths) => {
+      for (let t = start - Math.log(1 - texts()) / rate; t < stop; t -= Math.log(1 - texts()) / rate) {
+        const { kind, size } = routineMessage(c, squad, texts(), lengths);
+        const to = peer(c.users, i, texts(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
+        events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
+      }
+    };
+    offer(-60, 240, texts, lengths);
+    if (end > 240) offer(240, end, random(c.seed + 51001 + i), random(c.seed + 61001 + i));
   }
   // One set ends while the other audiences stay. Keep these extra messages
   // independent of both the ordinary background and the all-stage stress test.

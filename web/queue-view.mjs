@@ -8,8 +8,8 @@ export const waiting = (s) =>
   s == null ? '—' : s < 1 && s > 0 ? Math.round(s * 1000) + ' ms' : s.toFixed(1) + ' s';
 
 // Most runs average less than one packet per radio. A fixed 16-packet
-// scale would flatten those changes. Scale both lines together and only
-// use observations up through the cursor.
+// scale would flatten those changes. Scale both lines together through
+// the requested endpoint, including the gray preview when displayed.
 export function queueScale(local, network, end) {
   let scale = 1;
   for (let i = 0; i <= end; i++) {
@@ -85,10 +85,10 @@ export function loadVerdict(r) {
       : `Every ${label}text started within a minute.`;
   if (!r.targets) return access + ' No other recipients were in this group.';
   if (r.delivered === r.targets) return access + ' All intended copies arrived.';
-  if (r.targets === 1) return access + ' The recipient had no copy by 5:00.';
+  if (r.targets === 1) return access + ' The recipient had no copy by the cutoff.';
   return (
     access +
-    ` ${(r.targets - r.delivered).toLocaleString('en-US')} of ${r.targets.toLocaleString('en-US')} intended copies missed delivery by 5:00.`
+    ` ${(r.targets - r.delivered).toLocaleString('en-US')} of ${r.targets.toLocaleString('en-US')} intended copies missed delivery by ${(r.minutes ?? 4) + 1}:00.`
   );
 }
 
@@ -98,9 +98,9 @@ export function queueReport(health, index, second, queues = false) {
   const limit = queueCapacity;
   const time = Math.floor(second / 60) + ':' + String(second % 60).padStart(2, '0');
   const description = queues
-    ? 'Green tracks the average number of packets waiting per radio here. Blue shows the fleet average. Both lines share a scale that expands with demand. A gap means no radios were nearby.'
-    : 'Green shows the fraction of the past 60 seconds with a detectable signal at this listener. Blue shows the median handheld. Each radio uses its own reading to hold routine telemetry at 25% and node information at 40%.';
-  return `<p>${description} Drag the white cursor to review earlier readings.</p>
+    ? 'Green tracks the average number of packets waiting per radio here. Blue shows the fleet average. Both lines use the same scale for the whole run. A gap means no radios were nearby.'
+    : 'Aim for green below 25% airtime. Yellow starts at 25%, when radios normally hold scheduled positions and telemetry. Red starts at 40%, when they also skip node information. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion. Blue shows the median handheld.';
+  return `<p>${description} Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.</p>
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>
     ${metric('Waiting packets', s.pending)}

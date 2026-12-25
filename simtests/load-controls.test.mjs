@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describe, measureLoad, profileFor, profiles } from '../web/load-controls.mjs';
+import { describe, loadMinutes, measureLoad, profileFor, profiles } from '../web/load-controls.mjs';
 import { queueRows } from '../web/stress.mjs';
 
 const c = { users: 800, beacons: 5, mast: 3, ...profiles.chat };
@@ -76,4 +76,15 @@ test('no requests, no starts and zero delivery remain distinguishable', () => {
   assert.equal(queued.burst, 0);
   assert.equal(queued.reach, 0);
   assert.equal(queued.p95, null);
+});
+
+test('Walking follows a full ten minutes with a separate minute for delivery', () => {
+  for (const [id, profile] of Object.entries(profiles))
+    assert.equal(loadMinutes(profile), id === 'walk' ? 10 : 4);
+  const health = { duration: 600, network: { 600: { drops: 12, originDrops: 3 } } };
+  assert.deepEqual(queueRows({ load: { health }, unsent: 4 }), [
+    ['Queue drops by 10:00', 12],
+    ['Origin drops by 10:00', 3],
+    ['Origin packets waiting at 11:00', 4],
+  ]);
 });

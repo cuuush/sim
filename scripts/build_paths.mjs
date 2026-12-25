@@ -50,7 +50,7 @@ for (const kind of process.argv.includes('--growth-only') ? ['growth'] : ['walk'
       : kind === 'growth'
         ? grow(generate(defaults, site), defaults, site, c.users)
         : generate(c, site);
-  for (let minute = kind === 'exit' ? 1 : 0; minute <= 4; minute++) {
+  for (let minute = kind === 'exit' ? 1 : 0; minute <= (kind === 'walk' ? 10 : 4); minute++) {
     if (!minute && process.argv.includes('--walk-only')) continue;
     const name = minute || kind === 'growth' ? kind + '-' + minute : 'paths';
     if (!include(name)) continue;

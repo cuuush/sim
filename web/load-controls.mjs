@@ -9,6 +9,7 @@ export const profiles = {
   rush: { label: '25% rush', move: true, burst: 25, burstWindow: 0 },
   all: { label: 'All send', move: true, burst: 100, burstWindow: 0 },
 };
+export const loadMinutes = (c) => c.move && !c.burst && !c.departureShare ? 10 : 4;
 export function profileFor(c) {
   if (c.departureShare && c.move) return 'custom';
   return (
@@ -59,6 +60,7 @@ export function measureLoad(c, r) {
     { peak: -1, name: '' },
   );
   return {
+    minutes: (r.load.series?.length || 240) / 60,
     users: c.users,
     mast: c.mast,
     beacons: c.beacons,
@@ -110,28 +112,28 @@ const ft = (m) => Math.round(m / 0.3048) + ' ft';
 const wait = (n) => (n == null ? '—' : n < 1 ? Math.round(1000 * n) + ' ms' : n.toFixed(1) + ' s');
 const value = (v, label) => '<div><b>' + v + '</b>' + label + '</div>';
 
-function mixTable({ mix, burst, mixedTraffic }) {
+function mixTable({ mix, burst, mixedTraffic, minutes }) {
   const number = (n) => n.toLocaleString('en-US');
   const row = (label, m) =>
     `<tr><td>${label}</td><td>${number(m.requests)}</td><td>${m.targets ? number(m.delivered) + ' / ' + number(m.targets) : '—'}</td><td>${pct(m.targets ? (100 * m.delivered) / m.targets : null)}</td></tr>`;
-  return `<h3>Messages over four minutes</h3>
+  return `<h3>Messages over ${minutes} minutes</h3>
     <table class="checks" id="messageMix">
       <thead><tr><th>Audience</th><th>Requests</th><th>Received</th><th>Rate</th></tr></thead>
       <tbody>${row('Public', mix.public)}${row('Group', mix.group)}${row('DM', mix.dm)}</tbody>
     </table>
     <p class="sub">${mix.dm.requests ? `DM senders received ${mix.dm.confirmed} of ${mix.dm.requests} possible ACKs. ` : ''}
-    Received compares copies decoded by 5:00 with all intended copies, even for unsent requests. ${burst ? 'This table includes routine messages and the surge.' : 'One public request targets every other handheld.'}
+    Received compares copies decoded by ${minutes + 1}:00 with all intended copies, even for unsent requests. ${burst ? 'This table includes routine messages and the surge.' : 'One public request targets every other handheld.'}
     ${mixedTraffic ? 'Mixed uses sample texts of different lengths for routine traffic.' : ''}</p>`;
 }
 
-function queueResult(q, names) {
+function queueResult(q, names, minutes) {
   if (!q) return '';
   const { peak } = q;
   return `<h3>Could the queues keep up?</h3>
     <div class="power-readout">
-      ${value(q.pending, 'Waiting at 4:00')}${value(q.originDrops, 'Origin drops')}${value(q.relayDrops, 'Relay drops')}
+      ${value(q.pending, `Waiting at ${minutes}:00`)}${value(q.originDrops, 'Origin drops')}${value(q.relayDrops, 'Relay drops')}
     </div>
-    <p class="sub">At 4:00 the fleet had ${q.textsPending} pending and ${q.textsDropped} dropped out of ${q.textsOffered} text requests, including DMs. The queue counts above include updates and retries. A dropped relay copy can still arrive another way.</p>
+    <p class="sub">At ${minutes}:00 the fleet had ${q.textsPending} pending and ${q.textsDropped} dropped out of ${q.textsOffered} text requests, including DMs. The queue counts above include updates and retries. A dropped relay copy can still arrive another way.</p>
     ${
       peak && peak.mean > 0
         ? `<p>The highest average queue was at ${names[peak.index]}. Radios within ${q.radius} m averaged ${queueValue(peak.mean)} waiting packets each. ${peak.full} of ${peak.radios} had full queues.</p>
@@ -183,7 +185,7 @@ function timingPanel(r, checkTiming) {
       complete +
       'Busy is median handheld airtime. Across all radios, the test simulated ' +
       alt.rxRearms.toLocaleString('en-US') +
-      ' timer resets in four minutes. Actual delivery may fall outside these estimates.</p>';
+      ' timer resets during the run. Actual delivery may fall outside these estimates.</p>';
     return;
   }
   panel.innerHTML = r.checking
@@ -312,7 +314,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         r.started +
         ' of ' +
         r.attempted +
-        ' started by 5:00 including a minute to drain the queues. ' +
+        ' started by ' + (r.minutes + 1) + ':00 including a minute to drain the queues. ' +
         (r.started === r.attempted
           ? ''
           : r.attempted -
@@ -340,14 +342,14 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
             areaTable(r.areas)
           : '') +
         mixTable(r) +
-        queueResult(r.queues, r.names) +
+        queueResult(r.queues, r.names, r.minutes) +
         '<h3>Local congestion</h3><p>' +
         r.at +
         ' had the busiest minute at ' +
         pct(r.peak) +
         '. Median handheld use was ' +
         pct(r.busy) +
-        ' over four minutes.</p>' +
+        ' over ' + r.minutes + ' minutes.</p>' +
         '<button id="seekPeak" class="accent">View peak at ' +
         Math.floor(r.end / 60) +
         ':' +
@@ -359,12 +361,12 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         r.held +
         ' of ' +
         r.due +
-        ' position requests were still held by local traffic limits at 4:00. ' +
+        ' position requests were still held by local traffic limits at ' + r.minutes + ':00. ' +
         r.sent +
-        ' started within four minutes.' +
+        ' started during the run.' +
         (r.startedInDrain ? ' Another ' + r.startedInDrain + ' started during the extra minute.' : '') +
         (r.beacons
-          ? ' By 5:00 camp heard ' + r.heard + ' of ' + r.origins + ' radios that requested a public fix.'
+          ? ' By ' + (r.minutes + 1) + ':00 camp heard ' + r.heard + ' of ' + r.origins + ' radios that requested a public fix.'
           : ' No camp receivers were present.') +
         '</p>' +
         '<h3>Recent runs</h3><table class="checks recent"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
@@ -380,7 +382,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
               ' camp' +
               (h.customHeight ? ' · custom heights' : ' at ' + h.mast + ' m') +
               '<small>' +
-              h.description +
+              h.minutes + ' min · ' + h.description +
               ' · ' +
               h.channel +
               ' · ' +
@@ -403,7 +405,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
               '</td></tr>',
           )
           .join('') +
-        '</tbody></table><p class="sub">Change one setting between runs. More radios can create routes and add traffic. These are simulated four-minute outcomes, sensitive to timing and radio placement.</p>' +
+        '</tbody></table><p class="sub">Change one setting between runs. More radios can create routes and add traffic. These are simulated outcomes, sensitive to timing and radio placement.</p>' +
         '<details id="timingCheck"><summary>How much does radio timing matter?</summary>' +
         '<p class="sub">A received packet can restart a radio’s wait to transmit. Keep the same crowd, radios and text requests. Compare the current timer with a fresh random wait after a clean reception while queued. We cannot tell which damaged packets or overlapping notifications would reset a real radio.</p>' +
         '<div id="timingResult" role="status"></div></details>' +
