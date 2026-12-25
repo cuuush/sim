@@ -64,6 +64,22 @@ for (const scene of ['day', 'night']) {
     );
     if (scene === 'night') assert.ok(c.split[0] + c.split[1] + c.split[2] >= 80);
     checkSpacing(base.people);
+    const explorers = base.nodes.filter((n) => n.name === 'Sherwood Forest');
+    if (scene === 'night') assert.equal(explorers.length, 0);
+    else {
+      assert.ok(explorers.length > 0 && explorers.length < radios[8]);
+      const first = c.attendees - crowd[8];
+      for (let i = first; i < c.attendees; i += 5) {
+        const x = base.people[2 * i], y = base.people[2 * i + 1];
+        assert.ok(site.canopy[(Math.floor(y) - LOW) * 2 * W + Math.floor(x) - LOW]);
+        assert.ok(stages.every((s) => Math.hypot(x - s.x, y - s.y) > Math.max(s.rx, s.ry)));
+      }
+      for (const n of explorers) {
+        assert.equal(n.group, 8);
+        assert.equal(n.x, base.people[2 * n.person]);
+        assert.equal(n.y, base.people[2 * n.person + 1]);
+      }
+    }
     for (const group of [4, 5]) {
       const s = stages[group];
       const members = base.nodes.filter((node) => node.group === group);

@@ -2120,7 +2120,7 @@ function adjust() {
     );
   open(
     'Node distribution',
-    '<p>Choose the percentage of the crowd at stages and camp. Everyone else goes to paths and gates. Radios follow the same shares.</p><form id="weights">' +
+    '<p>Choose the percentage of the crowd at stages and camp. The rest explore the venue, paths and gates. Radios follow the same shares.</p><form id="weights">' +
       input('stage', 'Stages (%)') +
       input('camp', 'Campgrounds (%)') +
       '<h3>Stage weights</h3><p>Higher weights draw a larger share of stagegoers. Weights are normalized automatically.</p>' +
@@ -2298,7 +2298,7 @@ function notes() {
   <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
   <h3>Snapshot assumptions</h3>
   <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from the Oceana project, surveyed in April 2017. The 1.5 m tree layer combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
-  <p>Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
+  <p>Afternoon assumes one in five people in the paths and gates category explore under the trees in Sherwood Forest. Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
   <p><b>Network load → Walking</b> models four minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
 
   <p>Vehicles use the <a target="_blank" href="https://electricforest.com/passes/">current 12 × 35 ft plots</a> on the 2025 layout. Paired rows share an estimated 5.5 m aisle. Zoom into GA camping to see cars and RVs. In Advanced, set parking occupancy to zero to compare the same radio locations without vehicle roofs.</p>
