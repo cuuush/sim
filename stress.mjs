@@ -1,7 +1,7 @@
 import { ackFrame, positionFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { timeline } from './timeline.mjs';
-import { measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
+import { loadMinutes, measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
 
 const count = (n) => n.toLocaleString('en-US');
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
@@ -121,7 +121,7 @@ export function stress({ c, open, track, apply, result }) {
     'Traffic settings',
     `<div id="stressContainer">
     <div class="stress-line">
-      <span>4 min · ${count(c.users)} handhelds · ${count(c.beacons)} beacon${c.beacons === 1 ? '' : 's'}</span>
+      <span><b id="stressMinutes">${loadMinutes(c)}</b> min · ${count(c.users)} handhelds · ${count(c.beacons)} beacon${c.beacons === 1 ? '' : 's'}</span>
       <span id="stress-state" role="status"></span>
     </div>
     <div id="stress-summary" class="stress-result"></div>
@@ -161,7 +161,7 @@ export function stress({ c, open, track, apply, result }) {
     <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
     ${c.mixedTraffic ? `<p class="stress-help">${mixedAssumptions} At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
     <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
-    <details id="fleetTrend"><summary>Fleet traffic over four minutes</summary><div id="timeline"></div></details>
+    <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
     <div id="stress-detail" class="stress-result"></div>
 
@@ -214,11 +214,12 @@ export function stress({ c, open, track, apply, result }) {
 export function queueRows(r) {
   const health = r.load.health;
   const final = health?.network[health.duration];
-  const until = final ? '4:00' : '5:00';
+  const minutes = (health?.duration ?? r.load.series?.length ?? 240) / 60;
+  const until = (final ? minutes : minutes + 1) + ':00';
   return [
     ['Queue drops by ' + until, final?.drops ?? r.queueDrops],
     ['Origin drops by ' + until, final?.originDrops ?? r.sourceDrops],
-    ['Origin packets waiting at 5:00', r.unsent],
+    [`Origin packets waiting at ${minutes + 1}:00`, r.unsent],
   ];
 }
 
@@ -227,10 +228,12 @@ export function queueRows(r) {
 export function updateStress(c, r) {
   const root = document.getElementById('stressContainer');
   if (!root?.closest('dialog')?.open) return;
+  const minutes = loadMinutes(c);
+  root.querySelector('#stressMinutes').textContent = minutes;
   root.querySelector('#stressWalkHelp').textContent =
     c.move && c.departureShare
       ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
-      : 'Stage crowds walk toward other sets for 4 min. Campers stay put.';
+      : `Stage crowds walk toward other sets for ${minutes} min. Campers stay put.`;
   const load = r?.load;
   const chart = root.querySelector('#timeline');
   root.classList.toggle('pending', !load);
@@ -278,7 +281,7 @@ export function updateStress(c, r) {
   const started = surge.filter((m) => m.start != null);
   const early = started.filter((m) => m.start - m.born < 5);
   root.querySelector('#stress-burst-report').innerHTML = surge.length
-    ? `<h3>2:00 texting surge · ${surgeGroup ? 'groups of ' + surgeGroup : 'public'}</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by 5:00, including a minute to drain the queues. <b>${pct(scored.reach)}</b> of the intended ${surgeGroup ? 'group' : 'public'} deliveries succeeded. ${scored.allReceived} texts reached every addressee.</p>`
+    ? `<h3>2:00 texting surge · ${surgeGroup ? 'groups of ' + surgeGroup : 'public'}</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by ${minutes + 1}:00, including a minute to drain the queues. <b>${pct(scored.reach)}</b> of the intended ${surgeGroup ? 'group' : 'public'} deliveries succeeded. ${scored.allReceived} texts reached every addressee.</p>`
     : '';
   const plot = () => {
     if (fleet.open) timeline(chart, load.series);
@@ -287,9 +290,9 @@ export function updateStress(c, r) {
   plot();
   const row = (label, value) => `<div class="data">${label}<b>${value}</b></div>`;
   const data = [
-    ['Position starts by 4:00 / due', count(r.positionStartsInWindow) + ' / ' + count(r.offeredPos)],
-    ['Position starts by 5:00', count(r.onAirPos)],
-    ['Positions held at 4:00', count(r.gated)],
+    [`Position starts by ${minutes}:00 / due`, count(r.positionStartsInWindow) + ' / ' + count(r.offeredPos)],
+    [`Position starts by ${minutes + 1}:00`, count(r.onAirPos)],
+    [`Positions held at ${minutes}:00`, count(r.gated)],
     ...queueRows(r).map(([label, value]) => [label, count(value)]),
     ['Median wait to send', wait(load.wait50)],
     ['All broadcast reach', pct(r.text)],
@@ -305,6 +308,6 @@ export function updateStress(c, r) {
     </div>
     <p class="stress-help">Each radio tracks local airtime in six 10-second buckets. At 25% busy it ${c.positionGate === false ? 'still permits scheduled positions but skips telemetry' : 'holds scheduled positions and skips telemetry'}. At 40% it also skips node info. Times above use the rolling one-minute median across handhelds.</p>
     <div class="stress-grid">${data.map((pair) => row(...pair)).join('')}</div>
-    <p class="stress-help">Busy time counts overlapping signals once per handheld. Total TX airtime sums all radios, including simultaneous sends and relays. Wait covers original requests that started sending by 5:00, including a minute to drain the queues. Originals still queued or dropped have no wait sample.</p>
-    <p class="stress-help">Queue drops include relays. Origin counts include retries. ${load.health ? 'Drops count events during the four-minute run.' : 'Drops include the extra minute for requests made during the four-minute run.'} The 5:00 backlog counts locally generated packets from those four minutes.</p>`;
+    <p class="stress-help">Busy time counts overlapping signals once per handheld. Total TX airtime sums all radios, including simultaneous sends and relays. Wait covers original requests that started sending by ${minutes + 1}:00, including a minute to drain the queues. Originals still queued or dropped have no wait sample.</p>
+    <p class="stress-help">Queue drops include relays. Origin counts include retries. ${load.health ? 'Drops count events during the visible run.' : 'Drops include the extra minute for requests made during the visible run.'} The ${minutes + 1}:00 backlog counts locally generated packets during the run.</p>`;
 }

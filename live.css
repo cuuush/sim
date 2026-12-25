@@ -92,7 +92,7 @@
   content: '';
   width: 12px;
   height: 3px;
-  background: var(--local);
+  background: var(--reading);
   border-radius: 4px;
   margin: 0 5px 2px 0;
 }
@@ -227,6 +227,21 @@
   stroke-width: 1.6;
   stroke-linejoin: round;
 }
+.live-bar .live-future {
+  clip-path: inset(0 0 0 var(--progress));
+  stroke: #bac7d0;
+  opacity: 0.58;
+}
+.live-bar .live-next-fleet {
+  opacity: 0.58;
+  stroke-dasharray: 3 2;
+}
+.live-bar:not(.is-queues) .live-graph {
+  background-image: linear-gradient(to top, #91ee8021 0 25%, #ffbf5724 25% 40%, #ff786615 40% 100%);
+}
+.live-bar:not(.is-queues) .live-local {
+  stroke: url(#airtime-risk);
+}
 .live-bar .live-history {
   clip-path: inset(0 calc(100% - var(--progress)) 0 0);
 }
@@ -252,7 +267,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--local);
+  background: var(--reading);
   transform: translate(-50%, 50%);
   box-shadow: 0 0 0 1px #091316;
 }

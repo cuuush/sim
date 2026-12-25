@@ -2,7 +2,7 @@ import { healthAt, queueCapacity } from './health.mjs';
 import { meanQueue, queueValue, waiting, queueStatus, queueScale, queueTrace } from './queue-view.mjs';
 
 // The map and monitor use the same second index. At the end of the run
-// (4:00), keep showing the last observation instead of wrapping to zero.
+// keep showing the last observation instead of wrapping to zero.
 const clamp = (x, max, min = 0) => Math.max(min, Math.min(max, x || 0));
 const rates = [1, 4, 12, 24];
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -99,8 +99,8 @@ export function followVisibility(timer) {
   return () => document.removeEventListener('visibilitychange', sync);
 }
 
-// Redraw only on whole seconds or monitor changes. Keep future values out
-// of the path entirely, including the stroke around its leading edge.
+// Hold each completed observation until the next whole second. The two
+// chart layers clip the same path on opposite sides of the playback cursor.
 export function liveTrace(values, initial, completed, followCursor = false) {
   if (initial == null && !completed) return '';
   let path = initial == null ? 'M1 ' + (100 - values[0]) : 'M0 ' + (100 - initial);
@@ -165,11 +165,21 @@ export function createLive(
       <strong class="live-gate"></strong>
     </div>
     <div class="live-graph">
-      <div class="live-band" style="width:${(100 * (c.burstWindow ?? 5)) / duration}%" ${c.burst ? '' : 'hidden'}></div>
+      <div class="live-band" style="left:${12000 / duration}%;width:${(100 * (c.burstWindow ?? 5)) / duration}%" ${c.burst ? '' : 'hidden'}></div>
       <div class="live-guide live-40"></div>
       <div class="live-guide live-25"></div>
+      <svg class="live-future" viewBox="0 0 ${duration} 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="live-next-fleet" vector-effect="non-scaling-stroke"/>
+        <path class="live-next-local" vector-effect="non-scaling-stroke"/>
+      </svg>
       <svg class="live-history" viewBox="0 0 ${duration} 100" preserveAspectRatio="none" role="img"
         aria-label="Channel occupancy over the trailing minute at the selected monitor and across handhelds">
+        <defs>
+          <linearGradient id="airtime-risk" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="0">
+            <stop offset="0.25" stop-color="var(--local)"/><stop offset="0.25" stop-color="var(--amber)"/>
+            <stop offset="0.40" stop-color="var(--amber)"/><stop offset="0.40" stop-color="var(--coral)"/>
+          </linearGradient>
+        </defs>
         <path class="live-fleet" vector-effect="non-scaling-stroke"/>
         <path class="live-local" vector-effect="non-scaling-stroke"/>
       </svg>
@@ -234,6 +244,22 @@ export function createLive(
     progress = -1,
     last = -1;
 
+  // Build both full traces once per selection. Only the clip boundary moves
+  // during playback. Queue scales include the preview so peaks stay visible.
+  function drawTraces() {
+    const local = heatmap ? health.areas[selected] : null;
+    const scale = heatmap ? queueScale(local, health.network, duration) : 100;
+    const fleet = heatmap ? queueTrace(health.network, duration, false, scale)
+      : liveTrace(medians, load.initial?.busy, duration);
+    const area = heatmap ? queueTrace(local, duration, false, scale)
+      : liveTrace(monitors[selected].busy, load.initial?.monitors[selected], duration);
+    fleetLine.setAttribute('d', fleet);
+    localLine.setAttribute('d', area);
+    find('next-fleet').setAttribute('d', fleet);
+    find('next-local').setAttribute('d', area);
+    return scale;
+  }
+  let scale;
   function render() {
     if (destroyed) return;
     const t = timer.time;
@@ -257,11 +283,7 @@ export function createLive(
       if (area) updateHealth(area, healthAt(load, last - 1, selected));
       elapsed.textContent = clock(t);
       if (heatmap) {
-        const average = meanQueue(area),
-          local = health.areas[selected];
-        const scale = queueScale(local, health.network, last);
-        fleetLine.setAttribute('d', queueTrace(health.network, last, true, scale));
-        localLine.setAttribute('d', queueTrace(local, last, true, scale));
+        const average = meanQueue(area);
         upperGuide.textContent = scale;
         lowerGuide.textContent = scale / 2;
         busy.textContent = queueValue(average);
@@ -271,18 +293,13 @@ export function createLive(
         graph.style.setProperty('--busy', ((average ?? 0) * 100) / scale + '%');
         graph.classList.toggle('no-sample', average == null);
       } else {
-        fleetLine.setAttribute('d', liveTrace(medians, load.initial?.busy, last, true));
-        localLine.setAttribute(
-          'd',
-          liveTrace(monitors[selected].busy, load.initial?.monitors[selected], last, true),
-        );
         busy.textContent = pct(value.busy);
         median.textContent = pct(value.median);
         bar.dataset.gate = value.gate;
         graph.style.setProperty('--busy', (value.busy ?? 0) + '%');
         graph.classList.toggle('no-sample', value.busy == null);
         gate.textContent =
-          value.busy == null ? 'Sampling…' : value.gate ? '≥' + value.gate + '% busy' : 'Below 25%';
+          value.busy == null ? 'Sampling…' : value.gate === 40 ? 'High ≥40%' : value.gate ? 'Busy ≥25%' : 'Healthy <25%';
       }
       for (const [key, el] of counters) el.textContent = value[key];
       seekBar.setAttribute(
@@ -324,6 +341,7 @@ export function createLive(
     if (destroyed) return;
     selected = Math.floor(clamp(index, monitors.length - 1));
     monitor.value = selected;
+    scale = drawTraces();
     last = -1;
     render();
   }
@@ -344,7 +362,7 @@ export function createLive(
       'aria-label',
       heatmap
         ? 'Mean packets waiting per radio in this area and across the fleet'
-        : 'Channel occupancy over the trailing minute at this listener and the median handheld',
+        : 'Local airtime and fleet median. Gray shows the remaining simulation. Target below 25%, busy from 25%, high from 40%.',
     );
     onMode?.(heatmap);
     select(selected);
