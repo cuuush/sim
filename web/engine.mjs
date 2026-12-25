@@ -15,7 +15,7 @@ import { sampler } from './field-sampler.mjs';
 
 import { siteTag, unpackPaths, snapshot, rasterKey } from './paths.mjs';
 
-let site, bundle, dayBundle, scans, geometryKey, result, resultKey, fieldKey, heat;
+let site, bundle, extraBundle, scans, geometryKey, result, resultKey, fieldKey, heat;
 let displayOnly;
 const sampleFields = sampler((message) => self.postMessage(message, [message.grid.buffer]), true);
 let painting,
@@ -137,7 +137,7 @@ self.onmessage = ({ data }) => {
       displayOnly = { id, key, frames: data.displayFrames, terrain };
       return;
     }
-    if (data.dayCache !== undefined) dayBundle = unpackPaths(data.dayCache);
+    if (data.extraCache !== undefined) extraBundle = unpackPaths(data.extraCache);
     if (data.walkCache) walk = data.walkCache.map(unpackPaths);
     if (data.buffer) {
       site = readSite(data.buffer, data.fine);
@@ -150,7 +150,7 @@ self.onmessage = ({ data }) => {
       site.tag = siteTag(site);
     }
     if (data.prepare) return;
-    const starting = data.dayKey ? dayBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
+    const starting = data.extraKey ? extraBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
     const minutes = data.live || data.timing ? loadMinutes(c) : 4;
     const steps = c.move ? minutes : 0;
     if (key !== geometryKey || scans?.length !== steps + 1) {

@@ -55,7 +55,7 @@ def check(browser, url, case, broken=None):
             if broken == "site.bin.gz":
                 return route.fulfill(status=200, body=b"truncated data")
             return route.abort()
-        if injecting and case == "delayed paths" and name == "paths.bin.gz":
+        if injecting and case == "delayed paths" and name in ("afternoon.bin.gz", "paths.bin.gz"):
             # Leave the network request pending until the map has appeared.
             held.append(route)
             return

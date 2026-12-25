@@ -352,6 +352,12 @@ def check_load(page):
     check_width(page)
     page.locator("#close").tap()
     check_width(page)
+    page.locator(".live-loss").tap()
+    expect(page.locator(".live-total")).to_be_visible()
+    expect(page.locator(".live-lost")).to_be_visible()
+    page.locator(".live-health").tap()
+    expect(page.locator("#body")).to_contain_text("Queue drops in the past 60 seconds")
+    page.locator("#close").tap()
     page.locator(".live-queues").tap()
     expect(page.locator(".live-average")).to_have_text(re.compile(r"\d+\.\d+"))
     page.locator(".live-health").tap()
@@ -602,6 +608,12 @@ def check_heights(page):
 
 
 def mobile(page):
+    expect(page.locator('[data-scene="day"]')).to_have_attribute("aria-pressed", "true")
+    # The published traffic and camp fixtures use the peak-night radio IDs.
+    page.locator("#sheet").tap()
+    page.locator('[data-scene="night"]').tap()
+    ready(page)
+    page.locator("#sheet").tap()
     check_width(page)
     check_camp(page)
     check_zoom(page)
@@ -628,7 +640,7 @@ def mobile(page):
 
 
 def check_camp_relays(page):
-    # Matched public sends in the default night layout. These two previews
+    # Matched public sends in the published night layout. These two previews
     # must leave the audience unchanged, even with a destination in focus.
     prompt = page.locator("#mapPickPrompt")
     report = page.locator(".camp-relays")

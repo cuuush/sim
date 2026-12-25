@@ -61,10 +61,15 @@ const fmt = (n) => n.toLocaleString('en-US'),
   pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
 // Keep the fixed-frame experiments reproducible. The interactive defaults
 // model phone requests and a mixture of channel texts and direct messages.
-const defaults = { ...festivalDefaults, mixedTraffic: true, broadcastAck: true };
+const night = { ...festivalDefaults, mixedTraffic: true, broadcastAck: true };
+const defaults = { ...night, scene: 'day', ...scenarios.day };
 const saved = settingsStore(new URLSearchParams(location.search));
 const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
 const c = { ...freshDefaults(), ...saved.current?.settings };
+// Preserve the original radio IDs and locations in published night examples.
+const linkParams = new URLSearchParams(location.search);
+if (linkParams.has('source') || linkParams.has('inspect')) Object.assign(c, night, { split: [...night.split] });
+const startupPaths = c.scene === 'day' ? 'afternoon' : 'paths';
 let friend = -1,
   dm = false,
   trial = 0,
@@ -640,16 +645,15 @@ async function calculate(id, timing) {
 
   // Matching geometry and source are verified by the worker before reuse.
   const instance = worker;
-  const dayKey =
-    !c.move && c.scene === 'day' && c.users === defaults.users && c.seed === defaults.seed
-      ? base.pathSet
-      : undefined;
-  let dayCache, walkCache, cacheKey, extensions;
-  if (dayKey && worker.dayKey !== dayKey) dayCache = await optionalPath(dayKey);
-  if (c.seed === defaults.seed && c.scene === defaults.scene) {
-    const kind = base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
-    const longWalk = live && kind === 'walk' && loadMinutes(c) === 10;
-    const cacheName = longWalk ? 'walk10' : kind;
+  const pathSet = base.pathSet ?? (c.scene === 'night' ? 'paths' : undefined);
+  const extraKey = c.users === defaults.users && c.seed === defaults.seed && pathSet !== startupPaths
+    ? pathSet : undefined;
+  let extraCache, walkCache, cacheKey, extensions;
+  if (extraKey && worker.extraKey !== extraKey) extraCache = await optionalPath(extraKey);
+  if (c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
+    const kind = c.scene === 'day' ? 'daywalk' : base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
+    const longWalk = live && kind.endsWith('walk') && loadMinutes(c) === 10;
+    const cacheName = longWalk ? kind + '10' : kind;
     if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== cacheName) {
       cacheKey = cacheName;
       const indices = kind === 'growth' ? [1, 2, 3, 4, 0] : Array.from({ length: longWalk ? 10 : 4 }, (_, i) => i + 1);
@@ -675,7 +679,7 @@ async function calculate(id, timing) {
     }
   }
   if (id !== version || worker !== instance) return;
-  const transfer = [dayCache, ...(walkCache ?? []), ...(extensions ?? [])].filter(Boolean);
+  const transfer = [extraCache, ...(walkCache ?? []), ...(extensions ?? [])].filter(Boolean);
   worker.postMessage(
     {
       id,
@@ -688,8 +692,8 @@ async function calculate(id, timing) {
       base: worker.geo === geo ? null : base,
       isolated,
       live: !!live,
-      dayKey,
-      dayCache,
+      extraKey,
+      extraCache,
       walkCache,
       extensions,
       timing,
@@ -697,7 +701,7 @@ async function calculate(id, timing) {
     transfer,
   );
   if (walkCache) worker.walk = cacheKey;
-  if (dayKey) worker.dayKey = dayKey;
+  if (extraKey) worker.extraKey = extraKey;
   worker.geo = geo;
   worker.users = c.users;
   worker.moving = c.move;
@@ -2266,6 +2270,10 @@ function notes() {
   <details><summary>Why are radios still sending after delivery?</summary>
   <p>Relays wait for a chance to transmit. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. Waiting in queues, backoff, other traffic and retries can add seconds. The animated wave stretches the flight so you can see it.</p>
   <p>Live starts at the first transmission at ½×. An excerpt ends at delivery or after up to 10 seconds of activity. Review and Delivery use the full experiment, including the initial wait. Open the full timeline for every recorded transmission, with time measured from the request. Pending means the run ended before the answer was known.</p></details>
+  <details><summary>How can the map show a route so quickly?</summary>
+  <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
+  <details><summary>Why does a message sometimes miss Sherwood Forest?</summary>
+  <p>Trees and people weaken the direct signal. A nearby relay might bridge the gap on one send and be busy or miss the packet on another. Try the same group with Propagation only, then with background traffic. Open Delivery to check who received it. A radio outside your group can forward an encrypted copy without reading it.</p></details>
   <details><summary>What do the hop numbers mean?</summary>
   <p>Direct is the sender. A 1 marks the first relay on a path. A 2 marks the next relay. “52 sent” means 52 distinct radios transmitted at that depth. One tap in Steps groups those transmissions together, even if their actual times overlap other hops. The heard count also includes radios that cannot read the message.</p></details>
   <details><summary>How can fewer hops reach more people?</summary>
@@ -2296,7 +2304,7 @@ function notes() {
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
   <p>Live shows the start of the send. Tap a hop to highlight links. Open ••• or Full to inspect every packet in order, including queue time. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
-  <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for ten minutes on Walking and four minutes on other presets with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
+  <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load runs for ten minutes on Walking and four minutes on other presets with no extra test packets. The Airtime graph compares the selected area with the median across handhelds over the last 60 seconds. The nine passive listeners never transmit. They estimate the fraction of time occupied by signals above receiver sensitivity. Overlapping signals count once even if neither is readable. Real device utilization can differ. During walks, listeners sample paths every 15 seconds and links between radios use one-minute snapshots. </p><p>Queue map shows packets waiting per radio. The chart compares the average within 150 m of the listener to the fleet average. Its scale adapts to demand. A pink ring marks a queue drop in the last complete second. The Drops chart shows local queue losses over the previous minute, split between original transmissions and relays. A lost relay copy can still reach its destination another way. Tap the 150 m reading for details. Results links to the busiest queue and airtime.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
   <h3>Snapshot assumptions</h3>
@@ -2689,7 +2697,7 @@ async function init() {
   ]);
   // Decode concurrently with the mandatory grids, and prepare the worker
   // as soon as its inputs are available. A missing cache triggers full RF.
-  pathRequest = Promise.all([grids, load('paths.bin')])
+  pathRequest = Promise.all([grids, load(startupPaths + '.bin')])
     .then(([[ground, canopy], cache]) => {
       paths = cache;
       pathRequest = null;

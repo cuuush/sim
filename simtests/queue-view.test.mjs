@@ -4,6 +4,7 @@ import {
   loadVerdict,
   meanQueue,
   queueReport,
+  recentDrops,
   queueScale,
   queueStatus,
   queueSummary,
@@ -115,4 +116,17 @@ test('listener explanation uses only the selected time and distinguishes airtime
   assert.match(queue, /200 ms/);
   assert.doesNotMatch(queue, /undefined|NaN/);
   assert.match(queueReport(health, 0, 1), /past 60 seconds/);
+});
+
+test('local drops count the trailing minute at event time, even after the crowd moves on', () => {
+  const rows = Array.from({ length: 63 }, (_, i) => {
+    const originDrops = Number(i >= 1) + Number(i >= 61);
+    const relayDrops = Number(i >= 2) * 3;
+    return { radios: i < 62 ? 5 : 0, originDrops, relayDrops, drops: originDrops + relayDrops };
+  });
+  assert.deepEqual(recentDrops(rows, 0), { total: 0, origin: 0, relay: 0 });
+  assert.deepEqual(recentDrops(rows, 60), { total: 4, origin: 1, relay: 3 });
+  assert.deepEqual(recentDrops(rows, 61), { total: 4, origin: 1, relay: 3 });
+  assert.deepEqual(recentDrops(rows, 62), { total: 1, origin: 1, relay: 0 });
+  assert.equal(recentDrops(rows, 1).total, 1);
 });

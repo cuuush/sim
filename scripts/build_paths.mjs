@@ -42,15 +42,17 @@ if (!process.argv.includes('--growth-only') && !process.argv.includes('--walk-on
 }
 if (process.argv.includes('--day-only')) process.exit(0);
 
-for (const kind of process.argv.includes('--growth-only') ? ['growth'] : ['walk', 'exit', 'growth']) {
-  const c = kind === 'growth' ? { ...defaults, users: 800 } : defaults;
+for (const kind of process.argv.includes('--growth-only') ? ['growth'] : ['walk', 'daywalk', 'exit', 'growth']) {
+  const c = kind === 'daywalk'
+    ? { ...defaults, ...festivalScenarios.day, scene: 'day' }
+    : kind === 'growth' ? { ...defaults, users: 800 } : defaults;
   const base =
     kind === 'exit'
       ? setup(c, 'exit', site).base
       : kind === 'growth'
         ? grow(generate(defaults, site), defaults, site, c.users)
         : generate(c, site);
-  for (let minute = kind === 'exit' ? 1 : 0; minute <= (kind === 'walk' ? 10 : 4); minute++) {
+  for (let minute = kind === 'exit' || kind === 'daywalk' ? 1 : 0; minute <= (kind.endsWith('walk') ? 10 : 4); minute++) {
     if (!minute && process.argv.includes('--walk-only')) continue;
     const name = minute || kind === 'growth' ? kind + '-' + minute : 'paths';
     if (!include(name)) continue;
