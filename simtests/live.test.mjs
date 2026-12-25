@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveClock, liveReading } from '../web/live.mjs';
+import { liveClock, liveReading, demandTrace } from '../web/live.mjs';
 
 test('1× follows wall time despite uneven frame delivery and pauses', () => {
   const timer = liveClock(240);
@@ -79,4 +79,14 @@ test('the 2:00 burst appears at 2:01, and station choice leaves network counts u
   assert.deepEqual(liveReading(load, 121, 1), { ...first, busy: 40, gate: 40 });
   assert.equal(liveReading(load, 240, 1).index, 239);
   assert.equal(liveReading(load, 241, 1).tx, 239);
+});
+
+test('demand uses offered packets, fixed peak and completed seconds regardless of TX or relays', () => {
+  const result = demandTrace([{ demand: 0, tx: 12 }, { demand: 125, tx: 0 }, { demand: 25, relays: 200 }]);
+  assert.equal(result.peak, 125);
+  assert.deepEqual(result.percent, [0, 100, 20]);
+  assert.deepEqual(result.counts, [0, 125, 25]);
+  assert.match(result.path, /H2V0H3V80$/);
+  assert.deepEqual(demandTrace([{ demand: 0 }]).percent, [0]);
+  assert.equal(demandTrace([]).path, '');
 });

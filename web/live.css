@@ -99,8 +99,15 @@
 .live-bar .live-key span + span::before {
   background: var(--fleet);
 }
-.live-bar .live-fleet-key {
-  font-style: normal;
+.live-bar .live-event {
+  display: flex;
+  justify-content: space-between;
+  color: #bdcbd1;
+  font-size: 10px;
+  padding-bottom: 4px;
+}
+.live-bar .live-event span:last-child {
+  color: var(--fleet);
 }
 .live-bar .live-view,
 .live-bar .live-view > [role='group'] {
@@ -157,7 +164,7 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.live-bar .live-median {
+.live-bar .live-demand {
   color: var(--fleet);
 }
 .live-bar .live-gate {
@@ -176,7 +183,8 @@
   position: absolute;
   inset: 0 auto 0 50%;
   background: #ffbf571c;
-  border-left: 1px solid #ffbf5788;
+  border-inline: 1px dashed #ffbf57c0;
+  pointer-events: none;
 }
 .live-bar .live-guide {
   position: absolute;
@@ -232,7 +240,7 @@
   stroke: #bac7d0;
   opacity: 0.58;
 }
-.live-bar .live-next-fleet {
+.live-bar .live-next-activity {
   opacity: 0.58;
   stroke-dasharray: 3 2;
 }
@@ -245,7 +253,7 @@
 .live-bar .live-history {
   clip-path: inset(0 calc(100% - var(--progress)) 0 0);
 }
-.live-bar .live-fleet {
+.live-bar .live-activity {
   stroke: var(--fleet);
 }
 .live-bar .live-local {
@@ -276,6 +284,16 @@
   height: 11px;
   bottom: 0;
   background: #fff;
+}
+.live-bar .live-cursor i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, 50%) rotate(45deg);
+  background: var(--fleet);
+  box-shadow: 0 0 0 1px #091316;
+  z-index: 1;
+  pointer-events: none;
 }
 .live-bar .live-seek {
   position: absolute;
@@ -482,7 +500,13 @@
   }
   .live-bar .live-graph {
     grid-row: 2 / span 2;
-    height: 64px;
+    margin-top: 14px;
+    height: 50px;
+  }
+  .live-bar .live-event {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
   }
   .live-bar .live-counts {
     grid-row: 4;

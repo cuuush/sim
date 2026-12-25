@@ -188,3 +188,12 @@ test('extended walking continues traffic and queue measurements after the origin
   assert.ok(long.health.network[600].textsOffered > long.health.network[240].textsOffered);
   assert.equal(run({ loadMinutes: 10 }).load.series.length, 240);
 });
+
+test('unreadable relay totals exclude warm-up, drain, originals and readable copies', () => {
+  const monitor = loadMonitor(1, 2);
+  for (const [t, wave, opaque] of [[-1,1,true], [0,0,false], [0.1,1,true], [1,1,false], [2,1,true]])
+    monitor.start(t, t + 0.1, wave, t, 0, 'text', 0, opaque);
+  const result = monitor.finish();
+  assert.equal(result.opaqueRelays, 1);
+  assert.deepEqual(result.series.map(s => s.relays), [1, 1]);
+});

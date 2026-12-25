@@ -29,7 +29,8 @@ export function loadMonitor(users, end, listeners = null) {
   const window = new Float64Array(width),
     values = new Float64Array(users);
   let elapsed = 0;
-  let requestedAir = 0,
+  let opaqueRelays = 0,
+    requestedAir = 0,
     radioSeconds = 0;
   function occupancy(id, start, finish) {
     if (id < users) record(id, start, finish);
@@ -49,7 +50,7 @@ export function loadMonitor(users, end, listeners = null) {
     if (kind === 'position' || kind === 'privateFix') row.position++;
     requestedAir += air;
   }
-  function start(t, finish, wave, born, from, kind, scan) {
+  function start(t, finish, wave, born, from, kind, scan, opaque = false) {
     advance(Math.min(end, Math.floor(t)) + 60);
     if (!wave && born >= 0 && born < end) waits.push(t - born);
     // Let a single-message replay reference the same observation, without
@@ -59,6 +60,7 @@ export function loadMonitor(users, end, listeners = null) {
     if (t >= 0 && t < end) {
       const row = series[Math.floor(t)];
       row.tx++;
+      if (wave && opaque) opaqueRelays++;
       if (wave) row.relays++;
       else if (kind === 'text' || kind === 'dm' || kind === 'probe') row.textTx++;
       else if (kind === 'position' || kind === 'privateFix') row.posTx++;
@@ -112,6 +114,7 @@ export function loadMonitor(users, end, listeners = null) {
       transmissions,
       entering,
       burst: series.reduce((total, row) => total + row.burst, 0),
+      opaqueRelays,
       requestedAir,
       radioSeconds,
       wait50: quantile(0.5),

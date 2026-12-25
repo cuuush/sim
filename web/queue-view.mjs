@@ -110,11 +110,11 @@ export function queueReport(health, index, second, queues = false) {
   const time = Math.floor(second / 60) + ':' + String(second % 60).padStart(2, '0');
   const recent = recentDrops(health.areas[index], second);
   const description = queues === 'drops'
-    ? 'The lines show local queue drops in the trailing 60 seconds, starting at 0:00. Orange counts packets created here, including retries. Blue counts relayed copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
+    ? 'Orange counts all nearby queue drops over the past 60 seconds, starting at 0:00. See below for original packets and relay copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
     : queues
-    ? 'Green tracks the average number of packets waiting per radio here. Blue shows the fleet average. Both lines use the same scale for the whole run. A gap means no radios were nearby.'
-    : 'Aim for green below 25% airtime. Yellow starts at 25%, when radios normally hold scheduled positions and telemetry. Red starts at 40%, when they also skip node information. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion. Blue shows the median handheld.';
-  return `<p>${description} Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.</p>
+    ? 'Green tracks the average number of packets waiting per radio here. The queue scale stays fixed for the whole run. A gap means no radios were nearby.'
+    : 'Aim for green below 25% airtime. Yellow starts at 25%, when radios normally hold scheduled positions and telemetry. Red starts at 40%, when they also skip node information. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion.';
+  return `<p>${description}</p><p>Blue shows new packet requests across the network in the last complete second. 100% means the busiest second of this run. Requests include automatic traffic and acknowledgments. Retries and relays count toward TX instead. Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.</p>
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>
     ${metric('Waiting packets', s.pending)}
