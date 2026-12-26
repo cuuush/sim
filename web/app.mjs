@@ -1989,10 +1989,10 @@ function advanced() {
       input('attendees', 'People on site') +
       input('users', 'Handhelds') +
       '<h3>Radio & propagation</h3>' +
-      '<p>Cards hang on the back of a pack at about four feet. Stagegoers usually face the stage. A heading adjustment makes the loss larger when the wearer is in the way.</p>' +
-      input('handheld', 'Card height (m)') +
+      '<p>We assume 40% clip a radio to a backpack, 40% carry it inside the pack and 20% use clothing pockets. Height and body loss below refer to the clip. Other placements sit lower. Turning toward the stage can shield a radio on your back.</p>' +
+      input('handheld', 'Backpack clip height (m)') +
       input('cardGain', 'Card antenna gain (dBi)') +
-      input('wear', 'Mean body loss per card (dB)') +
+      input('wear', 'Clip body loss (dB)') +
       input('crowdSlope', 'Crowd slope (dB · m / person)') +
       input('crowdCap', 'Crowd loss cap (dB)') +
       input('relay', 'Handhelds relaying (%)') +

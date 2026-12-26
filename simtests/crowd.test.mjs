@@ -11,13 +11,14 @@ import {
   movement,
   distribution,
   stages,
+  floorThird,
   parked,
   distance,
   LOW,
   W,
   M,
 } from '../web/scene.mjs';
-import { densityOf } from '../web/rf.mjs';
+import { densityOf, antennaHeight, index } from '../web/rf.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 
 const site = {
@@ -101,7 +102,8 @@ for (const scene of ['day', 'night']) {
       const step = movement(base, c, t);
       const density = densityOf(step.people);
       assert.ok(
-        density.every((d) => d >= 0 && d < 3),
+        // Dense fronts can briefly overlap moving groups during turnover.
+        density.every((d) => d >= 0 && d < (scene === 'night' && t > 0 ? 4 : 3)),
         'Unexpected hotspot at ' + t + ' s',
       );
       for (const [i, node] of step.nodes.entries()) {
@@ -118,3 +120,32 @@ for (const scene of ['day', 'night']) {
     }
   });
 }
+
+test('main stages have a packed front, dancing middle and looser back at peak night', () => {
+  const c = festivalDefaults;
+  const { people } = generate(c, site);
+  const count = distribution(c, false);
+  const density = densityOf(people);
+  let k = 0;
+  for (let i = 0; i < 3; i++) {
+    const sections = [[], [], []];
+    for (let j = 0; j < count[i]; j++) {
+      const x = people[k++], y = people[k++];
+      sections[floorThird(i, { x, y })].push(density[index(x, y)]);
+    }
+    const [front, middle, back] = sections.map(a => a.reduce((n,v) => n+v,0) / a.length);
+    assert.ok(front > middle && middle > back);
+  }
+  assert.ok(density.some(d => d > 2));
+});
+
+test('carry mode stays with the person through a stage change and leaves masts alone', () => {
+  const c = festivalDefaults, base = generate(c, site);
+  const moved = movement(base, c, 180);
+  assert.deepEqual(new Set(base.nodes.slice(0,c.users).map(p => p.carry)),new Set([0,1,2,3]));
+  base.nodes.forEach((p,i) => {
+    assert.equal(moved.nodes[i].carry,p.carry);
+    assert.ok(Math.abs(antennaHeight(c,p) - (p.beacon ? c.mast : [1.22,1.05,0.85,0.90][p.carry])) < 1e-8);
+    if (p.beacon) assert.equal(p.carry,undefined);
+  });
+});

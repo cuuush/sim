@@ -17,7 +17,7 @@ To see what the hop limit changes, run **Broadcast to everyone**, open **Review 
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 backpack radios among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
 
 ### Current receiver and timing checks
 

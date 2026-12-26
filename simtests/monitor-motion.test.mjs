@@ -16,7 +16,7 @@ function frame(t) {
 }
 
 test('a moving Observatory link uses the frame start and rechecks sensitivity on modem changes', () => {
-  const from = 4;
+  const from = 69;
   const a = frame(0),
     b = frame(60),
     mid = frame(30),

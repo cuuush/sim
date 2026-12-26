@@ -59,14 +59,9 @@ test('cached movement reproduces the timestamped seven-stage simultaneous text s
     return snapshot(terrain, c, nodes, null, bundle);
   });
   scans[0].movementBase = base;
-  const rows = readFileSync(new URL('../out/receivers/festival-traffic-42.csv', import.meta.url), 'utf8')
-    .trim()
-    .split('\n');
-  const keys = rows.shift().split(',');
-  const data = rows
-    .find((line) => line.startsWith([c.seed, 'surge', c.preset, 500, 3, 0, ''].join(',')))
-    .split(',');
-  const saved = (key) => Number(data[keys.indexOf(key)]);
+  // Uncached reference trace for the three-zone floors and mixed carrying positions.
+  const reference = JSON.parse(readFileSync(new URL('./surge-42.json', import.meta.url),'utf8'));
+  const saved = key => reference[key];
   const r = simulate(c, scans, 0, -1, false, true);
   assert.equal(r.load.monitors.length, 9);
   for (const point of r.load.monitors) {

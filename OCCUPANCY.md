@@ -2,6 +2,17 @@
 
 A listener showing 80% detected signals for 48 of the previous 60 seconds. Signals that overlap count once. A collision can keep the channel occupied even if no radio can decode the packet. A rolling minute also keeps a surge in view long after the last new request.
 
+## Three-zone crowds and carrying positions
+
+The earlier five-seed study below used revision 73d3452. For a matched spot check run `node scripts/airtime_check.mjs 42` against each version of the model. Use the same script in the older checkout. This test holds settings fixed, including 100% handheld relay eligibility. Changes in crowd placement also change which paths packets take.
+
+| Stationary test | Earlier occupancy | Updated occupancy | Detectable | Acquired estimate | Clean only |
+|---|---:|---:|---:|---:|---:|
+| Afternoon | 86.20% | 80.06% | 79.21% | 62.36% | 50.44% |
+| Peak night | 88.00% | 85.40% | 85.55% | 72.39% | 67.91% |
+
+The first two columns use four-minute median handheld occupancy. The last three replay the updated transmission log over minutes 2–4. Detectable counts overlapping signals once. Acquired counts TX, successful RF receptions and frames lost after modeled preamble lock. Clean excludes those failed frames. None reproduces a physical device counter exactly. Changing the observer leaves the simulated traffic and automatic traffic gates unchanged. Missing packets before the start of the replay and partial frames near the endpoints are sources of uncertainty.
+
 ## What drove the load
 
 Five stationary afternoon simulations produced 26,746 transmission starts. Of those, 26,578 were relay copies, including 25,324 that the forwarding radio could not decrypt. These are counts, not shares of time on air. Transmissions have different durations and can overlap. The visible interval includes traffic still queued from warm-up.

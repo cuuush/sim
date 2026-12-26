@@ -107,6 +107,7 @@ test('moving crowds score the chosen frame but the DM, background traffic and AC
 test('the planner keeps a lone camper in contact when stronger layouts lose their DM', () => {
   const c = {
     ...festivalDefaults,
+    seed: 43, // This layout isolates the camper after the floor redistribution.
     users: 20,
     beacons: 1,
     power: 12,
