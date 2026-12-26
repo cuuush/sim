@@ -1,5 +1,13 @@
 import { healthAt, queueCapacity } from './health.mjs';
-import { recentDrops, meanQueue, queueValue, waiting, queueStatus, queueScale, queueTrace } from './queue-view.mjs';
+import {
+  recentDrops,
+  meanQueue,
+  queueValue,
+  waiting,
+  queueStatus,
+  queueScale,
+  queueTrace,
+} from './queue-view.mjs';
 
 // The map and monitor use the same second index. At the end of the run
 // keep showing the last observation instead of wrapping to zero.
@@ -27,7 +35,7 @@ export function liveReading(load, seconds, selected) {
 // Both players anchor to the same monotonic clock. Re-anchor only on a
 // control change so dropped frames never accumulate drift. The packet
 // player can explicitly opt into a nonlinear viewing clock with Auto.
-export function liveClock(duration, initTime = 0, speed = 1, replay = null) {
+export function liveClock(duration, initTime = 0, speed = 1, replay = null, ceiling = null) {
   const allowed = replay ? [0.25, 0.5, 1, 2, 4, 'auto'] : rates;
   const origin = replay?.start ?? 0;
   let time = clamp(initTime, duration, origin),
@@ -47,6 +55,10 @@ export function liveClock(duration, initTime = 0, speed = 1, replay = null) {
         duration,
         origin,
       );
+    }
+    if (ceiling && time > ceiling()) {
+      time = ceiling();
+      reanchor(now);
     }
     if (time >= duration) start = null;
     return time;
@@ -113,9 +125,9 @@ export function liveTrace(values, initial, completed, followCursor = false) {
 // New packet requests are counted once at creation, before queueing.
 // Use one fixed scale across all areas, metrics and playback positions.
 export function demandTrace(series) {
-  const counts = series.map(row => row.demand ?? 0);
+  const counts = series.map((row) => row.demand ?? 0);
   const peak = Math.max(0, ...counts);
-  const percent = counts.map(count => peak ? 100 * count / peak : 0);
+  const percent = counts.map((count) => (peak ? (100 * count) / peak : 0));
   return { counts, peak, percent, path: liveTrace(percent, null, counts.length) };
 }
 
@@ -132,6 +144,7 @@ export function createLive(
     load,
     c,
     onSeek,
+    stream,
     onSettings,
     onClose,
     onMode,
@@ -145,14 +158,16 @@ export function createLive(
   },
 ) {
   const { series, monitors, health } = load;
-  const duration = series.length;
-  const demand = demandTrace(series);
+  const duration = stream ? 60 : series.length;
+  let demand = demandTrace(series);
   const burstStart = c.burstStart ?? 120;
   const spread = c.burstWindow ?? 5;
   const event = c.burst
     ? clock(burstStart) + (spread ? '–' + clock(burstStart + spread) : '') + ' · ' + load.burst + ' texts'
-    : c.move ? 'Walking' : 'Stationary';
-  const timer = liveClock(duration, initTime, speed);
+    : c.move
+      ? 'Walking'
+      : 'Stationary';
+  const timer = liveClock(stream ? Infinity : duration, initTime, speed, null, stream?.ceiling);
   const unwatch = followVisibility(timer);
   const bar = document.createElement('section');
   bar.className = 'live-bar glass';
@@ -183,7 +198,7 @@ export function createLive(
     </div>
     <div class="live-event"><span>Simulation · ${event}</span><span>Peak ${demand.peak}/s</span></div>
     <div class="live-graph">
-      <div class="live-band" style="left:${100 * burstStart / duration}%;width:${(100 * spread) / duration}%" ${c.burst ? '' : 'hidden'}></div>
+      <div class="live-band" style="left:${(100 * burstStart) / duration}%;width:${(100 * spread) / duration}%" ${c.burst ? '' : 'hidden'}></div>
       <div class="live-guide live-40"></div>
       <div class="live-guide live-25"></div>
       <svg class="live-future" viewBox="0 0 ${duration} 100" preserveAspectRatio="none" aria-hidden="true">
@@ -225,7 +240,7 @@ export function createLive(
     </div>
     <div class="live-controls">
       <button type="button" class="live-play"></button>
-      <div role="timer"><b class="live-time"></b> / ${clock(duration)}</div>
+      <div role="timer"><b class="live-time"></b>${stream ? ' · Live' : ' / ' + clock(duration)}</div>
       <button type="button" class="live-burst" title="Jump to ${clock(burstStart)}${c.burst ? ' broadcast surge' : ''}">
         ${symbol('M16 5h3v14h-3zM5 5v14l10-7z')}${clock(burstStart)}${c.burst ? ' surge' : ''}
       </button>
@@ -243,6 +258,20 @@ export function createLive(
   const busy = find('busy'),
     activity = find('demand'),
     elapsed = find('time');
+  if (stream) {
+    bar.classList.add('is-live');
+    find('seek').remove();
+    find('future').remove();
+    find('band').remove();
+    find('burst').textContent = 'Send';
+    find('burst').title = 'Send in this simulation from the radio selected on the map';
+    graph.style.setProperty('--progress', '100%');
+    find('controls').insertAdjacentHTML(
+      'beforebegin',
+      '<div class="live-probe"><strong></strong><span role="status"></span></div>',
+    );
+    find('probe').firstChild.textContent = stream.sender();
+  }
   const counters = ['tx', 'positions', 'texts'].map((key) => [key, find(key)]);
   const stats = ['average', 'oldest', 'full', 'drops'].map(find);
   const lossStats = ['total', 'pending', 'unsent', 'lost'].map(find);
@@ -270,22 +299,38 @@ export function createLive(
   const marker = find('cursor').firstElementChild;
   const localLine = find('local');
   find('activity').setAttribute('d', demand.path);
-  find('next-activity').setAttribute('d', demand.path);
+  find('next-activity')?.setAttribute('d', demand.path);
   let frame,
     destroyed = false,
     currentLabel,
     progress = -1,
+    tickSecond = -1,
     last = -1;
 
   // Build the local trace once per selection. Only the clip boundary moves
   // during playback. Queue scales include the preview so peaks stay visible.
   function drawTraces() {
+    const duration = series.length;
+    if (stream) {
+      demand = demandTrace(series);
+      find('activity').setAttribute('d', demand.path);
+      find('history').setAttribute('viewBox', duration - 60 + ' 0 60 100');
+      find('event').lastElementChild.textContent = 'Peak ' + demand.peak + '/s';
+      find('event').firstElementChild.textContent =
+        'Radio est. ' +
+        pct(load.meter[selected]) +
+        (c.burst ? ' · ' + load.burst + ' texts at ' + clock(burstStart) : '');
+    }
     const local = heatmap ? health.areas[selected] : null;
     let scale, area;
     if (drops) {
       const totals = local.map((_, i) => recentDrops(local, i).total);
       scale = Math.max(2, Math.ceil(Math.max(...totals) / 2) * 2);
-      area = liveTrace(totals.slice(1).map(n => 100 * n / scale), 0, duration);
+      area = liveTrace(
+        totals.slice(1).map((n) => (100 * n) / scale),
+        (100 * totals[0]) / scale,
+        duration,
+      );
     } else if (heatmap) {
       scale = queueScale(local, local, duration);
       area = queueTrace(local, duration, false, scale);
@@ -294,14 +339,15 @@ export function createLive(
       area = liveTrace(monitors[selected].busy, load.initial?.monitors[selected], duration);
     }
     localLine.setAttribute('d', area);
-    find('next-local').setAttribute('d', area);
+    find('next-local')?.setAttribute('d', area);
     return scale;
   }
   let scale;
   function render() {
     if (destroyed) return;
     const t = timer.time;
-    const label = timer.playing ? 'Pause' : t === duration ? 'Replay' : 'Play';
+    stream?.step(t, timer.playing, timer.speed);
+    const label = timer.playing ? 'Pause' : !stream && t === duration ? 'Replay' : 'Play';
     if (currentLabel !== label) {
       currentLabel = label;
       playButton.innerHTML = buttons[label] + label;
@@ -309,13 +355,36 @@ export function createLive(
     // The range input resolves tenths of a second. Advance the chart at
     // that cadence while preserving every on-air frame on the map.
     const tenth = Math.floor(t * 10);
-    if (progress !== tenth || !timer.playing) {
+    if (!stream && (progress !== tenth || !timer.playing)) {
       progress = tenth;
       graph.style.setProperty('--progress', (100 * t) / duration + '%');
       seekBar.value = t;
     }
-    if (last !== Math.floor(t)) {
-      last = Math.floor(t);
+    if (tickSecond !== Math.floor(t)) {
+      tickSecond = Math.floor(t);
+      last = stream ? series.length : tickSecond;
+      if (stream) {
+        scale = drawTraces();
+        const test = load.test;
+        find('burst').disabled = stream.sending || !!test?.tracing;
+        find('probe').lastChild.textContent = stream.sending
+          ? 'Submitting…'
+          : !test
+            ? 'Ready to send'
+            : test.tracing ? 'Finding route…' : test.dropped
+              ? 'Queue drop'
+              : !test.starts
+                ? test.done
+                  ? 'Not sent'
+                  : 'Queued'
+                : test.received +
+                  '/' +
+                  test.targets +
+                  ' heard · ' +
+                  test.relays +
+                  ' relays' +
+                  (test.ack ? ' · ACK' : test.done ? ' · Final' : '…');
+      }
       const value = liveReading(load, t, selected);
       const area = healthAt(load, t, selected);
       if (area) updateHealth(area, healthAt(load, last - 1, selected));
@@ -323,8 +392,16 @@ export function createLive(
       const i = value.index;
       marker.hidden = !demand.counts[i];
       if (!marker.hidden) marker.style.bottom = demand.percent[i] + '%';
-      activity.textContent = i < 0 ? '—' : demand.counts[i] + '/s' +
-        (demand.peak ? ' · ' + (demand.percent[i] > 0 && demand.percent[i] < 1 ? '<1' : Math.round(demand.percent[i])) + '%' : '');
+      activity.textContent =
+        i < 0
+          ? '—'
+          : demand.counts[i] +
+            '/s' +
+            (demand.peak
+              ? ' · ' +
+                (demand.percent[i] > 0 && demand.percent[i] < 1 ? '<1' : Math.round(demand.percent[i])) +
+                '%'
+              : '');
       find('relays').textContent = series[i]?.relays ?? 0;
       if (drops) {
         const counts = recentDrops(health.areas[selected], last);
@@ -350,7 +427,13 @@ export function createLive(
         graph.style.setProperty('--busy', (value.busy ?? 0) + '%');
         graph.classList.toggle('no-sample', value.busy == null);
         gate.textContent =
-          value.busy == null ? 'Sampling…' : value.gate === 40 ? 'High ≥40%' : value.gate ? 'Busy ≥25%' : 'Healthy <25%';
+          value.busy == null
+            ? 'Sampling…'
+            : value.gate === 40
+              ? 'High ≥40%'
+              : value.gate
+                ? 'Busy ≥25%'
+                : 'Healthy <25%';
       }
       for (const [key, el] of counters) el.textContent = value[key];
       seekBar.setAttribute(
@@ -393,8 +476,8 @@ export function createLive(
     if (destroyed) return;
     selected = Math.floor(clamp(index, monitors.length - 1));
     monitor.value = selected;
-    scale = drawTraces();
-    last = -1;
+    if (!stream) scale = drawTraces();
+    tickSecond = -1;
     render();
   }
   function mode(queues) {
@@ -409,17 +492,24 @@ export function createLive(
     find('airtime').setAttribute('aria-pressed', String(!heatmap));
     find('queues').setAttribute('aria-pressed', String(heatmap && !drops));
     find('local-key').textContent = drops ? 'Drops' : heatmap ? 'Avg queue' : 'Air · 60 s';
-    busy.title = drops ? 'Local queue drops in the past 60 seconds' : heatmap ? 'Average packets waiting per radio' : 'Airtime over the last 60 seconds';
+    busy.title = drops
+      ? 'Local queue drops in the past 60 seconds'
+      : heatmap
+        ? 'Average packets waiting per radio'
+        : 'Airtime over the last 60 seconds';
     if (!heatmap) {
       upperGuide.textContent = '40%';
       lowerGuide.textContent = '25%';
     }
     find('history').setAttribute(
       'aria-label',
-      (drops ? 'Local queue drops in the trailing minute' : heatmap
-        ? 'Mean packets waiting per nearby radio'
-        : 'Local airtime in the trailing minute') +
-        '. Blue shows network requests per second as a percentage of peak demand. Gray shows the remaining simulation.',
+      (drops
+        ? 'Local queue drops in the trailing minute'
+        : heatmap
+          ? 'Mean packets waiting per nearby radio'
+          : 'Local airtime in the trailing minute') +
+        '. Blue shows network requests per second as a percentage of peak demand.' +
+        (stream ? ' Last minute.' : ' Gray shows the remaining simulation.'),
     );
     onMode?.(heatmap, drops);
     select(selected);
@@ -446,7 +536,13 @@ export function createLive(
     timer.rate(Number(rate.value), performance.now());
     render();
   };
-  find('burst').onclick = () => seek(burstStart);
+  find('burst').onclick = () => {
+    if (!stream) return seek(burstStart);
+    stream.inject();
+    tickSecond = -1;
+    if (timer.playing) render();
+    else play();
+  };
   find('settings').onclick = () => {
     pause();
     onSettings();

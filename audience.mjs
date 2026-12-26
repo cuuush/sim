@@ -22,7 +22,7 @@ const audienceHelp = `
   <p>Tap the receiving radio on the map. Its acknowledgment (ACK) confirms the radio decoded the DM. An ACK can get lost on the return trip. It cannot tell you if your friend read the message.</p>
   <p>Auto uses learned routes when available. Fresh forgets them between sends. Trace tries a traceroute first to learn a route from the reply.</p>
   <h3>Propagation only</h3>
-  <p>Switch this off to include background messages and position updates. Relays, retries and acknowledgments still compete for airtime when it’s on.</p>`;
+  <p>Background messages and position updates are included by default. Each map send is a repeatable test. To send into ongoing traffic, use Send in Network load. Relays, retries and acknowledgments still compete for airtime when it’s on.</p>`;
 
 // Sample chat members from the people actually carrying radios. Do not generate
 // another crowd or change packet timing to fake a larger audience.

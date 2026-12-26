@@ -1,8 +1,8 @@
 // One half-duplex decoder per radio on a common frequency and spreading
 // factor. This is an event-level approximation, not a chirp demodulator.
 // As in Bor et al. (LoRaSim) allow acquisition with five intact upchirps
-// remaining. Once acquired, hold the decoder until the frame ends, even
-// if a later collision destroys the payload. See SIMULATION.md.
+// remaining. The interrupt model distinguishes a failed explicit header
+// from a payload lost after header validation. See SIMULATION.md.
 import { preambleSymbols } from './rf.mjs';
 
 const acquire = 5;
@@ -15,8 +15,11 @@ const kinds = ['', 'collision', 'locked', 'halfDuplex'];
 // A sweep over starts and ends avoids adding two interferers that occurred
 // at different times. Only overlapping frames allocate receiver state.
 // All states for independent propagation tests use separate decoder locks.
-export function decoder(n, symbol, signal, captureDb = 6) {
+export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) {
   const ratio = 10 ** (captureDb / 10);
+  // EF27 RadioInterface.h:410–420. The extra two symbols in the firmware
+  // polling grace are unnecessary here because the on-air start is known.
+  const headerTime = (preambleSymbols + 4.25 + 8) * symbol;
   const sum = new Float64Array(n);
   const own = new Uint8Array(n);
   const until = new Float64Array(n).fill(-Infinity);
@@ -29,11 +32,13 @@ export function decoder(n, symbol, signal, captureDb = 6) {
       f.rx = pool.pop() ?? {
         first: new Uint8Array(n),
         failed: new Uint8Array(n),
+        crc: new Uint8Array(n),
         power: new Float64Array(n),
         evidence: [],
       };
       f.rx.first.fill(0);
       f.rx.failed.fill(0);
+      f.rx.crc.fill(0);
       f.rx.evidence.length = 0;
       f.rx.hasPower = false;
     }
@@ -107,8 +112,19 @@ export function decoder(n, symbol, signal, captureDb = 6) {
       for (const i of f.audible) {
         if (i === f.from || rx.failed[i] === transmitting) continue;
         if (rx.failed[i] && !own[i]) continue;
-        const busy = until[i] > start;
+        let busy = until[i] > start;
         const held = busy && owner[i] === f.from;
+        // The active Set is in TX start order. An older frame with a
+        // damaged header may release this receiver inside the interval,
+        // even when no TX starts or ends there. Only complete upchirps
+        // after release count. The original RF energy still interferes.
+        if (rxInterrupts && busy && !held && until[i] < now - epsilon) {
+          const resume = Math.ceil((until[i] - f.t - epsilon) / symbol);
+          if (resume + acquire <= preambleSymbols) {
+            rx.first[i] = resume;
+            busy = false;
+          }
+        }
         const above = multiple ? Math.max(0, sum[i] - rx.power[i]) : 0;
         // Keep the two-frame path exact in dB, including the 6 dB tie.
         let why;
@@ -127,6 +143,15 @@ export function decoder(n, symbol, signal, captureDb = 6) {
           continue;
         }
         rx.failed[i] = why;
+        if (held && why === collision) {
+          // RadioLibInterface.cpp:919–941,1430–1443 skips a failed
+          // header without RX_DONE. Model release at the header boundary,
+          // never at the first interference. A later CRC failure still
+          // occupies the decoder and logs the entire completed frame.
+          const headerEnd = f.t + headerTime;
+          if (rxInterrupts && start + epsilon < headerEnd) until[i] = Math.min(headerEnd, f.end);
+          else rx.crc[i] = 1;
+        } else rx.crc[i] = 0;
         if (f.diagnostics) rx.evidence[i] = evidence(active, f, i, why, held, above);
       }
     }
@@ -142,4 +167,10 @@ export function decoder(n, symbol, signal, captureDb = 6) {
 
 export function receptionFailure(frame, i) {
   return frame.rx ? kinds[frame.rx.failed[i]] : '';
+}
+
+// A completed payload can yield a bad CRC. Detectable energy without
+// RX_DONE can still trigger carrier sensing, without logging a packet.
+export function radioReadout(frame, id) {
+  return !frame.rx || !frame.rx.failed[id] || !!frame.rx.crc[id];
 }

@@ -50,12 +50,13 @@ export function loadMonitor(users, end, listeners = null) {
     if (kind === 'position' || kind === 'privateFix') row.position++;
     requestedAir += air;
   }
-  function start(t, finish, wave, born, from, kind, scan, opaque = false) {
+  function start(t, finish, wave, born, from, kind, scan, opaque = false, audience) {
     advance(Math.min(end, Math.floor(t)) + 60);
     if (!wave && born >= 0 && born < end) waits.push(t - born);
     // Let a single-message replay reference the same observation, without
     // duplicating the main transmission log.
     const event = t < end && finish > 0 ? { from, t, end: finish, kind, wave } : null;
+    if (event && audience) event.audience = audience;
     if (t < 0 && event) entering.push(event);
     if (t >= 0 && t < end) {
       const row = series[Math.floor(t)];

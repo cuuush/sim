@@ -103,7 +103,7 @@ function radioInfo(c) {
       <p class="stress-help">Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
-export function stress({ c, open, track, apply, result }) {
+export function stress({ c, open, track, apply, result, continuous = false }) {
   const options = Object.keys(presets)
     .map((name) => `<option ${name === c.preset ? 'selected' : ''}>${name}</option>`)
     .join('');
@@ -158,8 +158,8 @@ export function stress({ c, open, track, apply, result }) {
     </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
     <p class="stress-help">A relay forwards a received packet. The draft EF27 firmware allows up to three relays along each path on every preset. Many radios can forward in parallel. Higher limits model a coordinated firmware change. Switching modems restarts the clock at 0:00.</p>
-    <p class="stress-help">The 1× text rate assumes 0.66 messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
-    ${c.mixedTraffic ? `<p class="stress-help">${mixedAssumptions} At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
+    <p class="stress-help">The 1× text rate assumes ${(0.4 + 0.004 * c.squadShare).toFixed(2)} messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
+    ${c.mixedTraffic ? `<p class="stress-help">${mixedAssumptions(c)} At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
     <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
     <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
@@ -169,6 +169,12 @@ export function stress({ c, open, track, apply, result }) {
     true,
   );
   const root = document.getElementById('stressContainer');
+  if (continuous) {
+    root.dataset.continuous = 'true';
+    root.querySelector('#stressMinutes').parentElement.textContent = 'Live · Changes restart the simulation';
+    for (const el of root.querySelectorAll('#stress-summary,.stress-chart,#stress-detail,#fleetTrend')) el.hidden = true;
+    root.querySelector('.stress-split').style.gridTemplateColumns = '1fr';
+  }
   root.querySelector('#watchTraffic').onclick = () => root.closest('dialog').close('watch');
   const optionsPanel = root.querySelector('.stress-options');
   const preview = () => {
@@ -229,11 +235,12 @@ export function updateStress(c, r) {
   const root = document.getElementById('stressContainer');
   if (!root?.closest('dialog')?.open) return;
   const minutes = loadMinutes(c);
-  root.querySelector('#stressMinutes').textContent = minutes;
+  if (!root.dataset.continuous) root.querySelector('#stressMinutes').textContent = minutes;
   root.querySelector('#stressWalkHelp').textContent =
     c.move && c.departureShare
       ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
       : `Stage crowds walk toward other sets for ${minutes} min. Campers stay put.`;
+  if (root.dataset.continuous) return;
   const load = r?.load;
   const chart = root.querySelector('#timeline');
   root.classList.toggle('pending', !load);

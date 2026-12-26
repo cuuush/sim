@@ -27,6 +27,8 @@ export const ranges = {
   beaconInterval: [30, 86400],
   packetSize: [24, 240],
   traffic: [0, 30, 0.5],
+  squadShare: [0, 100],
+  privatePositionShare: [0, 100],
   smartTime: [15, 1800],
   smartDistance: [10, 1000],
   keepalive: [900, 14400],
@@ -66,6 +68,8 @@ const switches = [
   'positionGate',
   'mixedTraffic',
   'broadcastAck',
+  'forestPositions',
+  'forestFirst',
 ];
 
 function inRange(n, [min, max, step = 1]) {
@@ -78,7 +82,10 @@ function inRange(n, [min, max, step = 1]) {
 // overrides, packet traces, or the crowd itself.
 function settingsFrom(c) {
   if (!c || typeof c !== 'object') return null;
-  const settings = {};
+  // Upgrade older presets without changing placement, rates or groups.
+  c = { squadShare: 65, privatePositionShare: 100, forestPositions: true, forestFirst: false, ...c };
+  if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
+  const settings = { structures: c.structures ?? true };
   for (const [key, range] of Object.entries(ranges)) {
     const n = key === 'beaconSeed' ? (c.beaconSeed ?? c.seed) : c[key];
     if (!inRange(n, range)) return null;

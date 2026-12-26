@@ -1,5 +1,7 @@
 // All lengths in metres, frequencies in Hz, powers in dBm. See FIELD.md for limitations.
 import { carries, W, LOW, HIGH, M, clamp, clearSpot, distance, parked, random } from './scene.mjs';
+import { structures } from './structures.mjs';
+import { partialLoss, structureGrid } from './structure-loss.mjs';
 
 export const txPower = (c, node) => (node.beacon ? c.beaconPower : c.power);
 export const preambleSymbols = 16;
@@ -145,10 +147,12 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
     dy = b.y - ay;
   const za = ground[index(ax, ay)] + ha,
     zb = ground[index(b.x, b.y)] + hb;
+  const screens = c.structures ? structureGrid() : null;
+  let peaks, dominant;
   // Clear central venue has no camp parcels. Use the finer roof grid only
   // where the segment's bounding box can intersect parking.
   const parking = cars && !(Math.min(ax, b.x) > 918 && Math.max(ax, b.x) < 1361 && Math.max(ay, b.y) < 1040);
-  const steps = Math.ceil(d / (parking ? 0.75 : fine ? 1.5 : 3)),
+  const steps = Math.ceil(d / (parking ? 0.75 : fine || screens ? 1.5 : 3)),
     step = d / steps;
   const curvature = (d * d) / (2 * (4 / 3) * 6371000);
   let canopy = 0,
@@ -182,6 +186,16 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
         r = 0;
       if (!pass) {
         car = parking ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
+        // The same sloping, curvature-corrected ray used for vehicles.
+        // Take one peak per footprint, also when bare earth blocks the ray.
+        const screen = screens && screens[(y | 0) * 2 * W + (x | 0)];
+        if (screen) {
+          const s = structures[screen - 1];
+          const nu = (Math.SQRT2 * (s.height - h)) / Math.sqrt(wavelength * d * u * q);
+          peaks ??= new Map();
+          if (nu > (peaks.get(s) ?? -Infinity)) peaks.set(s, nu);
+          if (profile && h <= s.height) canReflect = false;
+        }
         if (h < 0) {
           left = Math.max(left, -h / u);
           right = Math.max(right, -h / q);
@@ -225,7 +239,14 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
           rho = Math.max(0, rho);
           if (h < 2.05) people += rho * step * clamp((2.05 - h) / 0.6, 0, 1);
         }
-        if (profile && !pass) profile.push({ u, earth, top, car, ray, r, density: rho, path: ray });
+        if (profile && !pass) {
+          const sample = { u, earth, top, car, ray, r, density: rho, path: ray };
+          if (screens) {
+            const id = screens[(y | 0) * 2 * W + (x | 0)];
+            if (id) sample.screen = structures[id - 1];
+          }
+          profile.push(sample);
+        }
       }
     }
     metalL = Math.max(left, metalL);
@@ -242,6 +263,18 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
   const flat = knife(-Math.sqrt((8 * ha * hb) / (wavelength * d)));
   const terrain = Math.max(0, knife(v) - flat);
   const vehicle = Math.max(0, knife(combined) - flat - terrain);
+  let structure = 0, noCars = 0;
+  if (peaks) {
+    for (const [s, nu] of peaks) {
+      const aboveTerrain = knife(nu) - flat - terrain;
+      const excess = partialLoss(aboveTerrain - vehicle, s.kind);
+      if (excess > structure) {
+        structure = excess;
+        dominant = s.name;
+      }
+      if (exposure) noCars = Math.max(noCars, partialLoss(aboveTerrain, s.kind));
+    }
+  }
   const forest = 26.5 * (1 - Math.exp((-0.17 * canopy) / 26.5)) * c.forest;
   const crowd = crowdLoss(c, people);
 
@@ -252,11 +285,12 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
   if (exposure) {
     exposure.people = people;
     exposure.forest = forest;
-    exposure.vehicle = vehicle;
+    // The sensitivity study removes cars while leaving structures in place.
+    exposure.vehicle = Math.max(0, vehicle + structure - noCars);
     exposure.facing = facing;
   }
   const gain = (a.beacon ? c.beaconGain : c.cardGain) + (b.beacon ? c.beaconGain : c.cardGain);
-  const loss = fs + bounce + terrain + vehicle + forest + crowd + body - gain;
+  const loss = fs + bounce + terrain + vehicle + structure + forest + crowd + body - gain;
   if (profile && metalL)
     for (const p of profile) p.envelope = p.ray + Math.min(metalL * p.u, metalR * (1 - p.u));
   if (profile) {
@@ -277,6 +311,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
       bounce,
       terrain,
       vehicle,
+      ...(screens && { structure, dominant, footprints: peaks?.size ?? 0 }),
       roofs,
       forest,
       crowd,

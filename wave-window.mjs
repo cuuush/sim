@@ -1,7 +1,7 @@
 // A small, cancellable look-ahead for display fields. Never wait on the
 // worker before advancing the packet clock. The real link samples are
 // available immediately, including after a seek or a jump to Results.
-const keyOf = (e) => e.from * 8 + e.snapshot;
+const keyOf = (e) => e.from * 16 + e.snapshot;
 
 function collect(events, time, wanted, count, limit, skip) {
   // Events are sorted by start, not end. A long on-air packet can span

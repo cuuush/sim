@@ -86,12 +86,12 @@ export function directCoverage(c, scan, id) {
 
 // Paired outage tests use background messages only, with no artificial
 // probes. Recompute contention, suppression, and position gates each time.
-export function* campStudy({ c, beacon, frame }, scans) {
+export function* campStudy({ c, beacon, frame, source = 0 }, scans) {
   const scan = scans[frame];
   yield { coverage: directCoverage(c, scan, beacon) };
   const ids = Array.from({ length: c.beacons }, (_, i) => c.users + i);
   const run = (label, offlineBeacons = []) => {
-    const r = simulate({ ...c, omitProbes: true, offlineBeacons }, scans);
+    const r = simulate({ ...c, omitProbes: true, offlineBeacons }, scans, source);
     const stats = r.campStats[beacon - c.users];
     return {
       label,

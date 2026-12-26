@@ -22,7 +22,7 @@ export const queueBand = (depth) =>
 // Depth is sampled at each integer second. Drops refer to the preceding
 // completed second. These views never read a future sample while scrubbing.
 export function queueSample(health, second) {
-  const offset = second * health.n;
+  const offset = health.stream ? 0 : second * health.n;
   const depth = health.depth.subarray(offset, offset + health.n);
   const bands = [[], [], [], []],
     lost = [];

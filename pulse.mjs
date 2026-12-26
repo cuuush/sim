@@ -91,54 +91,12 @@ export function decodedPath(trial, id, time, reply = false) {
 const SIZE = 210,
   cells = SIZE * SIZE,
   cellSize = (HIGH - LOW) / SIZE;
-// Assign in first-send order so adjacent transmitters are easy to tell
-// apart even when their node numbers are far apart. A retry by the same
-// radio keeps its color, including after seeking or restarting the replay.
-const pastels = [
-  '#b6ff91',
-  '#79eaff',
-  '#ffa8da',
-  '#ffe189',
-  '#bbaaff',
-  '#76ffce',
-  '#ffa583',
-  '#98beff',
-  '#eaff82',
-  '#eba0ff',
-  '#84ffe9',
-  '#ff95a9',
-  '#a3e3ff',
-  '#ffd1a6',
-  '#b9ffaa',
-  '#d8baff',
-  '#fff49c',
-  '#86d5ff',
-].map((hex) => ({
-  hex,
-  rgb: hex
-    .slice(1)
-    .match(/../g)
-    .map((byte) => parseInt(byte, 16)),
-}));
-
-// In the hop overview keep individual senders in their hop's color family.
-// The packet inspector and live network retain the full transmitter palette.
-const tones = hopColors.map((hex) => {
-  const base = hex
-    .slice(1)
-    .match(/../g)
-    .map((byte) => parseInt(byte, 16));
-  return pastels.map((p) => {
-    const rgb = base.map((v, i) => Math.round(v * 0.78 + p.rgb[i] * 0.22));
-    return { rgb, hex: '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('') };
-  });
-});
-export function transmitterColors(events) {
-  const colors = new Map();
-  for (const { from } of events)
-    if (!colors.has(from)) colors.set(from, pastels[colors.size % pastels.length]);
-  return colors;
+// Fields, badges, event ticks and legends use a single categorical color.
+// A radio can transmit different hops or message types during the same run.
+export function inkFor(hex) {
+  return { hex, rgb: hex.slice(1).match(/../g).map((byte) => parseInt(byte, 16)) };
 }
+const waveInks = hopColors.map(inkFor);
 
 // A localized display interpolation only. Rasterize receiver observations
 // with a compact 42 m kernel, tapering to transparent outside sampled areas.
@@ -325,7 +283,6 @@ export class PulseLayer {
   constructor(trial, fields) {
     this.trial = trial;
     this.fields = fields;
-    this.colors = transmitterColors(trial.events);
     this.tiles = new Map();
     this.tileBytes = 0;
     this.pass = 0;
@@ -379,9 +336,7 @@ export class PulseLayer {
     return this.storeTile(key, waveTile(tile, xy[2 * e.from], xy[2 * e.from + 1]));
   }
   ink(e) {
-    const color = this.colors.get(e.from);
-    if (!this.overview || e.reply || e.receipt) return color;
-    return tones[e.wave || 0][pastels.indexOf(color)];
+    return waveInks[e.wave] ?? waveInks[0];
   }
   tile(i) {
     const e = this.trial.events[i];
