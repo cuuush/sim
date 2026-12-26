@@ -1,3 +1,4 @@
+import { copyEvidence, missedRadios } from './miss-reasons.mjs';
 import { probeSize } from './frames.mjs';
 import { recipients, routingModes } from './audience.mjs';
 import { broadcastStatus, transmissionLabel } from './replay.mjs';
@@ -321,7 +322,7 @@ export function deliveryReport({
           : '';
       return `<p class="delivery-weak">${causes[cause] ?? (pending ? 'Unresolved at cutoff' : 'No delivery')}${short}</p>
         ${advice && !pending ? '<p class="advice">' + advice + '</p>' : ''}
-        <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], hardware.levels[id], radioName, loss)}</p></details>`;
+        <details><summary>Signal evidence</summary><p class="sub">${failure(s, states[origin], hardware.levels[id], radioName, loss)} ${copyEvidence(s, t.events, radioName)}</p></details>`;
     };
     const route = (id, reply = false) => {
       const states = reply ? t.backward : f;
@@ -414,10 +415,12 @@ export function deliveryReport({
         : 'targets';
     const areaLinks =
       misses.length > 1 && first
-        ? `<div class="delivery-areas" aria-label="Areas with ${missing.toLowerCase()} recipients">${gaps
+        ? `${pending ? '' : '<p class="sub">Misses by area · strongest copy per radio</p>'}
+          <div class="delivery-areas" aria-label="Areas with ${missing.toLowerCase()} recipients">${gaps
             .map(
               (g, i) =>
-                `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} ${missing.toLowerCase()} ›</b></button>`,
+                `<button data-gap="${i}"><span>${g.name}</span><b>${g.missed.length} of ${g.total} ${missing.toLowerCase()} ›</b>
+                 ${pending ? '' : '<span class="area-why">' + missedRadios(t, g.missed) + '</span>'}</button>`,
             )
             .join('')}</div>`
         : '';

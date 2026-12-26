@@ -463,15 +463,6 @@
 }
 @media (max-height: 520px) and (min-width: 580px) {
   /* Leave room for both the send history and the map tools in landscape. */
-  .monitoring #trafficLab {
-    display: grid;
-    grid-template-columns: minmax(200px, 4fr) minmax(270px, 5fr);
-    width: min(800px, calc(100% - 50px));
-    align-items: center;
-    column-gap: 8px;
-  }
-  #trafficLab #trafficProfiles button { padding-inline: 2px; font-size: 10px; }
-  #trafficLab #campHeight { grid-column: 1 / -1; }
   .monitoring .dock {
     width: calc(100% - 50px);
     align-self: flex-start;
@@ -590,23 +581,35 @@
 }
 .live-bar.is-live .live-graph { pointer-events: none; }
 .live-bar.is-live .live-event { display: flex; }
-#trafficLab #loadModes {
+.load-banner {
   display: flex;
-  gap: 3px;
+  align-items: center;
+  gap: 5px;
   margin-bottom: 3px;
+}
+#loadSetupToggle {
+  display: none;
+}
+#trafficLab #loadModes {
+  flex: 1;
+  gap: 3px;
 }
 #trafficLab #loadModes button {
   flex: 1;
   justify-content: center;
+  gap: 3px;
   height: 30px;
   font-weight: 650;
   font-size: 12px;
+}
+#trafficLab #runHistory {
+  min-height: 36px;
+  gap: 3px;
 }
 #trafficLab #loadModes button[aria-pressed=true] { color: #091922; background: #97e4eb; }
 body.monitoring .map-info { top: 160px; }
 @media(max-height:570px) {
   .live-probe { padding: 1px 0; }
-  #trafficLab #loadModes button { height: 24px; }
 }
 @media (max-height: 520px) and (min-width: 580px) {
   .live-probe {
@@ -635,4 +638,157 @@ body.monitoring .map-info { top: 160px; }
   justify-content: space-between;
   font-size: 13px;
   padding: 2px 0;
+}
+
+/* Keep the clock, the current graph and its most relevant counters in
+   view on phones. Setup floats over the map without changing its fit. */
+@media (max-width: 760px), (max-height: 520px) {
+  .monitoring #trafficLab {
+    position: relative;
+    width: min(415px, calc(100% - 47px));
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .load-banner {
+    margin: 0;
+  }
+  #trafficLab #loadModes {
+    padding: 0;
+    min-width: 0;
+  }
+  #trafficLab #loadModes button {
+    height: 36px;
+    padding-inline: 3px;
+  }
+  #loadDuration {
+    display: none;
+  }
+  #loadSetupToggle {
+    display: flex;
+    gap: 4px;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 12px;
+    color: var(--blue);
+    background: #1c3038;
+  }
+  #loadSetupPreset {
+    display: block;
+    color: #c4d6df;
+    font-size: 10px;
+    line-height: 1.15;
+    font-weight: 550;
+  }
+  #loadSetupToggle[aria-expanded='true'] i:last-child {
+    transform: rotate(180deg);
+  }
+  #loadSetup {
+    display: none;
+    position: absolute;
+    top: calc(100% + 5px);
+    left: -1px;
+    width: min(415px, calc(100vw - 20px));
+    max-height: calc(100dvh - var(--head) - 82px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #101b21;
+    border: 1px solid var(--edge);
+    box-shadow: 0 8px 22px #0006;
+    border-radius: 12px;
+    padding: 9px;
+  }
+  #trafficLab.show-load-setup {
+    z-index: 6;
+  }
+  .show-load-setup #loadSetup {
+    display: grid;
+    gap: 6px;
+  }
+  #loadSetup #campHeight {
+    max-height: none;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  #loadSetup #campHeight p {
+    margin-block: 7px;
+  }
+  #trafficLab #trafficProfiles button,
+  #trafficLab .growth-line button,
+  #trafficLab #trafficChannel {
+    min-height: 39px;
+  }
+  #trafficLab #trafficChannel {
+    width: 100px;
+  }
+  body.monitoring .map-info {
+    top: 51px;
+  }
+  .monitoring #legend {
+    max-width: min(415px, calc(100vw - 68px));
+    gap: 5px 7px;
+    padding-inline: 6px;
+  }
+  .monitoring #legend span {
+    gap: 3px;
+  }
+  /* Queue and drop counters belong to their tabs. Airtime shows the
+     per-second network activity that explains changes in its trace. */
+  .live-bar:not(.is-queues) .live-queue-stats,
+  .live-bar.is-queues .live-counts {
+    display: none;
+  }
+  .live-bar .live-graph {
+    margin-bottom: 5px;
+  }
+  .live-bar .live-queue-stats {
+    padding-block: 5px;
+    border: none;
+  }
+}
+/* In landscape the separate chart column has room for the activity row
+   without taking any extra height away from the map. */
+@media (max-height: 520px) and (min-width: 580px) {
+  .live-bar.is-queues .live-counts {
+    display: flex;
+  }
+}
+@media (max-width: 460px), (max-height: 520px) {
+  #trafficLab #runHistory {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.15;
+  }
+}
+@media (max-width: 380px) {
+  #loadSetupToggle i:first-child {
+    display: none;
+  }
+  #loadSetupToggle {
+    padding-inline: 4px;
+  }
+}
+
+/* One tap on the local meter gives the map most of the screen. */
+.live-bar .live-head .live-fold {
+  flex: none;
+  background: transparent;
+  color: var(--muted);
+  line-height: 1;
+  padding-inline: 1px;
+  gap: 2px;
+}
+.live-fold .live-unit {
+  display: none;
+  padding-top: 2px;
+  font-size: 10px;
+}
+.live-bar.chart-collapsed .live-unit { display: block; }
+.live-bar.chart-collapsed .live-fold svg { transform: rotate(180deg); }
+.live-bar.chart-collapsed :is(.live-view, .live-key, .live-event, .live-graph, .live-queue-stats, .live-counts) {
+  display: none;
+}
+.live-bar.chart-collapsed .live-controls { margin-top: 5px; }
+@media (max-height: 520px) and (min-width: 580px) {
+  .live-bar.chart-collapsed .live-controls { margin-top: 0; }
+  .live-bar.chart-collapsed .live-probe { grid-row: 2; }
 }

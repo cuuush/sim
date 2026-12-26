@@ -139,11 +139,20 @@ export function vehicles(occupancy = 85, seed = 2025, visual = true) {
       }
       if (cars.length) rows.push({ across, sign, edge, cars });
     }
+  let parking;
   return {
     heights,
     count,
     capacity,
     draw(ctx, viewport) {
+      const { z, gesturing, overview } = viewport;
+      if (z <= 0.6 || !rows.length) return;
+      // The first overview already needs every vehicle. Preserve that
+      // drawing to reuse when a finger crosses into street-level detail.
+      if (overview || (gesturing && z <= 4)) {
+        if (parking === undefined) parking = parkingSheet(rows);
+        if (parking) return drawSheet(parking, ctx, viewport);
+      }
       drawRows(rows, ctx, viewport);
     },
   };
@@ -151,12 +160,13 @@ export function vehicles(occupancy = 85, seed = 2025, visual = true) {
 
 // Bake bodywork and glass once. The worker and Node use only the height grid.
 const sprites = new Map();
-function sprite(color, rv, backedIn) {
-  const id = 2 * (rv ? paint.length : color) + Number(backedIn);
+function sprite(color, rv, backedIn, miniature) {
+  const id = 2 * (rv ? paint.length : color) + Number(backedIn) + (miniature ? 2 * (paint.length + 1) : 0);
   if (sprites.has(id)) return sprites.get(id);
   const canvas = document.createElement('canvas');
-  canvas.width = 96;
-  canvas.height = rv ? 336 : 224;
+  const scale = miniature ? 8 : 1;
+  canvas.width = 96 / scale;
+  canvas.height = (rv ? 336 : 224) / scale;
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / 96, canvas.height / 224);
   if (backedIn) {
@@ -208,24 +218,88 @@ function sprite(color, rv, backedIn) {
   return canvas;
 }
 
-function drawRows(rows, ctx, { sx, sy, z, w, h }) {
-  if (z <= 0.6 || !rows.length) return;
+const carOpacity = (z) => Math.min(0.97, (z - 0.6) * 0.72);
+
+// Pack the actual occupied lots onto one transparent sheet at two pixels
+// per map unit. A gutter keeps sampling inside each lot. The full set of
+// 2026 lots fits in 1024 × 1520 (<6 MiB), including the 35 ft pitches.
+function parkingSheet(rows) {
+  const blocks = new Map();
+  for (const row of rows) {
+    const { x, y } = row.cars[0];
+    const lot = camps.find(([, l, t, r, b]) => x >= l && y >= t && x <= r && y <= b);
+    if (!lot) return null;
+    if (!blocks.has(lot)) {
+      const [, l, t, r, b] = lot;
+      blocks.set(lot, { l: l - 1, t: t - 1, w: r - l + 2, h: b - t + 2, rows: [] });
+    }
+    blocks.get(lot).rows.push(row);
+  }
+  const lots = [...blocks.values()].sort((a, b) => b.h - a.h);
+  let x = 0, y = 0, bottom = 0;
+  for (const lot of lots) {
+    if (x + 2 * lot.w > 1024) {
+      x = 0;
+      y = bottom;
+    }
+    lot.x = x;
+    lot.y = y;
+    x += 2 * lot.w;
+    bottom = Math.max(bottom, y + 2 * lot.h);
+    if (x > 1024 || bottom > 1536) return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = bottom;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  for (const lot of lots) {
+    ctx.save();
+    ctx.translate(lot.x, lot.y);
+    drawRows(lot.rows, ctx, {
+      sx: (px) => (px - lot.l) * 2, sy: (py) => (py - lot.t) * 2,
+      z: 2, w: 2 * lot.w, h: 2 * lot.h,
+    }, true);
+    ctx.restore();
+  }
+  return { canvas, lots };
+}
+
+function drawSheet({ canvas, lots }, ctx, { sx, sy, w, h, z }) {
   ctx.save();
-  ctx.globalAlpha *= Math.min(0.97, (z - 0.6) * 0.72);
+  ctx.globalAlpha *= carOpacity(z);
+  for (const lot of lots) {
+    const x = sx(lot.l), y = sy(lot.t);
+    if (x + z * lot.w < 0 || x > w || y + z * lot.h < 0 || y > h) continue;
+    ctx.drawImage(canvas, lot.x, lot.y, 2 * lot.w, 2 * lot.h, x, y, z * lot.w, z * lot.h);
+  }
+  ctx.restore();
+}
+
+function drawRows(rows, ctx, { sx, sy, z, w, h }, miniature = false) {
+  ctx.save();
+  if (!miniature) ctx.globalAlpha *= carOpacity(z);
   for (const { across, sign, edge, cars } of rows) {
     // Reject entire rows outside the view. Transform per row, not per vehicle.
     const cross = across ? sx(edge) : sy(edge);
     if (cross < -8 * z || cross > (across ? w : h) + 8 * z) continue;
+    // Pitches are ordered along each aisle, even with the small offset
+    // within a pitch. Reject entire rows before a transform or sprite call.
+    const last = cars[cars.length - 1];
+    const end = (across ? h : w) + z;
+    if ((across ? sy(last.y) : sx(last.x)) < -z ||
+        (across ? sy(cars[0].y) : sx(cars[0].x)) > end) continue;
     ctx.save();
     if (across) ctx.transform(0, 1, sign, 0, 0, 0);
     else ctx.scale(1, sign);
     for (const car of cars) {
       const u = across ? sy(car.y) : sx(car.x);
-      if (u < -z || u > (across ? h : w) + z) continue;
+      if (u < -z) continue;
+      if (u > end) break;
       const v = sign * (across ? sx(car.x) : sy(car.y));
       const width = car.width * z,
         length = car.length * z;
-      ctx.drawImage(sprite(car.color, car.rv, car.backedIn), u - width / 2, v - length / 2, width, length);
+      ctx.drawImage(sprite(car.color, car.rv, car.backedIn, miniature), u - width / 2, v - length / 2, width, length);
     }
     ctx.restore();
   }

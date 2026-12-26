@@ -241,7 +241,11 @@ for (const lake of lakes) water.addPath(lake);
     }
   }
 }
-function drawLakes(ctx) {
+function drawLakes(ctx, { sx, sy, w, h }) {
+  // Conservative bounds include the stroked shoreline and the creature.
+  const nearby = (l, t, r, b) => sx(r) >= 0 && sx(l) <= w && sy(b) >= 0 && sy(t) <= h;
+  if (!nearby(580, 1340, 930, 1680) && !nearby(1180, 820, 1460, 1070) && !nearby(1070, -190, 1310, 190))
+    return;
   for (const p of lakes) {
     stroke(ctx, p, '#eff4a170', 10);
     stroke(ctx, p, '#20381f', 6);
@@ -272,15 +276,18 @@ function drawLakes(ctx) {
 
 const arch = path('M-25 14V-8L0 -23L25 -8V14Z');
 const awning = path('M-26 -7L0 -26L26 -7L13 -11L0 -6L-13 -11Z');
+const trim = path('M-24 -6L0 -24L24 -6M-24 14H24');
 const truss = path('M-20 11L-16 -5L-12 11M20 11L16 -5L12 11M0 -23V-33');
 const flag = path('M1 -34L15 -30L1 -26Z');
 const glow = path('M-8 9Q0 -12 8 9ZM-3 8V0H3V8Z');
 const burst = path(
   'M-22 -12L-36 -25M-27 -7L-45 -10M-15 -21L-22 -33M22 -12L36 -25M27 -7L45 -10M15 -21L22 -33',
 );
-function drawStage(ctx, i, z) {
+function drawStage(ctx, i, { sx, sy, w, h, z }) {
   const [x, y] = stages[i].front;
   const size = clamp(0.48 / z, 0.62, 1.26) * (i > 2 ? 0.59 : 1);
+  const radius = 48 * size * z;
+  if (sx(x) < -radius || sy(y) < -radius || sx(x) > w + radius || sy(y) > h + radius) return;
   const color = ['#ed3b37', '#9558db', '#098a94', '#c62ebb', '#3494df', '#ffa305', '#edd130'][i];
   ctx.save();
   ctx.translate(x, y);
@@ -292,17 +299,19 @@ function drawStage(ctx, i, z) {
   fill(ctx, flag, '#f6bf37');
   stroke(ctx, awning, '#39194a', 4);
   fill(ctx, awning, color);
-  stroke(ctx, path('M-24 -6L0 -24L24 -6M-24 14H24'), '#ffdc8e', 2);
+  stroke(ctx, trim, '#ffdc8e', 2);
   fill(ctx, glow, color);
   ctx.restore();
 }
 
 const gateFrame = path('M-15 9V-8L0 -14L15 -8V9M-15 -4H15');
 const gateFlags = path('M-16 -10L-16 -21L-27 -16ZM16 -10L16 -21L27 -16Z');
-function drawGate(ctx, x, y, z) {
+function drawGate(ctx, x, y, { sx, sy, w, h, z }) {
+  const size = clamp(0.53 / z, 0.7, 1.4);
+  const radius = 30 * size * z;
+  if (sx(x) < -radius || sy(y) < -radius || sx(x) > w + radius || sy(y) > h + radius) return;
   ctx.save();
   ctx.translate(x, y);
-  const size = clamp(0.53 / z, 0.7, 1.4);
   ctx.scale(size, size);
   stroke(ctx, gateFrame, ink, 7);
   stroke(ctx, gateFrame, '#fcda84', 3.5);
@@ -320,16 +329,13 @@ function drawTents(ctx, { sx, sy, z, w, h }) {
     ctx.save();
     ctx.translate(l + (r - l) / 2, t + (b - t) / 2);
     for (let j = 0; j < rows; j++) {
+      const y = 32 * (j - (rows - 1) / 2), py = sy(y + (t + b) / 2);
+      if (py < -7 * z) continue;
+      if (py > h + 7 * z) break;
       for (let i = 0; i < cols; i++) {
-        const x = 25 * (i - (cols - 1) / 2),
-          y = 32 * (j - (rows - 1) / 2);
-        if (
-          sx(x + (l + r) / 2) > w + 7 * z ||
-          sy(y + (t + b) / 2) > h + 7 * z ||
-          sx(x + (l + r) / 2) < -7 * z ||
-          sy(y + (t + b) / 2) < -7 * z
-        )
-          continue;
+        const x = 25 * (i - (cols - 1) / 2), px = sx(x + (l + r) / 2);
+        if (px < -7 * z) continue;
+        if (px > w + 7 * z) break;
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(0.55, 0.55);
@@ -370,7 +376,7 @@ function drawNames(ctx, { sx, sy, z, w, h }) {
     label(ctx, name, size, type, '#142414f2');
     ctx.restore();
   }
-  if (z > 0.26 && z < 6) {
+  if (z > 0.26 && z < 6 && visible(57, 600)) {
     const x = 57,
       y = 600;
     ctx.save();
@@ -396,6 +402,27 @@ function drawNames(ctx, { sx, sy, z, w, h }) {
   }
 }
 
+// Inside an opaque camping or venue polygon the entire ground gradient
+// can be occluded. A disk enclosing the viewport plus each outline must
+// fit inside the polygon. Checking corners alone misses concave edges.
+function solidGround(ctx, { sx, sy, w, h, z, layers }) {
+  if (!layers.camps || z < 2 || !ctx.isPointInStroke) return -1;
+  const x = (w / 2 - sx(0)) / z, y = (h / 2 - sy(0)) / z;
+  ctx.save();
+  ctx.resetTransform();
+  ctx.lineWidth = Math.hypot(w, h) / z + 5;
+  let solid = -1;
+  for (let i = zones.length - 1; i >= 0; i--) {
+    const p = zones[i][1];
+    if (ctx.isPointInPath(p, x, y) && !ctx.isPointInStroke(p, x, y)) {
+      solid = i;
+      break;
+    }
+  }
+  ctx.restore();
+  return solid;
+}
+
 export class Festival {
   constructor(site) {
     this.forest = forest(site);
@@ -408,24 +435,28 @@ export class Festival {
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    const meadow = ctx.createRadialGradient(sx(960), sy(810), 0, sx(960), sy(810), z * 1600);
-    meadow.addColorStop(0, '#859d27');
-    meadow.addColorStop(0.52, '#688728');
-    meadow.addColorStop(0.78, '#405f2b');
-    meadow.addColorStop(1, '#25462e');
-    ctx.fillStyle = meadow;
+    const solid = solidGround(ctx, viewport);
+    if (solid < 0) {
+      const meadow = ctx.createRadialGradient(sx(960), sy(810), 0, sx(960), sy(810), z * 1600);
+      meadow.addColorStop(0, '#859d27');
+      meadow.addColorStop(0.52, '#688728');
+      meadow.addColorStop(0.78, '#405f2b');
+      meadow.addColorStop(1, '#25462e');
+      ctx.fillStyle = meadow;
+    } else ctx.fillStyle = zones[solid][0];
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(z, z);
     if (layers.camps) {
-      for (const [color, p] of zones) {
+      for (let i = solid + 1; i < zones.length; i++) {
+        const [color, p] = zones[i];
         fill(ctx, p, color);
         stroke(ctx, p, '#35232880', 3);
         stroke(ctx, p, '#fff2a14f', 1.2);
       }
     }
-    drawLakes(ctx);
+    drawLakes(ctx, viewport);
     ctx.restore();
     this.texture ??= ctx.createPattern(this.paper, 'repeat');
     const texture = this.texture;
@@ -463,11 +494,11 @@ export class Festival {
         drawTents(ctx, viewport);
         ctx.globalAlpha = 1;
       }
-      for (const [x, y] of gates) drawGate(ctx, x, y, z);
-      for (let i = 0; i < stages.length; i++) drawStage(ctx, i, z);
+      for (const [x, y] of gates) drawGate(ctx, x, y, viewport);
+      for (let i = 0; i < stages.length; i++) drawStage(ctx, i, viewport);
     }
     ctx.restore();
-    if (layers.labels && layers.camps) drawNames(ctx, viewport);
+    if (layers.labels && layers.camps && z <= 8) drawNames(ctx, viewport);
     ctx.restore();
   }
 }

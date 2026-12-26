@@ -1,11 +1,11 @@
-// Load experiments borrow the control bindings, never the map's editable
-// radios. Only the selected settings and fleet survive a tab change. A
-// packet clock, queued sends and measurements always belong to one run.
+// Live edits become the shared setup. Timed experiments have their own
+// draft until explicitly applied. Clocks, queues and measurements never
+// cross between runs. Preserve the original selection if nothing changed.
 export function loadSession(c, base, selection) {
   const map = { settings: { ...c }, base, selection };
   const drafts = new Map();
   const layout = {};
-  let active;
+  let active, shared;
 
   // Keep the bound object identities for the sliders and map. Optional
   // scenario fields (e.g. departingStage) must disappear on replacement.
@@ -37,10 +37,18 @@ export function loadSession(c, base, selection) {
   return {
     base: layout,
     select,
+    // Save the live radio identities too. A size change can move a beacon
+    // to a new index or remove the old recipient. Never retain the binding
+    // object itself: select() replaces its fields on the next tab change.
+    commit(current) {
+      shared = { settings: { ...c }, base: { ...layout }, selection: { ...current } };
+    },
     restore() {
-      replace(c, map.settings);
+      replace(c, shared?.settings ?? map.settings);
       drafts.clear();
-      return { base, ...map.selection };
+      if (!shared) return { base, ...map.selection };
+      return { ...map.selection, ...shared.selection, base: shared.base,
+        changed: true, walkChanged: map.settings.move !== shared.settings.move };
     },
   };
 }

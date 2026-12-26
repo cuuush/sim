@@ -1,5 +1,6 @@
 // Coverage always scores the selected audience. Keep direct reception and
 // end-to-end delivery separate, including when one member is a camp client.
+import { missedRadios } from './miss-reasons.mjs';
 import { recipients } from './audience.mjs';
 import { buildOf } from './firmware.mjs';
 import { hopColors } from './hops.mjs';
@@ -140,11 +141,13 @@ export function areaReport({
     <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}Select an area to inspect a receiver.</p>
     <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
     ${campForwarding(preview.trial, preview.source, nodes, radioName)}
+    ${!pending && hits < total ? '<p class="sub">Each miss shows what happened to the strongest copy.</p>' : ''}
     <div class="district-list">${areas
       .map(
         ({ name, ids, misses }, i) => `
       <button data-area="${i}"><span>${name}</span><b>${ids.length - misses.length} / ${ids.length}</b>
-      <small class="${misses.length ? 'gap' : ''}">${misses.length ? misses.length + (pending ? ' unresolved' : ' missed') : 'All reached'} ›</small></button>`,
+      <small class="${misses.length ? 'gap' : ''}">${misses.length ? misses.length + (pending ? ' unresolved' : ' missed') : 'All reached'} ›</small>
+      ${!pending && misses.length ? '<span class="area-why">' + missedRadios(preview.trial, misses) + '</span>' : ''}</button>`,
       )
       .join('')}</div>
     ${c.beacons < 20 ? '<button class="outline" id="tryCamp">Test a camp beacon location</button>' : ''}`,
@@ -153,6 +156,7 @@ export function areaReport({
     <p>Direct counts recipients who heard the original sender. A relay forwards a copy to another radio. A recipient who first heard that copy counts under Via another radio.</p>
     <p>The quiet comparison uses the same sender, audience, settings and terrain. Only this message, its retries and relays contend. Removing other traffic also changes relay timing and can change which path works. Each count describes one send.</p>
     <p>Airtime is the share of the previous minute with detectable signals at the sender. It does not measure delivery probability. Each receiver hears different interference.</p>
+    <p>Already receiving means the radio had locked onto a competing packet. Interference means overlapping signals prevented decoding. Transmitting means the radio needed to listen while sending. Too weak means no completed copy reached its sensitivity threshold. Open Packet trace to inspect individual attempts.</p>
     <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
     <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>`,
   );

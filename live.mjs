@@ -16,6 +16,13 @@ const rates = [1, 4, 12, 24];
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const pct = (x) => (x == null ? '—' : x.toFixed(1) + '%');
 
+// Most labels stay the same for many samples. Replacing even identical
+// text nodes forces the dock to lay out again during touch gestures.
+function text(el, value) {
+  const next = String(value);
+  if (el.textContent !== next) el.textContent = next;
+}
+
 export function liveReading(load, seconds, selected) {
   // Bin i closes at i + 1 s. During the first second only the warm-up is known.
   const index = Math.floor(clamp(seconds, load.series.length)) - 1;
@@ -217,7 +224,10 @@ export function createLive(
   bar.innerHTML = `
     <div class="live-head">
       <select class="live-monitor" aria-label="Listening area"></select>
-      <b class="live-busy"></b>
+      <button type="button" class="live-fold" aria-expanded="true" aria-label="Collapse load chart" title="Collapse load chart">
+        <span><b class="live-busy"></b><small class="live-unit"></small></span>
+        ${symbol('M4 9l2-2 6 6 6-6 2 2-8 8z')}
+      </button>
       <button type="button" class="live-settings">Settings</button>
       <button type="button" class="live-close" aria-label="Close live traffic" title="Close live traffic">
         ${symbol('M5 6.5 6.5 5 12 10.5 17.5 5 19 6.5 13.5 12 19 17.5 17.5 19 12 13.5 6.5 19 5 17.5 10.5 12z')}
@@ -315,33 +325,50 @@ export function createLive(
     );
     find('probe').firstChild.textContent = stream.sender();
   }
+  // Leave the selected meter, clock and Send available while inspecting
+  // the map. This display preference must never restart the radio session.
+  const fold = find('fold');
+  fold.onclick = () => {
+    const collapsed = bar.classList.toggle('chart-collapsed');
+    fold.setAttribute('aria-expanded', String(!collapsed));
+    fold.title = collapsed ? 'Expand load chart' : 'Collapse load chart';
+    fold.setAttribute('aria-label', fold.title);
+  };
   const counters = ['tx', 'positions', 'texts'].map((key) => [key, find(key)]);
+  const relays = find('relays');
   const stats = ['average', 'oldest', 'full', 'drops'].map(find);
   const lossStats = ['total', 'pending', 'unsent', 'lost'].map(find);
   const upperGuide = find('40'),
     lowerGuide = find('25');
-  const localStatus = find('health');
+  const localStatus = find('health'),
+    statusText = localStatus.querySelector('b');
   const updateHealth = (sample, previous) => {
-    const { text, level } = queueStatus(sample, previous);
-    localStatus.dataset.level = level;
-    localStatus.querySelector('b').textContent = text;
-    stats[0].textContent = queueValue(meanQueue(sample));
-    stats[1].textContent = waiting(sample.pending ? sample.oldest : null);
-    stats[2].textContent = sample.radios ? sample.full + ' / ' + sample.radios : '—';
-    stats[3].textContent = recentDrops(health.areas[selected], last).total;
+    const status = queueStatus(sample, previous);
+    if (localStatus.dataset.level !== status.level) localStatus.dataset.level = status.level;
+    text(statusText, status.text);
+    text(stats[0], queueValue(meanQueue(sample)));
+    text(stats[1], waiting(sample.pending ? sample.oldest : null));
+    text(stats[2], sample.radios ? sample.full + ' / ' + sample.radios : '—');
+    text(stats[3], recentDrops(health.areas[selected], last).total);
     if (drops) {
-      lossStats[0].textContent = sample.drops;
-      lossStats[1].textContent = sample.pending;
-      lossStats[2].textContent = sample.textsPending;
-      lossStats[3].textContent = sample.textsDropped;
+      text(lossStats[0], sample.drops);
+      text(lossStats[1], sample.pending);
+      text(lossStats[2], sample.textsPending);
+      text(lossStats[3], sample.textsDropped);
     }
   };
   for (const [i, m] of monitors.entries()) monitor.add(new Option(m.name, i));
   for (const x of rates) rate.add(new Option(x + '×', x));
   rate.value = timer.speed;
   const marker = find('cursor').firstElementChild;
-  const localLine = find('local');
-  find('activity').setAttribute('d', demand.path);
+  const localLine = find('local'),
+    nextLine = find('next-local'),
+    activityLine = find('activity'),
+    history = find('history'),
+    eventLabel = find('event'),
+    burst = find('burst');
+  const latest = find('latest'), copies = find('copies'), earlier = find('earlier');
+  activityLine.setAttribute('d', demand.path);
   find('next-activity')?.setAttribute('d', demand.path);
   let frame,
     destroyed = false,
@@ -355,14 +382,18 @@ export function createLive(
   function drawTraces() {
     const duration = series.length;
     if (stream) {
+      const previousPath = demand.path;
       demand = demandTrace(series);
-      find('activity').setAttribute('d', demand.path);
-      find('history').setAttribute('viewBox', duration - 60 + ' 0 60 100');
-      find('event').lastElementChild.textContent = 'Peak ' + demand.peak + '/s';
-      find('event').firstElementChild.textContent =
+      if (demand.path !== previousPath) activityLine.setAttribute('d', demand.path);
+      if (previousLength !== duration) history.setAttribute('viewBox', duration - 60 + ' 0 60 100');
+      previousLength = duration;
+      text(eventLabel.lastElementChild, 'Peak ' + demand.peak + '/s');
+      text(
+        eventLabel.firstElementChild,
         'Radio est. ' +
-        pct(load.meter[selected]) +
-        (c.burst ? ' · ' + load.burst + ' texts at ' + clock(burstStart) : '');
+          pct(load.meter[selected]) +
+          (c.burst ? ' · ' + load.burst + ' texts at ' + clock(burstStart) : ''),
+      );
     }
     const local = heatmap ? health.areas[selected] : null;
     let scale, area;
@@ -381,11 +412,13 @@ export function createLive(
       scale = 100;
       area = liveTrace(monitors[selected].busy, load.initial?.monitors[selected], duration);
     }
-    localLine.setAttribute('d', area);
-    find('next-local')?.setAttribute('d', area);
+    if (localLine.getAttribute('d') !== area) {
+      localLine.setAttribute('d', area);
+      nextLine?.setAttribute('d', area);
+    }
     return scale;
   }
-  let scale;
+  let scale, previousLength;
   function render() {
     if (destroyed) return;
     const t = timer.time;
@@ -409,22 +442,24 @@ export function createLive(
       if (stream) {
         scale = drawTraces();
         const test = load.test;
-        find('burst').disabled = stream.sending || !!test?.tracing;
+        const disabled = stream.sending || !!test?.tracing;
+        if (burst.disabled !== disabled) burst.disabled = disabled;
         const reading = liveProbeReading(test, stream.sending);
-        for (const key of ['latest', 'copies', 'earlier']) {
-          const label = find(key);
-          if (label.textContent !== (reading[key] ?? '')) label.textContent = reading[key] ?? '';
-        }
-        find('latest').classList.toggle('unsent', !!test?.dropped);
+        text(latest, reading.latest);
+        text(copies, reading.copies ?? '');
+        text(earlier, reading.earlier ?? '');
+        latest.classList.toggle('unsent', !!test?.dropped);
       }
       const value = liveReading(load, t, selected);
       const area = healthAt(load, t, selected);
       if (area) updateHealth(area, healthAt(load, last - 1, selected));
       elapsed.textContent = clock(t);
       const i = value.index;
-      marker.hidden = !demand.counts[i];
+      const empty = !demand.counts[i];
+      if (marker.hidden !== empty) marker.hidden = empty;
       if (!marker.hidden) marker.style.bottom = demand.percent[i] + '%';
-      activity.textContent =
+      text(
+        activity,
         i < 0
           ? '—'
           : demand.counts[i] +
@@ -433,57 +468,64 @@ export function createLive(
               ? ' · ' +
                 (demand.percent[i] > 0 && demand.percent[i] < 1 ? '<1' : Math.round(demand.percent[i])) +
                 '%'
-              : '');
-      find('relays').textContent = series[i]?.relays ?? 0;
+              : ''),
+      );
+      text(relays, series[i]?.relays ?? 0);
       if (drops) {
         const counts = recentDrops(health.areas[selected], last);
-        upperGuide.textContent = scale;
-        lowerGuide.textContent = scale / 2;
-        busy.textContent = counts.total + ' drops';
-        gate.textContent = 'Last 60 s';
-        bar.dataset.gate = 0;
+        text(upperGuide, scale);
+        text(lowerGuide, scale / 2);
+        text(busy, counts.total + ' drops');
+        text(gate, 'Last 60 s');
         graph.style.setProperty('--busy', (counts.total * 100) / scale + '%');
         graph.classList.remove('no-sample');
       } else if (heatmap) {
         const average = meanQueue(area);
-        upperGuide.textContent = scale;
-        lowerGuide.textContent = scale / 2;
-        busy.textContent = queueValue(average);
-        gate.textContent = 'Limit ' + queueCapacity;
-        bar.dataset.gate = 0;
+        text(upperGuide, scale);
+        text(lowerGuide, scale / 2);
+        text(busy, queueValue(average));
+        text(gate, 'Limit ' + queueCapacity);
         graph.style.setProperty('--busy', ((average ?? 0) * 100) / scale + '%');
         graph.classList.toggle('no-sample', average == null);
       } else {
-        busy.textContent = pct(value.busy);
-        bar.dataset.gate = value.gate;
+        text(busy, pct(value.busy));
         graph.style.setProperty('--busy', (value.busy ?? 0) + '%');
         graph.classList.toggle('no-sample', value.busy == null);
-        gate.textContent =
+        text(
+          gate,
           value.busy == null
             ? 'Sampling…'
             : value.gate === 40
               ? 'High ≥40%'
               : value.gate
                 ? 'Busy ≥25%'
-                : 'Healthy <25%';
+                : 'Healthy <25%',
+        );
       }
-      for (const [key, el] of counters) el.textContent = value[key];
-      seekBar.setAttribute(
-        'aria-valuetext',
-        clock(t) +
-          ' · ' +
-          monitor.selectedOptions[0].text +
-          ' ' +
-          busy.textContent +
-          (drops ? ' in the past minute' : heatmap ? ' average packets waiting' : ' busy') +
-          (i < 0 ? '' : ' · ' + demand.counts[i] + ' network requests in the last second'),
-      );
+      const band = String(heatmap ? 0 : value.gate);
+      if (bar.dataset.gate !== band) bar.dataset.gate = band;
+      for (const [key, el] of counters) text(el, value[key]);
+      if (!stream)
+        seekBar.setAttribute(
+          'aria-valuetext',
+          clock(t) +
+            ' · ' +
+            monitor.selectedOptions[0].text +
+            ' ' +
+            busy.textContent +
+            (drops ? ' in the past minute' : heatmap ? ' average packets waiting' : ' busy') +
+            (i < 0 ? '' : ' · ' + demand.counts[i] + ' network requests in the last second'),
+        );
     }
     onSeek(t, selected);
   }
   function tick(now) {
+    const before = timer.time;
     timer.tick(now);
-    render();
+    // Keep ticking to re-anchor to the wall clock if the worker is busy.
+    // Redrawing the identical walkers and waves on every stalled frame
+    // competes with touch input. Pans and fresh fields repaint separately.
+    if (!stream || timer.time !== before || timer.time < stream.ceiling()) render();
     if (!destroyed && timer.playing) frame = requestAnimationFrame(tick);
   }
   function play() {
@@ -524,6 +566,7 @@ export function createLive(
     find('airtime').setAttribute('aria-pressed', String(!heatmap));
     find('queues').setAttribute('aria-pressed', String(heatmap && !drops));
     find('local-key').textContent = drops ? 'Drops' : heatmap ? 'Avg queue' : 'Air · 60 s';
+    find('unit').textContent = drops ? 'Last 60 s' : heatmap ? 'Avg queue' : 'Airtime';
     busy.title = drops
       ? 'Local queue drops in the past 60 seconds'
       : heatmap

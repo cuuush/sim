@@ -4,6 +4,7 @@
 // remaining. The interrupt model distinguishes a failed explicit header
 // from a payload lost after header validation. See SIMULATION.md.
 import { preambleSymbols } from './rf.mjs';
+import { trafficKind } from './message-type.mjs';
 
 const acquire = 5;
 const epsilon = 1e-9; // seconds, for exactly touching symbol boundaries
@@ -23,6 +24,7 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
   const sum = new Float64Array(n);
   const own = new Uint8Array(n);
   const until = new Float64Array(n).fill(-Infinity);
+  const acquired = new Float64Array(n);
   const owner = new Int32Array(n);
   const pool = [];
   let last = -Infinity;
@@ -45,11 +47,30 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
     return f.rx;
   }
 
+  // Copy just the competing transmission's identity and interval. Keeping
+  // a frame or packet reference here would retain the entire event queue.
+  function identify(record, f, other) {
+    if (f.packet && other?.packet) {
+      const p = other.packet;
+      record.kind = p.text ? (p.pki ? 'dm' : p.group ? 'group' : 'text') : trafficKind(p);
+      record.wave = other.wave;
+      record.start = other.t - f.packet.root.born;
+      record.end = other.end - f.packet.root.born;
+      record.sameMessage = p === f.packet;
+    }
+    return record;
+  }
   function evidence(active, f, i, why, at, above) {
-    if (why === transmitting) return { blocker: i, interference: null };
-    if (why === locked) return { blocker: owner[i], interference: null };
+    if (why === transmitting || why === locked) {
+      const blocker = why === transmitting ? i : owner[i];
+      const record = { blocker, interference: null };
+      if (why === locked && f.packet) record.lockedAt = acquired[i] - f.packet.root.born;
+      for (const other of active) if (other.from === blocker) return identify(record, f, other);
+      return record;
+    }
     let blocker = -1,
       interference = -Infinity,
+      strongest,
       count = 0;
     for (const other of active) {
       if (other === f) continue;
@@ -59,17 +80,18 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
       if (dbm > interference) {
         interference = dbm;
         blocker = other.from;
+        strongest = other;
       }
     }
     const combined = count > 1 ? 10 * Math.log10(above) : interference;
-    return {
+    return identify({
       blocker,
       interference,
       combined,
       count,
       afterLock: at,
       aggregateOnly: signal(f, i) - interference >= captureDb,
-    };
+    }, f, strongest);
   }
 
   function advance(active, now) {
@@ -101,6 +123,7 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
       for (const i of f.audible) {
         if (i === f.from || rx.failed[i] || until[i] > start || elapsed < rx.first[i] + acquire) continue;
         until[i] = f.end;
+        acquired[i] = f.t + (rx.first[i] + acquire) * symbol;
         owner[i] = f.from;
       }
     }
@@ -129,7 +152,10 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
         // Keep the two-frame path exact in dB, including the 6 dB tie.
         let why;
         if (own[i]) why = transmitting;
-        else if (busy && !held) why = locked;
+        // A competing preamble that wins capture *after* this TX began
+        // is a collision, not a pre-existing lock. Otherwise an unrelated
+        // event splitting the overlap could change the reported cause.
+        else if (busy && !held) why = acquired[i] <= f.t + epsilon ? locked : collision;
         else if (
           multiple ? rx.power[i] < ratio * above * (1 - 1e-12) : signal(f, i) - signal(other, i) < captureDb
         )
@@ -152,7 +178,13 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
           if (rxInterrupts && start + epsilon < headerEnd) until[i] = Math.min(headerEnd, f.end);
           else rx.crc[i] = 1;
         } else rx.crc[i] = 0;
-        if (f.diagnostics) rx.evidence[i] = evidence(active, f, i, why, held, above);
+        if (f.diagnostics) {
+          // Only a missed receiver's strongest completed copy needs
+          // evidence. Other copies still go through the full decoder.
+          const status = f.packet?.details[i];
+          if (!status || (status.at == null && (status.best === null || signal(f, i) > status.best)))
+            rx.evidence[i] = evidence(active, f, i, why, held, above);
+        }
       }
     }
   }

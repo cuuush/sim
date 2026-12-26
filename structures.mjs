@@ -320,19 +320,47 @@ function paint(s, batch, level) {
   }
 }
 
-// Keep the registry usable in workers without a DOM. Build finer paths
-// only on first zoom, then reuse them on every pan and animation frame.
-const batches = [];
-function paths(level) {
+// Keep the registry usable in workers without a DOM. The overview uses
+// one batch per color. At street scale only submit nearby groups of roofs,
+// retaining each contiguous market row in a single path.
+const overview = [{ members: structures, batches: [] }];
+let clusters;
+function groupStructures() {
+  const tiles = new Map();
+  for (const s of structures) {
+    const { x, y } = s.row ?? s;
+    const key = Math.floor(x / 80) + 32 * Math.floor(y / 80);
+    if (!tiles.has(key))
+      tiles.set(key, { members: [], batches: [], l: Infinity, t: Infinity, r: -Infinity, b: -Infinity });
+    const group = tiles.get(key);
+    group.members.push(s);
+    // The circumscribed radius covers every rotation. One extra map unit
+    // includes the 0.5-unit shadow, outline and a pixel of edge smoothing.
+    const radius = Math.hypot(s.width, s.depth) / (2 * M) + 1;
+    group.l = Math.min(group.l, s.x - radius);
+    group.t = Math.min(group.t, s.y - radius);
+    group.r = Math.max(group.r, s.x + radius);
+    group.b = Math.max(group.b, s.y + radius);
+  }
+  return [...tiles.values()];
+}
+
+function paths({ members, batches }, level) {
   if (!batches[level]) {
     const batch = new Map();
-    for (const s of structures) paint(s, batch, level);
+    for (const s of members) paint(s, batch, level);
     batches[level] = batch;
   }
   return batches[level];
 }
-export function drawStructures(ctx, z = 1) {
-  const roofs = paths(0);
+export function drawStructures(ctx, z = 1, viewport) {
+  let groups = overview;
+  if (viewport && z >= 1.6) {
+    const { sx, sy, w, h } = viewport;
+    clusters ??= groupStructures();
+    groups = clusters.filter(({ l, t, r, b }) => sx(r) >= 0 && sy(b) >= 0 && sx(l) <= w && sy(t) <= h);
+    if (!groups.length) return;
+  }
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.min(0.65, 1.3 / z);
@@ -341,16 +369,18 @@ export function drawStructures(ctx, z = 1) {
     ctx.save();
     ctx.translate(0.35, 0.5);
     ctx.fillStyle = '#15142a50';
-    for (const shape of roofs.values()) ctx.fill(shape);
+    for (const group of groups) for (const shape of paths(group, 0).values()) ctx.fill(shape);
     ctx.restore();
   }
   const detail = z >= 5 ? 2 : z >= 1.6 ? 1 : 0;
   for (let level = 0; level <= detail; level++) {
-    for (const [color, shape] of paths(level)) {
-      ctx.fillStyle = color;
-      ctx.fill(shape);
+    for (const group of groups) {
+      for (const [color, shape] of paths(group, level)) {
+        ctx.fillStyle = color;
+        ctx.fill(shape);
+      }
     }
   }
-  for (const shape of roofs.values()) ctx.stroke(shape);
+  for (const group of groups) for (const shape of paths(group, 0).values()) ctx.stroke(shape);
   ctx.restore();
 }

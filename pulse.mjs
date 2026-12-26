@@ -105,7 +105,7 @@ function scratchGrid() {
   return { weights: new Float32Array(cells), sums: new Float32Array(cells), touched: new Uint16Array(cells) };
 }
 
-export function footprint(points, margin, scratch = scratchGrid(), minimum = -127, grid) {
+export function footprint(points, margin, scratch = scratchGrid(), minimum = -127, grid, sortRows = false) {
   const { weights, sums, touched } = scratch;
   let count = 0;
   // Bilinearly interpolate the worker's median handheld samples in dB.
@@ -153,10 +153,16 @@ export function footprint(points, margin, scratch = scratchGrid(), minimum = -12
   // weak receivers influence the result exactly as before.
   const power = (scratch.power ??= new Int8Array(cells)),
     alpha = (scratch.alpha ??= new Uint8Array(cells));
+  // Visit dense tiles in row order once so later zoomed frames can
+  // jump to the first visible row. Sparse fields and queue samples
+  // retain the shorter walk over touched cells.
+  const ordered = sortRows && count > cells / 6;
+  const visits = ordered ? cells : count;
   let used = 0;
-  for (let i = 0; i < count; i++) {
-    const k = touched[i],
+  for (let i = 0; i < visits; i++) {
+    const k = ordered ? i : touched[i],
       weight = weights[k];
+    if (!weight) continue;
     const level = marginCode(sums[k] / weight);
     if (level >= minimum) {
       touched[used] = k;
@@ -165,25 +171,50 @@ export function footprint(points, margin, scratch = scratchGrid(), minimum = -12
     }
     weights[k] = sums[k] = 0;
   }
-  return { power: power.slice(0, used), alpha: alpha.slice(0, used), indices: touched.slice(0, used) };
+  const result = { power: power.slice(0, used), alpha: alpha.slice(0, used), indices: touched.slice(0, used) };
+  if (ordered) result.ordered = true;
+  return result;
+}
+
+function rowStart(tile, row) {
+  const first = row * SIZE;
+  if (!tile.indices) return first;
+  let lo = 0, hi = tile.indices.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (tile.indices[mid] < first) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 // A distance sweep of the available RF samples, stretched to fit a
 // transmission. It never decides arrivals or produces signal in dead spots.
 // Normalize by the farthest usable sample, not a preset radio range.
-export function sweepTimes(tile, x, y) {
-  const { power, indices } = tile;
+export function sweepTimes(tile, x, y, coverage, reach) {
+  const { power, indices, alpha } = tile;
   const radius = new Float32Array(power.length);
   let max = cellSize;
   for (let i = 0; i < power.length; i++) {
     const k = indices ? indices[i] : i;
-    const d = Math.hypot(
-      LOW + ((k % SIZE) + 0.5) * cellSize - x,
-      LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y,
-    );
+    const dx = LOW + ((k % SIZE) + 0.5) * cellSize - x;
+    const dy = LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y;
+    // All coordinates are on the festival scale. Reuse each distance
+    // for the sweep and the supported angular extents.
+    const d = Math.sqrt(dx * dx + dy * dy);
     radius[i] = d;
-    if (power[i] >= 0 && (!tile.alpha || tile.alpha[i] >= 10)) max = Math.max(max, d);
+    if (power[i] < 0 || (alpha && alpha[i] < 10)) continue;
+    max = Math.max(max, d);
+    if (!coverage) continue;
+    coverage[k >>> 5] |= 1 << (k & 31);
+    const bin = Math.round((Math.atan2(dy, dx) * sectors) / turn) + sectors;
+    const spread = Math.min(6, 1 + Math.floor((cellSize * sectors) / (turn * Math.max(d, 1))));
+    for (let j = bin - spread; j <= bin + spread; j++) {
+      const slot = j % sectors;
+      if (reach[slot] < d) reach[slot] = d;
+    }
   }
+  if (coverage) tile.radius = max;
   for (let i = 0; i < radius.length; i++) radius[i] /= max;
   return radius;
 }
@@ -202,22 +233,7 @@ export function waveTile(tile, x, y) {
   // between it and the transmitter. Keep all supported cells, including
   // disconnected islands. One bit per cell covers both sparse and full tiles.
   const coverage = (tile.coverage = new Uint32Array(Math.ceil(cells / 32)));
-  tile.times = sweepTimes(tile, x, y);
-  tile.radius = cellSize;
-  for (let i = 0; i < tile.power.length; i++) {
-    if (tile.power[i] < 0 || (tile.alpha && tile.alpha[i] < 10)) continue;
-    const k = tile.indices ? tile.indices[i] : i;
-    coverage[k >>> 5] |= 1 << (k & 31);
-    const dx = LOW + ((k % SIZE) + 0.5) * cellSize - x;
-    const dy = LOW + (Math.floor(k / SIZE) + 0.5) * cellSize - y;
-    const d = Math.sqrt(dx * dx + dy * dy);
-    const bin = Math.round((Math.atan2(dy, dx) * sectors) / turn) + sectors;
-    const spread = Math.min(6, 1 + Math.floor((cellSize * sectors) / (turn * Math.max(d, 1))));
-    for (let j = bin - spread; j <= bin + spread; j++) {
-      reach[j % sectors] = Math.max(reach[j % sectors], d);
-    }
-    tile.radius = Math.max(tile.radius, d);
-  }
+  tile.times = sweepTimes(tile, x, y, coverage, reach);
   return tile;
 }
 // Sample at least once per display cell along the arc and group consecutive
@@ -245,15 +261,20 @@ function supportedArcs(ctx, tile, cx, cy, distance, zoom, start, span, minimum) 
     first = -1;
   }
 }
-function crest(ctx, tile, phase, color, x, y, zoom) {
+function crest(ctx, tile, phase, color, x, y, zoom, width, height, emphasis) {
   const at = phase * tile.radius;
   const r = at * zoom;
   if (r < 5) return;
   const cx = x + (tile.x - LOW) * zoom,
     cy = y + (tile.y - LOW) * zoom;
+  // A distant transmitter can still cross the screen. Cull only if the
+  // entire 6 px crest is outside or the whole viewport is inside it.
+  const dx = Math.max(0, -cx, cx - width), dy = Math.max(0, -cy, cy - height);
+  const farX = Math.max(cx, width - cx), farY = Math.max(cy, height - cy);
+  if (dx * dx + dy * dy > (r + 4) ** 2 || farX * farX + farY * farY < (r - 4) ** 2) return;
   ctx.beginPath();
   supportedArcs(ctx, tile, cx, cy, at, zoom, 0, turn, sectors);
-  ctx.globalAlpha = Math.min(1, phase * 6) * (1 - phase * phase);
+  ctx.globalAlpha = Math.min(1, phase * 6) * (1 - phase * phase) * emphasis;
   ctx.strokeStyle = color + '38';
   ctx.lineWidth = 6;
   ctx.stroke();
@@ -331,7 +352,7 @@ export class PulseLayer {
       this.tileBytes -= previous.bytes;
       this.tiles.delete(key);
     }
-    const tile = footprint(xy, margins, this.scratch, 0, grid);
+    const tile = footprint(xy, margins, this.scratch, 0, grid, true);
     tile.grid = grid;
     return this.storeTile(key, waveTile(tile, xy[2 * e.from], xy[2 * e.from + 1]));
   }
@@ -364,7 +385,9 @@ export class PulseLayer {
     this.pass++;
     const fronts = [],
       rgba = this.image.data;
+    const inspect = this.overview?.inspect;
     rgba.fill(0);
+    let lit = false;
     // Strongest opacity wins where transmissions overlap. This keeps a
     // simultaneous burst legible without implying powers add linearly in dB.
     // Keep a dim, shrinking-in-opacity footprint after a sweep. A trail
@@ -375,18 +398,29 @@ export class PulseLayer {
       const e = this.trial.events[i];
       if (this.overview?.highlight >= 0 && (e.reply || e.receipt || this.overview.highlight !== e.wave))
         continue;
-      const phase = trail ? 1 : (this.overview?.guide?.phase ?? clamp((time - e.t) / (e.end - e.t), 0, 1));
+      // Inspection expands only the selected event's real RF samples.
+      // Other on-air packets and trails stay visible in the background.
+      const selected = i === inspect;
+      const emphasis = inspect >= 0 && !selected ? 0.2 : 1;
+      const phase = trail || selected
+        ? 1
+        : (this.overview?.guide?.phase ?? clamp((time - e.t) / (e.end - e.t), 0, 1));
       const { rgb: color, hex } = this.ink(e);
       const tile = this.tile(i);
       tile.painted = this.pass;
       const { power, alpha, indices } = tile;
-      fronts.push({ tile, phase, hex, trail });
+      fronts.push({ tile, phase, hex, trail, selected, emphasis });
       // Let the moving front soften before the footprint starts to
       // fade. Keeping the same base opacity across packet end prevents
       // a sharp brightness step when several relays finish together.
       const edge = 1 - phase * phase;
-      const opacity = (trail ? trail.level : Math.min(1, phase * 5)) * (0.8 - phase * 0.14);
-      for (let k = 0; k < power.length; k++) {
+      const opacity = selected
+        ? 1
+        : emphasis * (trail ? trail.level : Math.min(1, phase * 5)) * (0.8 - phase * 0.14);
+      const seekRows = clip && (!indices || tile.ordered);
+      const start = seekRows ? rowStart(tile, top) : 0;
+      const end = seekRows ? rowStart(tile, bottom) : power.length;
+      for (let k = start; k < end; k++) {
         const cell = indices ? indices[k] : k;
         if (
           clip &&
@@ -401,6 +435,7 @@ export class PulseLayer {
         let intensity = (49 + level * 107 + front * 126 * edge) * opacity;
         if (alpha) intensity *= alpha[k] / 255;
         if (intensity <= rgba[p + 3]) continue;
+        lit = true;
         const light = clamp((intensity - 115) / 420, 0, 0.35);
         rgba[p] = color[0] + (255 - color[0]) * light;
         rgba[p + 1] = color[1] + (255 - color[1]) * light;
@@ -408,18 +443,23 @@ export class PulseLayer {
         rgba[p + 3] = intensity;
       }
     }
-    this.ctx.putImageData(this.image, 0, 0, left, top, right - left, bottom - top);
-    ctx.drawImage(this.ctx.canvas, x, y, extent, extent);
+    // The map clears its effect canvas per frame. Avoid uploading and
+    // scaling a fully transparent raster even if a badge or crest is visible.
+    if (lit) {
+      this.ctx.putImageData(this.image, 0, 0, left, top, right - left, bottom - top);
+      ctx.drawImage(this.ctx.canvas, x, y, extent, extent);
+    }
     ctx.save();
     ctx.setLineDash([]);
     const zoom = extent / (HIGH - LOW);
-    for (const { tile, phase, hex, trail } of fronts)
+    for (const { tile, phase, hex, trail, selected, emphasis } of fronts)
       if (trail || phase > 0.8) {
-        ctx.globalAlpha = 0.35 * (trail ? trail.level : (phase - 0.8) * 5);
+        ctx.globalAlpha = selected ? 0.85 : emphasis * 0.35 * (trail ? trail.level : (phase - 0.8) * 5);
         traceEdge(ctx, tile, phase, hex, x, y, zoom);
       }
     ctx.globalAlpha = 1;
-    for (const { tile, phase, hex, trail } of fronts) if (!trail) crest(ctx, tile, phase, hex, x, y, zoom);
+    for (const { tile, phase, hex, trail, selected, emphasis } of fronts)
+      if (!trail && !selected) crest(ctx, tile, phase, hex, x, y, zoom, width, height, emphasis);
     ctx.restore();
   }
 }

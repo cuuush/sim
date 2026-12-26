@@ -22,7 +22,7 @@ export { profileFor };
 
 // One simulation clock drives the map, the local receivers and the time series.
 // A display listener never becomes a network participant.
-export function trafficMode({ map, c, base, track, open, exit, apply, switchMode, checkTiming, pull, sender }) {
+export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed, switchMode, checkTiming, pull, sender }) {
   let player,
     continuous = true,
     timedMinutes = loadMinutes(c),
@@ -76,7 +76,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, switchMode
     live.setAttribute('aria-pressed', continuous);
     timed.setAttribute('aria-pressed', !continuous);
     if (!continuous) timedMinutes = loadMinutes(c);
-    timed.textContent = 'Timed test · ' + timedMinutes + ' min';
+    $('loadDuration').textContent = ' test · ' + timedMinutes + ' min';
+    timed.setAttribute('aria-label', 'Timed test · ' + timedMinutes + ' min');
     const profile = profileFor(c);
     for (const b of $('trafficProfiles').children)
       b.setAttribute('aria-pressed', b.dataset.profile === profile);
@@ -151,8 +152,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, switchMode
       c,
       open(title, html, wide) {
         const note = continuous
-          ? 'Send uses the running network. Live edits stay here until you exit Network load.'
-          : 'Timed settings stay in this test. Switching tabs restarts the clock. Close Network load to return to your map setup.';
+          ? 'Live settings carry over to broadcasts, DMs and scenarios. Send here uses the running queues.'
+          : 'Timed changes stay in this test unless you apply them to the map and Live.';
         open(title, '<p class="sub">' + note + '</p>' + html, wide);
       },
       track,
@@ -161,6 +162,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, switchMode
         apply(patch);
       },
       continuous,
+      applyTimed,
       result: continuous ? null : trace,
     });
   }

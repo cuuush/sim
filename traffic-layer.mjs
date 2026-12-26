@@ -59,7 +59,34 @@ function crowdBounds(a, b) {
       bounds[j + k * 2 + 1] = hi;
     }
   }
-  return { a, b, bounds };
+  // Bound the furthest movement of any person in this segment. Only
+  // computed when changing waypoints, including on backwards seeks.
+  let maxSquared = 0;
+  for (let i = 0; i < a.length; i += 2) {
+    const dx = a[i] - b[i], dy = a[i + 1] - b[i + 1];
+    maxSquared = Math.max(maxSquared, dx * dx + dy * dy);
+  }
+  return { a, b, bounds, travel: Math.sqrt(maxSquared) };
+}
+
+// Reuse the decorative walker layer only while every interpolated anchor
+// has moved less than one CSS pixel and the whole viewport is covered.
+// Packet fields, queues and radio markers always use the current clock.
+function projectWalkers(ctx, tile, map, blocks, f, detail) {
+  const { figures, zoom, w, h, cx, cy } = map;
+  if (!tile || tile.batch !== figures.lastBatch || tile.blocks !== blocks ||
+      Math.abs(f - tile.f) * blocks.travel * zoom >= 1) return false;
+  const k = zoom / tile.z;
+  if (k > 1.16) return false;
+  const { canvas, opacity } = tile.batch;
+  const width = canvas.width * k, height = canvas.height * k;
+  const x = (w - width) / 2 + (tile.cx - cx) * zoom;
+  const y = (h - height) / 2 + (tile.cy - cy) * zoom;
+  if (x > 0 || y > 0 || x + width < w || y + height < h) return false;
+  ctx.globalAlpha = opacity * detail;
+  ctx.drawImage(canvas, x, y, width, height);
+  ctx.globalAlpha = 1;
+  return true;
 }
 
 function dot(ctx, x, y, r, fill, outline, width = 1) {
@@ -145,6 +172,7 @@ export class TrafficLayer extends PulseLayer {
   }
   dispose() {
     super.dispose();
+    this.walkers = null;
     if (this.grid) this.grid.canvas.width = 0;
     if (this.glow) this.glow.canvas.width = 0;
   }
@@ -177,24 +205,38 @@ export class TrafficLayer extends PulseLayer {
     }
     if (detail > 0) {
       const { figures } = map;
-      figures.begin(ctx, z, h, map.scene, map.c, a.length / 2, w);
-      const margin = figures.margin;
       if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
+      const cache = map.gesturing && z <= 24 && w * h <= 700000;
+      if (cache && projectWalkers(ctx, this.walkers, map, this.blocks, f, detail)) return;
+      this.walkers = null;
+      const px = cache ? Math.ceil(w * 0.09) : 0, py = cache ? Math.ceil(h * 0.09) : 0;
+      if (cache) {
+        ctx.save();
+        ctx.translate(-px, -py);
+      }
+      figures.begin(ctx, z, h + 2 * py, map.scene, map.c, a.length / 2, w + 2 * px);
+      const marginX = figures.margin + px, marginY = figures.margin + py;
       const { bounds } = this.blocks;
       const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
       for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
-        if (sx(at(j)) > w + margin || sx(at(j + 1)) < -margin ||
-            sy(at(j + 2)) > h + margin || sy(at(j + 3)) < -margin) continue;
+        if (sx(at(j)) > w + marginX || sx(at(j + 1)) < -marginX ||
+            sy(at(j + 2)) > h + marginY || sy(at(j + 3)) < -marginY) continue;
         const last = Math.min(start + block, a.length);
         for (let i = start; i < last; i += 2) {
-          const dx = b[i] - a[i], px = a[i] + dx * f, x = sx(px);
-          if (x < -margin || x > w + margin) continue;
-          const dy = b[i + 1] - a[i + 1], py = a[i + 1] + dy * f, y = sy(py);
-          if (y >= -margin && y <= h + margin) figures.add(i / 2, x, y, px, py, dx, dy, f);
+          const dx = b[i] - a[i], ax = a[i] + dx * f, x = sx(ax);
+          if (x < -marginX || x > w + marginX) continue;
+          const dy = b[i + 1] - a[i + 1], ay = a[i + 1] + dy * f, y = sy(ay);
+          if (y >= -marginY && y <= h + marginY) figures.add(i / 2, x + px, y + py, ax, ay, dx, dy, f);
         }
       }
       if (detail < 1) ctx.globalAlpha = detail;
       figures.finish();
+      if (cache) {
+        ctx.restore();
+        if (figures.lastBatch) this.walkers = {
+          batch: figures.lastBatch, blocks: this.blocks, f, z, cx: map.cx, cy: map.cy,
+        };
+      }
       if (detail < 1) ctx.globalAlpha = 1;
     }
   }
