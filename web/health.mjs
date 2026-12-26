@@ -40,7 +40,8 @@ export const areaRadius = 150; // metres around the same fixed RF listeners
 // Include every radio in the network denominator, including idle camp nodes.
 export function queueHealth(scans, points, duration) {
   const n = scans[0].nodes.length;
-  const depth = new Uint8Array((duration + 1) * n);
+  const rolling = duration === Infinity;
+  const depth = new Uint8Array((rolling ? 1 : duration + 1) * n);
   // Per-radio counts in [s-1,s), not lifetime totals. Row zero stays blank.
   const drops = new Uint16Array(depth.length);
   const network = [],
@@ -68,10 +69,13 @@ export function queueHealth(scans, points, duration) {
   }
   const fixed = scans.length === 1 ? scans[0].nodes.map((_, i) => mask(i, 0)) : null;
   const membership = (id, t) => fixed?.[id] ?? mask(id, t);
+  // Retire completed text requests into counters. Keep only the records
+  // that can still change (waiting or retrying) in a continuous session.
+  const retired = rolling ? series.map(() => snapshot(dropCounts())) : null;
   const textAreas = [];
   function drop(t, id, evicted, wave) {
     if (t < 0 || t >= duration) return;
-    drops[(Math.floor(t) + 1) * n + id]++;
+    drops[(rolling ? 0 : Math.floor(t) + 1) * n + id]++;
     const bits = membership(id, t);
     for (let i = 0; i < totals.length; i++) {
       if (!(bits & (1 << i))) continue;
@@ -90,7 +94,7 @@ export function queueHealth(scans, points, duration) {
     for (let id = 0; id < n; id++) {
       const q = queues[id],
         count = q.length;
-      depth[s * n + id] = count;
+      depth[(rolling ? 0 : s) * n + id] = count;
       let oldest = 0;
       for (const entry of q) {
         oldest = Math.max(oldest, s - entry.queuedAt);
@@ -114,12 +118,15 @@ export function queueHealth(scans, points, duration) {
     // Attribute text/DM requests to where they were made, even after a
     // walk. A retry can rescue an evicted request. Count one first start,
     // and never count an evicted relay as a dropped original message.
+    let kept = 0;
     for (let j = 0; j < messages.length; j++) {
       const m = messages[j];
-      const bits = (textAreas[j] ??= membership(m.from, m.born));
+      const bits = rolling ? membership(m.from, m.born) : (textAreas[j] ??= membership(m.from, m.born));
+      const retire = rolling && (m.start != null || (!waiting.has(m) && !m.packet.pending));
+      if (rolling && !retire) messages[kept++] = m;
       for (let i = 0; i < rows.length; i++) {
         if (!(bits & (1 << i))) continue;
-        const area = rows[i];
+        const area = retire ? retired[i] : rows[i];
         area.textsOffered++;
         if (m.start != null) {
           area.textsStarted++;
@@ -127,6 +134,19 @@ export function queueHealth(scans, points, duration) {
         } else if (waiting.has(m)) area.textsPending++;
         else if (m.dropped) area.textsDropped++;
       }
+    }
+    if (rolling) {
+      messages.length = kept;
+      rows.forEach((r, i) => {
+        const old = retired[i];
+        r.textsOffered += old.textsOffered;
+        r.textsStarted += old.textsStarted;
+        r.textsDropped += old.textsDropped;
+        r.textsWaitMax = old.textsWaitMax;
+      });
+      const result = { network: rows[0], areas: rows.slice(1), depth: depth.slice(), drops: drops.slice() };
+      drops.fill(0);
+      return result;
     }
     for (let i = 0; i < rows.length; i++) series[i][s] = rows[i];
   }

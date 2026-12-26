@@ -10,7 +10,7 @@ import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
 import { pulseFields, pulsePositions, marginCode } from './pulse.mjs';
 import { readSite, densityOf, field, txPower } from './rf.mjs';
-import { simulate } from './network.mjs';
+import { simulate, openNetwork } from './network.mjs';
 import { sampler } from './field-sampler.mjs';
 
 import { siteTag, unpackPaths, snapshot, rasterKey } from './paths.mjs';
@@ -78,9 +78,15 @@ function advance(job) {
   }
 }
 
+let stream;
 self.onmessage = ({ data }) => {
   try {
     const { c, source, friend, dm, base, frame, id, key } = data;
+    if (data.pull) {
+      if (stream?.id === id)
+        self.postMessage({ id, samples: stream.session.advance(data.pull, data.inject) });
+      return;
+    }
     if (data.waveRequests) {
       if (key === geometryKey && scans) sampleFields(scans, c, id, data.waveRequests);
       else if (displayOnly?.id === id && displayOnly.key === key) {
@@ -96,8 +102,15 @@ self.onmessage = ({ data }) => {
       }
       return;
     }
-    // A tap in propagation mode needs only the isolated probe. Run the
-    // competing-traffic experiment on demand using the same path cache.
+    if (data.quietComparison) {
+      // Same radio paths and requested time. Do not replace the loaded
+      // trace, the selected packet or the worker's ongoing network.
+      const trial = simulate(c, scans, source, friend, false, false, true).trials[0];
+      const quietComparison = data.quietComparison.map((i) => trial.forward[i].receivedTx);
+      self.postMessage({ id, quietComparison });
+      return;
+    }
+    // A quiet map can request a separate report with traffic.
     if (data.metrics) {
       result ??= simulate(c, scans, source, friend, dm, true);
       self.postMessage({ id, networkReport: result });
@@ -130,6 +143,7 @@ self.onmessage = ({ data }) => {
     sampleFields(null, null, id, []);
     displayOnly = null;
     if (data.displayFrames) {
+      stream = null;
       const terrain =
         site.occupancy === c.occupancy && site.crowdSeed === c.crowdSeed
           ? site
@@ -150,6 +164,7 @@ self.onmessage = ({ data }) => {
       site.tag = siteTag(site);
     }
     if (data.prepare) return;
+    if (!data.timing) stream = null;
     const starting = data.extraKey ? extraBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
     const minutes = data.live || data.timing ? loadMinutes(c) : 4;
     const steps = c.move ? minutes : 0;
@@ -177,9 +192,16 @@ self.onmessage = ({ data }) => {
     if (data.timing) {
       // A matched run of the same offered messages, independent of the
       // current playback. No new display matrices, timeline or probe traffic.
-      const alt = simulate({ ...c, loadMinutes: minutes, omitProbes: true, rxRearm: true }, scans, source, -1, false, true);
+      const alt = simulate(
+        { ...c, loadMinutes: minutes, omitProbes: true, rxRearm: !c.rxInterrupts },
+        scans,
+        source,
+        -1,
+        false,
+        true,
+      );
       const timing = measureLoad(c, alt);
-      timing.rxRearms = alt.rxRearms;
+      timing.rxRearms = alt.rxRearms ?? traffic?.rxRearms ?? 0;
       self.postMessage({ id, timing });
       return;
     }
@@ -191,12 +213,32 @@ self.onmessage = ({ data }) => {
     }
     // Background probes are useful for link reports, but should not inject
     // synthetic test traffic into the passive monitoring run.
-    if (!data.live && !data.isolated) result ??= simulate(c, scans, source, friend, dm, true);
+    if (!data.live && !data.isolated)
+      result ??= simulate(c, scans, source, friend, dm, true, false, (seconds) =>
+        self.postMessage({ id, following: seconds }),
+      );
     if (!data.live && data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
-    const liveOptions = data.live ? { ...c, loadMinutes: minutes, omitProbes: true, collectText: true } : null;
+    const liveOptions = data.live
+      ? { ...c, loadMinutes: minutes, omitProbes: true, collectText: true }
+      : null;
     if (data.live && !traffic) {
-      traffic = simulate(liveOptions, scans, source, -1, false, true);
-      summarizeAreas(traffic.load, scans[0].nodes, c.users);
+      if (data.continuous) {
+        const session = openNetwork(liveOptions, scans, source, friend, dm);
+        stream = { id, session };
+        traffic = {
+          load: {
+            stream: true,
+            initialSample: session.initial,
+            radius: session.radius,
+            monitors: session.points.map(({ name, x, y }) => ({ name, x, y, busy: [] })),
+            burst: Math.round((c.users * c.burst) / 100),
+            transmissions: [],
+          },
+        };
+      } else {
+        traffic = simulate(liveOptions, scans, source, -1, false, true);
+        summarizeAreas(traffic.load, scans[0].nodes, c.users);
+      }
       // Compact dB display samples, separate from the full-precision receiver tests.
       const { levels: thresholds } = receivers(c, n);
       traffic.load.margins = scans.map(({ nodes, loss }) => {
@@ -211,7 +253,7 @@ self.onmessage = ({ data }) => {
         return levels;
       });
       // Airborne warm-up frames remain visible until their actual end.
-      traffic.load.transmissions.unshift(...traffic.load.entering);
+      if (!data.continuous) traffic.load.transmissions.unshift(...traffic.load.entering);
       for (const event of traffic.load.transmissions)
         event.snapshot = Math.max(0, Math.min(scans.length - 1, Math.round(event.t / 60)));
     }
@@ -266,6 +308,11 @@ self.onmessage = ({ data }) => {
       painting.pulse = null;
     }
   } catch (e) {
-    self.postMessage({ id: data.id, error: e.message });
+    self.postMessage({
+      id: data.id,
+      error: e.message,
+      ...(data.pull && { streamError: true }),
+      ...(data.quietComparison && { comparisonError: true }),
+    });
   }
 };

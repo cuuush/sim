@@ -1,4 +1,14 @@
-import { profiles, profileFor, loadControls, audienceValue, audiencePatch } from './load-controls.mjs';
+import { observerReport } from './local-observer.mjs';
+import { trafficLegend } from './traffic-layer.mjs';
+import { streamView } from './stream-view.mjs';
+import {
+  loadMinutes,
+  profiles,
+  profileFor,
+  loadControls,
+  audienceValue,
+  audiencePatch,
+} from './load-controls.mjs';
 import { createLive, liveTrace } from './live.mjs';
 import { stress } from './stress.mjs';
 import { heatLegend } from './health-map.mjs';
@@ -12,8 +22,11 @@ export { profileFor };
 
 // One simulation clock drives the map, the local receivers and the time series.
 // A display listener never becomes a network participant.
-export function trafficMode({ map, c, base, track, open, exit, apply, checkTiming }) {
+export function trafficMode({ map, c, base, track, open, exit, apply, switchMode, checkTiming, pull, sender }) {
   let player,
+    continuous = true,
+    timedMinutes = loadMinutes(c),
+    stream,
     initial = 0,
     preset = c.preset,
     channel = audienceValue(c),
@@ -46,10 +59,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
   const legend = () => {
     $('legend').innerHTML = heatmap
       ? heatLegend.map(([hex, label]) => key(hex, label)).join('')
-      : key('#b6ff91', 'Text') +
-        key('#78e6ff', 'Position') +
-        key('#ffbf57', 'Relay') +
-        key('#d7b5ff', 'Other');
+      : Object.values(trafficLegend)
+          .map(([hex, label]) => key(hex, label))
+          .join('') + '<span><b aria-hidden="true">»</b> Relay</span>';
     if (c.move)
       $('legend').insertAdjacentHTML(
         'beforeend',
@@ -58,6 +70,12 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
   };
   const controls = () => {
     lab.controls();
+    $('runHistory').hidden = continuous;
+    const [live, timed] = $('loadModes').children;
+    live.setAttribute('aria-pressed', continuous);
+    timed.setAttribute('aria-pressed', !continuous);
+    if (!continuous) timedMinutes = loadMinutes(c);
+    timed.textContent = 'Timed test · ' + timedMinutes + ' min';
     const profile = profileFor(c);
     for (const b of $('trafficProfiles').children)
       b.setAttribute('aria-pressed', b.dataset.profile === profile);
@@ -78,11 +96,25 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     player.destroy();
     player = null;
   }
+  const views = [{ selected, speed, heatmap, drops }, { selected, speed, heatmap, drops }];
+  for (const [i, b] of [...$('loadModes').children].entries()) {
+    b.onclick = () => {
+      if (continuous === (i === 0)) return;
+      suspend();
+      views[continuous ? 0 : 1] = { selected, speed, heatmap, drops };
+      ({ selected, speed, heatmap, drops } = views[i]);
+      continuous = i === 0;
+      initial = 0;
+      resume = true;
+      switchMode(continuous);
+    };
+  }
   function wait() {
     suspend();
     // The same clock time is useful for matched settings, except when
     // switching modems or audiences. Mixed and Public share chatSize=0.
-    if (preset !== c.preset || channel !== audienceValue(c)) initial = 0;
+    stream = null;
+    if (continuous || preset !== c.preset || channel !== audienceValue(c)) initial = 0;
     channel = audienceValue(c);
     preset = c.preset;
     trace = undefined;
@@ -115,13 +147,19 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     resume = false;
     stress({
       c,
-      open,
+      open(title, html, wide) {
+        const note = continuous
+          ? 'Send uses the running network. Live edits stay here until you exit Network load.'
+          : 'Timed settings stay in this test. Switching tabs restarts the clock. Close Network load to return to your map setup.';
+        open(title, '<p class="sub">' + note + '</p>' + html, wide);
+      },
       track,
       apply: (patch) => {
         resume = true;
         apply(patch);
       },
-      result: trace,
+      continuous,
+      result: continuous ? null : trace,
     });
   }
   const afterModal = () => {
@@ -135,8 +173,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
   function ready(result, motion) {
     if (trace && player) return;
     trace = result;
-    lab.ready(result);
     const load = result.load;
+    if (continuous) stream = streamView(load, pull, sender);
+    else lab.ready(result);
+    const width = continuous ? 60 : load.series.length;
     const snaps = [base, ...motion];
     const data = { frames: snaps.map((s) => s.nodes), people: snaps.map((s) => s.people), load, heatmap };
     $('liveWait').hidden = true;
@@ -146,7 +186,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       load.monitors
         .map(
           (point, i) => `<button data-listener="${i}"><span>${point.name}</span><b></b>
-        <svg viewBox="0 0 ${load.series.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${load.series.length} M0 60H${load.series.length}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-preview" fill="none" stroke="#bac7d0" opacity="0.58" stroke-width="1.4" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
+        <svg viewBox="0 0 ${width} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 75H${width} M0 60H${width}" fill="none" stroke="#ccdae43b" vector-effect="non-scaling-stroke"/><path class="station-preview" fill="none" stroke="#bac7d0" opacity="0.58" stroke-width="1.4" vector-effect="non-scaling-stroke"/><path class="station-trace" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></button>`,
         )
         .join('') +
       '<div class="station-foot"><b>' +
@@ -170,19 +210,29 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       '<button id="areaSettings">Traffic settings</button></div>';
     const rows = [...$('stations').querySelectorAll('[data-listener]')].map((button, i) => {
       button.onclick = () => player.select(i);
-      return { button, reading: button.querySelector('b'), line: button.querySelector('.station-trace'), preview: button.querySelector('.station-preview') };
+      return {
+        button,
+        reading: button.querySelector('b'),
+        line: button.querySelector('.station-trace'),
+        preview: button.querySelector('.station-preview'),
+      };
     });
-    const surge = load.messages.filter((p) => p.burst);
+    const surge = (load.messages ?? []).filter((p) => p.burst);
     const note = $('surgeNote');
     note.hidden = !surge.length;
     $('areaSettings').onclick = settings;
-    let previous = -1,
+    let previousTime = -1,
+      previous = -1,
       last = -1;
     function updateStations() {
       if (compact.matches) return;
       rows.forEach(({ button, reading, line, preview }, i) => {
         const end = load.series.length;
-        if (preview.dataset.mode !== String(heatmap)) {
+        if (continuous || preview.dataset.mode !== String(heatmap)) {
+          if (continuous) {
+            line.setAttribute('transform', 'translate(' + (width - end) + ' 0)');
+            preview.style.visibility = 'hidden';
+          }
           preview.dataset.mode = String(heatmap);
           const trace = heatmap
             ? queueTrace(load.health.areas[i], end)
@@ -191,7 +241,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
           line.setAttribute('d', trace);
           line.setAttribute('stroke', heatmap ? 'currentColor' : 'url(#airtime-risk)');
         }
-        const percent = (100 * (previous + 1)) / end;
+        const percent = continuous ? 100 : (100 * (previous + 1)) / end;
         preview.style.clipPath = `inset(0 0 0 ${percent}%)`;
         line.style.clipPath = `inset(0 ${100 - percent}% 0 0)`;
         button.setAttribute('aria-pressed', last === i);
@@ -213,6 +263,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     player = createLive($('live'), {
       load,
       c,
+      stream,
       initTime: initial,
       speed,
       heatmap,
@@ -230,14 +281,42 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
         $('stations').querySelector('p').textContent = queues
           ? 'Packets waiting per radio within ' + load.health.radius + ' m of each listener'
           : 'Target <25% · Busy ≥25% · High ≥40%';
-        const end = load.series.length;
+        const end = width;
         for (const { button } of rows)
           button
             .querySelector('path')
             .setAttribute('d', queues ? `M0 50H${end}` : `M0 75H${end} M0 60H${end}`);
       },
       onInspect(index, second) {
-        open(load.monitors[index].name + ' · Network load', queueReport(load.health, index, second, drops ? 'drops' : heatmap));
+        const report = queueReport(
+          load.health,
+          index,
+          Math.min(second, load.series.length),
+          drops ? 'drops' : heatmap,
+        );
+        let info = '';
+        if (continuous) {
+          const total = (key) => load.series.reduce((sum, r) => sum + r[key], 0);
+          info =
+            '<p><strong>Radio estimate · ' +
+            load.meter[index].toFixed(1) +
+            '%</strong> counts packets completed here, including estimated CRC errors after synchronization, in six rotating 10-second buckets. Airtime also includes overlapping signals the radio could never lock onto.</p>' +
+            observerReport(sender().split(' → ')[0], load.series) +
+            '<p>Across the network in the last ' +
+            load.series.length +
+            ' s, ' +
+            total('relays') +
+            ' relay copies went on air. Of those, ' +
+            total('opaque') +
+            ' came from radios without the key. ' +
+            total('kept') +
+            ' of those went out even after the relay heard another copy while waiting. ' +
+            'Radios canceled ' +
+            total('cancelled') +
+            ' queued relays after hearing readable duplicates.</p>' +
+            '<p>Send uses the sender and audience selected on the map. The simulator can see who received a copy. A real group sender cannot. The live clock keeps running until you pause, change settings or leave.</p>';
+        }
+        open(load.monitors[index].name + ' · Network load', info + report);
       },
       selected,
       playing: resume && !$('dialog').open,
@@ -245,7 +324,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
       onClose: exit,
       onSeek(t, id) {
         const j = Math.min(load.series.length, Math.floor(t)) - 1;
-        const changed = previous !== j || last !== id;
+        const changed = previousTime !== Math.floor(t) || last !== id;
+        previousTime = Math.floor(t);
         if (changed && surge.length)
           note.textContent =
             t < 120
@@ -266,6 +346,12 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     wait,
     controls,
     ready,
+    get continuous() {
+      return continuous;
+    },
+    accept(samples) {
+      stream?.accept(samples);
+    },
     pause() {
       if (player) {
         resume = player.playing;
@@ -284,6 +370,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, checkTimin
     destroy() {
       closed = true;
       lab.destroy();
+      for (const b of $('loadModes').children) b.onclick = null;
       $('dialog').removeEventListener('close', afterModal);
       suspend();
       $('surgeNote').hidden =

@@ -112,9 +112,10 @@ export function areaReport({
   study,
   place,
   isolated,
+  compare,
 }) {
   const areas = areasFor(preview, c.users, audience, nodes);
-  const { counts, total, hits } = coverageCounts(preview, c.users, audience);
+  const { counts, total, hits, ids } = coverageCounts(preview, c.users, audience);
   const pending = preview.trial.truncated;
   const request = Number.isFinite(c.probeAt)
     ? 'Request at ' + c.probeAt + ' s'
@@ -124,6 +125,13 @@ export function areaReport({
     `
     <p>${radioName(preview.source)} · ${c.preset} · ${c.hops} hops · ${isolated ? 'Propagation only' : 'With traffic'}</p>
     <div class="power-readout"><div><b>${counts[0]}</b>Direct</div><div><b>${hits - counts[0]}</b>Via another radio</div><div><b class="gap">${total - hits}</b>${pending ? 'Unresolved' : 'Missed'}</div></div>
+    ${
+      compare
+        ? `<div class="quiet-pair"><b>With traffic · ${hits}/${total} received</b>
+      <b id="quietResult" role="status">Checking quiet channel…</b>
+      <small>${preview.trial.senderBusy.toFixed(1)}% airtime near sender before request · ${preview.trial.events.length ? preview.trial.events[0].t.toFixed(2) + ' s to first TX' : 'No transmission'} </small></div>`
+        : ''
+    }
     <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}Select an area to inspect a receiver.</p>
     <button id="trySettings" class="accent">Test modem &amp; hop settings</button>
     ${campForwarding(preview.trial, preview.source, nodes, radioName)}
@@ -138,9 +146,12 @@ export function areaReport({
     false,
     `<h3>Reading the reach chart</h3>
     <p>Direct counts recipients who heard the original sender. A relay forwards a copy to another radio. A recipient who first heard that copy counts under Via another radio.</p>
+    <p>The quiet comparison uses the same sender, audience, settings and terrain. Only this message, its retries and relays contend. Removing other traffic also changes relay timing and can change which path works. Each count describes one send.</p>
+    <p>Airtime is the share of the previous minute with detectable signals at the sender. It does not measure delivery probability. Each receiver hears different interference.</p>
     <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
     <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>`,
   );
+  compare?.(ids);
   $('trySettings').onclick = () => study();
   if ($('tryCamp')) $('tryCamp').onclick = () => place();
   for (const btn of $('body').querySelectorAll('[data-camp-relay]'))

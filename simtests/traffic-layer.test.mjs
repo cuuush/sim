@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airtimeIndex, trafficKind, radioPositions, TrafficLayer } from '../web/traffic-layer.mjs';
+import {
+  airtimeIndex,
+  trafficLegend,
+  trafficKind,
+  radioPositions,
+  TrafficLayer,
+} from '../web/traffic-layer.mjs';
 import { footprint } from '../web/pulse.mjs';
 
 test('traffic markers follow the exact on-air interval across simultaneous transmitters and rewinds', () => {
@@ -19,12 +25,26 @@ test('traffic markers follow the exact on-air interval across simultaneous trans
   assert.deepEqual(onAir(0.11), [0, 1]);
 });
 
-test('traffic colors distinguish original frames from relayed copies', () => {
-  for (const kind of ['text', 'dm', 'probe']) assert.equal(trafficKind({ kind }), 'text');
-  for (const kind of ['position', 'privateFix']) assert.equal(trafficKind({ kind }), 'position');
-  for (const kind of ['reply', 'ack', 'telemetry', 'nodeinfo', 'beacon'])
-    assert.equal(trafficKind({ kind }), 'other');
-  for (const kind of ['text', 'dm', 'position', 'ack']) assert.equal(trafficKind({ kind, wave: 1 }), 'relay');
+test('the key, fills and crests agree by message class, including forwarded and injected frames', () => {
+  const kinds = {
+    text: ['text', 'probe'],
+    group: ['group'],
+    dm: ['dm'],
+    position: ['position', 'privateFix'],
+    ack: ['reply', 'ack', 'receipt'],
+    other: ['telemetry', 'nodeinfo', 'beacon', 'trace', 'traceReply'],
+  };
+  assert.equal(new Set(Object.values(trafficLegend).map(([hex]) => hex)).size, Object.keys(kinds).length);
+  for (const [name, messages] of Object.entries(kinds)) {
+    for (const kind of messages)
+      for (const wave of [0, 1, 3]) {
+        const e = { kind, wave, from: wave * 11 };
+        assert.equal(trafficKind(e), name);
+        assert.equal(TrafficLayer.prototype.ink(e).hex, trafficLegend[name][0]);
+      }
+  }
+  for (const audience of ['group', 'dm'])
+    for (const kind of ['probe', 'text']) assert.equal(trafficKind({ audience, kind, wave: 1 }), audience);
 });
 
 test('walking dots interpolate between minute samples while camp radios stay put', () => {
@@ -57,7 +77,6 @@ function walkingLayer() {
     load: { transmissions },
     air: airtimeIndex(transmissions),
     fields: [12, 3].map((level) => Int8Array.of(-127, level, -127, -127)),
-    colors: new Map([[0, { hex: '#fff' }]]),
     xy: radioPositions(frames, 0),
     tiles: new Map(),
     tileBytes: 0,
@@ -90,6 +109,7 @@ test('the badge stays at the RF position for the full packet while people keep w
     fillRect() {},
     beginPath() {},
     moveTo() {},
+    lineTo() {},
     arc() {},
     fill() {},
     stroke() {},

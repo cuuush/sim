@@ -1,0 +1,6 @@
+seed,users,seconds,localP10,localMedian,localP90,localAtLeast25Pct,dueRadios,duePolls,blockedPolls,blockedRadios,created,originTx,reportingRadiosLocalMedian,createdMedian,heardPackets,heardSenders,heardPacketMedian,heardSenderMedian,observersWithReports,packetsPerObserverMedian,sendersPerObserverMedian,observerPacketP10,observerPacketMedian,observerPacketP90,observerSenderMedian
+42,400,600,33.412,42.142,45.834,96.262,37,186,180,35,6,6,25.854,23.378,6,6,23.378,23.378,399,2,2,21.463,23.978,24.056,23.978
+43,400,600,32.231,42.146,46.093,95.25,39,214,210,36,4,4,23.911,16.252,4,4,16.252,16.252,321,1,1,14.908,17.595,17.974,17.595
+44,400,600,31.866,42.535,46.856,95.279,27,110,103,21,7,7,22.46,19.427,7,7,19.427,19.427,203,1,1,17.749,19.427,21.075,19.427
+45,400,600,31.163,42.307,46.295,95.413,27,135,127,23,8,8,23.576,21.484,8,8,21.484,21.484,400,5,5,19.893,21.806,23.075,21.806
+46,400,600,30.923,39.367,45.077,92.32,41,153,141,33,12,12,20.907,20.546,12,12,20.546,20.546,400,6,6,20.357,20.546,20.943,20.546

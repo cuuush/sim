@@ -4,7 +4,7 @@
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
-Choose a message in **Scenarios**. **Live** starts at the first transmission at ½×. The opening excerpt shows up to ten seconds of the send. Open **•••** for the full timeline including queue delays, later relays and acknowledgments. **Steps** groups every recorded transmission by hop, with a final reply step when needed. **Review** always uses the complete experiment. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
+Choose a message in **Scenarios**. **Timeline** cues the first transmission at ½×. The clock includes the wait since the request. Scrub backward to see that wait or forward to see late relays and acknowledgments. **•••** shows individual transmissions. **Steps** groups every recorded transmission by hop. Scenarios pause for **Review** after the opening action or ten seconds of playback time on the simulation clock. Review scores the complete experiment. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
 
 | Scenario | What to look for |
 |---|---|
@@ -13,22 +13,29 @@ Choose a message in **Scenarios**. **Live** starts at the first transmission at 
 | Broadcast to everyone | How many radios received it? Where were the most misses? |
 | Reach a lone camper | Does adding camp beacons make the difference? |
 
-To see what the hop limit changes, run **Broadcast to everyone**, open **Review → Settings**, set the limit to one and tap **Play changes**. In Steps, compare the number of handhelds reached by the end of each hop. In Live, **So far** compares both runs at the same elapsed time since the request. **Full run** includes later copies. A peach ring marks a radio reached only in the earlier run. A mint ring marks one reached only with the new settings.
+To see what the hop limit changes, run **Broadcast to everyone**, open **Review → Settings**, set the limit to one and tap **Play changes**. In Steps, compare the number of handhelds reached by the end of each hop. On the timeline, **So far** compares both runs at the same elapsed time since the request. **Full run** includes later copies. A peach ring marks a radio reached only in the earlier run. A mint ring marks one reached only with the new settings.
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and five camp clients at 3 m above local ground in Rothbury. It uses a hand-aligned 2025 festival layout, measured terrain and an estimated tree canopy.
+The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and five camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 130 estimated obstructions. Zoom into Main Street for market stalls, food counters and the service trucks behind them. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
 
 ### Current receiver and timing checks
 
-[Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched card mixes](out/receivers/mixed.csv) · [Repeated DM routes](out/receivers/routes.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
+[Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched public broadcasts at seven stages](out/paired-broadcast.csv) · [Interactive reference tests](out/interactive-reference.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
 
-In the quiet gate example the four friends received the group broadcast within 1.32 seconds. Relays continued through 34.64 seconds. With routine traffic the first send alone waited 14.91 seconds for the channel. The numbers describe one simulated layout. A broadcast gives the sender no per-friend receipts.
+In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other handhelds on a quiet channel and 330 with routine traffic. These are medians across five simulated layouts. Late relay copies can outlast delivery by minutes, especially for private groups. The [timing examples](BROADCAST.md#current-model) separate recipient delivery from the last transmission. Very long waits under congestion remain unvalidated.
+
+**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.32% detectable airtime and 41.04% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion.
 
 To repeat these checks, run the following from the repository root with Node 24.
 
 ```sh
 node scripts/scenario_timing.mjs > out/receivers/scenarios.csv
+node scripts/interactive_reference.mjs
+node scripts/paired_broadcast.mjs 42 43 44 45 46 > out/paired-broadcast.csv
+node scripts/observer_check.mjs 42 43 44 45 46 > out/observer-400.csv
+node scripts/reporting_bias.mjs --current > out/reporting-current.csv
+# Comparison runs with the previous receiver and layout defaults
 node scripts/receiver_study.mjs > out/receivers/mixed.csv
 node scripts/festival_routes.mjs --live > out/receivers/routes.csv
 node scripts/festival_study.mjs --part 42 out/receivers
@@ -40,7 +47,7 @@ The [simulator](https://cuuush.github.io/sim/) remembers edited settings, includ
 
 Settings stay in local storage in this browser on this device. Clearing site data removes them. A reload creates a fresh run, so a replay, chat, temporary route or manually dragged handheld won’t resume. Shared scenario and radio links start from the documented defaults and leave your automatic save alone. You can explicitly save a preset from a shared example.
 
-The following multi-layout studies use earlier receiver assumptions. Their historical results are preserved for comparison.
+The following multi-layout studies use earlier receiver assumptions. Their historical results are preserved for comparison. [Matched card mixes](out/receivers/mixed.csv) and [repeated DM routes](out/receivers/routes.csv) use the command-line defaults with earlier receive timing and no vendor layer.
 
 **[Whole-festival findings and validation plan](FESTIVAL.md)** · [118 load experiments](out/festival-traffic.csv) · [Summaries](out/festival-summary.csv) · [Delivery by starting area](out/festival-areas.csv)
 
@@ -99,17 +106,17 @@ python3 -m http.server 3002 --directory out/raw/pages
 
 In another terminal, run `python3 scripts/check_startup.py` and `FOREST_MESH_URL=http://localhost:3002/ python3 scripts/check_ui.py` with Playwright and Chromium installed. Publish the contents of **`out/raw/pages/`**, including `.nojekyll`, at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions).
 
-**Try again** reloads the same link and keeps saved presets. The map needs the terrain and canopy grids. If the optional radio path cache fails, the worker computes those paths from the grids. Older browsers without native gzip support use the local [Pako inflater](web/vendor/pako-inflate.mjs).
+**Try again** reloads the same link and keeps saved presets. The map needs the terrain and canopy grids. If the optional radio path cache fails, the worker computes those paths from the grids. Older browsers without native gzip support use the local [Pako inflater](web/vendor/pako-inflate.mjs). The browser loads the geometry matching the selected structure setting. To regenerate the additional 2026 caches after a geometry change, run `EF_STRUCTURES=1 node scripts/build_paths.mjs` and then `EF_STRUCTURES=1 node scripts/build_extensions.mjs`. Run both without that variable for the original geometry.
 
 ## Find coverage gaps
 
-1. **Tap a sender** on the Signal layer. The [map](charts/reach-mobile.png) previews the next send. The thin blue edge estimates where a backpack radio falls below direct sensitivity. Green shading means stronger signal. A radio outside the edge can still hear a forwarded copy. Tap empty ground to hide the signal.
+1. **Tap a sender** on the Signal layer. The [map](charts/reach-mobile.png) previews the next send. The thin blue edge estimates where a backpack radio falls below direct sensitivity. Green shading means stronger signal. A radio outside the edge can still hear a forwarded copy. Tap empty ground to hide the signal. The receiver calculations finish before the separate 44,100-point shading pass. Tap the reach count to compare a public or group broadcast with the same request on a quiet channel.
 2. **Tap the pie chart** for reach by area. Misses come first. A red × marks one or more missed radios. Zoom in to separate them. For Direct, **Link details → Packet trace** shows each hop’s simulated arrival time and signal strength, then any returning ACK. For Everyone or Group, tap **Link details** and pick a radio on the map. The [route can appear before the shading](SIMULATION.md#reading-a-route) because the packet engine checks the actual radio locations first.
 3. **Test modem & hop settings** from the area report. Compare deliveries and total transmission time over eight sends, then tap a row to apply the settings. Start with MediumFast and three hops. Zero is a direct-only simulation. EF27 uses the configured limit for a phone request with an ACK and zero hops. The [draft EF27 firmware](TRAFFIC-AUDIT.md) caps forwarding at three for every modem. Values 4–7 simulate a coordinated firmware change.
-4. **Tap the audience button** next to the arrows. Choose **Everyone** for a public broadcast. **Group** lets you shuffle the members or tap one to replace them on the map. A group of five includes the sender. Choose **Direct** and tap a receiving radio to set up a DM in one step. **Transmit** sends it. New group tests include background traffic by default. Enable **Propagation only** for a quiet channel.
+4. **Tap the audience button** next to the arrows. Choose **Everyone** for a public broadcast. **Group** lets you shuffle the members or tap one to replace them on the map. A group of five includes the sender. Choose **Direct** and tap a receiving radio to set up a DM in one step. **Transmit** sends it. New manual sends include background traffic by default. Enable **Propagation only** for a quiet channel.
 5. **Transmit** starts playback immediately. Tap a radio to inspect its route, or open **Delivery** or the missed count. Choose **Show on map** to locate a receiver. A direct message can arrive even if the acknowledgment fails. Replay repeats the last send. A new transmission advances to another trial in the current snapshot when available.
 6. **Scenarios → Steps** groups transmissions by relay depth. **Direct** includes the sender’s attempts. **Hop 1** shows the first relays. Tap a hop to see all its transmitters together or drag its slider to inspect the wave. Each radio lights up on its first decode, including beacons and radios that can forward an encrypted message without reading it. Some relays reach no new radios. The **ACK** step follows any replies and receipts.
-7. **Live** shows real transmission order starting at the first send. Select 1× to follow simulated time. Tap a hop to isolate its links. Open **•••** or **Full** for individual transmissions from the request through the final observed packet. **Review** scores the complete run wherever you pause.
+7. **Timeline** follows simulated transmission order. Select 1× to follow simulated time. Tap a hop to isolate its links. Open **•••** for individual transmissions on the same timeline. **Review** scores the complete run wherever you pause. Wave colors match the Direct and Hop keys. Acknowledgments start their own hop count.
 
 ### Who can reach this radio?
 
@@ -117,7 +124,7 @@ Select a radio on the map. With **Everyone** or **Group** selected, tap the two 
 
 Green marks direct arrivals, blue marks arrivals through relays and red marks misses. Untested radios stay gray. Open **By area** or **Group** to compare deliveries and returned ACKs. Tap a sender to see its route. **Open DM** sets up a fresh test of that pair. Tap the arrows again in the incoming view to return to the original broadcast.
 
-These tests freeze the crowd and silence unrelated traffic. To test congestion, open a pair and turn off **Propagation only**, or use **Network load** for simultaneous messages. With a single receiver already selected, the arrows simply reverse the pair.
+Incoming reach tests freeze the crowd and silence unrelated traffic. To test a specific pair under load, open that pair and use **With traffic**. With a single receiver already selected, the arrows reverse the pair.
 
 ### Try automatic routing
 
@@ -129,7 +136,7 @@ Everyone and Group use broadcasts. **Track one radio** scores a public broadcast
 
 Expand **Camp beacons** in **Reach by area** or **Delivery**. Each row shows whether that beacon forwarded the message and what happened if it didn't. Tap a row for its route. A first-delivery route can omit a beacon that also transmitted.
 
-Compare the same public broadcast from [Camp AC to Sherwood Court](https://cuuush.github.io/sim/?source=461&inspect=145) and [in reverse](https://cuuush.github.io/sim/?source=145&inspect=461). These links select one sender and highlight a receiver on the default Peak night map. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
+Compare the same public broadcast from [Camp AC to Sherwood Court](https://cuuush.github.io/sim/?source=461&inspect=145&quiet=1) and [in reverse](https://cuuush.github.io/sim/?source=145&inspect=461&quiet=1). These links select one sender and highlight a receiver in the quiet Peak night test. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
 
 Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
 
@@ -141,11 +148,13 @@ Select a gold diamond **before** dragging it, or select **Move beacon** and tap 
 
 A fresh map starts in **Afternoon**. Saved settings still restore your last crowd. Choose **Peak night** for the concentrated stage crowds used by the published stress tests.
 
-Open **Network load → Chat**. One in four people with a radio requests an encrypted group broadcast over a minute as the crowd changes stages. The initial group size is five, including the sender. Select **Mixed** again to keep that surge alongside routine public, private and direct messages. **Results** breaks out each audience, DM confirmations and delays. Expand **Delivery by area** for missed copies by the recipient’s starting location. Try increasing the fleet from 500 to 800 radios, changing beacon height or testing a different modem. Results keeps the last 12 completed runs in this session.
+**Network load → Live** runs continuously. Live and Timed test start from the map with independent controls, queues and clocks. Each mode remembers its edits while the panel stays open. Switching modes starts a fresh run. Closing Network load restores the original map. Choose a radio and audience on the map first, then use **Send** to add a message to the current queues. Changing settings starts a fresh run. **Walking** moves the crowd once, then routine traffic continues in the final layout. **25% text in 1 min** spreads requests across a minute starting at 2:00. **25% text at once** and **All text at once** request simultaneous sends. Each radio still contends for the channel.
 
-**Network load** plays a precomputed simulation. Try **Walking** for ten minutes of movement, **25% text in 1 min** for a gradual rise or **25% text at once** for a simultaneous surge. **All text at once** is an extreme test. Jump to 2:00 to see the surge. Gray shows the rest of the run.
+Wave colors show public texts, group texts, DMs, positions, ACKs and other traffic. A double arrow marks a relay in the original message color. Tap the area status to see how many copies radios canceled and how many they transmitted after hearing a duplicate. Expand **Sender radio** in Live for its meter, successful and failed frames, first copies, repeats, relays, queue and drops.
 
-The blue line tracks network packet requests per second as a percentage of this run’s peak. Compare actual requests per second across runs. TX counts starts on air, including retries and relays. **Airtime** measures the last minute at the selected listener. Green is below 25%, yellow starts at 25% and red at 40%. **Queue map** shows the mean queue within 150 m. **Drops** counts local queue rejections and evictions over the last minute. Tap the area status for original and relay counts. A lost relay copy can still arrive by another route. Changing modem or profile resets playback. See the [airtime audit](OCCUPANCY.md) for why heavy forwarding can keep occupancy high.
+Use **Timed test** for a scrubber, a gray preview of the remaining run and comparable results. It measures ten minutes for Walking and four for the other presets. **Results** separates audience delivery and DM confirmations. **Delivery by area** groups recipients by starting location. Results keeps the last 12 completed runs in this session.
+
+The blue line tracks network packet requests per second as a percentage of the visible window’s peak. Compare actual requests per second across runs. TX counts starts on air, including retries and relays. **Airtime** measures the last minute at the selected listener. The live **Radio est.** approximates firmware telemetry at the same listener. Green is below 25%, yellow starts at 25% and red at 40%. These are automatic traffic thresholds. A yellow reading alone cannot diagnose a failed message. **Queue map** shows the mean queue within 150 m. **Drops** counts local queue rejections and evictions over the last minute. Tap the area status for original and relay counts. A lost relay copy can still arrive by another route. Changing modem or profile resets playback. See the [airtime audit](OCCUPANCY.md) for why heavy forwarding can keep occupancy high.
 
 **Crowd & radios** puts modem, hop limit and handheld TX first. Use **Advanced** for model assumptions including parking. Open the network and battery report for fleet statistics or **?** to export the scenario and results.
 

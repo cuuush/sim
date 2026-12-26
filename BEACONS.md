@@ -16,7 +16,7 @@ Use **Traffic → 5 camp · 10 ft** to change the number of camp clients and the
 
 ## Why one pole looks so strong
 
-The following direct link counts use 500 radios in the seven-stage night layout, seed 42, five camp clients and the modeled MediumFast threshold of −126.5 dBm. The Higher Love ground cell is about 214.4 m elevation. The pole puts its antenna above the modeled people and most vehicles. Where terrain, trees or crowds intervene, the benefit varies.
+This historical sensitivity table predates the 2026 structures and receiver revisions. The following direct link counts use 500 radios in the seven-stage night layout, seed 42, five camp clients and the modeled MediumFast threshold of −126.5 dBm. The Higher Love ground cell is about 214.4 m elevation. The pole puts its antenna above the modeled people and most vehicles. Where terrain, trees or crowds intervene, the benefit varies.
 
 | Single change at Higher Love | Cards hearing pole | Cards heard by pole | Both ways |
 |---|---:|---:|---:|
@@ -37,13 +37,13 @@ The ground row is a sensitivity check. A smooth-ground reflection may be much we
 
 The simulated camp radios use **Client** with rebroadcast **ALL**. An eligible radio waits before transmitting. A weaker decoded signal generally gives it a shorter random wait. If another copy arrives while the radio waits, [the EF27 flooding code](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/FloodingRouter.cpp#L129-L167) can cancel that queued transmission. [Repeat scaling](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/RepeatScalingModule.cpp#L18-L83) tolerates an extra duplicate for readable chat on a quiet, sparse mesh. The simulation estimates active neighbors from viable direct links. Actual radios maintain local histories.
 
-In the default Peak night layout, the first [public send from Camp AC](https://cuuush.github.io/sim/?source=461&inspect=145) reached all five beacons. Higher Love decoded Node 461 at 0.23 s and cancelled after hearing Node 479 at 0.69 s. None of the five forwarded. None of the 117 Sherwood Court radios heard a copy. [In reverse](https://cuuush.github.io/sim/?source=145&inspect=461), Node 145 reached Node 461 through Node 400 at The Observatory and Beacon 2 in Maplewoods. The direct signal was 18.6 dB below sensitivity in both directions.
+In the quiet Peak night layout, the first [public send from Camp AC](https://cuuush.github.io/sim/?source=461&inspect=145&quiet=1) reached Node 145 through Beacon 3 at Higher Love. That beacon forwarded at 0.88 s. The other four camp clients canceled their copies. [In reverse](https://cuuush.github.io/sim/?source=145&inspect=461&quiet=1), Node 145 reached Node 461 through Nodes 409, 500 and Beacon 3. Higher Love transmitted at 1.46 s on Hop 3. Maplewoods canceled after hearing Node 015 at 1.37 s.
 
-With unrelated traffic off, Node 145 heard five of eight sends from Node 461. Node 461 heard six of eight in reverse. These counts describe one layout and one set of relay timers. They cannot establish a permanent coverage hole. In **Reach by area** or **Delivery**, open **Camp beacons** to check the actual decision for each radio on a particular send.
+With unrelated traffic off, Node 145 heard seven of eight sends from Node 461. Node 461 heard five of eight in reverse. These counts describe one layout and one set of relay timers. They cannot establish a permanent coverage hole. In **Reach by area** or **Delivery**, open **Camp beacons** to check the actual decision for each radio on a particular send.
 
 ### What if beacons ignored duplicates?
 
-In a separate sensitivity test, the five camp clients kept their queued relays when a duplicate would normally cancel them. Only the `cancelReadable` decision for camp clients changed. This was a hypothetical simulation change. The live site uses the firmware-style rule above.
+In an earlier fixed-window sensitivity test using the previous receiver model, the five camp clients kept their queued relays when a duplicate would normally cancel them. Only the `cancelReadable` decision for camp clients changed. This was a hypothetical simulation change. The live site uses the firmware-style rule above.
 
 | Eight public sends from Camp AC | Default | Keep queued camp relays |
 |---|---:|---:|

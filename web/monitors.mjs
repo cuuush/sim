@@ -127,10 +127,11 @@ export function listeners(c, scans, threshold) {
     c.wear,
     c.bodies,
     c.forest,
+    !!c.structures,
     c.crowdSlope,
     c.crowdCap,
   ]);
-  function heard(scan, from, time = scan * 60) {
+  function reading(scan, from, time = scan * 60) {
     if (base) scan = Math.max(0, Math.min(cache.length - 1, Math.round(time / monitorSeconds)));
     if (!cache[scan][from]) {
       const sender = scans[0].nodes[from],
@@ -147,9 +148,14 @@ export function listeners(c, scans, threshold) {
             : nodes[from];
         links[from] = points.map((point) => pathLoss(terrain, c, radio, point));
       }
-      cache[scan][from] = links[from].map((loss, i) => power - loss - shadow[from][i] >= threshold);
+      const levels = links[from].map((loss, i) => power - loss - shadow[from][i]);
+      cache[scan][from] = { levels, heard: levels.map(dbm => dbm >= threshold) };
     }
     return cache[scan][from];
   }
-  return { points, heard };
+  return {
+    points,
+    heard: (scan, from, time) => reading(scan,from,time).heard,
+    levels: (scan, from, time) => reading(scan,from,time).levels,
+  };
 }

@@ -184,6 +184,11 @@ export const defaults = {
   departureShare: 0,
   beaconGain: 2,
   forest: 1,
+  structures: false,
+  squadShare: 65,
+  privatePositionShare: 100,
+  forestPositions: true,
+  forestFirst: false,
   bodies: 1,
   extraNoise: 0,
   shadow: 5,
@@ -222,6 +227,12 @@ export const festivalDefaults = {
   broadcastAck: false,
   festivalLayout: true,
   split: [...evening],
+};
+
+// Keep archived RF timing experiments reproducible while sharing one
+// current model between the app, benchmarks, and optional path caches.
+export const interactiveDefaults = {
+  ...festivalDefaults, broadcastAck: true, mixedTraffic: true, structures: true, rxInterrupts: true,
 };
 
 // Largest remainders preserve the exact population, even in small groups.

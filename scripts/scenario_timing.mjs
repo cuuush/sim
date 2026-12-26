@@ -1,7 +1,7 @@
 // node scripts/scenario_timing.mjs > out/receivers/scenarios.csv
 // Mirror the four primary cards on first launch. Keep queue and RF time separate.
 import { grid, siteData } from './radio_audit.mjs';
-import { festivalDefaults, generate } from '../web/scene.mjs';
+import { interactiveDefaults, generate } from '../web/scene.mjs';
 import { setup } from '../web/journeys.mjs';
 import { storyConfig, scenarioMessage } from '../web/scenarios.mjs';
 import { campLayout, restoreCamp } from '../web/settings.mjs';
@@ -14,7 +14,7 @@ import { probeSize } from '../web/frames.mjs';
 
 const site = siteData();
 site.tag = siteTag(site);
-const defaults = { ...festivalDefaults, mixedTraffic: true, broadcastAck: true };
+const defaults = interactiveDefaults;
 const camp = campLayout(generate(defaults, site));
 let header;
 for (const key of ['stages', 'gate', 'day', 'lone']) {
@@ -32,7 +32,7 @@ for (const key of ['stages', 'gate', 'day', 'lone']) {
     c,
     base.nodes,
     null,
-    unpackPaths(grid(c.scene === 'day' ? 'afternoon' : 'paths')),
+    unpackPaths(grid(c.scene === "day" ? "2026/afternoon" : "2026/paths")),
   );
   for (const preset of ['MediumFast', 'MediumTurbo'])
     for (const isolated of [false, true]) {

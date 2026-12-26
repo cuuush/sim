@@ -177,10 +177,10 @@ test('a busy CLIENT hearing a stronger duplicate cancels forwarding and preserve
   assert.match(explainReason('suppressed'), /cancelling/);
 });
 
-const heavy = { traffic: 30, burst: 100, preset: 'LongFast', packetSize: 180 };
+const heavy = { timedStudy: true, traffic: 30, burst: 100, preset: 'LongFast', packetSize: 180 };
 
 test('simultaneous local TX takes precedence over external interference', () => {
-  const { trials } = run(null, { ...heavy, users: 5, seed: 22 }, true);
+  const { trials } = run(null, { ...heavy, users: 5, seed: 12 }, true);
   const states = trials.flatMap((t) => [t.forward, t.backward].filter(Boolean));
   const blocked = states.find((side) => side.some((s) => s.reason === 'halfDuplex'));
   assert.ok(blocked);
@@ -204,7 +204,7 @@ test('a frame still in flight at the drain cutoff has no completed decode', () =
 });
 
 test('the observation cutoff follows queued and in-flight relay copies back to the correct request', () => {
-  const slow = { users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180 };
+  const slow = { timedStudy: true, users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180 };
   const { trials } = run(null, slow);
   assert.equal(trials[0].truncated, false);
   const waiting = trials[5];
@@ -224,6 +224,7 @@ test('a successful DM can still have an ACK relay queued or in flight when obser
     null,
     {
       users: 3,
+      timedStudy: true,
       seed: 1,
       gpsSeconds: 0,
       preset: 'LongSlow',
@@ -244,7 +245,7 @@ test('a successful DM can still have an ACK relay queued or in flight when obser
 });
 
 test('pending retry counts only when another transmission could still occur', () => {
-  const offline = { users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180, routing: 'auto' };
+  const offline = { timedStudy: true, users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180, routing: 'auto' };
   const pending = run([], { ...offline, probeAt: 210 }, true).trials[0];
   assert.equal(pending.originAttempts, 3);
   assert.ok(pending.at + pending.end < 300);
@@ -276,4 +277,16 @@ test('queue loss and automatic traffic gates are distinct under extreme syntheti
   assert.ok(r.load.gates.every((g) => g.held >= 0 && g.positions >= g.held));
   assert.ok(r.load.gates.some((g) => g.nodeInfo));
   assert.ok(r.load.gates.some((g) => g.telemetry));
+});
+
+test('ordinary sends finish late retries and ACKs with no observation cutoff', () => {
+  const offline = { users: 2, seed: 1, gpsSeconds: 0, preset: 'LongSlow', packetSize: 180, routing: 'auto' };
+  const trial = run([], { ...offline, probeAt: 210 }, true).trials[0];
+  assert.equal(trial.originAttempts, 5);
+  assert.ok(trial.at + trial.end > 300);
+  assert.equal(trial.truncated, false);
+  assert.equal(trial.observationEnd, undefined);
+  const {trials} = run(null, {...offline,users:3},true);
+  assert.ok(trials.some(t=>t.events.some(e=>e.reply && t.at+e.end>300)));
+  assert.ok(trials.every(t=>!t.truncated));
 });

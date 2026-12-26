@@ -95,7 +95,11 @@ test('one private broadcast preserves outsider RF evidence and relaying without 
     assert.equal(bridgeMember.trials[k].forward[1].reason, 'suppressed');
     assert.equal(t.forward[1].reason, 'forwarded');
     assert.ok(t.forward[1].opaque);
-    assert.ok(t.events[t.forward[1].tx].opaque);
+    const sent = t.events[t.forward[1].tx];
+    assert.ok(sent.opaque);
+    const duplicate = t.events[sent.duplicateTx];
+    assert.equal(duplicate.from, 2);
+    assert.ok(duplicate.end <= sent.t && duplicate.end > t.forward[1].at);
     assert.equal(t.forward[3].opaque, false);
     assert.ok(t.heard > t.messageHits);
     assert.deepEqual([t.messageHits, t.messageTargets], [1, 1]);
@@ -282,7 +286,15 @@ test('concurrent private chats share the public RF channel, with member-specific
   const privateRun = loaded({ chatSize: 5 });
   const publicRun = loaded({ chatSize: 0 });
   const uncollected = loaded({ chatSize: 5, collectText: false });
-  assert.deepEqual(privateRun.load.transmissions, publicRun.load.transmissions);
+  assert.equal(
+    privateRun.load.transmissions.filter((e) => e.kind === 'text' && e.audience === 'group').length,
+    11,
+  );
+  assert.ok(publicRun.load.transmissions.every((e) => !e.audience));
+  assert.deepEqual(
+    privateRun.load.transmissions.map(({ audience, ...tx }) => tx),
+    publicRun.load.transmissions,
+  );
   assert.deepEqual(privateRun.load.transmissions, uncollected.load.transmissions);
   assert.ok(publicRun.load.messages.every((m) => m.targets === 10 && !m.private && m.recipientIds === null));
   assert.ok(uncollected.load.messages.every((m) => !('decoded' in m) && !('recipientIds' in m)));

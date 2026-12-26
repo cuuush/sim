@@ -47,20 +47,29 @@ export function smartDistance(a, b, fullPrecision) {
 }
 
 // Start at t=-60 with a valid fix and independent phases in an already
-// running festival. A squad's enabled 32-bit channel precedes forest-chat
-// (19 bits). Ordinary CLIENT, no GPS jitter or phone-supplied positions.
+// running festival. Here squad means that 32-bit sharing is enabled on a
+// real private key. Forest-chat uses 19 bits. Ordinary CLIENT, no GPS jitter.
 export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhase, send, gate }) {
+  const forest = c.forestPositions !== false;
+  // PositionModule.cpp:823–852. With no enabled channel a fresh fix
+  // cannot trigger a mesh update or an entry in the utilization gate.
+  if (!squad && !forest) return null;
+  // EF27 5741a58 uses the highest precision for the primary transmission
+  // (PositionModule.cpp:377–428) but the first enabled channel to check
+  // stationarity (L575–615, PositionPrecision.cpp:59–68). A squad added
+  // after forest-chat can therefore inherit the coarse stationary floor.
+  const coarseFirst = !squad || (forest && c.forestFirst === true);
   const interval = 900 * scale;
   const stationary = Math.max(21960, interval); // Default.h:22–26,46
   const minimum = c.eventMode ? Math.max(300, c.smartTime) : c.smartTime;
-  let lastPrimary = -60 - primaryPhase * (squad ? interval : stationary);
+  let lastPrimary = -60 - primaryPhase * (coarseFirst ? stationary : interval);
   let lastCopy = -60 - copyPhase * c.keepalive;
   let last = initial,
     copy = initial,
     current = initial;
   // The member precision is set at packet allocation (PositionModule.cpp
   // L502–503). Secondary sends restore the primary ID, not its precision.
-  let precise = squad && lastPrimary >= lastCopy;
+  let precise = squad && (!forest || lastPrimary >= lastCopy);
   let heldPrimary = false,
     heldCopy = false;
   function held(t, primary, secondary) {
@@ -72,7 +81,7 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
   }
   const smart = (t) => t - lastPrimary >= minimum && smartDistance(current, last, precise) >= c.smartDistance;
   const copyDue = (t) =>
-    squad && t - lastCopy >= 900 && (t - lastCopy >= c.keepalive || cell(current) !== cell(copy));
+    squad && forest && t - lastCopy >= 900 && (t - lastCopy >= c.keepalive || cell(current) !== cell(copy));
   function secondary(t) {
     precise = false;
     if (send(t, 'position')) {
@@ -104,7 +113,7 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
       const blocked = c.positionGate !== false && busySeconds >= 15;
       const secondaryDue = copyDue(t);
       if (secondaryDue && !blocked) secondary(t);
-      const due = !squad && cell(current) === cell(last) ? stationary : interval;
+      const due = coarseFirst && cell(current) === cell(last) ? stationary : interval;
       // The firmware checks position_broadcast_smart_enabled only in
       // runOnce(). The fresh-fix callback above bypasses that check.
       const primaryDue = t - lastPrimary >= due || (c.smartEnabled !== false && smart(t));

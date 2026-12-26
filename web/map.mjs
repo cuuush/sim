@@ -2,6 +2,7 @@ import { sensitivities } from './receivers.mjs';
 import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
+import { drawStructures } from './structures.mjs';
 import { Festival } from './festival.mjs';
 import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
@@ -101,7 +102,7 @@ function population(people, colorAt, width) {
 function relayBadge(ctx, x, y, event, color) {
   dot(ctx, x, y, 8, '#0a1822', color, 1.5);
   ctx.save();
-  ctx.fillStyle = event.reply ? gold : waveColor(event.wave);
+  ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '850 11px Manrope';
@@ -185,6 +186,7 @@ export class MapView {
     users: true,
     camps: true,
     cars: true,
+    structures: true,
     people: true,
     trees: true,
     lines: true,
@@ -561,6 +563,13 @@ export class MapView {
     // shows the crowns, so keep the registered tint subtle on that layer.
     if (canopy && (view === 'terrain' || !festival)) tile(canopy, view === 'terrain' ? 0.78 : 0.36);
 
+    if (this.c.structures && this.layers.structures) {
+      ctx.save();
+      ctx.translate(sx(0), sy(0));
+      ctx.scale(z, z);
+      drawStructures(ctx, z);
+      ctx.restore();
+    }
     if (this.layers.lines) tile(this.lines, view === 'terrain' ? 0.9 : festival ? 0.16 : 0.46);
     if (view === 'signal' && !dynamic && !inbound && this.signalVisible && this.heat && !this.drag?.preview) {
       tile(this.heat);
@@ -811,7 +820,7 @@ export class MapView {
           oy = [-30, -29, 30, -33, -18, 25, -22][i];
         const nearRight = x > w - 160 && y < 230;
         label(
-          s.name,
+          this.c.structures && i === 3 ? 'Center Stage' : s.name,
           x,
           y,
           nearRight ? -74 : small ? (i === 2 ? -45 : 40) : ox,
@@ -1109,7 +1118,7 @@ export class MapView {
       branches.add(i);
       drawBranch(e.parentTx);
       const segment = [screenAt(parent.from, parent.snapshot), screenAt(e.from, parent.snapshot)];
-      path(ctx, segment, (e.reply ? gold : waveColor(parent.wave)) + (e.wave < h ? '3f' : '9b'), 1.55);
+      path(ctx, segment, waveColor(parent.wave) + (e.wave < h ? '3f' : '9b'), 1.55);
     };
     if (this.layers.links) {
       for (let j = 1; j <= h; j++)
@@ -1122,7 +1131,7 @@ export class MapView {
           if (e.end > model.limit || (j === h && !overview.guide.revealed)) continue;
           const a = screenAt(e.from, e.snapshot);
           for (const id of e.received) {
-            const color = e.reply ? gold : waveColor(e.wave);
+            const color = waveColor(e.wave);
             path(ctx, [a, screenAt(id, e.snapshot)], color + (j < h ? '20' : '48'), 1);
           }
         }
@@ -1186,7 +1195,7 @@ export class MapView {
       const event = trial.events[i];
       if (event.from === source || targets.has(event.from)) continue;
       const [x, y] = screenAt(event.from, event.snapshot);
-      const color = step.ack ? gold : waveColor(h);
+      const color = waveColor(event.wave);
       ctx.globalAlpha = 1;
       glow(ctx, x, y, 22, color);
       if (event.wave) relayBadge(ctx, x, y, event, color);
@@ -1237,7 +1246,7 @@ export class MapView {
       const event = trial.events[i];
       if (event.from === source || targets.has(event.from)) {
         const [x, y] = screenAt(event.from, event.snapshot);
-        const color = step.ack ? gold : waveColor(h);
+        const color = waveColor(event.wave);
         if (event.wave) relayBadge(ctx, x, y, event, color);
         else dot(ctx, x, y, 14, null, color, 2.5);
       }
@@ -1350,7 +1359,7 @@ export class MapView {
           ctx.lineTo(b[0], b[1]);
         }
         const strength = decay(now - e.end);
-        ctx.strokeStyle = e.reply ? gold : waveColor(e.wave);
+        ctx.strokeStyle = waveColor(e.wave);
         ctx.globalAlpha = (highlight < 0 ? 0.22 : 0.54) + strength * 0.45;
         ctx.lineWidth = (highlight < 0 ? 0.95 : 1.35) + strength * 0.7;
         ctx.setLineDash(e.reply ? [4, 4] : []);
@@ -1367,7 +1376,7 @@ export class MapView {
         if (e.end <= time && heard?.receivedTx === e.parentTx) continue;
         const a = screenAt(e.parent, parent.snapshot),
           b = screenAt(e.from, parent.snapshot);
-        const color = e.reply ? gold : waveColor(parent.wave);
+        const color = waveColor(parent.wave);
         path(ctx, [a, b], color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
       const route = (id, ack = false) => {
@@ -1397,8 +1406,8 @@ export class MapView {
     const colorAt = (i) => {
       if (transmitted(backward?.[i], events, time) || (i === source && decoded(backward?.[i], time)))
         return gold;
-      if (transmitted(forward[i], events, time)) return i === source ? lime : blue;
-      if (decoded(forward[i], time)) return lime;
+      if (transmitted(forward[i], events, time)) return waveColor(events[forward[i].tx].wave);
+      if (decoded(forward[i], time)) return waveColor(events[forward[i].receivedTx]?.wave);
       return state.done && !trial.truncated ? missed : waiting;
     };
     for (let i = 0; i < nodes.length; i++) {
@@ -1433,15 +1442,13 @@ export class MapView {
       const flash = recent[i];
       const color = quiet
         ? '#b7cbdd85'
-        : !overview
-          ? colorAt(i)
-          : highlight >= 0 && reception
-            ? waveColor(highlight)
-            : relayed
-              ? waveColor(send.wave)
-              : reception
-                ? waveColor(reception.wave)
-                : colorAt(i);
+        : highlight >= 0 && reception
+          ? waveColor(highlight)
+          : relayed
+            ? waveColor(send.wave)
+            : reception
+              ? waveColor(reception.wave)
+              : colorAt(i);
       const r = quiet ? radius * 0.8 : radius + (relayed ? 1 : 0) + flash * 2.5;
       if (nodes[i].beacon) {
         ctx.save();
@@ -1465,15 +1472,7 @@ export class MapView {
     // Successful forwarders sit above the dense audience clusters.
     if (z < 1.25 && this.layers.users) {
       for (const e of state.relays) {
-        if (visible(e))
-          dot(
-            ctx,
-            ...screen(e.from),
-            radius + 0.9,
-            e.reply ? gold : overview ? waveColor(e.wave) : blue,
-            '#0d2330',
-            1,
-          );
+        if (visible(e)) dot(ctx, ...screen(e.from), radius + 0.9, waveColor(e.wave), '#0d2330', 1);
       }
     }
     for (const id of [source, ...targets]) {
@@ -1529,7 +1528,7 @@ export class MapView {
         [x, y] = screenAt(e.from, e.snapshot);
       if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
       if (!visible(e)) continue;
-      const color = overview ? pulse.ink(e).hex : pulse.colors.get(e.from).hex;
+      const color = waveColor(e.wave);
       glow(ctx, x, y, 27, color);
       if (e.wave) relayBadge(ctx, x, y, e, color);
       else dot(ctx, x, y, 5, color, 'white', 1.6);

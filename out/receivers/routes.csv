@@ -1,67 +1,67 @@
 layout,source,recipient,from,to,traffic,mode,sends,delivered,confirmed,echoes,directed,confirmed_first_hops,fallbacks,source_tx,all_tx,mean_tx_seconds
-back40,323,227,Back 40,Kilowatt,loaded,auto,8,0,0,0,0,0,0,40,40,1.159680
-back40,323,227,Back 40,Kilowatt,loaded,fresh,8,0,0,0,0,0,0,40,40,1.159680
-back40,323,227,Back 40,Kilowatt,loaded,trace,8,0,0,1,0,0,0,39,284,8.233728
-night,1,2,Ranch Arena,Ranch Arena,isolated,auto,8,8,8,0,7,8,0,8,384,9.248768
-night,1,2,Ranch Arena,Ranch Arena,isolated,fresh,8,8,8,0,0,0,0,8,1649,46.148928
-night,1,2,Ranch Arena,Ranch Arena,isolated,trace,8,8,8,0,8,8,0,8,189,3.626048
-night,1,145,Ranch Arena,Sherwood Court,isolated,auto,8,8,2,8,0,0,0,8,2754,78.697088
-night,1,145,Ranch Arena,Sherwood Court,isolated,fresh,8,8,2,8,0,0,0,8,2754,78.697088
-night,1,145,Ranch Arena,Sherwood Court,isolated,trace,8,8,1,8,0,0,0,8,2923,83.596736
-night,1,451,Ranch Arena,Camp AC,isolated,auto,8,8,2,8,0,0,0,8,3328,95.748096
-night,1,451,Ranch Arena,Camp AC,isolated,fresh,8,8,2,8,0,0,0,8,3328,95.748096
-night,1,451,Ranch Arena,Camp AC,isolated,trace,8,8,3,8,0,0,0,8,3149,90.558528
-night,145,146,Sherwood Court,Sherwood Court,isolated,auto,8,8,8,0,7,8,0,8,217,5.103424
-night,145,146,Sherwood Court,Sherwood Court,isolated,fresh,8,8,8,0,0,0,0,8,1153,32.209216
-night,145,146,Sherwood Court,Sherwood Court,isolated,trace,8,8,8,0,8,8,0,8,122,2.369664
-night,145,262,Sherwood Court,Tripolee,isolated,auto,8,8,1,8,0,0,0,8,3061,87.710272
-night,145,262,Sherwood Court,Tripolee,isolated,fresh,8,8,1,8,0,0,0,8,3061,87.710272
-night,145,262,Sherwood Court,Tripolee,isolated,trace,8,8,0,8,0,0,0,8,3207,92.117184
-night,145,451,Sherwood Court,Camp AC,isolated,auto,8,8,2,8,0,0,0,8,3296,94.973952
-night,145,451,Sherwood Court,Camp AC,isolated,fresh,8,8,2,8,0,0,0,8,3296,94.973952
-night,145,451,Sherwood Court,Camp AC,isolated,trace,8,8,3,8,0,0,0,8,3343,96.316096
-night,262,263,Tripolee,Tripolee,isolated,auto,8,8,8,0,7,8,0,8,377,9.619264
-night,262,263,Tripolee,Tripolee,isolated,fresh,8,8,8,0,0,0,0,8,1332,37.296384
-night,262,263,Tripolee,Tripolee,isolated,trace,8,8,8,0,8,8,0,8,128,2.482176
-night,262,370,Tripolee,Carousel Club,isolated,auto,8,8,1,8,0,0,0,8,2909,83.344448
-night,262,370,Tripolee,Carousel Club,isolated,fresh,8,8,1,8,0,0,0,8,2909,83.344448
-night,262,370,Tripolee,Carousel Club,isolated,trace,8,8,1,8,0,0,0,8,2982,85.481344
-night,262,451,Tripolee,Camp AC,isolated,auto,8,8,5,8,0,0,0,8,3239,93.208768
-night,262,451,Tripolee,Camp AC,isolated,fresh,8,8,5,8,0,0,0,8,3239,93.208768
-night,262,451,Tripolee,Camp AC,isolated,trace,8,8,4,8,0,0,0,8,3468,99.960576
-night,370,371,Carousel Club,Carousel Club,isolated,auto,8,8,8,0,7,8,0,8,130,2.519680
-night,370,371,Carousel Club,Carousel Club,isolated,fresh,8,8,8,0,0,0,0,8,1352,37.845504
-night,370,371,Carousel Club,Carousel Club,isolated,trace,8,8,8,0,8,8,0,8,138,2.669696
-night,370,388,Carousel Club,The Observatory,isolated,auto,8,8,6,8,0,0,0,8,2847,81.536704
-night,370,388,Carousel Club,The Observatory,isolated,fresh,8,8,6,8,0,0,0,8,2847,81.536704
-night,370,388,Carousel Club,The Observatory,isolated,trace,8,8,6,8,0,0,0,8,2917,83.514944
-night,370,451,Carousel Club,Camp AC,isolated,auto,8,8,2,8,0,0,0,8,3504,100.830208
-night,370,451,Carousel Club,Camp AC,isolated,fresh,8,8,2,8,0,0,0,8,3504,100.830208
-night,370,451,Carousel Club,Camp AC,isolated,trace,8,8,2,8,0,0,0,8,3511,101.012672
-night,388,389,The Observatory,The Observatory,isolated,auto,8,8,8,0,7,8,0,8,520,13.488640
-night,388,389,The Observatory,The Observatory,isolated,fresh,8,8,8,0,0,0,0,8,1600,44.963840
-night,388,389,The Observatory,The Observatory,isolated,trace,8,8,8,0,8,8,0,8,167,3.213504
-night,388,415,The Observatory,Honeycomb,isolated,auto,8,8,8,0,7,8,0,8,1489,41.796928
-night,388,415,The Observatory,Honeycomb,isolated,fresh,8,8,8,0,0,0,0,8,2079,58.922688
-night,388,415,The Observatory,Honeycomb,isolated,trace,8,8,8,0,8,8,0,8,1219,33.917888
-night,388,451,The Observatory,Camp AC,isolated,auto,8,8,1,8,0,0,0,8,3424,98.582528
-night,388,451,The Observatory,Camp AC,isolated,fresh,8,8,1,8,0,0,0,8,3424,98.582528
-night,388,451,The Observatory,Camp AC,isolated,trace,8,8,1,8,0,0,0,8,3549,102.247488
-night,415,416,Honeycomb,Honeycomb,isolated,auto,8,8,8,0,7,8,0,8,191,4.288192
-night,415,416,Honeycomb,Honeycomb,isolated,fresh,8,8,8,0,0,0,0,8,1139,31.619008
-night,415,416,Honeycomb,Honeycomb,isolated,trace,8,8,8,0,8,8,0,8,130,2.519680
-night,415,442,Honeycomb,Grand Artique,isolated,auto,8,8,8,8,0,0,0,8,3278,94.042496
-night,415,442,Honeycomb,Grand Artique,isolated,fresh,8,8,8,8,0,0,0,8,3278,94.042496
-night,415,442,Honeycomb,Grand Artique,isolated,trace,8,8,8,8,0,0,0,8,3240,92.858880
-night,415,451,Honeycomb,Camp AC,isolated,auto,8,8,1,8,0,0,0,8,3562,102.634624
-night,415,451,Honeycomb,Camp AC,isolated,fresh,8,8,1,8,0,0,0,8,3562,102.634624
-night,415,451,Honeycomb,Camp AC,isolated,trace,8,8,0,8,0,0,0,8,3637,104.849984
-night,442,443,Grand Artique,Grand Artique,isolated,auto,8,8,8,0,7,8,0,8,483,11.801536
-night,442,443,Grand Artique,Grand Artique,isolated,fresh,8,8,8,0,0,0,0,8,1646,45.539712
-night,442,443,Grand Artique,Grand Artique,isolated,trace,8,8,8,0,8,8,0,8,229,4.376128
-night,442,1,Grand Artique,Ranch Arena,isolated,auto,8,8,4,8,0,0,0,8,2753,78.985536
-night,442,1,Grand Artique,Ranch Arena,isolated,fresh,8,8,4,8,0,0,0,8,2753,78.985536
-night,442,1,Grand Artique,Ranch Arena,isolated,trace,8,8,3,8,0,0,0,8,2824,81.187328
-night,442,451,Grand Artique,Camp AC,isolated,auto,8,8,1,8,0,0,0,8,3677,106.040384
-night,442,451,Grand Artique,Camp AC,isolated,fresh,8,8,1,8,0,0,0,8,3677,106.040384
-night,442,451,Grand Artique,Camp AC,isolated,trace,8,8,1,8,0,0,0,8,3646,105.131392
+back40,280,253,Back 40,Kilowatt,loaded,auto,8,4,3,7,0,0,0,22,1294,36.491648
+back40,280,253,Back 40,Kilowatt,loaded,fresh,8,4,3,7,0,0,0,22,1294,36.491648
+back40,280,253,Back 40,Kilowatt,loaded,trace,8,6,3,6,0,0,0,25,940,25.480960
+night,1,2,Ranch Arena,Ranch Arena,isolated,auto,8,8,8,0,7,8,0,8,248,5.520896
+night,1,2,Ranch Arena,Ranch Arena,isolated,fresh,8,8,8,0,0,0,0,8,978,26.930816
+night,1,2,Ranch Arena,Ranch Arena,isolated,trace,8,8,8,0,8,8,0,8,170,3.269760
+night,1,145,Ranch Arena,Sherwood Court,isolated,auto,8,8,0,8,0,0,0,8,3225,92.751680
+night,1,145,Ranch Arena,Sherwood Court,isolated,fresh,8,8,0,8,0,0,0,8,3225,92.751680
+night,1,145,Ranch Arena,Sherwood Court,isolated,trace,8,8,0,8,0,0,0,8,3172,91.102464
+night,1,451,Ranch Arena,Terawatt,isolated,auto,8,8,3,8,0,0,0,8,3402,97.524864
+night,1,451,Ranch Arena,Terawatt,isolated,fresh,8,8,3,8,0,0,0,8,3402,97.524864
+night,1,451,Ranch Arena,Terawatt,isolated,trace,8,8,3,8,0,0,0,8,3305,94.763840
+night,145,146,Sherwood Court,Sherwood Court,isolated,auto,8,8,8,0,7,8,0,8,152,2.932224
+night,145,146,Sherwood Court,Sherwood Court,isolated,fresh,8,8,8,0,0,0,0,8,451,11.856832
+night,145,146,Sherwood Court,Sherwood Court,isolated,trace,8,8,8,0,8,8,0,8,163,3.138496
+night,145,262,Sherwood Court,Tripolee,isolated,auto,8,8,0,8,0,0,0,8,3278,94.206336
+night,145,262,Sherwood Court,Tripolee,isolated,fresh,8,8,0,8,0,0,0,8,3278,94.206336
+night,145,262,Sherwood Court,Tripolee,isolated,trace,8,8,0,8,0,0,0,8,3206,92.077952
+night,145,451,Sherwood Court,Terawatt,isolated,auto,8,8,0,8,0,0,0,8,3410,97.930880
+night,145,451,Sherwood Court,Terawatt,isolated,fresh,8,8,0,8,0,0,0,8,3410,97.930880
+night,145,451,Sherwood Court,Terawatt,isolated,trace,8,8,0,8,0,0,0,8,3464,99.506688
+night,262,263,Tripolee,Tripolee,isolated,auto,8,8,8,0,7,8,0,8,246,5.913472
+night,262,263,Tripolee,Tripolee,isolated,fresh,8,8,8,0,0,0,0,8,1009,28.095808
+night,262,263,Tripolee,Tripolee,isolated,trace,8,8,8,0,8,8,0,8,139,2.688448
+night,262,370,Tripolee,Carousel Club,isolated,auto,8,8,2,8,0,0,0,8,3091,88.713152
+night,262,370,Tripolee,Carousel Club,isolated,fresh,8,8,2,8,0,0,0,8,3091,88.713152
+night,262,370,Tripolee,Carousel Club,isolated,trace,8,8,1,8,0,0,0,8,3174,91.150208
+night,262,451,Tripolee,Terawatt,isolated,auto,8,8,8,0,7,8,0,8,584,14.412288
+night,262,451,Tripolee,Terawatt,isolated,fresh,8,8,8,0,0,0,0,8,2045,57.496640
+night,262,451,Tripolee,Terawatt,isolated,trace,8,8,8,0,8,8,0,8,261,4.976192
+night,370,371,Carousel Club,Carousel Club,isolated,auto,8,8,8,0,7,8,0,8,474,12.267648
+night,370,371,Carousel Club,Carousel Club,isolated,fresh,8,8,8,0,0,0,0,8,2359,67.173568
+night,370,371,Carousel Club,Carousel Club,isolated,trace,8,8,8,0,8,8,0,8,150,2.894720
+night,370,388,Carousel Club,The Observatory,isolated,auto,8,8,5,8,0,0,0,8,3155,90.527680
+night,370,388,Carousel Club,The Observatory,isolated,fresh,8,8,5,8,0,0,0,8,3155,90.527680
+night,370,388,Carousel Club,The Observatory,isolated,trace,8,8,6,8,0,0,0,8,3252,93.298944
+night,370,451,Carousel Club,Terawatt,isolated,auto,8,8,1,8,0,0,0,8,3171,90.786752
+night,370,451,Carousel Club,Terawatt,isolated,fresh,8,8,1,8,0,0,0,8,3171,90.786752
+night,370,451,Carousel Club,Terawatt,isolated,trace,8,8,1,8,0,0,0,8,3085,88.272960
+night,388,389,The Observatory,The Observatory,isolated,auto,8,8,8,0,7,8,0,8,489,12.497728
+night,388,389,The Observatory,The Observatory,isolated,fresh,8,8,8,0,0,0,0,8,1747,49.133504
+night,388,389,The Observatory,The Observatory,isolated,trace,8,8,8,0,8,8,0,8,189,3.626048
+night,388,415,The Observatory,Honeycomb,isolated,auto,8,8,8,0,7,8,0,8,1164,32.251648
+night,388,415,The Observatory,Honeycomb,isolated,fresh,8,8,8,0,0,0,0,8,2583,73.626816
+night,388,415,The Observatory,Honeycomb,isolated,trace,8,8,8,0,8,8,0,8,905,24.814400
+night,388,451,The Observatory,Terawatt,isolated,auto,8,8,3,8,0,0,0,8,3485,99.941440
+night,388,451,The Observatory,Terawatt,isolated,fresh,8,8,3,8,0,0,0,8,3485,99.941440
+night,388,451,The Observatory,Terawatt,isolated,trace,8,8,4,8,0,0,0,8,3475,99.569600
+night,415,416,Honeycomb,Honeycomb,isolated,auto,8,8,8,0,7,8,0,8,546,14.662272
+night,415,416,Honeycomb,Honeycomb,isolated,fresh,8,8,8,0,0,0,0,8,1281,35.735872
+night,415,416,Honeycomb,Honeycomb,isolated,trace,8,8,8,0,8,8,0,8,406,10.623872
+night,415,442,Honeycomb,Grand Artique,isolated,auto,8,8,8,7,0,0,0,8,3033,86.816576
+night,415,442,Honeycomb,Grand Artique,isolated,fresh,8,8,8,7,0,0,0,8,3033,86.816576
+night,415,442,Honeycomb,Grand Artique,isolated,trace,8,8,8,6,0,0,0,8,3076,88.093952
+night,415,451,Honeycomb,Terawatt,isolated,auto,8,8,1,8,0,0,0,8,3679,105.678528
+night,415,451,Honeycomb,Terawatt,isolated,fresh,8,8,1,8,0,0,0,8,3679,105.678528
+night,415,451,Honeycomb,Terawatt,isolated,trace,8,8,1,8,0,0,0,8,3630,104.247680
+night,442,443,Grand Artique,Grand Artique,isolated,auto,8,8,8,0,7,8,0,8,247,5.799104
+night,442,443,Grand Artique,Grand Artique,isolated,fresh,8,8,8,0,0,0,0,8,2026,57.355392
+night,442,443,Grand Artique,Grand Artique,isolated,trace,8,8,8,0,8,8,0,8,147,2.838464
+night,442,1,Grand Artique,Ranch Arena,isolated,auto,8,8,3,8,0,0,0,8,2921,84.142912
+night,442,1,Grand Artique,Ranch Arena,isolated,fresh,8,8,3,8,0,0,0,8,2921,84.142912
+night,442,1,Grand Artique,Ranch Arena,isolated,trace,8,8,4,8,0,0,0,8,2928,84.284416
+night,442,451,Grand Artique,Terawatt,isolated,auto,8,8,2,8,0,0,0,8,3430,98.582400
+night,442,451,Grand Artique,Terawatt,isolated,fresh,8,8,2,8,0,0,0,8,3430,98.582400
+night,442,451,Grand Artique,Terawatt,isolated,trace,8,8,3,8,0,0,0,8,3490,100.301440

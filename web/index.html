@@ -9,7 +9,7 @@
     <link rel="modulepreload" href="./network.mjs" />
     <link rel="preload" as="fetch" href="./data/site.bin.gz" crossorigin />
     <link rel="preload" as="fetch" href="./data/canopy.bin.gz" crossorigin />
-    <link rel="preload" as="fetch" href="./data/afternoon.bin.gz" crossorigin fetchpriority="low" />
+    <link rel="preload" as="fetch" href="./data/2026/afternoon.bin.gz" crossorigin fetchpriority="low" />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./timeline.css" />
@@ -52,6 +52,9 @@
       <canvas id="waves" aria-hidden="true"></canvas>
       <div class="map-ui">
         <section id="trafficLab" class="glass" aria-label="Traffic scenarios" hidden>
+          <div id="loadModes" class="segments" role="group" aria-label="Simulation clock">
+            <button>Live</button><button>Timed test</button>
+          </div>
           <div id="trafficProfiles" class="segments" role="group" aria-label="Traffic presets" hidden>
             <button data-profile="normal" title="Stationary crowd with routine traffic">Still</button>
             <button data-profile="walk" title="Walk between stages with smart GPS updates">Walking</button>

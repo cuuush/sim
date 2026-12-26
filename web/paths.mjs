@@ -1,6 +1,7 @@
 // Optional cache of expensive handheld paths. Never cache packet outcomes.
 // Use a version tag and checksums of the actual numerical model inputs so a
 // changed map, moved wearer or different radio budget invalidates the bundle.
+import { structureRevision } from './structure-loss.mjs';
 import { matrix, shadowSlots, txPower } from './rf.mjs';
 import { W, LOW, HIGH } from './scene.mjs';
 
@@ -15,7 +16,7 @@ export function siteTag(site) {
 }
 
 function pathSettings(c) {
-  return [c.seed, c.shadow, c.handheld, c.cardGain, c.wear, c.crowdSlope, c.crowdCap, c.bodies, c.forest];
+  return [c.seed, c.shadow, c.handheld, c.cardGain, c.wear, c.crowdSlope, c.crowdCap, c.bodies, c.forest, ...(c.structures ? [structureRevision] : [])];
 }
 
 export function geometryTag(terrain, c, nodes, density = checksum(terrain.density)) {
@@ -212,6 +213,7 @@ export function rasterKey(scan, c, source) {
     c.crowdCap,
     c.bodies,
     c.forest,
+    ...(c.structures ? [structureRevision] : []),
     node.x,
     node.y,
     node.fx,

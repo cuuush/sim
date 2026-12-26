@@ -1,7 +1,8 @@
+import { hopColor } from '../web/hops.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WaveWindow } from '../web/wave-window.mjs';
-import { PulseLayer, transmitterColors, atTime, footprint, waveTile } from '../web/pulse.mjs';
+import { PulseLayer, atTime, footprint, waveTile } from '../web/pulse.mjs';
 
 const events = [
   { from: 0, snapshot: 0, t: 0, end: 0.2 },
@@ -87,7 +88,6 @@ test('the moving crest and fading edge respect holes, unsampled gaps and the cur
       trial: { events: [{ from: 0, t: 0, end: 1 }] },
       fields: {},
       pass: 0,
-      colors: transmitterColors(events),
       image: { data: new Uint8ClampedArray(210 * 210 * 4) },
       ctx: { putImageData() {} },
       tile: () => tile,
@@ -104,15 +104,15 @@ test('the moving crest and fading edge respect holes, unsampled gaps and the cur
   }
 });
 
-test('each active radio paints strength and an outline in its own color, including overlapping relays and a retry', () => {
-  const colors = transmitterColors(events);
-  assert.equal(new Set([...colors.values()].map((v) => v.hex)).size, 3);
+test('wave strength, outline and trails use the transmitting hop across senders, retries and ACKs', () => {
+  for (let wave = 0; wave <= 7; wave++)
+    for (const reply of [true, false])
+      assert.equal(PulseLayer.prototype.ink({ wave, reply, from: 12 }).hex, hopColor(wave));
   const grids = new WaveWindow(() => {});
   const xy = new Float32Array([900, 900, 540, 900, 1260, 900]);
   const image = { data: new Uint8ClampedArray(210 * 210 * 4) };
   const fields = { positions: [xy, xy], margins: events.map(() => new Int8Array([12, 8, 2])) };
   const layer = Object.assign(Object.create(PulseLayer.prototype), {
-    colors,
     fields,
     trial,
     grids,
@@ -145,14 +145,10 @@ test('each active radio paints strength and an outline in its own color, includi
   const early = paint(0.34);
   assert.ok(early > fallback);
   assert.ok(paint(0.42) > early);
-  assert.deepEqual([...new Set(outlines)], [colors.get(1).hex, colors.get(2).hex]);
-  for (const [time, id] of [
-    [0.1, 0],
-    [1.1, 0],
-    [36.1, 1],
-  ]) {
+  assert.deepEqual([...new Set(outlines)], [hopColor(1)]);
+  for (const time of [0.1, 1.1, 36.1]) {
     assert.ok(paint(time) > 0);
-    assert.deepEqual([...new Set(outlines)], [colors.get(id).hex]);
+    assert.deepEqual([...new Set(outlines)], [hopColor(0)]);
   }
   layer.paint(ctx, [], 0.6, 0, 0, 420);
   assert.deepEqual(atTime(trial, 0.6).active, []);

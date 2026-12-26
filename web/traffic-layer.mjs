@@ -2,30 +2,37 @@
 // receiver samples all use the RF snapshot chosen at the start of the frame.
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
-import { PulseLayer, pulsePositions } from './pulse.mjs';
+import { PulseLayer, pulsePositions, inkFor } from './pulse.mjs';
 import { roundedRect } from './canvas.mjs';
 
 const turn = 2 * Math.PI,
   size = 420,
   step = (HIGH - LOW) / size;
-const colors = {
-  text: [182, 255, 145],
-  position: [120, 230, 255],
-  relay: [255, 191, 87],
-  other: [215, 181, 255],
+// Show the original message class on every hop, even if the transmitting
+// radio itself cannot read the payload. Chevrons mark forwarded copies.
+export const trafficLegend = {
+  text: ['#b6ff91', 'Public'],
+  group: ['#ff9bcb', 'Group'],
+  dm: ['#cca0ff', 'DM'],
+  position: ['#61dfff', 'Position'],
+  ack: ['#ffbf57', 'ACK'],
+  other: ['#e2e8f0', 'Other'],
 };
+const inks = Object.fromEntries(Object.entries(trafficLegend).map(([kind, [hex]]) => [kind, inkFor(hex)]));
 
 export function trafficKind(event) {
-  if (event.wave > 0) return 'relay';
-  if (event.kind === 'text' || event.kind === 'dm' || event.kind === 'probe') return 'text';
-  if (event.kind === 'position' || event.kind === 'privateFix') return 'position';
+  const kind = event.kind;
+  if (kind === 'text' || kind === 'probe') return event.audience || 'text';
+  if (kind === 'dm' || kind === 'group') return kind;
+  if (kind === 'position' || kind === 'privateFix') return 'position';
+  if (kind === 'ack' || kind === 'reply' || kind === 'receipt') return 'ack';
   return 'other';
 }
 
 // Include every second touched by each frame, then test the actual [t,end)
 // interval. Seeking both ways preserves exact concurrency and air duration.
 export function airtimeIndex(events, earliest = 0) {
-  const bins = [];
+  const bins = Object.create(null);
   for (const [i, event] of events.entries()) {
     for (let s = Math.max(earliest, Math.floor(event.t)); s < event.end; s++) (bins[s] ??= []).push(i);
   }
@@ -84,11 +91,11 @@ function dot(ctx, x, y, r, fill, outline, width = 1) {
 }
 
 // Center badges are tied to active frames only. The arc tracks elapsed airtime.
-function emitter(ctx, x, y, event, t, wave, dropping) {
-  const kind = trafficKind(event),
-    rgb = colors[kind],
-    color = 'rgb(' + rgb.join(',') + ')';
-  const r = kind === 'text' ? 11 : 9;
+function emitter(ctx, x, y, event, t, dropping) {
+  const kind = trafficKind(event);
+  const { hex: color, rgb } = inks[kind];
+  const chat = kind === 'text' || kind === 'group' || kind === 'dm';
+  const r = chat && !event.wave ? 11 : 9;
   const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
   glow.addColorStop(0, color);
   glow.addColorStop(1, 'rgba(' + rgb.join(',') + ',0)');
@@ -99,18 +106,18 @@ function emitter(ctx, x, y, event, t, wave, dropping) {
   dot(ctx, x, y, r, '#04111c', '#f4f8ff75', 1.4);
   ctx.beginPath();
   ctx.arc(x, y, r, -Math.PI / 2, (turn * (t - event.t)) / (event.end - event.t) - Math.PI / 2);
-  ctx.strokeStyle = wave;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.fillStyle = color;
-  if (kind === 'text') {
+  if (chat && !event.wave) {
     ctx.beginPath();
     roundedRect(ctx, x - 6, y - 5, 12, 8, 2);
     ctx.moveTo(x - 4, y + 2);
     ctx.lineTo(x - 4, y + 6);
     ctx.lineTo(x + 1, y + 2);
     ctx.fill();
-  } else if (kind === 'relay') {
+  } else if (event.wave) {
     ctx.strokeStyle = color;
     ctx.beginPath();
     for (const dx of [-4, 0]) {
@@ -128,6 +135,14 @@ function emitter(ctx, x, y, event, t, wave, dropping) {
     ctx.lineTo(x + 3.6, y);
     ctx.fill();
     dot(ctx, x, y - 1.5, 1.6, '#04111c');
+  } else if (kind === 'ack') {
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x - 1, y + 4);
+    ctx.lineTo(x + 5, y - 4);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
   } else dot(ctx, x, y, 4, color);
 }
 
@@ -140,6 +155,9 @@ export class TrafficLayer extends PulseLayer {
     this.heatmap = heatmap;
     this.air = airtimeIndex(load.transmissions);
     this.xy = radioPositions(frames, 0);
+  }
+  ink(event) {
+    return inks[trafficKind(event)];
   }
   dispose() {
     super.dispose();
@@ -229,13 +247,17 @@ export class TrafficLayer extends PulseLayer {
     ctx.drawImage(this.glow.canvas, x, y, extent, extent);
   }
   draw({ effect: ctx, w, h, zoom: z, cx, cy, ratio, layers }, force = false) {
+    if (this.load.stream && this.trial.events !== this.load.transmissions) {
+      this.trial.events = this.load.transmissions;
+      this.air = airtimeIndex(this.trial.events);
+    }
     const t = this.time,
       active = this.air(t);
     // A silent, stationary map changes only at queue sample boundaries.
     // Erase the previous emitter and always honor map invalidation.
     const idle = this.frames.length === 1 && !active.length;
     const health = this.heatmap && this.load.health;
-    const second = health ? clamp(Math.floor(t), 0, health.duration) : -1;
+    const second = health ? (health.stream ? Math.floor(t) : clamp(Math.floor(t), 0, health.duration)) : -1;
     if (!force && idle && this.idle && this.healthSecond === second) return;
     this.idle = idle;
     this.healthSecond = second;
@@ -295,12 +317,11 @@ export class TrafficLayer extends PulseLayer {
         x = sx(at[2 * e.from]),
         y = sy(at[2 * e.from + 1]);
       if (x < -28 || x > w + 28 || y < -28 || y > h + 28) continue;
-      const wave = this.colors.get(e.from).hex;
       // A drop belongs to the moving radio. Only carry its ring onto
       // the packet badge when the badge would obscure the radio.
       const dropping =
         sample &&
-        health.drops[second * health.n + e.from] &&
+        health.drops[(health.stream ? 0 : second * health.n) + e.from] &&
         Math.hypot(sx(xy[2 * e.from]) - x, sy(xy[2 * e.from + 1]) - y) < 10;
       // Leave the queue colors visible in crowds at festival zoom.
       if (sample && z < 1) {
@@ -308,9 +329,9 @@ export class TrafficLayer extends PulseLayer {
         ctx.translate(x, y);
         const scale = clamp(0.65 + z * 0.35, 0.7, 1);
         ctx.scale(scale, scale);
-        emitter(ctx, 0, 0, e, t, wave, dropping);
+        emitter(ctx, 0, 0, e, t, dropping);
         ctx.restore();
-      } else emitter(ctx, x, y, e, t, wave, dropping);
+      } else emitter(ctx, x, y, e, t, dropping);
     }
   }
 }

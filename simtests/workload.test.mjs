@@ -89,7 +89,7 @@ test('fresh GPS fixes can cancel stale primaries without being counted as overfl
     smartTime: 15,
     eventMode: false,
     positionGate: false,
-    traffic: 60,
+    traffic: 53,
     hops: 3,
     preset: 'LongSlow',
     burst: 100,

@@ -36,6 +36,7 @@ export function queueTrace(samples, end, followCursor = false, scale = queueCapa
 // Cumulative counters are attributed at the time of each queue event.
 // Subtract before rounding, even if nobody remains in the area now.
 export function recentDrops(samples, second) {
+  if (samples[second].recent) return samples[second].recent;
   const current = samples[second], prior = samples[Math.max(0, second - 60)];
   return {
     total: current.drops - prior.drops,
@@ -107,14 +108,15 @@ const metric = (label, value) => `<div class="data"><span>${label}</span><b>${va
 export function queueReport(health, index, second, queues = false) {
   const s = health.areas[index][second];
   const limit = queueCapacity;
-  const time = Math.floor(second / 60) + ':' + String(second % 60).padStart(2, '0');
+  const elapsed = second + (health.offset || 0);
+  const time = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   const recent = recentDrops(health.areas[index], second);
   const description = queues === 'drops'
     ? 'Orange counts all nearby queue drops over the past 60 seconds, starting at 0:00. See below for original packets and relay copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
     : queues
-    ? 'Green tracks the average number of packets waiting per radio here. The queue scale stays fixed for the whole run. A gap means no radios were nearby.'
-    : 'Aim for green below 25% airtime. Yellow starts at 25%, when radios normally hold scheduled positions and telemetry. Red starts at 40%, when they also skip node information. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion.';
-  return `<p>${description}</p><p>Blue shows new packet requests across the network in the last complete second. 100% means the busiest second of this run. Requests include automatic traffic and acknowledgments. Retries and relays count toward TX instead. Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.</p>
+    ? 'Green tracks the average number of packets waiting per radio here. The scale covers the visible window. A gap means no radios were nearby.'
+    : 'The 25% and 40% lines are guides. Radios use their own meters to defer scheduled positions and telemetry at 25% and skip node information at 40%. The airtime curve counts all detectable signals. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion.';
+  return `<p>${description}</p><p>Blue shows new packet requests across the network in the last complete second. 100% means the busiest visible second. Requests include automatic traffic and acknowledgments. Retries and relays count toward TX instead. ${health.stream ? 'The graph scrolls through the most recent minute.' : 'Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.'}</p>
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>
     ${metric('Waiting packets', s.pending)}

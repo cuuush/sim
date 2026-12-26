@@ -1,15 +1,20 @@
 // Rebuild the optional starting path cache after changing the model or map.
-import { readFileSync, writeFileSync } from 'node:fs';
+// EF_STRUCTURES=1 writes the 2026 paths alongside the historical cache.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { festivalDefaults as defaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
+import { festivalDefaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
 import { readSite, densityOf, field } from '../web/rf.mjs';
 import { grow } from '../web/growth.mjs';
 import { setup } from '../web/journeys.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, packPaths } from '../web/paths.mjs';
-const asset = (name) => new URL('../web/data/' + name + '.bin.gz', import.meta.url);
+const defaults = { ...festivalDefaults, structures: process.env.EF_STRUCTURES === '1' };
+const root = new URL('../web/data/', import.meta.url);
+const output = defaults.structures ? new URL('2026/', root) : root;
+if (defaults.structures) mkdirSync(output, { recursive: true });
+const asset = (name) => new URL(name + '.bin.gz', output);
 function read(name) {
-  const data = gunzipSync(readFileSync(asset(name)));
+  const data = gunzipSync(readFileSync(new URL(name + '.bin.gz', root)));
   return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
 }
 // Optional disjoint subsets can be computed by independent workers.

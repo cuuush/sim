@@ -69,12 +69,12 @@ test('the diagnostic trace includes warm-up, and the live chart still stops befo
 
 test('ambient activity continues past the last selected frame while the observation remains open', () => {
   // A readable echo can postpone other pending retries. With those EF27
-  // timers seed 2 never starts, while seed 5 sends but has pending work.
-  for (const seed of [2, 5]) {
+  // timers seed 2 never starts, while seed 9 sends but has pending work.
+  for (const seed of [2, 9]) {
     const {
       trials: [trial],
       load,
-    } = run({ seed, preset: 'LongSlow' });
+    } = run({ seed, preset: 'LongSlow', timedStudy: true });
     assert.equal(trial.truncated, true);
     assert.equal(trial.observationEnd, 170);
     assert.equal(trial.events.length === 0, seed === 2);
@@ -150,7 +150,7 @@ test('the worker only prepares fields for the chosen message and preserves silen
   assert.equal(ambient, undefined);
   assert.ok(trial.events.length > 0);
   assert.equal(fields.margins.length, trial.events.length);
-  const unsent = replay(2, { seed: 2, probeAt: 210.1, preset: 'LongSlow' });
+  const unsent = replay(2, { seed: 2, probeAt: 210.1, preset: 'LongSlow', timedStudy: true });
   assert.equal(unsent.trial.events.length, 0);
   assert.equal(unsent.trial.observationEnd, 300 - 210.1);
   assert.equal(unsent.fields.raster, null);

@@ -1,0 +1,79 @@
+// Keep a minute of completed measurements, plus a small lookahead for
+// drawing the next RF frame. A slow worker stalls the clock, never skips
+// packet events. The worker owns the only copy of the ongoing network.
+import { recentDrops } from './queue-view.mjs';
+
+export function streamView(load, pull, sender) {
+  const first = load.initialSample;
+  const health = (load.health = {
+    stream: true,
+    duration: 0,
+    offset: 0,
+    radius: load.radius,
+    n: first.health.depth.length,
+    depth: first.health.depth,
+    drops: first.health.drops,
+    network: [first.health.network],
+    areas: first.health.areas.map((row) => [row]),
+  });
+  load.series = [];
+  load.initial = { monitors: first.busy.slice() };
+  load.transmissions = first.transmissions;
+  load.meter = first.meter;
+  const pending = [];
+  let requested = false,
+    send = false,
+    sendAt = null,
+    horizon = 0,
+    shown = 0;
+  function append(sample) {
+    shown = sample.t;
+    load.series.push(sample.row);
+    load.meter = sample.meter;
+    load.test = sample.test;
+    if (sample.test?.at === sendAt) sendAt = null;
+    const q = sample.health;
+    health.depth = q.depth;
+    health.drops = q.drops;
+    function record(history, row) {
+      history.push(row);
+      row.recent = recentDrops(history, history.length - 1);
+      if (history.length > 61) history.shift();
+    }
+    record(health.network, q.network);
+    load.monitors.forEach((m, i) => {
+      m.busy.push(sample.busy[i]);
+      if (m.busy.length > 60) load.initial.monitors[i] = m.busy.shift();
+      record(health.areas[i], q.areas[i]);
+    });
+    if (load.series.length > 60) load.series.shift();
+    health.duration = load.series.length;
+    health.offset = shown - health.duration;
+  }
+  return {
+    sender,
+    ceiling: () => horizon,
+    inject() {
+      send = true;
+    },
+    get sending() {
+      return send || sendAt != null;
+    },
+    accept(samples) {
+      requested = false;
+      horizon = samples.at(-1).t;
+      pending.push(...samples);
+      load.transmissions = load.transmissions
+        .filter((e) => e.end > shown)
+        .concat(samples.flatMap((s) => s.transmissions));
+    },
+    step(time, playing, speed) {
+      while (pending.length && pending[0].t <= time) append(pending.shift());
+      if (!playing || requested || horizon - time > 0.25 * speed) return;
+      requested = true;
+      if (send) sendAt = horizon;
+      pull(Math.ceil(speed / 5), send);
+      send = false;
+    },
+  };
+}

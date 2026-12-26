@@ -1,7 +1,7 @@
 import { probeSize } from './frames.mjs';
 import { recipients, routingModes } from './audience.mjs';
 import { broadcastStatus, transmissionLabel } from './replay.mjs';
-import { transmitterColors } from './pulse.mjs';
+import { hopColor } from './hops.mjs';
 import { explainReason } from './network.mjs';
 import { receivers } from './receivers.mjs';
 import { firstPath } from './preview.mjs';
@@ -59,6 +59,7 @@ export function failure(state, origin, threshold, name, loss) {
         ['Woodland', loss.forest],
         ['Crowds', loss.crowd],
         ['Vehicle roofs', loss.vehicle],
+        [loss.dominant ?? 'Structures', loss.structure],
         ['Terrain', loss.terrain],
         ['Body shielding', loss.body],
       ];
@@ -272,6 +273,7 @@ export function deliveryReport({
       if (!isReceiver) text = '<p>' + explainReason(s) + '</p>';
       else if (got) {
         const tx = t.events[s.tx];
+        const duplicate = t.events[tx?.duplicateTx];
         const forwarded = tx
           ? (tx.parentTx !== s.receivedTx
               ? 'Forwarded a later copy from ' + radioName(tx.parent)
@@ -287,7 +289,14 @@ export function deliveryReport({
           (s.opaque
             ? '<p class="sub">This radio heard an encrypted copy. It cannot read the message.</p>'
             : '') +
-          (forwarded ? '<p class="sub">' + forwarded + '</p>' : '');
+          (forwarded ? '<p class="sub">' + forwarded + '</p>' : '') +
+          (duplicate
+            ? '<p class="sub">Heard another copy from ' +
+              radioName(duplicate.from) +
+              ' at ' +
+              seconds(duplicate.end) +
+              ' while waiting. EF27 kept this relay queued because the radio lacked the key.</p>'
+            : '');
       } else text = renderMiss(f, id, source);
       if (dm && id === friend && got) {
         text +=
@@ -353,12 +362,17 @@ export function deliveryReport({
             .join('')}</div>`
         : '';
     const receipts = replies.filter((e) => e.receipt).length;
-    const colors = transmitterColors(t.events);
+    const timerNote = (ev) => {
+      if (ev.waitMs == null) return '';
+      const signal = ev.parentDbm == null ? '' : power(ev.parentDbm) + ' · SNR ' + ev.snr + ' dB · ';
+      const timer = ev.slots == null ? 'inherited timer' : ev.slots + ' × ' + ev.slotMs + ' ms';
+      return '<small>' + signal + timer + ' · waited ' + Math.round(ev.waitMs) + ' ms</small>';
+    };
     const log = t.events
       .map(
         (ev, k) => `<button data-event="${k}">
-        <span style="color:${colors.get(ev.from).hex}">${k + 1}</span><span>${radioName(ev.from)}<small>${transmissionLabel(ev, dm)}${ev.receipt ? ' · zero hops' : (ev.via >= 0 ? ' · via ' + radioName(ev.via) : dm && !ev.wave ? ' · flood' : '') + ' · ' + ev.received.length + ' new receivers'}</small></span>
-        <b>${seconds(ev.t)}</b></button>`,
+        <span style="color:${hopColor(ev.wave)}">${k + 1}</span><span>${radioName(ev.from)}<small>${transmissionLabel(ev, dm)}${ev.receipt ? ' · zero hops' : (ev.via >= 0 ? ' · via ' + radioName(ev.via) : dm && !ev.wave ? ' · flood' : '') + ' · ' + ev.received.length + ' new receivers'}</small>${timerNote(ev)}</span>
+        <b>${ev.t.toFixed(3)} s</b></button>`,
       )
       .join('');
     open(
@@ -382,7 +396,7 @@ export function deliveryReport({
         ${
           log
             ? `<details id="order"><summary>Transmission order · ${t.events.length} ${t.events.length === 1 ? 'send' : 'sends'}</summary>
-          <p class="sub">Tap a send to jump to it. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
+          <p class="sub">Tap a send to jump to its start. A weaker signal generally gives a relay fewer random slots to choose from. Two radios can pick the same slot. SNR shows the estimate used for that delay. Total wait includes queueing, busy checks and the final timer. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
             : ''
         }
         ${comparison()}

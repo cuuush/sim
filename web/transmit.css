@@ -1123,3 +1123,40 @@
     gap: 4px;
   }
 }
+
+.quiet-pair {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  border-left: 2px solid var(--blue);
+  border-radius: 5px;
+  background: #1c2e38;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.quiet-pair b:first-child { color: var(--blue); }
+.quiet-pair small { color: #cadce4; font-size: 12px; }
+
+/* Use the same wave key in Steps, Live and the full transmission log. */
+.playing .legend .wave-key {
+  display: flex;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.playing #legend:has(#heardSignal) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+.monitoring #legend b {
+  font-size: 16px;
+  line-height: 0.75;
+}
+@media (max-width: 760px) {
+  .monitoring #legend, .playing #legend .wave-key {
+    max-width: min(280px, calc(100vw - 88px));
+    gap: 6px 9px;
+  }
+}

@@ -63,6 +63,10 @@ export function measureLoad(c, r) {
     transmissions: r.load.series?.reduce((sum, row) => sum + row.tx, 0),
     relays: r.load.series?.reduce((sum, row) => sum + row.relays, 0),
     opaqueRelays: r.load.opaqueRelays,
+    rxRearms: r.rxRearms,
+    squadShare: c.squadShare,
+    privatePositionShare: c.privatePositionShare,
+    forestPositions: c.forestPositions,
     minutes: (r.load.series?.length || 240) / 60,
     users: c.users,
     mast: c.mast,
@@ -108,8 +112,8 @@ export function measureLoad(c, r) {
 }
 
 const $ = (id) => document.getElementById(id);
-export const mixedAssumptions =
-  'Mixed assumes every handheld belongs to a private group. About 65% actively send group texts and precise fixes. Other members can receive them. Anyone can send in the surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
+export const mixedAssumptions = (c) =>
+  'Mixed assigns every radio a group. About ' + (c.squadShare ?? 65) + '% actively send group texts. Of those, ' + (c.privatePositionShare ?? 100) + '% allow precise group positions. Coarse forest-chat positions are ' + (c.forestPositions === false ? 'off.' : 'on.') + ' Other members can receive them. Anyone can send in the surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
 const ft = (m) => Math.round(m / 0.3048) + ' ft';
 const wait = (n) => (n == null ? '—' : n < 1 ? Math.round(1000 * n) + ' ms' : n.toFixed(1) + ' s');
@@ -178,16 +182,16 @@ function timingPanel(r, checkTiming) {
     const row = (label, run) =>
       `<tr><td>${label}</td><td>${pct(run.reach)}</td><td>${wait(run.p95)}</td><td>${pct(run.busy)}</td></tr>`;
     const complete = r.attempted
-      ? `All intended recipients got ${r.allReceived} of ${r.attempted} messages with the current timer and ${alt.allReceived} with restarts. `
+      ? `All intended recipients got ${r.allReceived} of ${r.attempted} messages with receive resets and ${alt.allReceived} without them. `
       : '';
     panel.innerHTML =
       '<table class="checks"><thead><tr><th>Timer</th><th>Delivery</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
       row('Current', r) +
-      row('Restart', alt) +
+      row('No resets', alt) +
       '</tbody></table><p class="sub">' +
       complete +
       'Busy is median handheld airtime. Across all radios, the test simulated ' +
-      alt.rxRearms.toLocaleString('en-US') +
+      (r.rxRearms ?? alt.rxRearms).toLocaleString('en-US') +
       ' timer resets during the run. Actual delivery may fall outside these estimates.</p>';
     return;
   }
@@ -413,10 +417,10 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
           .join('') +
         '</tbody></table><p class="sub">Change one setting between runs. More radios can create routes and add traffic. These are simulated outcomes, sensitive to timing and radio placement.</p>' +
         '<details id="timingCheck"><summary>How much does radio timing matter?</summary>' +
-        '<p class="sub">A received packet can restart a radio’s wait to transmit. Keep the same crowd, radios and text requests. Compare the current timer with a fresh random wait after a clean reception while queued. We cannot tell which damaged packets or overlapping notifications would reset a real radio.</p>' +
+        '<p class="sub">A received packet can restart a radio’s wait to transmit. Keep the same crowd, radios and text requests. The current model resets a queued wait after a decoded packet or payload CRC error. Compare it with leaving the timer alone. We cannot tell which damaged packets or overlapping notifications would reset a real radio.</p>' +
         '<div id="timingResult" role="status"></div></details>' +
         '<details><summary>What these scenarios assume</summary>' +
-        (r.mixedTraffic ? `<p class="sub">${mixedAssumptions}</p>` : '') +
+        (r.mixedTraffic ? `<p class="sub">${mixedAssumptions(r)}</p>` : '') +
         '<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
         '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum when enabled. Start times assume an already running fleet.</p>' +
         '<p class="sub">The one-minute text preset keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. The simultaneous presets request all their texts at 2:00. Use the audience menu to compare with public broadcasts under the same demand. Having everyone text at once is an extreme test. These fractions are adjustable assumptions.</p></details>',

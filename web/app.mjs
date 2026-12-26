@@ -33,9 +33,10 @@ import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './
 import { compose, groupMembers, changeSpeaker } from './audience.mjs';
 import { deliveryReport } from './delivery.mjs';
 import { createReplay } from './replay.mjs';
-import { handheldReach, compareReach, beforeColor, currentColor, through } from './hops.mjs';
+import { hopColors, hopName, handheldReach, compareReach, beforeColor, currentColor, through } from './hops.mjs';
 import { updateStress } from './stress.mjs';
 import { trafficMode } from './activity.mjs';
+import { loadSession } from './load-session.mjs';
 import { vehicles } from './vehicles.mjs';
 import { icons } from './icons.mjs';
 import {
@@ -44,7 +45,7 @@ import {
   movement,
   distribution,
   festivalScenarios as scenarios,
-  festivalDefaults,
+  interactiveDefaults,
   stages,
   clearParking,
   clearSpot,
@@ -61,7 +62,7 @@ const fmt = (n) => n.toLocaleString('en-US'),
   pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
 // Keep the fixed-frame experiments reproducible. The interactive defaults
 // model phone requests and a mixture of channel texts and direct messages.
-const night = { ...festivalDefaults, mixedTraffic: true, broadcastAck: true };
+const night = interactiveDefaults;
 const defaults = { ...night, scene: 'day', ...scenarios.day };
 const saved = settingsStore(new URLSearchParams(location.search));
 const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
@@ -69,7 +70,9 @@ const c = { ...freshDefaults(), ...saved.current?.settings };
 // Preserve the original radio IDs and locations in published night examples.
 const linkParams = new URLSearchParams(location.search);
 if (linkParams.has('source') || linkParams.has('inspect')) Object.assign(c, night, { split: [...night.split] });
-const startupPaths = c.scene === 'day' ? 'afternoon' : 'paths';
+if (linkParams.has('structures')) c.structures = linkParams.get('structures') === '1';
+const pathsDirectory = () => c.structures ? '2026/' : '';
+const startupPaths = pathsDirectory() + (c.scene === 'day' ? 'afternoon' : 'paths');
 let friend = -1,
   dm = false,
   trial = 0,
@@ -90,7 +93,8 @@ let site,
   latest,
   pulsing = false;
 let live,
-  isolated = true;
+  loadVisit,
+  isolated = false;
 const packet = () => latest?.quiet ?? latest?.result;
 let group = [],
   groupSeed = c.seed,
@@ -100,14 +104,14 @@ let replay, fields, jumpTime, jumpIndex, mapPicker, movingId;
 const audience = () => (friend >= 0 ? [friend] : group);
 // The list for a tracked public broadcast is a scoring filter. Only the
 // private group selects a different forwarding policy in the packet engine.
-let scenarioAt, previousCase, quickComparison, openingView, openingLink, beforeStory, manualGroupAt;
+let scenarioAt, previousCase, quickComparison, openingView, openingLink, beforeStory, manualSendAt;
 const caseHistory = [];
 const isScenario = () => !!story && scenarioAt != null && !live;
 const packetConfig = () => ({
   ...c,
   probeGroup: friend < 0 ? group : [],
-  // One click on Transmit injects one private message into the shared channel.
-  ...(!live && !story && group.length && !isolated && { probeAt: manualGroupAt }),
+  // One click on Transmit injects one message into the shared channel.
+  ...(!live && !story && !isolated && { probeAt: manualSendAt }),
   ...(isScenario() && { probeAt: scenarioAt, burstStart: scenarioAt - 10 }),
 });
 const outsideAudience = (id) =>
@@ -384,13 +388,9 @@ function move(id, point) {
   run();
   if (p.beacon) status(radioName(id) + ' · ' + name + (beside ? ' · Placed beside the vehicle' : ''), 2400);
 }
-const colors = [
-  ['#b6ff91', 'Direct'],
-  ['#61dfff', '1 relay'],
-  ['#cca0ff', '2'],
-  ['#ffbf57', '3+'],
-  ['#ff8b84', 'Missed'],
-];
+function hopKey() {
+  return hopColors.slice(0, c.hops + 1).map((color, h) => [color, hopName(h)]);
+}
 function previewUI() {
   if (map.inbound) return;
   const active =
@@ -465,7 +465,7 @@ function legend() {
   }
   if (map.preview) {
     $('legend').innerHTML =
-      colors
+      [...hopKey(), ['#ff8b84', 'Missed']]
         .map(
           ([color, label]) =>
             '<span><em class="dot" style="background:' +
@@ -516,6 +516,7 @@ function controls() {
   $('sceneName').textContent = 'Crowd & radios';
   $('summary').textContent = c.users + ' nodes · ' + c.beacons + ' beacon' + (c.beacons === 1 ? '' : 's');
   $('time').textContent = sc.time;
+  if ($('layer-structures')) $('layer-structures').parentElement.hidden = !c.structures;
   $('peopleVal').textContent = fmt(c.attendees);
   $('usersVal').textContent = fmt(c.users);
   pressed('#scenes button', document.querySelector('[data-scene="' + c.scene + '"]'));
@@ -528,7 +529,7 @@ function controls() {
   $('beaconVal').textContent = c.beacons;
   $('splits').innerHTML = solo
     ? '<span><b>' + (c.users - 1) + '</b>at stage · <b>1</b>at Camp AC</span>'
-    : ['Ranch', 'Sherwood', 'Tripolee', 'Carousel', 'Observatory', 'Honeycomb', 'Artique']
+    : ['Ranch', 'Sherwood', 'Tripolee', c.structures ? 'Center Stage' : 'Carousel', 'Observatory', 'Honeycomb', 'Artique']
         .map((v, i) => (n[i] ? '<span><b>' + n[i] + '</b>' + v + '</span>' : ''))
         .join('');
   if (base?.nodes.some((p) => !p.beacon && p.moved))
@@ -581,6 +582,15 @@ function startWorker() {
   instance.onmessage = (event) => {
     if (instance !== worker) return;
     const d = event.data;
+    // A saturated channel can keep a message queued for a long time.
+    // Superseding the experiment must also cancel its remaining events.
+    if (d.following && instance.next?.id === version) {
+      const { timing } = instance.next;
+      instance.terminate();
+      worker = null;
+      dispatch(timing);
+      return;
+    }
     if (instance.busy === d.id && (d.direct || d.timing || d.error)) {
       instance.busy = null;
       const next = instance.next;
@@ -604,8 +614,8 @@ async function calculate(id, timing) {
     await pathRequest;
     if (id !== version) return;
   }
-  if (live && !timing) {
-    const prior = previousTraffic.get(c, base, source, frame);
+  if (live && !timing && !live.continuous) {
+    const prior = previousTraffic.get(packetConfig(), base, source, frame);
     if (prior) {
       // Stop an outstanding job on a different geometry. A later edit
       // must never inherit the wrong worker path cache.
@@ -645,7 +655,8 @@ async function calculate(id, timing) {
 
   // Matching geometry and source are verified by the worker before reuse.
   const instance = worker;
-  const pathSet = base.pathSet ?? (c.scene === 'night' ? 'paths' : undefined);
+  const directory = pathsDirectory();
+  const pathSet = directory + (base.pathSet ?? (c.scene === 'night' ? 'paths' : 'afternoon'));
   const extraKey = c.users === defaults.users && c.seed === defaults.seed && pathSet !== startupPaths
     ? pathSet : undefined;
   let extraCache, walkCache, cacheKey, extensions;
@@ -653,14 +664,14 @@ async function calculate(id, timing) {
   if (c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
     const kind = c.scene === 'day' ? 'daywalk' : base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
     const longWalk = live && kind.endsWith('walk') && loadMinutes(c) === 10;
-    const cacheName = longWalk ? kind + '10' : kind;
+    const cacheName = directory + (longWalk ? kind + '10' : kind);
     if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== cacheName) {
       cacheKey = cacheName;
       const indices = kind === 'growth' ? [1, 2, 3, 4, 0] : Array.from({ length: longWalk ? 10 : 4 }, (_, i) => i + 1);
-      walkCache = await Promise.all(indices.map((i) => optionalPath(kind + '-' + i)));
-    } else if (!c.move && kind === 'growth' && worker.walk !== 'growth' && worker.walk !== 'static800') {
-      cacheKey = 'static800';
-      walkCache = [null, null, null, null, await optionalPath('growth-0')];
+      walkCache = await Promise.all(indices.map((i) => optionalPath(directory + kind + '-' + i)));
+    } else if (!c.move && kind === 'growth' && worker.walk !== directory + 'growth' && worker.walk !== directory + 'static800') {
+      cacheKey = directory + 'static800';
+      walkCache = [null, null, null, null, await optionalPath(directory + 'growth-0')];
     } else if (
       c.users === 1000 &&
       [500, 800].includes(worker.users) &&
@@ -673,7 +684,7 @@ async function calculate(id, timing) {
       const from = worker.users;
       extensions = await Promise.all(
         Array.from({ length: c.move && worker.moving ? 5 : 1 }, (_, i) =>
-          optionalPath('extend-' + from + '-' + i),
+          optionalPath(directory + 'extend-' + from + '-' + i),
         ),
       );
     }
@@ -692,6 +703,7 @@ async function calculate(id, timing) {
       base: worker.geo === geo ? null : base,
       isolated,
       live: !!live,
+      continuous: !!live?.continuous,
       extraKey,
       extraCache,
       walkCache,
@@ -753,32 +765,24 @@ function editorState() {
         : shown.nodes[source].name + (beacon ? '' : ' · ' + c.preset)
       : 'Computing radio paths…';
   document.body.classList.toggle('playing', pulsing);
-  if (pulsing && isScenario()) {
+  if (pulsing) {
+    const labels = [...hopKey(), ['#ff8b84', 'Missed']];
+    if (group.length) labels.push(['#ff9bcb', 'Friends']);
     $('legend').innerHTML =
-      '<span id="heardSignal">Listening…</span>' +
-      (group.length ? '<span><em class="dot" style="background:#ff9bcb"></em>Friends</span>' : '');
-  } else if (pulsing) {
-    $('legend').innerHTML = [
-      ['#9bacb7', 'Waiting'],
-      ['#b6ff91', 'Heard'],
-      ['#78e6ff', 'Forwarded'],
-      ...(dm ? [['#ffbf57', 'ACK']] : []),
-      packet()?.trials[trial]?.truncated ? ['#9bacb7', 'Unresolved'] : ['#ff9b8f', 'Missed'],
-    ]
-      .map(
+      (isScenario() ? '<span id="heardSignal">Listening…</span>' : '') +
+      '<div class="wave-key">' + labels.map(
         ([color, label]) =>
           `<span><em class="dot" style="background:${color};box-shadow:none"></em>${label}</span>`,
-      )
-      .join('');
+      ).join('') + '</div>';
   } else legend();
 }
-function run(reset = false, play = false, compare = null) {
+function run(reset = false, play = false, compare = null, restoring = false) {
   endIncoming(false);
   // Freeze the request time even if a queue moves TX into a later waypoint.
-  manualGroupAt = c.move ? Math.min(230, 60 * frame + 10) : 130;
+  if (!restoring) manualSendAt = c.move ? Math.min(230, 60 * frame + 10) : 130;
   // A changed ad hoc setup creates a fresh experiment. Its first trial
   // is a preview, never a message the user has already sent.
-  if (!play && !story) {
+  if (!play && !story && !restoring) {
     trial = 0;
     hasMessage = false;
   }
@@ -791,7 +795,7 @@ function run(reset = false, play = false, compare = null) {
   latest = null;
   stopPulse();
   if (!base || !site) return;
-  saved.remember(c, base);
+  if (!live) saved.remember(c, base);
   autoplay = play;
   live?.wait();
   updateStress(c, null);
@@ -808,7 +812,7 @@ function closeReplay() {
   // Keep the visible placement and radio edits. Discard the staged message,
   // traffic overrides, movement and comparison before returning to the map.
   const keepPair = scenarioAt == null && friend >= 0;
-  isolated = beforeStory?.isolated ?? true;
+  isolated = beforeStory?.isolated ?? false;
   if (beforeStory) Object.assign(c, beforeStory.traffic);
   c.chatSize = Math.min(c.chatSize, c.users);
   c.move = false;
@@ -843,13 +847,13 @@ function leaveRanchMode() {
   if (base?.departingStage == null) return;
   delete base.departingStage;
   c.departureShare = 0;
-  if (story === 'exit') clearStory();
+  if (!live && story === 'exit') clearStory();
   geo++;
 }
-function populate({ groupSize = 0, initialSource = 0, camp = campLayout(base), action } = {}) {
+function populate({ groupSize = 0, initialSource = 0, quiet = false, camp = campLayout(base), action } = {}) {
   map.signalVisible = true;
   c.departureShare = 0;
-  isolated = true;
+  isolated = quiet;
   source = initialSource;
   friend = c.scene === 'solo' && !groupSize ? c.users - 1 : -1;
   groupSeed = c.seed;
@@ -966,7 +970,7 @@ function campReport(beacon) {
       group = [];
       friend = -1;
       dm = false;
-      isolated = true;
+      isolated = false;
       trial = nextInFrame(0);
       hasMessage = true;
       run(false, true);
@@ -975,6 +979,27 @@ function campReport(beacon) {
 }
 function receive({ data: d, versionId, cached }) {
   if ((versionId ?? d.id) !== version) return;
+  if (d.quietComparison || d.comparisonError) {
+    const label = $('quietResult');
+    if (label && dialog.open) {
+      if (d.error) label.textContent = 'Quiet test unavailable';
+      else {
+        const counts = d.quietComparison;
+        const quietHits = counts.filter(tx => tx >= 0).length;
+        label.textContent = 'Quiet test · ' + quietHits + '/' + counts.length + ' received';
+      }
+    }
+    return;
+  }
+  if (d.streamError) {
+    live?.pause();
+    status('Live simulation stopped. ' + d.error, 8000);
+    return;
+  }
+  if (d.samples) {
+    live?.accept(d.samples);
+    return;
+  }
   if (d.grid) {
     map.waveWindow.save(d);
     map.refreshField(d);
@@ -1016,6 +1041,10 @@ function receive({ data: d, versionId, cached }) {
     else status(d.error);
     return;
   }
+  if (d.following) {
+    status('Following queued messages and replies · ' + Math.floor(d.following / 60) + ' min simulated');
+    return;
+  }
   if (d.step) {
     const msg = 'Walking · map snapshot ' + d.step + ' / ' + d.total;
     if (live) live.progress(msg);
@@ -1046,7 +1075,7 @@ function receive({ data: d, versionId, cached }) {
   $('placeCamp').disabled = c.beacons >= 20;
   map.setResult(d);
   if (live && d.traffic) {
-    if (!cached) previousTraffic.save(c, base, source, frame, d);
+    if (!cached && !live.continuous) previousTraffic.save(packetConfig(), base, source, frame, d);
     live.ready(d.traffic, d.motion);
   }
   updateStress(c, d.traffic ?? d.result);
@@ -1599,7 +1628,7 @@ function details(focus = -1, selectedTest = trial) {
     locate: (id, i) => {
       dialog.close();
       const selected = packet().trials[i];
-      // A receiver chosen from Delivery can arrive after the Live excerpt.
+      // A receiver chosen from Delivery can arrive after the initial playback pause.
       const end = selected.observationEnd ?? selected.end;
       pulse(i, end);
       map.spotlight = id;
@@ -1766,7 +1795,8 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
       ' μs flight' +
       (c.move ? ' · ' + snapshot + ' min snapshot' : '') +
       '</p><canvas id="profile" width="850" height="328"></canvas>' +
-      '<p class="sub">Green trees · amber roofs · dashed Fresnel boundary. ' +
+      '<p class="sub">Green trees · amber vehicles · dashed Fresnel boundary. ' +
+      (c.structures ? 'Rose shows estimated 2026 structures. ' : '') +
       (d.blocked
         ? 'The direct ray is blocked. The white dashes trace an equivalent diffraction edge. Its mathematical peak can extend above the chart.'
         : d.canReflect
@@ -1790,6 +1820,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
         ['Smooth-ground reference', loss(d.bounce)],
         ['Terrain diffraction', loss(d.terrain)],
         ['Vehicles · ' + d.roofs + ' roof crossings', loss(d.vehicle)],
+        ...(c.structures ? [[d.dominant ? 'Structure · ' + d.dominant : 'Structures', loss(d.structure)]] : []),
         ['Vegetation · ' + Math.round(d.canopy) + ' m', loss(d.forest)],
         ['Crowd in path', loss(d.crowd)],
         ['Carriers’ bodies', loss(d.body)],
@@ -1836,7 +1867,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
   const ctx = $('profile').getContext('2d');
   const bottom = Math.min(...samples.map((p) => Math.min(p.earth, p.ray - p.r)), d.za, d.zb) - 1;
   const top =
-    Math.max(...samples.map((p) => Math.max(p.ray + p.r, p.earth + Math.max(p.top, p.car))), d.za, d.zb) + 1;
+    Math.max(...samples.map((p) => Math.max(p.ray + p.r, p.earth + Math.max(p.top, p.car, p.screen?.height ?? 0))), d.za, d.zb) + 1;
   const y = (z) => 305 - ((z - bottom) * 280) / (top - bottom),
     x = (u) => 20 + 810 * u;
   ctx.lineWidth = 4;
@@ -1850,6 +1881,11 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
       Math.max(2, 810 / samples.length + 1),
       (p.top * 280) / (top - bottom),
     );
+    if (p.screen) {
+      ctx.fillStyle = '#e795b7';
+      ctx.fillRect(x(p.u), y(p.earth + p.screen.height), Math.max(2, 810 / samples.length + 1),
+        (p.screen.height * 280) / (top - bottom));
+    }
     if (p.car) {
       ctx.fillStyle = '#f4ad51';
       ctx.fillRect(
@@ -1990,6 +2026,9 @@ function advanced() {
       input('users', 'Handhelds') +
       '<h3>Radio & propagation</h3>' +
       '<p>We assume 40% clip a radio to a backpack, 40% carry it inside the pack and 20% use clothing pockets. Height and body loss below refer to the clip. Other placements sit lower. Turning toward the stage can shield a radio on your back.</p>' +
+      '<label>2026 buildings and vendors<input type="checkbox" name="structures" ' +
+      (c.structures ? 'checked' : '') +
+      '></label><p class="sub">Test estimated roofs, stages, vendor rows and tents. Uses the 2026 map and aerial photos. Recalculating paths can take longer on a phone.</p>' +
       input('handheld', 'Backpack clip height (m)') +
       input('cardGain', 'Card antenna gain (dBi)') +
       input('wear', 'Clip body loss (dB)') +
@@ -2021,6 +2060,13 @@ function advanced() {
       '></label>' +
       input('packetSize', 'Text frame size (B)') +
       input('traffic', 'Text rate multiplier') +
+      input('squadShare', 'Active private groups (% of handhelds)') +
+      input('privatePositionShare', 'Share precise GPS (% of group users)') +
+      '<label>Share coarse GPS on forest-chat<input type="checkbox" name="forestPositions" ' +
+      (c.forestPositions ? 'checked' : '') + '></label>' +
+      '<label>forest-chat before the private channel<input type="checkbox" name="forestFirst" ' +
+      (c.forestFirst ? 'checked' : '') + '></label>' +
+      '<p class="sub">Group activity is an assumption. Private GPS needs a real group key. EF27 checks the first enabled channel for movement between cells and sends on the most precise one.</p>' +
       '<p class="sub">EF27 event mode enforces at least 300 seconds between smart sends. Disable event mode to test shorter intervals.</p>' +
       input('smartTime', 'Smart position minimum (s)') +
       input('smartDistance', 'Movement threshold (m)') +
@@ -2046,14 +2092,24 @@ function advanced() {
     const data = new FormData(e.target);
     const flow = data.has('flowControl');
     data.delete('flowControl');
+    const structures = data.has('structures');
+    data.delete('structures');
     const restore = isScenario();
     const before = restore ? baseline() : null;
+    for (const k of ['forestPositions', 'forestFirst']) {
+      c[k] = data.has(k);
+      data.delete(k);
+    }
     c.deviceTelemetry = data.has('telemetry');
     data.delete('telemetry');
     const change = [...data.keys()].filter((k) => k !== 'event' && Number(data.get(k)) !== (c[k] ?? c.seed));
     if (+data.get('tx') < +data.get('idle') || +data.get('x1Tx') < +data.get('x1Idle')) {
       alert('Transmitting current must be at least the listening current.');
       return;
+    }
+    if (c.structures !== structures) {
+      c.structures = structures;
+      geo++;
     }
     if (flow !== c.flow) {
       c.flow = flow;
@@ -2219,7 +2275,7 @@ function testIncoming() {
       friend = target;
       group = [];
       dm = true;
-      isolated = true;
+      isolated = false;
       clearStory();
       trial = 0;
       hasMessage = false;
@@ -2256,6 +2312,8 @@ function coverage() {
     study,
     place: startPlacement,
     isolated,
+    compare: !isolated && !story && !dm ? ids =>
+      worker.postMessage({ id: version, c: packetConfig(), source, friend, quietComparison: ids }) : null,
   });
 }
 function notes() {
@@ -2268,8 +2326,8 @@ function notes() {
   <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. The EF27 draft checks a short duplicate history for these copies. Unlike public chat, hearing someone else forward a copy doesn’t cancel the encrypted copy already in its queue. Even one message can keep a large network busy.</p>
   <p>Group starts with background traffic. Choose Propagation only for a quiet test. Open Delivery to check each friend. A relay echo can stop retries, but it cannot confirm delivery to the whole group.</p></details>
   <details><summary>Why are radios still sending after delivery?</summary>
-  <p>Relays wait for a chance to transmit. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. Waiting in queues, backoff, other traffic and retries can add seconds. The animated wave stretches the flight so you can see it.</p>
-  <p>Live starts at the first transmission at ½×. An excerpt ends at delivery or after up to 10 seconds of activity. Review and Delivery use the full experiment, including the initial wait. Open the full timeline for every recorded transmission, with time measured from the request. Pending means the run ended before the answer was known.</p></details>
+  <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. Waiting in queues, backoff, other traffic and retries can add seconds. The animated wave stretches the flight so you can see it.</p>
+  <p>Playback starts at the first transmission at ½×. The clock includes queue time. Drag back to zero to see the initial wait. Scenarios pause for Review at delivery or after up to 10 seconds of the exchange. Close Review and press Play to follow later relays. Delivery and Review include the whole run.</p></details>
   <details><summary>How can the map show a route so quickly?</summary>
   <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
   <details><summary>Why does a message sometimes miss Sherwood Forest?</summary>
@@ -2285,6 +2343,7 @@ function notes() {
   </section>
   <h3>Test a connection</h3>
   <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
+  <p>Radio-to-radio calculations finish first. The colored signal map samples 44,100 extra points to show estimated direct coverage between radios. It does not determine who gets the packet. Tap the reach count for a comparison with the same broadcast on a quiet channel.</p>
   <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes members have set a private key in place of the public EF27 squad placeholder. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
   <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
   <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The blue edge uses T1000-E sensitivity, or X1 if every handheld is an X1. Link details uses the selected receiver in each direction. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
@@ -2302,13 +2361,17 @@ function notes() {
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
-  <p>Live shows the start of the send. Tap a hop to highlight links. Open ••• or Full to inspect every packet in order, including queue time. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
+  <p>The timeline covers every packet from the request onward. Tap a hop to highlight links. Open ••• to step through transmissions. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
-  <p>Propagation only silences unrelated traffic. Turn it off to include other messages. Network load plays a precomputed simulation. Walking lasts ten minutes and other presets last four. The first reading includes one minute of warm-up. Scrub to review the same run. Gray shows what happens next.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in this run. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Real radios can report different utilization. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
+  <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>A regular send tests one message with background traffic in a repeatable experiment. Propagation only silences unrelated traffic. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live and Timed test each start with a copy of your map setup. Switching modes restarts the clock and restores that mode’s settings. Closing Network load returns to your original map setup and reruns its message test. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
+  <details><summary>Why can other radios report less activity?</summary>
+  <p>Ordinary clients hold routine telemetry when their meter reaches 25%. Reports heard over the air therefore favor quieter radios and times. The connected radio can keep reporting locally. A meter above 20% alone does not mean texts fail. Check actual waits, drops and deliveries.</p>
+  <p>EF27 normally cancels a queued readable relay after hearing a duplicate on a busy channel. A radio without the group key checks a separate 32-packet history. It can ignore the second copy yet still forward its queued first copy. The older firmware in the field trial checked duplicates before decoding, which can produce different results.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
   <h3>Snapshot assumptions</h3>
   <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from the Oceana project, surveyed in April 2017. The 1.5 m tree layer combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
+  <p>The <a target="_blank" href="https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/">2026 venue, camp and food guides</a> and aerial imagery inform 130 estimated structures. Center Stage uses the earlier Carousel area. Orange food counters, white trucks, stage equipment and buildings shield signals more than open tents. Zoom in to see service gaps. Actual stall positions, truck locations and materials are unknown. Use Advanced → 2026 buildings and vendors to remove these obstructions from the calculation.</p>
   <p>Afternoon assumes one in five people in the paths and gates category explore under the trees in Sherwood Forest. Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
   <p><b>Network load → Walking</b> models ten minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
 
@@ -2344,16 +2407,21 @@ function notes() {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 }
+const loadSelection = () => ({ source, friend, dm, group, frame });
 function exitTraffic() {
   if (!live) return;
   live.destroy();
   previousTraffic.clear();
   live = null;
-  status();
-  editorState();
-  if (!latest?.result) {
-    run();
-  }
+  const original = loadVisit.restore();
+  loadVisit = null;
+  ({ base, source, friend, dm, group, frame, trial, hasMessage, manualSendAt } = original);
+  map.target = original.target;
+  // Invalidate any in-flight load work, including a paused timed result.
+  // Restoring the same radios also restores any pending map placement undo.
+  geo++;
+  if (placementUndo?.geo === original.geo) placementUndo.geo = geo;
+  run(false, false, original.previousCase, true);
 }
 function wire() {
   dialog.addEventListener('close', () => {
@@ -2390,13 +2458,25 @@ function wire() {
     intent = '';
     mapPicker = null;
     $('tip').hidden = true;
+    loadVisit = loadSession(c, base, {
+      ...loadSelection(), geo, target: map.target, trial, hasMessage, manualSendAt, previousCase,
+    });
+    base = loadVisit.base;
+    map.target = -1;
     live = trafficMode({
       map,
       c,
       base,
+      switchMode(continuous) {
+        ({ source, friend, dm, group, frame } = loadVisit.select(continuous, loadSelection()));
+        geo++;
+        run();
+      },
       track,
       open,
       exit: exitTraffic,
+      pull: (pull, inject) => worker.postMessage({ id: version, pull, inject }),
+      sender: () => radioName(source) + ' → ' + (dm ? radioName(friend) : group.length ? 'Group' : 'Everyone'),
       checkTiming(complete) {
         onTiming = complete;
         dispatch(true);
@@ -2405,10 +2485,11 @@ function wire() {
         if (patch.users != null || patch.beacons != null) {
           const old = base.nodes;
           if (patch.users != null) {
-            const keep = story
-              ? [source, friend, ...group].filter((id) => id >= 0 && id < c.users).map((id) => old[id])
-              : [];
-            const resized = grow(base, c, site, patch.users, keep.length <= patch.users ? keep : []);
+            const keep = [source, friend, ...group]
+              .filter((id) => id >= 0 && id < c.users)
+              .slice(0, patch.users)
+              .map((id) => old[id]);
+            const resized = grow(base, c, site, patch.users, keep);
             base.nodes = resized.nodes;
           } else {
             const keep = old.slice(0, c.users + patch.beacons);
@@ -2428,7 +2509,6 @@ function wire() {
             group = [];
             dm = false;
             hasMessage = false;
-            clearStory();
           } else {
             source = from;
             friend = to;
@@ -2443,7 +2523,6 @@ function wire() {
         }
         if (patch.move !== undefined) leaveRanchMode();
         if (patch.move !== undefined && c.move !== patch.move) {
-          if (story === 'turnover') clearStory();
           geo++;
           frame = 0;
           trial = 0;
@@ -2612,6 +2691,7 @@ function wire() {
   for (const [k, v] of Object.entries({
     labels: 'Venue labels',
     cars: 'Vehicles',
+    structures: 'Buildings & vendors',
     users: 'Handhelds',
     people: 'People',
     camps: 'Camps & paths',
@@ -2729,7 +2809,7 @@ async function init() {
     };
     const from = handheld('source') ?? 0;
     const to = handheld('inspect');
-    populate({ initialSource: from, camp: saved.current?.camp });
+    populate({ initialSource: from, camp: saved.current?.camp, quiet: params.get('quiet') === '1' });
     if (to != null && to !== from) openingLink = { version, id: to };
   }
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = false;

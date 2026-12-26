@@ -139,7 +139,6 @@ test('moving radios keep each route leg and the hop marker at its on-air positio
     scenario: true,
     targets: new Set([2]),
     paint() {},
-    colors: new Map([[1, { hex: '#ffffff' }]]),
   };
   map.drawReplay();
   assert.deepEqual(map.animation.positions, positions[1]);

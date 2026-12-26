@@ -1,16 +1,19 @@
 // Add only the new rows for the two standard 1,000-radio growth paths.
 // Run after scripts/build_paths.mjs. The first argument can select 500
 // or 800 and subsequent arguments select individual minutes for rebuilding.
+// Use the same EF_STRUCTURES=1 setting as the base paths for 2026.
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { grid, siteData } from './radio_audit.mjs';
-import { festivalDefaults as defaults, generate, movement } from '../web/scene.mjs';
+import { festivalDefaults, generate, movement } from '../web/scene.mjs';
 import { densityOf } from '../web/rf.mjs';
 import { grow } from '../web/growth.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, unpackPaths } from '../web/paths.mjs';
 
+const defaults = { ...festivalDefaults, structures: process.env.EF_STRUCTURES === '1' };
+const folder = defaults.structures ? '2026/' : '';
 const site = siteData();
 site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;
 site.tag = siteTag(site);
@@ -25,7 +28,7 @@ for (const from of [500, 800]) {
   for (let minute = 0; minute <= 4; minute++) {
     if (selected.length > 1 && !selected.slice(1).includes(minute)) continue;
     const name = from === 800 ? 'growth-' + minute : minute ? 'walk-' + minute : 'paths';
-    const cache = unpackPaths(grid(name));
+    const cache = unpackPaths(grid(folder + name));
     const { people, nodes } = movement(base, c, 60 * minute);
     const terrain = { ...site, density: densityOf(people) };
     const previous = snapshot(terrain, config, movement(prior, config, 60 * minute).nodes, null, cache);
@@ -42,7 +45,7 @@ for (const from of [500, 800]) {
       data.set(scan.loss.subarray(start, start + i), at);
       at += i;
     }
-    const path = '../web/data/extend-' + from + '-' + minute + '.bin.gz';
+    const path = '../web/data/' + folder + 'extend-' + from + '-' + minute + '.bin.gz';
     writeFileSync(new URL(path, import.meta.url), gzipSync(bytes, { level: 9 }));
     console.log(path);
   }

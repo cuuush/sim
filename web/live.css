@@ -553,3 +553,39 @@
     font-size: 9px;
   }
 }
+.live-probe {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 0;
+  border-top: 1px solid var(--edge);
+  color: #dfedf3;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.live-probe span { color: var(--local); }
+.live-bar.is-live .live-burst {
+  color: var(--fleet);
+  border: 1px solid #78e6ff70;
+  min-width: 56px;
+}
+.live-bar.is-live .live-graph { pointer-events: none; }
+.live-bar.is-live .live-event { display: flex; }
+#trafficLab #loadModes {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+#trafficLab #loadModes button {
+  flex: 1;
+  justify-content: center;
+  height: 30px;
+  font-weight: 650;
+  font-size: 12px;
+}
+#trafficLab #loadModes button[aria-pressed=true] { color: #091922; background: #97e4eb; }
+body.monitoring .map-info { top: 160px; }
+@media(max-height:570px) {
+  .live-probe { padding: 1px 0; }
+  #trafficLab #loadModes button { height: 24px; }
+}

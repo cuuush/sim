@@ -1,6 +1,6 @@
 # Forest Mesh live simulation audit
 
-**Model update.** These measurements predate the [device-specific receiver, cumulative interference and neighbor history changes](SIMULATION.md#reading-a-route). See the [updated timing comparison](BROADCAST.md) and [matched fleet tests](out/receivers/mixed.csv) for the current engine.
+**Current reference.** The [400-radio comparison](OCCUPANCY.md) checks the EF27 timing model, duplicate suppression, sensor sampling and [2026 structures](STRUCTURES.md). The [updated timing examples](BROADCAST.md) and [web regression cases](out/interactive-reference.csv) use current interactive defaults. The measurements below predate these changes and describe a timed experiment. Continuous Live now runs until paused or closed. The browser now restarts an eligible queued wait on completed receive interrupts. See the [current receiver assumptions](SIMULATION.md#reading-a-route).
 
 [Try the simulator](https://cuuush.github.io/sim/) · [One DM](https://cuuush.github.io/sim/?scenario=stages) · [Group message](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast timing](BROADCAST.md) · [Load data](out/mixed-study.csv) · [RF checks](out/live-rf-check.csv)
 
