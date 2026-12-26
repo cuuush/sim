@@ -19,6 +19,63 @@
 .delivery-head .probe-result {
   margin: 0 0 3px;
 }
+.delivery-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 12px 0 8px;
+  font-size: 11px;
+  color: #c2d3d9;
+}
+.delivery-times span {
+  border-radius: 7px;
+  background: #1b3039;
+  padding: 8px 4px;
+  text-align: center;
+}
+.delivery-times b {
+  display: block;
+  margin-top: 3px;
+  color: white;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.delivery-times span:nth-child(2) b {
+  color: var(--lime);
+}
+.delivery-times span:last-child b {
+  color: var(--blue);
+}
+.radio-log {
+  max-height: 33dvh;
+  overflow-y: auto;
+}
+#body .probe-report [data-event] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 12px;
+}
+.transmission-evidence {
+  grid-column: 1 / -1;
+  line-height: 1.45;
+}
+.radio-log button b {
+  color: var(--blue);
+}
+.radio-log button small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #afc2c9;
+}
 .delivery-key {
   display: flex;
   flex-wrap: wrap;
@@ -145,4 +202,25 @@
     width: 43px;
     height: 43px;
   }
+}
+#removalList button {
+  display: grid;
+  text-align: left;
+  font-size: 12px;
+  width: 100%;
+  padding: 8px 4px;
+  min-height: 46px;
+  border-bottom: 1px solid var(--edge);
+  white-space: normal;
+}
+#removalList button b {
+  color: #ffc498;
+}
+#body .queue-counts summary {
+  color: #ffd497;
+}
+#body .queue-wait summary, #body .queue-counts summary {
+  font-size: 13px;
+  line-height: 1.4;
+  padding-block: 6px;
 }

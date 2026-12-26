@@ -90,7 +90,7 @@ export function measureLoad(c, r) {
     queues: queueSummary(r.load.health),
     attempted: messages.length,
     started: waits.length,
-    dropped: messages.filter((p) => p.dropped && p.start == null).length,
+    dropped: messages.filter((p) => p.dropped && p.start == null && !p.retryPending && !p.queued).length,
     within: waits.filter((t) => t <= 60).length,
     ...scoreMessages(messages, c.users),
     p95: waits[Math.floor((waits.length - 1) * 0.95)] ?? null,
@@ -327,7 +327,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
           : r.attempted -
             r.started -
             r.dropped +
-            ' still queued, ' +
+            ' still queued or waiting to retry, ' +
             r.dropped +
             ' dropped before sending. ') +
         'Delivery counts intended copies, including misses when a request never started. P95 measures time until transmission starts for requests that went on air.</p>' +

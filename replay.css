@@ -527,3 +527,68 @@
     margin: 0;
   }
 }
+
+/* Both times stay on the same axis. The buttons seek without rescaling. */
+.replay-landmarks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 6px;
+  font-size: 11px;
+  color: #c8dfdc;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  margin: 1px 0 4px;
+}
+.replay-landmarks button {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 4px;
+  font-size: inherit;
+  background: #78e6ff10;
+  color: #9feaff;
+  border: 0;
+  border-radius: 6px;
+}
+.replay-landmarks .replay-arrival {
+  color: var(--replay-lime);
+  background: #b6ff9110;
+}
+.replay-landmarks span:last-child {
+  flex: 1 1 auto;
+  text-align: center;
+}
+.replay-simple.guided .replay-landmarks {
+  display: none;
+}
+.replay-bar .replay-hops small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.replay-bar .replay-hops b {
+  font-size: 13px;
+}
+.replay-bar .replay-hops button {
+  min-height: 47px;
+}
+.replay-bar .replay-message {
+  white-space: normal;
+}
+.replay-bar .replay-landmarks .replay-clear,
+.replay-bar .replay-landmarks .replay-waiting {
+  color: #ffc498;
+}
+.replay-landmarks span:nth-last-child(2) {
+  flex-grow: 1;
+}
+.replay-landmarks span:last-child {
+  flex: none;
+}
+.replay-bar .replay-ticks em {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  top: 19px;
+  background: #ffc498;
+  transform: translateX(-50%);
+}

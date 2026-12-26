@@ -28,7 +28,9 @@ export function reliability(radio, events, repeat, cancel) {
         stop(p);
         return;
       }
-      repeat(p, t, --p.remaining === 0);
+      p.remaining--;
+      if (p.message) p.message.retryPending = p.remaining > 0;
+      repeat(p, t, p.remaining === 0);
       schedule(p, t);
     };
     events.add(p.deadline, expire);
@@ -38,6 +40,7 @@ export function reliability(radio, events, repeat, cancel) {
     const bucket = (channel.pending[from] ??= new Set());
     bucket.add(p);
     p.pending = true;
+    if (p.message) p.message.retryPending = true;
     p.remaining = p.to < 0 ? 2 : 4;
     schedule(p, p.born);
   }
@@ -45,6 +48,7 @@ export function reliability(radio, events, repeat, cancel) {
     if (!p?.pending) return;
     p.channel.pending[p.from].delete(p);
     p.pending = false;
+    if (p.message) p.message.retryPending = false;
     cancel(p, p.from);
   }
   // Other originating sends and decoded LoRa traffic delay retry deadlines.

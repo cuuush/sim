@@ -122,7 +122,10 @@ export function queueHealth(scans, points, duration) {
     for (let j = 0; j < messages.length; j++) {
       const m = messages[j];
       const bits = rolling ? membership(m.from, m.born) : (textAreas[j] ??= membership(m.from, m.born));
-      const retire = rolling && (m.start != null || (!waiting.has(m) && !m.packet.pending));
+      // An evicted first copy can be between queue attempts. Its radio
+      // drop is permanent, but the text still has a chance to go on air.
+      const pending = waiting.has(m) || m.retryPending;
+      const retire = rolling && (m.start != null || !pending);
       if (rolling && !retire) messages[kept++] = m;
       for (let i = 0; i < rows.length; i++) {
         if (!(bits & (1 << i))) continue;
@@ -131,7 +134,7 @@ export function queueHealth(scans, points, duration) {
         if (m.start != null) {
           area.textsStarted++;
           area.textsWaitMax = Math.max(area.textsWaitMax, m.start - m.born);
-        } else if (waiting.has(m)) area.textsPending++;
+        } else if (pending) area.textsPending++;
         else if (m.dropped) area.textsDropped++;
       }
     }

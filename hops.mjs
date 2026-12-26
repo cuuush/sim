@@ -98,42 +98,33 @@ export function compareReach(before, current, nodes, changes) {
 export const beforeColor = '#ffac8b',
   currentColor = '#79ffcb';
 
-// Live is a short, linear excerpt. Keep absolute timestamps for the map,
-// comparison and packet inspector. A late delivery is never scored as a miss.
+// One timeline, including retransmissions, idle gaps and ACKs. The first
+// packet is the initial cue. All times stay relative to the request.
 export function hopOverview(trial, plan, hops) {
   const { events } = plan;
-  const start = events[0]?.t ?? plan.duration;
+  const start = events[0]?.t ?? 0;
   const groups = hopGroups(trial, hops);
   const senders = groups.map(() => new Map());
-  let last = start;
+  const sends = groups.map(() => []);
   for (const event of events) {
     const h = event.wave || 0;
-    last = Math.max(last, event.end);
     if (event.reply || event.receipt) continue;
     while (groups.length <= h) {
       groups.push([]);
       senders.push(new Map());
+      sends.push([]);
     }
+    sends[h].push(event.t);
     const batch = senders[h];
     if (!batch.has(event.from)) batch.set(event.from, event.t);
   }
-  // Stop on the intended delivery (including an actual return ACK). If
-  // nobody got it, show progress toward them, even on a failed attempt.
-  const until = plan.completeAt ?? plan.lastArrival ?? last;
-  const max = start + 10;
-  const end = Math.min(plan.duration, Math.max(events[0]?.end ?? start, Math.min(max, until)));
-  // Do not spend the end of the excerpt staring at an empty channel.
-  let duration = start;
-  for (const e of events) if (e.t < end) duration = Math.max(duration, Math.min(end, e.end));
-  const partial = duration < until;
   return {
     groups,
+    sends,
     senders: senders.map((batch) => [...batch.values()]),
     start,
-    duration,
-    partial,
-    excerpt: duration < plan.duration,
-    speed: 0.5,
+    duration: plan.duration,
+    speed: plan.speed,
     highlight: -1,
     settle: 0,
   };

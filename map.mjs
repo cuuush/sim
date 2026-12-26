@@ -1285,7 +1285,7 @@ export class MapView {
       : atTime(trial, time);
     const { overview } = pulse;
     if (overview && !overview.guide && time >= overview.duration) {
-      state.done = !overview.partial;
+      state.done = true;
       state.active = [];
     }
     const highlight = overview?.highlight ?? -1;

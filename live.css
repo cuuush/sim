@@ -462,13 +462,24 @@
   }
 }
 @media (max-height: 520px) and (min-width: 580px) {
+  /* Leave room for both the send history and the map tools in landscape. */
+  .monitoring #trafficLab {
+    display: grid;
+    grid-template-columns: minmax(200px, 4fr) minmax(270px, 5fr);
+    width: min(800px, calc(100% - 50px));
+    align-items: center;
+    column-gap: 8px;
+  }
+  #trafficLab #trafficProfiles button { padding-inline: 2px; font-size: 10px; }
+  #trafficLab #campHeight { grid-column: 1 / -1; }
   .monitoring .dock {
-    width: 100%;
+    width: calc(100% - 50px);
+    align-self: flex-start;
   }
   .monitoring .live-bar {
     display: grid;
-    grid-template-columns: minmax(265px, 1fr) minmax(250px, 1fr);
-    gap: 2px 16px;
+    grid-template-columns: minmax(258px, 1fr) minmax(0, 1fr);
+    gap: 2px 12px;
     font-size: 11px;
   }
   .live-bar .live-view,
@@ -555,15 +566,23 @@
 }
 .live-probe {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px;
+  gap: 2px 4px;
   padding: 5px 0;
   border-top: 1px solid var(--edge);
   color: #dfedf3;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.live-probe span { color: var(--local); }
+.live-probe .live-latest { color: var(--local); }
+.live-probe .live-latest.unsent { color: var(--coral); }
+.live-probe .live-copies,
+.live-probe .live-earlier {
+  flex-basis: 100%;
+  color: #bdcbd1;
+}
+.live-probe span:empty { display: none; }
 .live-bar.is-live .live-burst {
   color: var(--fleet);
   border: 1px solid #78e6ff70;
@@ -588,6 +607,15 @@ body.monitoring .map-info { top: 160px; }
 @media(max-height:570px) {
   .live-probe { padding: 1px 0; }
   #trafficLab #loadModes button { height: 24px; }
+}
+@media (max-height: 520px) and (min-width: 580px) {
+  .live-probe {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    font-size: 10px;
+    column-gap: 8px;
+  }
+  .live-probe .live-copies, .live-probe .live-earlier { flex-basis: auto; }
 }
 
 .meter-mix {

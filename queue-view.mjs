@@ -139,8 +139,8 @@ export function queueReport(health, index, second, queues = false) {
     <p class="sub">Of the ${s.drops} packet drops, origin drops affect locally generated packets, including updates and retries. Relay drops affect forwarded copies. Rejections and replacements classify the same drops by cause. A lost copy can still arrive another way.</p>
     <h3>Texts requested here since 0:00</h3>
     ${metric('Started / requested', s.textsStarted + ' / ' + s.textsOffered)}
-    ${metric('Still queued', s.textsPending)}
+    ${metric('Awaiting first send', s.textsPending)}
     ${metric('Dropped before first send', s.textsDropped)}
     ${metric('Longest wait to first send', waiting(s.textsStarted ? s.textsWaitMax : null))}
-    <p class="sub">Includes direct messages. Each request stays with the area where it originated, even if the sender walks away. Open Results for recipient delivery across the whole run.</p>`;
+    <p class="sub">Includes direct messages. A text stays pending while queued or waiting to retry. A queue drop counts immediately, even if a later copy gets through. Each request stays with the area where it originated, even if the sender walks away.${health.stream ? '' : ' Open Results for recipient delivery across the whole run.'}</p>`;
 }

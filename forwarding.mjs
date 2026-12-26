@@ -2,6 +2,14 @@
 // payload. All these channels share one RF frequency and one contention queue.
 import { random } from './scene.mjs';
 
+// A measured cutoff takes precedence. Otherwise an evicted or cancelled
+// copy can outlive the final transmission, including in an RF-silent run.
+// Leave trial.end as the end of airtime for TX and delivery statistics.
+export function trialEnd(trial, lastTX = trial.end ?? 0) {
+  if (trial.truncated && Number.isFinite(trial.observationEnd)) return Math.max(0, trial.observationEnd);
+  return Math.max(lastTX, trial.removals?.at(-1)?.t ?? 0);
+}
+
 // Each event points to the precise copy used by its sender. An intermediate
 // radio's first RF decode can be a different packet copy, e.g. one that had
 // already exhausted the forwarding limit. ACKs share the request's timebase

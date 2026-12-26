@@ -10,7 +10,7 @@ import { listeners } from './monitors.mjs';
 import { fleet } from './energy.mjs';
 import { receivers as receiverFleet } from './receivers.mjs';
 import { decoder, receptionFailure, radioReadout } from './reception.mjs';
-import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath } from './forwarding.mjs';
+import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath, trialEnd } from './forwarding.mjs';
 import { positionFrame, ackFrame, probeSize, nodeInfoFrame, telemetryFrame } from './frames.mjs';
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
 import { deviceMeters, uptimeOffsets, telemetryPoll } from './radio-time.mjs';
@@ -457,8 +457,15 @@ function run(
     if (kind === 'probe') {
       p.trace = [];
       p.events = [];
+      // A request may outlive the load chart. Count every copy separately
+      // from application deliveries. Replies share the request's counters.
+      p.queueStats = { offered: 0, rejected: 0, evicted: 0, cancelled: 0, waiting: 0 };
+      if (!rolling && !batch) p.removals = [];
       p.busyDeferrals = 0;
-      if (rolling) probes.length = 0;
+      if (rolling) {
+        p.number = (probes.at(-1)?.number ?? 0) + 1;
+        p.countedTx = p.liveRelays = 0;
+      }
       probes.push(p);
     }
     // Retain the first decoded parent for each hop, separate from duplicate suppression.
@@ -514,8 +521,7 @@ function run(
           targets: p.targets,
           private: !!group || pki,
         };
-        if (rolling) p.message.packet = p;
-        else if (c.collectText && kind === 'text') {
+        if (!rolling && c.collectText && kind === 'text') {
           p.message.recipientIds = group ? group.ids.filter((id) => id !== from) : null;
           p.message.decoded = p.seen;
         }
@@ -563,7 +569,24 @@ function run(
   const positionBytes = positionFrame(c.positionProfile);
   let queueDrops = 0,
     sourceDrops = 0;
+  function removedCopy(p, from, wave, time, reason, entry) {
+    const root = p.root;
+    if (!root) return;
+    const counts = root.queueStats;
+    if (reason === 'rejected') counts.rejected++;
+    else {
+      counts.waiting--;
+      if (reason === 'evicted') counts.evicted++;
+      else counts.cancelled++;
+    }
+    root.removals?.push({
+      t: time - root.born, from, wave, reply: !!p.answered, reason,
+      queuedAt: entry ? entry.queuedAt - root.born : null,
+      wait: entry ? time - entry.queuedAt : 0,
+    });
+  }
   function enqueue(p, from, wave, now, cw = 0, branch = null, replaceHead = false) {
+    if (p.root) p.root.queueStats.offered++;
     const q = p.channel.queues[from],
       opaque = wave > 0 && opaqueAt(p, from),
       priority = packetPriority(p.kind, wave > 0, opaque, p.pki),
@@ -575,6 +598,7 @@ function run(
       const evict = priority > q[queueCapacity - 1].priority;
       const removed = evict ? q.pop() : null;
       const dropped = removed?.p ?? p;
+      removedCopy(dropped, from, removed?.wave ?? wave, now, evict ? 'evicted' : 'rejected', removed);
       // Count the queue event at its actual time and radio. The
       // older totals below use the parent request's birth window instead.
       health?.drop(now, from, evict, removed?.wave ?? wave);
@@ -597,7 +621,14 @@ function run(
     const stats = p.root
       ? { ahead: at, overtaken: 0, rxRestarts: 0, busyChecks: 0, toHeadMs: at ? null : 0 }
       : null;
+    // Classify at enqueue. The relay history may have turned over many
+    // more times by the time the copy actually gets a turn on the radio.
+    if (stats && opaque) {
+      stats.opaqueCause = branch.opaqueCause;
+      stats.alreadyQueued = q.some((entry) => entry.p === p);
+    }
     for (let i = at; i < q.length; i++) if (q[i].stats) q[i].stats.overtaken++;
+    if (p.root) p.root.queueStats.waiting++;
     q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now, stats });
     if (replaceHead) recordHead(q[0], now);
     if (replaceHead || q[0] !== head) arm(from, now, p.channel);
@@ -620,6 +651,7 @@ function run(
       if (observer && from === source) observer.cancel();
     }
     if (p.details) p.details[from].reason = reason;
+    removedCopy(p, from, q[at].wave, events.now, reason, q[at]);
     q.splice(at, 1);
     if (at === 0) recordHead(q[0], events.now);
     // RadioLibInterface.cpp:371–390 removes the packet without restarting
@@ -670,6 +702,7 @@ function run(
         return;
       }
       const entry = q.shift();
+      if (entry.p.root) entry.p.root.queueStats.waiting--;
       recordHead(q[0], t);
       const { p, wave, branch, opaque } = entry;
       waiting[from] = 1;
@@ -737,6 +770,7 @@ function run(
         // Log the timer that actually fired. A new front packet can
         // inherit a pending opportunity from an earlier queue entry.
         Object.assign(tx, entry.stats);
+        tx.queuedAt = entry.queuedAt - root.born;
         tx.waitMs = (t - entry.queuedAt) * 1000;
         tx.slots = scheduled === entry ? count : null;
         tx.slotMs = radio.slot * 1000;
@@ -907,6 +941,11 @@ function run(
           }
           // A retransmission is the same application request. The intended
           // receiver can answer it again without a second app delivery.
+          // Hearing a copy after the sender's retry window is still an RF
+          // observation. Only an active pending entry can act on the echo.
+          if (event && wave && i === p.from && p.root === p && p.firstOverheard == null &&
+              capable(frame, i) && !receptionFailure(frame, i))
+            p.firstOverheard = now - p.born;
           const echo = i === p.from && p.pending;
 
           const repeat = !wave && p.tries > 1 && (i === p.to || (originRepeat && relay[i]));
@@ -945,8 +984,10 @@ function run(
             state.queues[i].length &&
             !receptionFailure(frame, i)
           ) {
-            const queued = state.queues[i].find((e) => e.p === p && e.opaque);
-            if (queued) queued.duplicateTx ??= txIndex ?? -1;
+            // A repeated origin can leave multiple copies in one queue.
+            // All of them were waiting when this radio heard the repeat.
+            for (const queued of state.queues[i])
+              if (queued.p === p && queued.opaque) queued.duplicateTx ??= txIndex ?? -1;
           }
           // A prior eligible opaque decode in the FIFO makes the next copy
           // irrelevant to delivery and suppression. Its airtime still counts.
@@ -1141,7 +1182,7 @@ function run(
             if (first && status) status.reason = 'directed';
             continue;
           }
-          let replaceHead = false;
+          let replaceHead = false, opaqueCause;
           if (audit?.cancelOpaque && unreadable && !first) {
             // Isolate cancellation on a successfully decoded non-origin
             // duplicate. Keep PKI, keys, packet sizes and priorities intact.
@@ -1159,15 +1200,29 @@ function run(
               if (first && status) status.reason = 'hopLimit';
               continue;
             }
-            if (!claimOpaque(state.opaqueWrites, p.opaqueStamps, i) && !originRepeat) continue;
-          } else if (!first && originRepeat) {
-            if (state.queues[i].some((e) => e.p === p)) continue;
+            const previous = p.opaqueStamps[i];
+            const inserted = claimOpaque(state.opaqueWrites, p.opaqueStamps, i);
+            if (!inserted && !originRepeat) continue;
+            // These categories say which rule let this exact copy through.
+            // A retry arriving after FIFO turnover would qualify either way.
+            if (event) opaqueCause = !previous ? 'first' : inserted ? 'expired' : 'retry';
           } else if (!first) {
             const q = state.queues[i];
             const at = q.findIndex((entry) => entry.p === p);
-            if (at < 0) continue;
             const queued = q[at];
-            if (wave + 1 >= queued.wave) {
+            // EF27 FloodingRouter.cpp:29–60 and NextHopRouter.cpp:137–148
+            // handle hop upgrades *before* the readable origin-retry check.
+            // A direct retry can replace a longer path still in this queue.
+            // Equal-depth retries leave that entry alone. A retry can also
+            // restart forwarding if there is no longer a queued copy.
+            if (queued && wave + 1 < queued.wave) {
+              replaceHead = at === 0;
+              removedCopy(p, i, queued.wave, now, 'replaced', queued);
+              q.splice(at, 1);
+            } else if (originRepeat) {
+              if (queued) continue;
+            } else {
+              if (!queued) continue;
               const direct = historicalCounts ? neighbours[i] : (scaling?.direct(i) ?? 0);
               if (cancelReadable(p.text, queued.dupes++, meters.seconds(i, now), meters.txSeconds(i, now), direct)) {
                 // The duplicate that cancels a relay need not be its first
@@ -1178,10 +1233,6 @@ function run(
               }
               continue;
             }
-            // A readable copy with more hops left replaces the queued copy.
-            // Keep its actual branch separate from the first RF observation.
-            replaceHead = at === 0;
-            q.splice(at, 1);
           } else if (wave >= p.limit) {
             p.seen[i] = 2;
             if (status) status.reason = 'hopLimit';
@@ -1190,7 +1241,7 @@ function run(
           const snr = Math.trunc(clamp(level - radio.noise, -20, 10));
           const cw = 3 + Math.floor((snr + 20) / 6);
           const ancestry = event
-            ? { from, dbm: level, tx: txIndex }
+            ? { from, dbm: level, tx: txIndex, opaqueCause }
             : p.tracing
               ? {
                   first: branch?.first ?? i,
@@ -1421,18 +1472,49 @@ function run(
   if (rolling) {
     let clock = 0,
       requestedAt;
+    const earlier = { all: 0, partial: 0, missed: 0, unsent: 0 };
+    const received = (p) => friend >= 0 ? Number(p.seen[friend] > 0) : p.hits;
+    const targets = (p) => friend >= 0 ? 1 : p.targets;
+    const canRetry = (p) => p?.pending && p.remaining > 0;
+    // Queue and in-flight counts include replies and receipts. Only the
+    // request and the first DM reply can have a retry timer of their own.
+    const complete = (p) => !p.airborne && !p.queueStats.waiting && !canRetry(p) && !canRetry(p.reply);
     const probeStatus = () => {
-      const p = probes[0];
+      const p = probes.at(-1);
       if (!p) return requestedAt == null ? undefined : { at: requestedAt, tracing: true };
+      // A new send doesn't stop older floods. Keep only active requests
+      // and the latest result, reducing finished requests to four counts.
+      let active = 0;
+      for (let i = 0; i < probes.length - 1; i++) {
+        const old = probes[i];
+        if (!complete(old)) probes[active++] = old;
+        else if (!old.tries) earlier.unsent++;
+        else if (received(old) === targets(old)) earlier.all++;
+        else if (received(old)) earlier.partial++;
+        else earlier.missed++;
+      }
+      probes[active] = p;
+      probes.length = active + 1;
+      // Process each TX once, even when a long flood runs for hours.
+      while (p.countedTx < p.events.length) {
+        const e = p.events[p.countedTx++];
+        if (e.wave && !e.reply) p.liveRelays++;
+      }
+      const done = complete(p);
+      const lostBeforeStart = !!p.message?.dropped && !p.tries;
       return {
         at: requestedAt,
+        number: p.number,
         starts: p.tries,
-        relays: p.events.filter((e) => e.wave && !e.reply).length,
-        received: friend >= 0 ? Number(p.seen[friend] > 0) : p.hits,
-        targets: friend >= 0 ? 1 : p.targets,
-        done: !p.airborne && !hasWork((packet) => packet.root === p),
+        relays: p.liveRelays,
+        received: received(p),
+        targets: targets(p),
+        done,
         ack: !!p.confirmed,
-        dropped: !!p.message?.dropped && !p.tries,
+        dropped: done && lostBeforeStart,
+        retrying: !done && lostBeforeStart,
+        queueStats: { ...p.queueStats },
+        earlier: { active, ...earlier },
       };
     };
     const read = () => {
@@ -1475,6 +1557,7 @@ function run(
       },
     };
   }
+  let backgroundThrough = drainEnd;
   events.run(drainEnd);
   // Check only work descended from selected requests. Routine traffic
   // continues indefinitely, so the whole event heap never becomes empty.
@@ -1489,6 +1572,7 @@ function run(
       }
       events.run(through);
     }
+    backgroundThrough = through;
   }
   if (batch) {
     const [p] = probes;
@@ -1510,8 +1594,12 @@ function run(
   let unsent = 0;
   for (const { queues, pending } of channels) {
     for (const q of queues)
-      for (const { wave, p } of q) {
-        if (p.root) p.root.truncated = true;
+      for (const { wave, p, queuedAt } of q) {
+        if (p.root) {
+          p.root.truncated = true;
+          (p.root.openWaits ??= []).push(queuedAt - p.root.born);
+        }
+        if (!wave && p.message && p.message.start == null) p.message.queued = true;
         if (!wave && p.born >= 0 && p.born < end) unsent++;
       }
     for (const entries of pending) {
@@ -1537,9 +1625,13 @@ function run(
     busyDeferrals: p.busyDeferrals,
     routing: p.routeInfo,
     echo: p.echo ?? null,
+    firstOverheard: p.firstOverheard ?? null,
     originAttempts: p.tries,
     broadcastAck: !!(c.broadcastAck && !p.pki),
     trace: p.trace,
+    queueStats: p.queueStats,
+    openWaits: p.openWaits,
+    removals: p.removals,
     events: p.events,
     end: p.events.reduce((last, e) => Math.max(last, e.end), 0),
     truncated: !!p.truncated,
@@ -1559,7 +1651,7 @@ function run(
     const trial = trials[0];
     // A queued request can spend the entire observation waiting without
     // ever getting on air. Other radios keep using the channel meanwhile.
-    const until = trial.at + (trial.observationEnd ?? trial.end);
+    const until = trial.at + trialEnd(trial);
     while (ambient.length && ambient.at(-1).t >= until) ambient.pop();
   }
   for (const trial of trials) {
@@ -1568,16 +1660,8 @@ function run(
   }
   const delivered = trials.filter((p) => p.route.length).length,
     confirmed = trials.filter((p) => p.reply.length).length;
-  // Prefer a received example for route inspection when any succeeded. Retain
-  // the misses as selectable examples, including probes that never went on air.
-  const pool = trials.filter((p) => p.trace.length && (!delivered || p.route.length));
-  const example = pool.length
-    ? trials.indexOf(
-        pool.reduce((best, p) => (Math.abs(p.heard - mean) < Math.abs(best.heard - mean) ? p : best)),
-      )
-    : probes.length
-      ? 0
-      : -1;
+  // The single-trace export is chronological even if trial 1 never sent.
+  const example = probes.length ? 0 : -1;
   const sample = probes[example];
   const percentile = (a, q) => a[Math.floor((a.length - 1) * q)];
   const pct = (a, b) => (b ? (100 * a) / b : null);
@@ -1598,6 +1682,7 @@ function run(
     }),
     campStats: campStats.map((stats, i) => ({ ...stats, txSeconds: txTime[c.users + i] })),
     queueDrops,
+    backgroundThrough: isolated ? null : backgroundThrough,
     sourceDrops,
     unsent,
     reach,
