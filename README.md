@@ -4,7 +4,7 @@
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
-Choose a message in **Scenarios**. **Timeline** cues the first transmission at ½×. The clock includes the wait since the request. Scrub backward to see that wait or forward to see late relays and acknowledgments. **•••** shows individual transmissions. **Steps** groups every recorded transmission by hop. Scenarios pause for **Review** after the opening action or ten seconds of playback time on the simulation clock. Review scores the complete experiment. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
+Choose a message in **Scenarios**. **Timeline** cues the first transmission at ½×. The clock includes the wait since the request. Scrub backward to see that wait or forward to see late relays and acknowledgments. **•••** shows individual transmissions. **Steps** groups every recorded transmission by hop. Group scenarios pause for **Review** at the last delivery. Other scenarios pause after the opening action or ten simulated seconds. Review scores the complete experiment. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
 
 | Scenario | What to look for |
 |---|---|
@@ -17,15 +17,15 @@ To see what the hop limit changes, run **Broadcast to everyone**, open **Review 
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and five camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 130 estimated obstructions. Zoom into Main Street for market stalls, food counters and the service trucks behind them. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
+The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and five camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 247 estimated obstructions, including 136 individual booths in rows of eight. Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. People retain the same simulated positions as the level of detail changes. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
 
 ### Current receiver and timing checks
 
 [Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched public broadcasts at seven stages](out/paired-broadcast.csv) · [Interactive reference tests](out/interactive-reference.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
 
-In 35 paired afternoon broadcasts, a typical sender reached 498 of 499 other handhelds on a quiet channel and 319 with routine traffic. These are medians across five simulated layouts. Late relay copies can outlast delivery by minutes, especially for private groups. The [timing examples](BROADCAST.md#current-model) separate recipient delivery from the last transmission. Very long waits under congestion remain unvalidated.
+In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other handhelds on a quiet channel and 339 with routine traffic. These are medians across five simulated layouts. A group replay ends at the last friend’s first reception. If nobody receives it, the replay shows the opening exchange. Check **Delivery → Transmission order** for later copies. Long group exchanges use Auto to shorten viewing time. Choose 1× to follow the simulated clock. The [timing examples](BROADCAST.md#current-model) separate recipient delivery from the last transmission. Very long waits under congestion remain unvalidated.
 
-**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.48% detectable airtime and 40.99% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
+**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.39% detectable airtime and 41.06% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
 To repeat these checks, run the following from the repository root with Node 24.
 
@@ -72,8 +72,8 @@ The following reports describe earlier models. Use the [current audit](LIVE-AUDI
 - [Results and radio model](FIELD.md) · [Methods, data and hardware](SIMULATION.md) · [Code review of efmesh/sim](REVIEW.md)
 - [Preset sweep](out/festival.csv) · [Traffic sweep](out/load.csv) · [Camp obstruction study](out/camp.csv)
 
-<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/relay-mobile.png" width="31%" alt="Grouped Hop 1 showing 45 transmitters for one group message"></a>
-<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/review-mobile.png" width="31%" alt="Group review showing three friends reached and one pending"></a>
+<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/relay-mobile.png" width="31%" alt="All first-hop transmitters for a single group text"></a>
+<a href="https://cuuush.github.io/sim/?scenario=gate"><img src="charts/review-mobile.png" width="31%" alt="Group delivery times and expandable queue delay for four friends"></a>
 <a href="https://cuuush.github.io/sim/"><img src="charts/queues-mobile.png" width="31%" alt="Network load and local queue depth"></a>
 
 ## Run locally

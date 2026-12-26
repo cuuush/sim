@@ -118,14 +118,15 @@ test('walking-zoom culling matches exhaustive drawing in both directions, includ
     layer.time = time;
     const expected = [],
       drawn = [];
-    const ctx = { fillRect: (...args) => drawn.push(args) };
-    layer.crowd(ctx, x, y, 15, 393, 852);
-    const r = 0.14 * 15;
+    const margin = 14;
+    const figures = { margin, begin() {}, add: (id, X, Y) => drawn.push([id, X, Y]), finish() {} };
+    layer.crowd({}, x, y, 15, 393, 852, { figures });
     for (let i = 0; i < a.length; i += 2) {
       const at = (j) => a[j] + (b[j] - a[j]) * (time / 60);
       const X = x(at(i)),
         Y = y(at(i + 1));
-      if (X >= 0 && X <= 393 && Y >= 0 && Y < 852) expected.push([X - r, Y - r, r * 2, r * 2]);
+      if (X >= -margin && X <= 393 + margin && Y >= -margin && Y <= 852 + margin)
+        expected.push([i / 2, X, Y]);
     }
     assert.ok(expected.length > 0);
     assert.deepEqual(drawn, expected);

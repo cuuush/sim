@@ -7,14 +7,15 @@ import { structures } from './structures.mjs';
 // describe how much of the power encounters a screen instead of passing
 // gaps and light cover. Even a grazing ray cannot collect a loss per pixel.
 export const screening = { building: 0.95, stage: 0.85, vendor: 0.5, tent: 0.15, food: 0.8, truck: 0.97 };
-export const structureRevision = 'EF26-screens-2';
+export const structureRevision = 'EF26-markets-3';
 
 let grid;
 export function structureGrid() {
   if (grid) return grid;
-  if (structures.length > 255) throw Error('Structure grid needs wider indices');
+  if (structures.length > 65535) throw Error('Structure grid needs wider indices');
   const size = 2 * W;
-  const cells = new Uint8Array(size * size);
+  const Index = structures.length <= 255 ? Uint8Array : Uint16Array;
+  const cells = new Index(size * size);
   for (const [i, s] of structures.entries()) {
     const a = (s.angle * Math.PI) / 180;
     const cos = Math.cos(a), sin = Math.sin(a);

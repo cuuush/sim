@@ -214,8 +214,8 @@ self.onmessage = ({ data }) => {
     // Background probes are useful for link reports, but should not inject
     // synthetic test traffic into the passive monitoring run.
     if (!data.live && !data.isolated)
-      result ??= simulate(c, scans, source, friend, dm, true, false, (seconds) =>
-        self.postMessage({ id, following: seconds }),
+      result ??= simulate(c, scans, source, friend, dm, true, false, (seconds, groupProgress) =>
+        self.postMessage({ id, following: seconds, groupProgress }),
       );
     if (!data.live && data.isolated) quiet ??= simulate(c, scans, source, friend, dm, false, true);
     const liveOptions = data.live

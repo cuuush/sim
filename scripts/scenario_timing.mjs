@@ -10,6 +10,7 @@ import { densityOf, modem } from '../web/rf.mjs';
 import { simulate } from '../web/network.mjs';
 import { recipients } from '../web/audience.mjs';
 import { deliveryTiming } from '../web/replay.mjs';
+import { deliveryBottleneck } from '../web/relay-wait.mjs';
 import { probeSize } from '../web/frames.mjs';
 
 const site = siteData();
@@ -40,7 +41,9 @@ for (const key of ['stages', 'gate', 'day', 'lone']) {
       const t = simulate(c, [scan], source, friend, dm, true, isolated).trials[0];
       const targets = recipients(c.users, source, friend >= 0 ? [friend] : group);
       const { arrivals, forwards } = deliveryTiming(t, targets, source);
+      const bottleneck = deliveryBottleneck(t, targets);
       const tx = t.events.filter((e) => !e.reply && !e.receipt);
+      const after = arrivals.length ? tx.filter((e) => e.t >= arrivals.at(-1)) : null;
       const depth = (h) => new Set(tx.filter((e) => e.wave === h).map((e) => e.from)).size;
       const row = {
         seed: c.seed,
@@ -64,6 +67,14 @@ for (const key of ['stages', 'gate', 'day', 'lone']) {
         opaque_tx: tx.filter((e) => e.opaque).length,
         forward_tx: tx.length,
         reply_tx: t.events.length - tx.length,
+        tx_started_after_last_delivery: after?.length,
+        of_which_no_new_receivers: after?.filter((e) => !e.received.length).length,
+        slowest_wait_on_last_path_s: bottleneck && bottleneck.waitMs / 1000,
+        first_at_front_s: bottleneck && bottleneck.toHeadMs / 1000,
+        initially_ahead: bottleneck?.ahead,
+        overtaken: bottleneck?.overtaken,
+        receive_restarts: bottleneck?.rxRestarts,
+        busy_checks: bottleneck?.busyChecks,
         truncated: !!t.truncated,
       };
       if (!header) {

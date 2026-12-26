@@ -257,6 +257,10 @@ def check_group(page):
     assert re.fullmatch(r"[0-4] / 4", delivery), delivery
     first_decodes = {str(i) for e in replay["log"] for i in e["received"]}
     assert len(set(ids) & first_decodes) == int(delivery[0]) == replay["hits"]
+    last_receipt = max((e["end"] for e in replay["log"] if set(map(str, e["received"])) & set(ids)), default=None)
+    slider = page.locator(".replay-seek")
+    if last_receipt is not None:
+        assert abs(float(slider.get_attribute("max")) - last_receipt) < 1e-6
     page.locator(".replay-play").click()
     expect(page.locator(".replay-play")).to_have_text("Pause")
     page.locator(".replay-details").click()
@@ -267,6 +271,15 @@ def check_group(page):
     expect(page.locator(".probe-result")).to_have_text(f"{delivery[0]} of 4 received")
     selected = page.locator("#receiverId option").evaluate_all("nodes => nodes.map(el => el.value)")
     assert selected == ids, (selected, ids)
+    # The complete packet inspector stays available after a focused replay.
+    page.locator("#order summary").click()
+    page.locator("#eventList button").last.click()
+    assert float(slider.get_attribute("max")) == max(e["end"] for e in replay["log"])
+    finish_replay(page)
+    page.locator(".replay-play").click()
+    if last_receipt is not None:
+        assert abs(float(slider.get_attribute("max")) - last_receipt) < 1e-6
+    page.locator(".replay-details").click()
     page.locator("#close").click()
     page.locator(".replay-close").click()
     expect(page.locator("#friendText")).to_have_text("Group of 5")
@@ -535,8 +548,8 @@ def check_camp(page):
     expect(page.locator("#senderHint")).to_have_text("Higher Love")
     page.locator("#checkBeacon").tap()
     expect(page.locator("#checkStatus")).to_have_text("Comparison complete", timeout=TIMEOUT)
-    expect(page.locator("#coverage tr").first).to_contain_text("218")
-    expect(page.locator("#coverage tr").first).to_contain_text("121")
+    expect(page.locator("#coverage tr").first).to_contain_text("217")
+    expect(page.locator("#coverage tr").first).to_contain_text("120")
     expect(page.locator("#outages tr")).to_have_count(4)
     expect(page.locator("#powerEstimate")).to_contain_text("Wh")
     check_width(page)
@@ -683,9 +696,9 @@ def check_camp_relays(page):
     expect(page.locator(".link-brief")).to_contain_text("Forwarded at 0.88 s")
     page.goto(URL + "?source=145&inspect=461&quiet=1")
     ready(page)
-    expect(prompt).to_contain_text("Node 145 → Node 409 → Node 500 → Beacon 3 → Node 461")
-    expect(prompt).to_contain_text("4 links · 3 relays")
-    expect(prompt).to_contain_text("Heard in 8 of 8 sends")
+    expect(prompt).to_contain_text("Node 145 → Node 409 → Beacon 2 → Node 461")
+    expect(prompt).to_contain_text("3 links · 2 relays")
+    expect(prompt).to_contain_text("Heard in 7 of 8 sends")
     page.locator("#cancelPick").tap()
     page.locator("#pulse").tap()
     replay_ready(page)
@@ -693,9 +706,9 @@ def check_camp_relays(page):
     page.locator(".replay-details").tap()
     expect(report.locator("summary")).to_contain_text("1 of 5 forwarded")
     report.locator("summary").tap()
-    expect(report).to_contain_text("Cancelled after hearing Node 417")
+    expect(report).to_contain_text("Cancelled after hearing Node 457")
     pole = report.locator("button").filter(has_text="Maplewoods")
-    expect(pole).to_contain_text("Cancelled after hearing Node 290")
+    expect(pole).to_contain_text("Forwarded at 0.96 s · Hop 2")
     pole.tap()
     expect(page.locator("#probeNode")).to_contain_text("Beacon 2")
     check_width(page)
@@ -784,7 +797,7 @@ def check_ack_waves(page):
     page.locator(".step-seek").fill("0.25")
     assert page.evaluate("packets.log.every((e,i) => (!e.reply && !e.receipt) || packets.indices.includes(i))")
     page.locator(".step-seek").press("End")
-    expect(page.locator(".replay-caption")).to_contain_text("13 ACK sends · 1 receipt")
+    expect(page.locator(".replay-caption")).to_contain_text("18 ACK sends · 1 receipt")
     page.locator(".replay-live").tap()
     page.locator(".replay-more").tap()
     page.locator(".replay-seek").evaluate("""async slider => {
@@ -814,8 +827,12 @@ def check_single(page):
     expect(play).to_have_text("Pause")
     expect(page.locator(".replay-speed")).to_have_value("0.5")
     page.locator(".replay-guided").tap()
-    expect(groups.locator("span")).to_have_text(["Direct", "Hop 1", "Hop 2", "Hop 3"])
-    expect(groups.locator("b")).to_have_text(["1 sent", "134 sent", "19 sent", "74 sent"])
+    expect(groups.locator("span")).to_have_text(["Direct", "Hop 1", "Hop 2", "Hop 3", "ACK"])
+    log = page.evaluate("packets.log")
+    senders = [set() for _ in range(5)]
+    for event in log:
+        senders[4 if event["reply"] or event["receipt"] else event["wave"]].add(event["from"])
+    expect(groups.locator("b")).to_have_text([f"{len(ids)} sent" for ids in senders])
     for hop in range(4):
         if hop:
             expect(play).to_have_text(f"Hop {hop}")
@@ -825,16 +842,23 @@ def check_single(page):
         assert page.evaluate("""h=>packets.log.every((e,i) =>
             e.reply || e.receipt || e.wave!==h || packets.batches[h].includes(i))""",hop)
         page.locator(".step-seek").press("End")
-        heard = [134,16,49,297][hop]
+        heard = [142,34,52,276][hop]
         expect(page.locator(".replay-caption")).to_contain_text(f"{heard} newly heard")
-    # This DM missed, so no ACK step exists. The next test covers a confirmed DM.
-    expect(page.locator(".replay-caption")).to_contain_text("Your friend missed")
+    # The friend decoded it, but no ACK got back. The next test covers a confirmed DM.
+    expect(page.locator(".replay-caption")).to_contain_text("Your friend received it")
+    expect(play).to_have_text("ACK")
+    play.tap()
+    page.locator(".step-seek").fill("0.25")
+    page.wait_for_function("!!packets.batches?.[4]")
+    page.locator(".step-seek").press("End")
+    expect(page.locator(".replay-caption")).to_contain_text("10 ACK sends")
+    expect(page.locator(".replay-caption")).to_contain_text("No confirmation")
     painted = page.evaluate("packets")
-    assert len(painted["log"]) == 228
+    assert len(painted["log"]) == 371
     assert set(painted["indices"]) == set(range(len(painted["log"])))
     expect(play).to_have_text("Replay")
     page.locator(".replay-back").tap()
-    expect(play).to_have_text("Hop 3")
+    expect(play).to_have_text("ACK")
     page.locator(".replay-live").tap()
     expect(slider).to_be_visible()
     slider.press("Home")
@@ -865,13 +889,13 @@ def check_single(page):
     expect(page.locator(".replay-event")).to_contain_text("TX 2/")
     page.wait_for_function("packets.indices.includes(1)")
     painted = page.evaluate("window.packets")
-    assert 0.393 <= painted["start"] < 0.394, painted
+    assert 0.387 <= painted["start"] < 0.388, painted
     assert painted["indices"][0] == 0 and painted["unrelated"] == 0, painted
     page.locator(".replay-more").tap()
     slider.press("Home")
     expect(groups.locator("b")).to_have_text(["0 sent"] * 4)
     slider.press("End")
-    expect(page.locator(".replay-progress")).to_contain_text("Not delivered")
+    expect(page.locator(".replay-progress")).to_contain_text("Delivered · No confirmation")
     page.locator(".replay-details").tap()
     expect(page.locator(".case-outcome")).to_contain_text(re.compile("Delivered|Not delivered|Unresolved|Still queued|Not sent"))
     expect(page.locator("dialog select")).to_have_count(0)
@@ -913,7 +937,8 @@ def check_quick_test(page):
     page.locator(".replay-live").tap()
     slider = page.locator(".replay-seek")
     end = float(slider.get_attribute("max"))
-    assert end > 170, end
+    assert abs(end - 388.6454) < 0.001, end
+    expect(page.locator(".replay-speed")).to_have_value("auto")
     expect(page.locator("#replay")).not_to_contain_text("Made it through the gate")
     page.locator(".replay-more").tap()
     assert float(slider.get_attribute("max")) == end
@@ -956,8 +981,9 @@ def check_quick_test(page):
     page.locator(".replay-play").tap()
     expect(page.locator(".case-outcome")).to_be_visible(timeout=20_000)
     assert slider.evaluate("el => Math.abs(el.valueAsNumber - Number(el.max)) < 1e-6")
-    last = max(float(t.split()[0]) for t in page.locator(".case-friends li b").all_text_contents())
-    assert last <= float(slider.get_attribute("max")) + 0.05
+    times = page.locator(".case-friends li b").all_text_contents()
+    last = max(float(t.split()[0]) / (1000 if t.endswith(" ms") else 1) for t in times)
+    assert abs(last - float(slider.get_attribute("max"))) < 0.01, (last, times, slider.get_attribute("max"))
     expect(page.locator(".case-clock")).to_contain_text("Last delivery")
     page.locator("#caseChoose").tap()
     page.locator('[data-story="lone"]').tap()
@@ -1008,10 +1034,13 @@ def check_hop_change(page):
     page.locator(".replay-seek").press("End")
     # The faster run can be over while the earlier message is still queued.
     # Both recorded totals must remain visible alongside the equal-time counts.
-    assert int(pair.locator("b").first.inner_text()) == 223
-    expect(pair.locator("span > small")).to_have_text(["257", "295"])
+    before, after = map(int, pair.locator("span > small").all_text_contents())
+    assert before == 217 and before != after
+    assert int(pair.locator("b").first.inner_text()) <= before
+    assert int(pair.locator("b").last.inner_text()) == after
     page.locator(".replay-details").tap()
-    expect(page.locator(".case-change")).to_contain_text("38 more reached")
+    change = "more" if after > before else "fewer"
+    expect(page.locator(".case-change")).to_contain_text(f"{abs(after - before)} {change} reached")
     print("Hop limit, equal-time signal comparison and full-run totals passed", flush=True)
 
 

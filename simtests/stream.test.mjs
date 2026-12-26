@@ -82,6 +82,9 @@ for (const [mode, friend, probeGroup] of [
         assert.equal(e.audience, dm ? 'dm' : probeGroup.length ? 'group' : undefined);
         const match = trial.events.find((ev) => ev.from === e.from && ev.t === e.t - 130);
         assert.ok(match);
+        assert.ok(match.toHeadMs >= 0 && match.toHeadMs <= match.waitMs);
+        for (const key of ["ahead", "overtaken", "rxRestarts", "busyChecks"])
+          assert.ok(Number.isInteger(match[key]) && match[key] >= 0);
         if (match.wave && match.slots != null) {
           const cw = 3 + Math.floor((match.snr + 20) / 6);
           assert.ok(match.slots >= 16 && match.slots < 16 + 2 ** cw);

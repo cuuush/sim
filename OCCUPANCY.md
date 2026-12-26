@@ -11,53 +11,53 @@ Five afternoon layouts (seeds 42–46) each have 50,000 attendees, 400 handhelds
 | Model or single change | Detectable airtime | Radio meter | Good frames/min | Bad frames/min | Relayed/min | Canceled/min | Canceled share |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Earlier timer and receiver, no structures | 69.04% | 52.15% | 140.43 | 28.81 | 3.08 | 1.22 | 28.44% |
-| **Current web defaults** | **54.48%** | **40.99%** | **117.94** | **17.93** | **2.43** | **1.67** | **40.11%** |
+| **Current web defaults** | **54.39%** | **41.06%** | **116.75** | **17.90** | **2.39** | **1.60** | **39.91%** |
 | Current without 2026 structures | 56.04% | 42.28% | 121.48 | 18.63 | 2.44 | 1.55 | 38.70% |
-| Keep the queued timer after reception | 65.42% | 48.64% | 138.78 | 16.53 | 3.01 | 1.54 | 33.64% |
-| No precise private fixes | 48.66% | 36.76% | 109.80 | 15.12 | 2.12 | 1.62 | 43.46% |
-| Check forest-chat before the private channel | 50.45% | 38.06% | 112.41 | 15.54 | 2.20 | 2.41 | 51.47% |
-| Half the routine text rate | 51.35% | 40.09% | 110.20 | 14.95 | 2.11 | 1.46 | 40.78% |
-| No routine texts | 45.94% | 36.11% | 97.26 | 12.20 | 1.75 | 1.88 | 50.63% |
-| Also cancel queued unreadable relays on duplicates, experimental | 25.83% | 20.22% | 55.81 | 6.41 | 1.05 | 11.41 | 91.52% |
+| Keep the queued timer after reception | 66.95% | 48.82% | 141.75 | 16.61 | 3.07 | 1.34 | 30.29% |
+| No precise private fixes | 48.25% | 36.23% | 110.02 | 14.95 | 2.14 | 1.68 | 43.97% |
+| Check forest-chat before the private channel | 49.63% | 37.84% | 112.97 | 14.95 | 2.19 | 2.58 | 53.39% |
+| Half the routine text rate | 49.35% | 38.53% | 108.66 | 14.94 | 2.08 | 1.61 | 43.49% |
+| No routine texts | 46.84% | 36.80% | 98.24 | 12.80 | 1.78 | 1.73 | 49.00% |
+| Also cancel queued unreadable relays on duplicates, experimental | 24.87% | 19.71% | 53.69 | 5.92 | 1.01 | 11.33 | 91.76% |
 
 Each entry averages five run summaries. Detectable airtime uses the median per-radio fraction over the whole window. The meter uses the median of each handheld's once-per-second readings, then the median across handhelds. Rates average the 400 handhelds, including zero counts. Canceled share is cancellations divided by sent relays plus cancellations in each run. A cancellation is a saved copy, distinct from a queue drop. The window can include work from warm-up and exclude work still waiting at the end. See [all cases and seeds](out/observer-400.csv).
 
-**The largest remaining load is repeated traffic.** Of the 117.94 good frames per minute per handheld, 6.39 were first copies, 104.49 were repeats of packets that radio could not read and 7.06 were readable repeats. Removing routine texts still leaves position traffic and other automatic packets. The five short windows offered 33 public, 43 group and 19 DM requests in total, roughly 0.079 text requests/s across the fleet. A requested text can lead to many physical transmissions. Those rates are assumptions about human behavior.
+**The largest remaining load is repeated traffic.** Of the 116.75 good frames per minute per handheld, 6.36 were first copies, 103.51 were repeats of packets that radio could not read and 6.87 were readable repeats. Figures are rounded. Removing routine texts still leaves position traffic and other automatic packets. The five short windows offered 33 public, 43 group and 19 DM requests in total, roughly 0.079 text requests/s across the fleet. A requested text can lead to many physical transmissions. Those rates are assumptions about human behavior.
 
 ### Which packets fill the radio meter?
 
-The simulation can trace each credited millisecond back to a transmission. **98.92% came from a relay copy. In 90.95% of all credited milliseconds the forwarding radio lacked the key to that packet.** This measures the cost of forwarding, including first receptions via a relay. Seeing a forwarded copy does not imply the listener had already heard it.
+The simulation can trace each credited millisecond back to a transmission. **98.97% came from a relay copy. In 91.14% of all credited milliseconds the forwarding radio lacked the key to that packet.** This measures the cost of forwarding, including first receptions via a relay. Seeing a forwarded copy does not imply the listener had already heard it.
 
 | Original message | Share of credited time |
 |---|---:|
-| Private group text | 44.47% |
-| Precise private position | 28.24% |
-| Direct message, outbound | 18.85% |
-| Public text | 3.30% |
-| Node identity | 2.19% |
-| Coarse position | 1.73% |
-| ACK and receipt | 1.21% |
-| Camp announcement | 0.01% |
+| Private group text | 44.79% |
+| Precise private position | 30.85% |
+| Direct message, outbound | 16.04% |
+| Public text | 3.22% |
+| Node identity | 2.35% |
+| Coarse position | 1.56% |
+| ACK and receipt | 1.15% |
+| Camp announcement | 0.02% |
 
-These shares pool completed sends, reads and estimated payload errors from the 400 handhelds across the five observation windows. A packet received by 200 radios contributes to 200 meters. The shares differ from a median rolling meter or the fraction of time one transmitter is on air. A field receiver cannot generally classify an unreadable packet this way. Turning off private fixes also frees transmission opportunities for other traffic, so subtracting 28.24% from a utilization reading will give the wrong answer.
+These shares pool completed sends, reads and estimated payload errors from the 400 handhelds across the five observation windows. A packet received by 200 radios contributes to 200 meters. The shares differ from a median rolling meter or the fraction of time one transmitter is on air. A field receiver cannot generally classify an unreadable packet this way. Turning off private fixes also frees transmission opportunities for other traffic, so subtracting 30.85% from a utilization reading will give the wrong answer.
 
-**Location matters.** The mean of the five handheld medians was 35.53% in camp, 42.05% at stages and 43.13% on paths. The five fleet medians ranged from 35.31% to 43.95%. The average 10th and 90th percentiles within a run were 30.33% and 45.82%. A fixed listener by the stage can have a different view from a participant in camp.
+**Location matters.** The mean of the five handheld medians was 35.65% in camp, 42.01% at stages and 43.25% on paths. The five fleet medians ranged from 36.46% to 43.18%. The average 10th and 90th percentiles within a run were 30.91% and 46.23%. A fixed listener by the stage can have a different view from a participant in camp.
 
 ### Which assumptions move the result?
 
-| Change from the 40.99% reference | Radio meter | Interpretation |
+| Change from the 41.06% reference | Radio meter | Interpretation |
 |---|---:|---|
-| All T1000-E / all MeshTracker X1 | 40.59% / 40.52% | Changing the receiver mix alone explains little here. |
-| Handhelds at 22 dBm instead of 20 dBm | 42.11% | Output power is an assumption. Antenna efficiency and body orientation also affect a link. |
-| Capture at 3 / 10 dB instead of 6 dB | 42.01% / 39.75% | Interference changes which radios can decode and forward. |
-| Add 6 dB to the noise floor | 39.05% | A sensitivity check, with no measured spectrum at the site. |
-| Align all radio meter windows | 41.70% | The experiment normally gives each device a reproducible uptime phase. |
-| 0% / 30% / 100% active in private groups | 15.34% / 37.72% / 43.65% | Changes private traffic demand and position eligibility together. Actual participation is unknown. |
-| Scheduled device telemetry enabled for all | 41.23% | Busy radios often defer it. |
-| 70% / 0% of handhelds eligible to forward | 38.24% / 10.17% | Camp clients still participate. Delivery also changes. |
-| Give every relay the private channel keys | 25.60% | Artificial test of duplicate filtering, including private fixes. |
-| Two hops / one hop | 37.42% / 25.63% | One hop produced only 1.15 relays per handheld per minute. Test coverage before reducing hops. |
-| MediumTurbo at three hops | 32.57% | Shorter frames allowed more successful reads and 3.85 relays per minute. The receiver loses sensitivity. |
+| All T1000-E / all MeshTracker X1 | 40.66% / 40.81% | Changing the receiver mix alone explains little here. |
+| Handhelds at 22 dBm instead of 20 dBm | 41.81% | Output power is an assumption. Antenna efficiency and body orientation also affect a link. |
+| Capture at 3 / 10 dB instead of 6 dB | 41.62% / 39.07% | Interference changes which radios can decode and forward. |
+| Add 6 dB to the noise floor | 39.19% | A sensitivity check, with no measured spectrum at the site. |
+| Align all radio meter windows | 41.37% | The experiment normally gives each device a reproducible uptime phase. |
+| 0% / 30% / 100% active in private groups | 16.18% / 38.03% / 44.10% | Changes private traffic demand and position eligibility together. Actual participation is unknown. |
+| Scheduled device telemetry enabled for all | 40.85% | Busy radios often defer it. |
+| 70% / 0% of handhelds eligible to forward | 37.63% / 10.35% | Camp clients still participate. Delivery also changes. |
+| Give every relay the private channel keys | 25.84% | Artificial test of duplicate filtering, including private fixes. |
+| Two hops / one hop | 37.38% / 26.06% | One hop produced only 1.18 relays per handheld per minute. Test coverage before reducing hops. |
+| MediumTurbo at three hops | 32.56% | Shorter frames allowed more successful reads and 3.82 relays per minute. The receiver loses sensitivity. |
 
 Use the **same** sender, destination, placement and workload to compare delivery and time to receipt as well as utilization. A low meter can mean the path is worse. The absolute rates depend strongly on group membership, GPS permissions, which channels people monitor and the firmware mix. Those are more valuable to measure next than refining a nominal chip sensitivity by a fraction of a dB. Five layouts test sensitivity to the simulator's randomness. They cannot give field confidence intervals.
 
@@ -82,14 +82,14 @@ The [hardware and link model](SIMULATION.md#reading-a-route) assumes equal share
 
 | Measure | First hour | Second hour |
 |---|---:|---:|
-| Node 001 meter | 43.67% | 43.87% |
-| Ranch passive meter | 44.98% | 45.29% |
-| GA camping passive meter | 43.53% | 43.33% |
-| Copies waiting across 405 radios | 2,372 | 3,558 |
-| Waiting per radio | 5.86 | 8.78 |
-| Queue drops per minute across all radios | 307 | 561 |
+| Node 001 meter | 43.93% | 43.82% |
+| Ranch passive meter | 45.28% | 45.18% |
+| GA camping passive meter | 43.34% | 43.17% |
+| Copies waiting across 405 radios | 2,461 | 3,678 |
+| Waiting per radio | 6.08 | 9.08 |
+| Queue drops per minute across all radios | 341 | 592 |
 
-**A steady meter can hide a growing queue.** Across ten simulated hours there were 2,600 text requests, 648,659 transmission starts of all types and 643,365 relay starts. Of 260,348 queue drops, only 54 were locally originated copies, including automatic packets and retries. Losing a relay copy does not establish that an intended recipient missed a message. Some copies waited over an hour. These extreme waits require field validation.
+**A steady meter can hide a growing queue.** Across ten simulated hours there were 2,600 text requests, 653,712 transmission starts of all types and 648,521 relay starts. Of 279,722 queue drops, only 51 were locally originated copies, including automatic packets and retries. Losing a relay copy does not establish that an intended recipient missed a message. Some copies waited over an hour. These extreme waits require field validation.
 
 - [Radio clocks](web/radio-time.mjs) follow [EF27 airtime accounting](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L35-L149). Six rotating buckets cover 50–60 seconds of history divided by 60 seconds. The smoothed meter samples the full window before rollover. A blocked [telemetry check](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp#L26-L51) retries once per minute without spawning a second schedule.
 - [Adaptive hops](web/adaptive-hops.mjs) use the [hourly sender histogram](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/HopScalingModule.cpp#L180-L293) and [originating packet rules](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L631-L650). Three five-minute checks at or above 20% smoothed utilization engage congestion control. Three at or below 12% release it. The hourly update can reduce automatic traffic to zero relay hops. The sender's routine limit went from three to one or two by minute 61 and zero or one by minute 120. Texts, DMs and ACKs retain their separate budgets.
@@ -97,19 +97,19 @@ The [hardware and link model](SIMULATION.md#reading-a-route) assumes equal share
 
 ## Why a remote report can look quieter
 
-In a separate [ten-minute study](out/reporting-current.csv) every handheld enabled scheduled telemetry. Across five runs, 753 of 792 due checks were blocked, including repeat checks of a still-due report. The remaining 39 generated reports. The [firmware checks local utilization](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp) before routine transmissions. Busy periods can be missing from the sample before reception losses even occur.
+In a separate [ten-minute study](out/reporting-current.csv) every handheld enabled scheduled telemetry. Across five runs, 751 of 786 due checks were blocked, including repeat checks of a still-due report. The remaining 35 generated reports. The [firmware checks local utilization](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp) before routine transmissions. Busy periods can be missing from the sample before reception losses even occur.
 
 | Statistic, averaged over five runs | Utilization |
 |---|---:|
-| Median handheld's local meter over time | 41.41% |
-| Median of the remote values seen by a typical receiving radio | 21.27% |
-| Median of remote packets heard anywhere, each counted once | 21.60% |
+| Median handheld's local meter over time | 41.35% |
+| Median of the remote values seen by a typical receiving radio | 21.05% |
+| Median of remote packets heard anywhere, each counted once | 21.02% |
 
 The receiving-radio statistic takes the median within each listener and then across listeners with at least one report. Excluding silent observers, reporter locations and reporting policy all affect the answer. These small samples demonstrate selection bias. They cannot recover the true event-wide load.
 
 ## How much does it matter to a sender?
 
-[35 matched afternoon pairs](out/paired-broadcast.csv) use one predetermined sender per stage in each layout. Among 499 intended handhelds the median direct count fell from 117 to 83 with routine traffic. The median final count fell from 498 to 319. In one case a Tripolee sender with 74.25% detectable airtime reached 414 of 499, 83 directly. A meter reading cannot diagnose a specific dead zone. Compare that sender on a quiet channel and inspect the first failed link.
+[35 matched afternoon pairs](out/paired-broadcast.csv) use one predetermined sender per stage in each layout. Among 499 intended handhelds the median direct count fell from 117 to 75 with routine traffic. The median final count fell from 497 to 339. In one case a Tripolee sender with 73.30% detectable airtime reached 492 of 499, 109 directly. A meter reading cannot diagnose a specific dead zone. Compare that sender on a quiet channel and inspect the first failed link.
 
 Run the following with Node 24. Older results are preserved below for comparison.
 

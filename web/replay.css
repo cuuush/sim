@@ -398,8 +398,8 @@
   }
 }
 
-/* Two readings of one packet log. Steps pauses between depths. Live
-   retains every event and a linear time slider. */
+/* Steps groups the whole log by depth. The timeline slider shows
+   elapsed simulation time, even during automatic playback. */
 .replay-simple .replay-modes {
   display: flex;
   flex-shrink: 0;
@@ -420,7 +420,7 @@
   background: #30453c;
 }
 .replay-simple:not(.guided) :is(.replay-back, .replay-caption),
-.replay-simple.guided :is(.replay-summary, .replay-more, .replay-scrub) {
+.replay-simple.guided :is(.replay-summary, .replay-more, .replay-scrub, .replay-message) {
   display: none;
 }
 .replay-simple .replay-caption {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   broadcastStatus,
+  groupPlayback,
   replayClock,
   replayNotifications,
   replayPlan,
@@ -9,6 +10,79 @@ import {
 } from '../web/replay.mjs';
 import { simulate } from '../web/network.mjs';
 import { defaults } from '../web/scene.mjs';
+import { hopOverview } from '../web/hops.mjs';
+
+function groupFixture(arrivals, scenario, extra = {}) {
+  const trial = {
+    events: [
+      { t: 1, end: 1.2, from: 0, wave: 0 },
+      { t: 2, end: 2.2, from: 3, wave: 1 },
+      { t: 387.8, end: 388, from: 4, wave: 2 },
+      { t: 4000, end: 4000.2, from: 5, wave: 3 },
+    ],
+    forward: [null, ...arrivals, 1.2, 2.2, 388].map((at) => ({ at })),
+    ...extra,
+  };
+  const options = { trial, users: 6, source: 0, audience: [1, 2], group: true, scenario };
+  const history = replayPlan(options);
+  const excerpt = hopOverview(trial, history, 3);
+  return { history, options, replay: groupPlayback(options, history, excerpt.duration) };
+}
+
+test('group timelines end at the last recipient while the packet inspector keeps every relay', () => {
+  for (const scenario of [false, true]) {
+    const { replay, history, options } = groupFixture([1.2, 2.2], scenario);
+    assert.equal(replay.duration, 2.2);
+    assert.equal(replay.speed, 0.5);
+    assert.equal(replay.at(2).received, 1);
+    assert.equal(replay.at(2.2).received, 2);
+    assert.equal(replay.at(2.2).done, true);
+    assert.equal(replay.at(2.2).next, -1);
+    assert.equal(history.duration, 4000.2);
+    assert.equal(history.at(4000).index, 3);
+    assert.equal(history.events, options.trial.events);
+    assert.equal(history.events.length, 4);
+    assert.equal(groupPlayback({ ...options, group: false }, history, 2.2), history);
+  }
+});
+
+test('a late friend is counted at the actual time, even in Auto, and 1× keeps every wait', () => {
+  const { replay } = groupFixture([1.2, 388], true);
+  assert.equal(replay.speed, 'auto');
+  assert.equal(replay.duration, 388);
+  assert.equal(replay.at(387.999).received, 1);
+  assert.equal(replay.at(388).received, 2);
+  for (const t of [0, 0.9, 1, 1.3, 2.2, 3, 29, 387.9, 388])
+    assert.ok(Math.abs(replay.fromView(replay.toView(t)) - t) < 1e-8);
+  const clock = replayClock(replay);
+  clock.seek(1);
+  clock.play(0);
+  assert.equal(clock.tick(2000), 2);
+  assert.equal(clock.tick(17000), 388);
+  assert.equal(clock.playing, false);
+  clock.rate(1, 18000);
+  clock.seek(1);
+  clock.play(18000);
+  assert.equal(clock.tick(28000), 11);
+});
+
+test('a partial or missed group can finish the story without treating a pending cutoff as final', () => {
+  const partial = groupFixture([1.2, null], false).replay;
+  assert.equal(partial.duration, 1.2);
+  assert.equal(partial.at(1.2).received, 1);
+  assert.deepEqual(partial.missedIds, [2]);
+  const missed = groupFixture([null, null], true).replay;
+  assert.equal(missed.duration, 2.2);
+  assert.equal(missed.at(2.2).received, 0);
+  assert.deepEqual(missed.missedIds, [1, 2]);
+  const pending = groupFixture([1.2, null], false, { truncated: true, observationEnd: 90 }).replay;
+  assert.equal(pending.duration, 90);
+  assert.equal(pending.at(89).done, false);
+  assert.deepEqual(pending.missedIds, []);
+  const unsent = groupFixture([null, null], false, { events: [], truncated: true, observationEnd: 100 });
+  assert.equal(unsent.history, unsent.replay);
+  assert.equal(unsent.replay.at(100).received, 0);
+});
 
 test('the actual DM route credits delivery and ACK only at their respective final decode times', () => {
   const config = { ...defaults, seed: 12, users: 2, beacons: 1, traffic: 0, hops: 1, beaconInterval: 10800 };

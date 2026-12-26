@@ -164,26 +164,29 @@ export class TrafficLayer extends PulseLayer {
     return this.sampledTile(e, key, this.packetPositions(e.snapshot), margins);
   }
 
-  crowd(ctx, sx, sy, z, w, h) {
+  crowd(ctx, sx, sy, z, w, h, map) {
     const [a, b, f] = interpolate(this.people, this.time);
     // At walking zoom, draw individual attendees. At venue zoom, use a
     // six-metre density grid refreshed every quarter simulation second.
     if (z > 2) {
-      const r = Math.max(0.65, 0.14 * z);
-      ctx.fillStyle = '#ffd3a262';
+      const { figures } = map;
+      figures.begin(ctx, z, h, map.scene, map.c, a.length / 2);
+      const margin = figures.margin;
       if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
       const { bounds } = this.blocks;
       const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
       for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
-        if (sx(at(j)) > w || sx(at(j + 1)) < 0 || sy(at(j + 2)) >= h || sy(at(j + 3)) < 0) continue;
+        if (sx(at(j)) > w + margin || sx(at(j + 1)) < -margin ||
+            sy(at(j + 2)) > h + margin || sy(at(j + 3)) < -margin) continue;
         const last = Math.min(start + block, a.length);
         for (let i = start; i < last; i += 2) {
-          const x = sx(a[i] + (b[i] - a[i]) * f);
-          if (x < 0 || x > w) continue;
-          const y = sy(a[i + 1] + (b[i + 1] - a[i + 1]) * f);
-          if (y >= 0 && y < h) ctx.fillRect(x - r, y - r, r * 2, r * 2);
+          const dx = b[i] - a[i], px = a[i] + dx * f, x = sx(px);
+          if (x < -margin || x > w + margin) continue;
+          const dy = b[i + 1] - a[i + 1], py = a[i + 1] + dy * f, y = sy(py);
+          if (y >= -margin && y <= h + margin) figures.add(i / 2, x, y, px, py, dx, dy, f);
         }
       }
+      figures.finish();
       return;
     }
     if (!this.grid) {
@@ -229,7 +232,8 @@ export class TrafficLayer extends PulseLayer {
     }
     ctx.drawImage(this.glow.canvas, x, y, extent, extent);
   }
-  draw({ effect: ctx, w, h, zoom: z, cx, cy, ratio, layers }, force = false) {
+  draw(map, force = false) {
+    const { effect: ctx, w, h, zoom: z, cx, cy, ratio, layers } = map;
     if (this.load.stream && this.trial.events !== this.load.transmissions) {
       this.trial.events = this.load.transmissions;
       this.air = airtimeIndex(this.trial.events);
@@ -253,7 +257,7 @@ export class TrafficLayer extends PulseLayer {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#050b1a52';
     ctx.fillRect(0, 0, w, h);
-    if (this.people?.length && layers.people) this.crowd(ctx, sx, sy, z, w, h);
+    if (this.people?.length > 1 && layers.people) this.crowd(ctx, sx, sy, z, w, h, map);
     if (sample && z <= 2) this.queueField(ctx, sample, sx(LOW), sy(LOW), (HIGH - LOW) * z);
     this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z, w, h);
     const radius = clamp(1.5 + z, 1.8, 6),

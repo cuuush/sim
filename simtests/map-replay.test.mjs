@@ -55,6 +55,7 @@ function view() {
   return Object.assign(Object.create(MapView.prototype), {
     ctx,
     effect: ctx,
+    figures: { release() {} },
     arcs,
     segments,
     labels,

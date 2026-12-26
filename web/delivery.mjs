@@ -1,6 +1,7 @@
 import { probeSize } from './frames.mjs';
 import { recipients, routingModes } from './audience.mjs';
 import { broadcastStatus, transmissionLabel } from './replay.mjs';
+import { waitNote } from './relay-wait.mjs';
 import { hopColor } from './hops.mjs';
 import { explainReason } from './network.mjs';
 import { receivers } from './receivers.mjs';
@@ -366,7 +367,11 @@ export function deliveryReport({
       if (ev.waitMs == null) return '';
       const signal = ev.parentDbm == null ? '' : power(ev.parentDbm) + ' · SNR ' + ev.snr + ' dB · ';
       const timer = ev.slots == null ? 'inherited timer' : ev.slots + ' × ' + ev.slotMs + ' ms';
-      return '<small>' + signal + timer + ' · waited ' + Math.round(ev.waitMs) + ' ms</small>';
+      const long = ev.waitMs >= 10000 && ev.ahead != null
+        ? '<small>' + ev.ahead + ' ahead at first · ' + ev.overtaken + ' moved ahead · ' +
+            ev.rxRestarts + ' timer restarts on receive · ' + ev.busyChecks + ' busy checks</small>'
+        : '';
+      return '<small>' + signal + timer + ' · waited ' + seconds(ev.waitMs / 1000) + '</small>' + long;
     };
     const log = t.events
       .map(
@@ -384,7 +389,8 @@ export function deliveryReport({
         ${pending ? '<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>' : ''}
         ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
         ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
-        ${group.length && first ? `<p class="sub">Full run from request · Wait ${seconds(first.t)}${lastDelivery == null ? '' : ' · Last delivery ' + seconds(lastDelivery)} · ${pending ? 'Cutoff ' + seconds(t.observationEnd) : 'Last packet ' + seconds(t.end)}. ${blindRelays} radios forwarded a copy without the group key. No individual ACKs.</p>` : ''}
+        ${group.length && first ? `<p class="sub">Wait ${seconds(first.t)}${lastDelivery == null ? '' : ' · Last delivery ' + seconds(lastDelivery)}${pending ? ' · Cutoff ' + seconds(t.observationEnd) : ''}. No individual ACKs.</p>` : ''}
+        ${group.length ? waitNote(t, hits, config.users) : ''}
         ${areaLinks}
         ${campForwarding(t, source, nodes, radioName)}
         <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
@@ -396,6 +402,7 @@ export function deliveryReport({
         ${
           log
             ? `<details id="order"><summary>Transmission order · ${t.events.length} ${t.events.length === 1 ? 'send' : 'sends'}</summary>
+          ${group.length ? `<p class="sub">${blindRelays} radios forwarded a copy without the group key. ${pending ? '' : 'Last transmission ended at ' + seconds(t.end) + '.'} ${lastDelivery != null && t.end > lastDelivery ? 'Later copies added no group deliveries.' : ''}</p>` : ''}
           <p class="sub">Tap a send to jump to its start. A weaker signal generally gives a relay fewer random slots to choose from. Two radios can pick the same slot. SNR shows the estimate used for that delay. Total wait includes queueing, busy checks and the final timer. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
             : ''
         }

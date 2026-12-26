@@ -1042,7 +1042,13 @@ function receive({ data: d, versionId, cached }) {
     return;
   }
   if (d.following) {
-    status('Following queued messages and replies · ' + Math.floor(d.following / 60) + ' min simulated');
+    const g = d.groupProgress;
+    if (g) {
+      const count = g.hits + '/' + g.targets + ' received';
+      status(g.hits === g.targets && g.last != null
+        ? count + ' in ' + g.last.toFixed(2) + ' s · Tracing later relays…'
+        : count + ' so far · Checking queued copies…');
+    } else status('Following queued messages and replies · ' + Math.floor(d.following / 60) + ' min simulated');
     return;
   }
   if (d.step) {
@@ -1175,6 +1181,7 @@ function startReplay(current, data) {
     scenario: !!story,
     story,
     review: single,
+    group: friend < 0 && group.length > 0,
     onFinish: review,
     nodes: shown.nodes,
     users: c.users,
@@ -1363,7 +1370,7 @@ function reviewScenario() {
   const r = currentReview();
   // A settings comparison can open directly into Review. Show the
   // delivery paths for that run instead of the idle signal preview.
-  if (!pulsing) pulse(trial, r.cutoff ?? r.end);
+  if (!pulsing) pulse(trial, 'end');
   showReview({
     r,
     prior: previousCase,
@@ -2327,7 +2334,8 @@ function notes() {
   <p>Group starts with background traffic. Choose Propagation only for a quiet test. Open Delivery to check each friend. A relay echo can stop retries, but it cannot confirm delivery to the whole group.</p></details>
   <details><summary>Why are radios still sending after delivery?</summary>
   <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. Waiting in queues, backoff, other traffic and retries can add seconds. The animated wave stretches the flight so you can see it.</p>
-  <p>Playback starts at the first transmission at ½×. The clock includes queue time. Drag back to zero to see the initial wait. Scenarios pause for Review at delivery or after up to 10 seconds of the exchange. Close Review and press Play to follow later relays. Delivery and Review include the whole run.</p></details>
+  <p>Group replay ends when the last friend who gets the message first receives it. If nobody gets it, you see the opening exchange. Delivery → Transmission order keeps every later copy. Tap a row to jump to its send time. Press Replay to return to the group.</p>
+  <p>The clock includes queue time. Drag back to zero to see the initial wait. Long group exchanges start at ½× and use Auto to speed through repeated copies and pauses. Choose 1× for simulated real time. Other scenarios pause for Review at delivery or after up to 10 seconds of the exchange.</p></details>
   <details><summary>How can the map show a route so quickly?</summary>
   <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
   <details><summary>Why does a message sometimes miss Sherwood Forest?</summary>
@@ -2364,7 +2372,7 @@ function notes() {
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
-  <p>The timeline covers every packet from the request onward. Tap a hop to highlight links. Open ••• to step through transmissions. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
+  <p>Group timelines focus on delivery. Transmission order covers the whole run. Tap a hop to highlight links. Open ••• to step through transmissions. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
   <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>A regular send tests one message with background traffic in a repeatable experiment. Propagation only silences unrelated traffic. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live and Timed test each start with a copy of your map setup. Switching modes restarts the clock and restores that mode’s settings. Closing Network load returns to your original map setup and reruns its message test. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
   <details><summary>Why can other radios report less activity?</summary>
@@ -2374,7 +2382,7 @@ function notes() {
   <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
   <h3>Snapshot assumptions</h3>
   <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from the Oceana project, surveyed in April 2017. The 1.5 m tree layer combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
-  <p>The <a target="_blank" href="https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/">2026 venue, camp and food guides</a> and aerial imagery inform 130 estimated structures. Center Stage uses the earlier Carousel area. Orange food counters, white trucks, stage equipment and buildings shield signals more than open tents. Zoom in to see service gaps. Actual stall positions, truck locations and materials are unknown. Use Advanced → 2026 buildings and vendors to remove these obstructions from the calculation.</p>
+  <p>The <a target="_blank" href="https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/">2026 venue, camp and food guides</a> and aerial imagery inform 247 estimated structures. We placed eight adjacent booths at each of 17 vendor and food markers. The guide shows locations, while counts and dimensions per row are assumptions. Center Stage uses the earlier Carousel area. Orange food counters, white trucks, stage equipment and buildings shield signals more than open tents. Zoom in to see service gaps. Actual stall positions, truck locations and materials are unknown. Use Advanced → 2026 buildings and vendors to remove these obstructions from the calculation.</p>
   <p>Afternoon assumes one in five people in the paths and gates category explore under the trees in Sherwood Forest. Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
   <p><b>Network load → Walking</b> models ten minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
 

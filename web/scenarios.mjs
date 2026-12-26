@@ -1,6 +1,7 @@
 import { probeSize } from './frames.mjs';
 import { modem } from './rf.mjs';
 import { deliveryTiming } from './replay.mjs';
+import { waitNote } from './relay-wait.mjs';
 import { recipients } from './audience.mjs';
 import { receptionPath } from './forwarding.mjs';
 import { grow } from './growth.mjs';
@@ -233,6 +234,7 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     mode,
     received,
     friends,
+    waitNote: group.length ? waitNote(trial, ids, c.users) : '',
     gap: !complete && !pending ? [...areas.values()].sort((a, b) => b.missing - a.missing)[0] : null,
     settings: { preset: c.preset, beacons: c.beacons, hops: c.hops },
     complete,
@@ -389,8 +391,9 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     <div class="case-name">${r.location}</div>
     <strong class="case-outcome ${r.complete ? 'ok' : 'warn'}">${r.result}</strong>
     ${note ? `<p class="case-note">${note}</p>` : ''}
-    ${r.transmissions ? `<p class="case-clock">From request · Wait ${duration(r.delay)}${r.last == null ? '' : ' · Last delivery ' + duration(r.last)} · ${r.pending ? 'Cutoff ' + duration(r.cutoff) : 'Last packet ' + duration(r.end)}</p>` : ''}
+    ${r.transmissions ? `<p class="case-clock">From request · Wait ${duration(r.delay)}${r.last == null ? '' : ' · Last delivery ' + duration(r.last)}${r.pending ? ' · Cutoff ' + duration(r.cutoff) : r.friends.length ? '' : ' · Last packet ' + duration(r.end)}</p>` : ''}
     ${members ? `<ul class="case-friends" aria-label="Simulated delivery times">${members}</ul>` : ''}
+    ${r.waitNote ?? ''}
     ${compareRuns(r, prior)}
     <div class="case-actions">
       <button class="accent" id="caseCompare">${test.label}</button>
