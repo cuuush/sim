@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Backdrop, backdropRect } from '../web/camera.mjs';
+import { crossings } from '../web/contour.mjs';
 import { colorSignal, CoveragePreview } from '../web/coverage-preview.mjs';
 
 test('gesture tile stays aligned while pinching and rejects exposed edges', () => {
@@ -55,4 +56,32 @@ test('only measured cells appear in a field preview, matching the final colors',
     assert.deepEqual(colors, expected);
     assert.equal(preview.recent.length, 0);
   }
+});
+
+test('the preview edge follows visible samples and settles on the final contour', () => {
+  const trace = (grid, sweeping = true) => {
+    const lines = [];
+    crossings(grid, -110, (...line) => lines.push(line), sweeping);
+    return lines;
+  };
+  const values = [-108, -116, -116, -116];
+  const final = trace(values, false);
+  assert.deepEqual(final, [[0.75, 0.5, 0.5, 0.75]]);
+  for (const reduced of [false, true]) {
+    const preview = new CoveragePreview(4, -110, reduced);
+    const pixels = new Uint8ClampedArray(16);
+    preview.append({ indices: [0, 1, 2, 3], values, completed: 4 }, 100);
+    preview.pixels(pixels, 100);
+    assert.deepEqual(trace(preview.visible), reduced ? final : [[1, 0.5, 0.5, 1]]);
+    // Even the weak, transparent sample at the right moves the crossing.
+    preview.pixels(pixels, 110);
+    assert.equal(pixels[7], 0);
+    assert.deepEqual(trace(preview.visible), reduced ? final : [[0.75, 0.5, 0.5, 1]]);
+    preview.pixels(pixels, 140);
+    assert.deepEqual(trace(preview.visible), final);
+  }
+  // Missing terrain stays a gap. Unrevealed corners cannot join islands.
+  assert.deepEqual(trace([-108, -Infinity, NaN, -108]), []);
+  assert.deepEqual(trace([-108, NaN, NaN, -108]), [[0.5, 1, 1, 0.5], [1.5, 1, 1, 1.5]]);
+  assert.deepEqual(trace([NaN, -108, -108, NaN]), [[1, 0.5, 1.5, 1], [1, 1.5, 0.5, 1]]);
 });

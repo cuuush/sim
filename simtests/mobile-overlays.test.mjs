@@ -52,6 +52,21 @@ test('a crest from a distant radio still crosses the viewport and empty sweeps a
   assert.equal(draw(240).uploads, 1);
 });
 
+test('a short relay edge stays outlined while the opposite sector is still sweeping', () => {
+  const center = 100 * 210 + 105;
+  const tile = waveTile({ indices: [center - 10, center + 90], power: [10, 10] }, 904, 864);
+  // Pan a 100 px window between samples 80 units west and 720 east.
+  // At intermediate phases the traveling crest is over empty terrain.
+  const draw = (phase, dx) => drawField(tile, phase, 50 - 844 - dx, 50 - 804, 1, 100, 100);
+  assert.equal(draw(0.05, -80).arcs, 0);
+  for (const phase of [0.2, 0.5, 0.75, 0.95]) {
+    assert.ok(draw(phase, -80).arcs > 0);
+    assert.equal(draw(phase, 0).arcs, 0);
+    assert.equal(draw(phase, 720).arcs, 0);
+  }
+  assert.ok(draw(1, 720).arcs > 0);
+});
+
 test('moving crowd reuse stops before a pixel of displacement, outside the crop, on rewind and at gesture end', () => {
   const a = Float32Array.of(900, 900, 890, 899);
   const b = Float32Array.of(900, 900, 914, 931); // 40 units per minute

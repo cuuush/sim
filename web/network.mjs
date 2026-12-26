@@ -19,7 +19,7 @@ import { modem, shadowSlots, txPower } from './rf.mjs';
 import { positionClock } from './position.mjs';
 import { positionFingerprint, publicPositionHistory } from './position-history.mjs';
 import { buildOf, intervalScale } from './firmware.mjs';
-import { routineMessage, peer } from './traffic-mix.mjs';
+import { hourlyTexts, routineMessage, peer } from './traffic-mix.mjs';
 import { random, clamp, distance } from './scene.mjs';
 
 const reasons = {
@@ -158,6 +158,8 @@ export function auditLoad(c, scans, audit, sender = null) {
       audit.stopDemandAt < c.probeAt)) throw Error('Stop routine demand at or after the selected request');
   if (audit.historySize != null && (!Number.isSafeInteger(audit.historySize) || audit.historySize < 1))
     throw Error('Invalid history size');
+  // EF27's AdminModule.cpp:977–983 maps ROUTER_LATE back to CLIENT.
+  if (audit.lateCamp && c.firmware !== 'stock') throw Error('Late camp relays require stock firmware');
   audit.cancelled = 0;
   audit.relayKinds = {};
   audit.opaqueKinds = {};
@@ -597,6 +599,7 @@ function run(
   }
   const positionBytes = positionFrame(c.positionProfile);
   const positionClocks = [];
+  const lateCamp = audit?.lateCamp;
   const telemetrySeconds = c.telemetrySeconds ?? buildOf(c).defaults.telemetrySeconds;
   let queueDrops = 0,
     sourceDrops = 0;
@@ -628,8 +631,11 @@ function run(
     if (q.length === queueCapacity) {
       // The relay tie-breaker affects ordering only. MeshPacketQueue
       // permits replacing a normal packet only at strictly higher priority.
-      const evict = priority > q[queueCapacity - 1].priority;
-      removed = evict ? q.pop() : null;
+      if (lateCamp && from >= c.users) {
+        const victim = lateCamp.victim(q, priority, now);
+        if (victim >= 0) removed = q.splice(victim, 1)[0];
+      } else if (priority > q[queueCapacity - 1].priority) removed = q.pop();
+      const evict = removed != null;
       const dropped = removed?.p ?? p;
       removedCopy(dropped, from, removed?.wave ?? wave, now, evict ? 'evicted' : 'rejected', removed);
       // Count the queue event at its actual time and radio. The
@@ -700,11 +706,15 @@ function run(
     if (waiting[from] || !q.length) return;
     const scheduled = q[0];
     const { wave, cw } = scheduled;
-    const count = wave
+    // Only the offline stock camp experiment supplies a tx_after timestamp.
+    // RadioLibInterface.cpp:743–751 keeps it through RX interrupts and
+    // draws a fresh weighted backoff if an overdue late copy needs a timer.
+    const count = lateCamp && scheduled.lateAt > now ? null : wave
       ? 16 + slots(cw)
       : slots(3 + Math.min(5, Math.floor((beforeTx ?? meters.milliseconds(from, now)) / 12000)));
-    const backoff = radio.slot * count;
-    const when = now + backoff + startDelay;
+    const ready = count == null ? scheduled.lateAt : now + radio.slot * count;
+    if (lateCamp && scheduled.lateAt != null) scheduled.lateAt = ready;
+    const when = ready + startDelay;
     // EF27 RadioLibInterface.cpp:325–329,782–795 and
     // NotifiedWorkerThread.cpp:78–93. Changing the front packet may shorten
     // an existing normal TX timer. The queue is read when that timer fires.
@@ -714,6 +724,12 @@ function run(
       if (deadline[from] !== t) return;
       deadline[from] = Infinity;
       if (!q.length) return;
+      // A pending timer can predate the clamp or belong to a different
+      // head. Check the actual packet before CAD (RadioLibInterface:680).
+      if (lateCamp && q[0].lateAt != null && q[0].lateAt + startDelay > t) {
+        arm(from, t - startDelay, state);
+        return;
+      }
       let wait = null;
       for (const f of active) {
         if (f.end > t && (!wait || f.end > wait.end) && t - f.t >= 4.5 * radio.symbol && capable(f, from))
@@ -1288,6 +1304,11 @@ function run(
               if (queued) continue;
             } else {
               if (!queued) continue;
+              if (lateCamp && i >= c.users) {
+                lateCamp.clamp(q, at, now, radio.slot);
+                if (!at) recordHead(q[0], now);
+                continue;
+              }
               const direct = historicalCounts ? neighbours[i] : (scaling?.direct(i) ?? 0);
               if (cancelReadable(p.text, queued.dupes++, meters.seconds(i, now), meters.txSeconds(i, now), direct)) {
                 // The duplicate that cancels a relay need not be its first
@@ -1473,7 +1494,7 @@ function run(
       // Poll again in 3 h even when a successful send would defer longer.
       if (c.firmware) return 10800;
     });
-    const rate = ((0.4 + (squad ? 0.4 : 0)) * c.traffic) / 3600;
+    const rate = (hourlyTexts(Number(squad)) * c.traffic) / 3600;
     if (rate === 0) continue;
     // Keep the original four-minute demand identical when extending a walk.
     // A Poisson arrival process can restart at the boundary without bias.

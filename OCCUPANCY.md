@@ -6,6 +6,37 @@
 
 In **Network load → Live**, tap the area status and open **Sender radio**. That radio has its own transmissions, queue and forwarding decisions. The stage and camp listeners on the graph are passive. A single observer samples only its location and time. The following studies contain synthetic traffic only.
 
+## What generates the load at 500 handhelds?
+
+**Forwarded copies dominate the simulated meter.** At 1× the model expects 5.5 new texts per minute across 500 handhelds. The five runs averaged 5.86. They also started 2.02 original position transmissions and 1,147 relay transmissions of all types per minute across the site. Many can overlap or be out of range of a given receiver. Dividing fleet-wide transmissions by elapsed time cannot tell you the airtime at a stage.
+
+The [experiment](scripts/load_sources.mjs) holds 50,000 people still in Afternoon, with five camp Clients, MediumFast and three hops. Each row averages the same five seeds, 42–46, with one minute of warm-up and ten measured minutes per run. Within a seed, cases at the same text rate use identical text requests. No test packet, surge, stage movement or device telemetry is added. These are simulated values. The [individual runs](out/load-sources.csv) include the Ranch listener, packet types, relay activity and cancellations.
+
+| Setup | New texts/min | Position starts/min | Detectable airtime | Radio meter |
+|---|---:|---:|---:|---:|
+| EF27 default | 5.86 | 2.02 | 59.66% | 44.09% |
+| 0.5× texts | 3.10 | 2.86 | 57.08% | 43.27% |
+| 0.25× texts | 1.86 | 3.38 | 54.58% | 42.11% |
+| No texts | 0 | 5.42 | 50.33% | 38.96% |
+| Private GPS off | 5.86 | 0.22 | 55.95% | 42.01% |
+| All GPS sharing off | 5.86 | 0 | 55.61% | 42.06% |
+| 0.25× texts, all GPS sharing off | 1.86 | 0 | 33.89% | 27.65% |
+| No texts or GPS sharing | 0 | 0 | 4.57% | 2.90% |
+| Stock with community GPS settings | 5.86 | 0.48 | 56.42% | 42.18% |
+| Stock with those settings, 0.25× texts | 1.86 | 1.00 | 49.57% | 38.45% |
+
+The first two columns are totals across the site. Texts count requests once, including DMs. Positions count transmissions started by the original sender. Detectable airtime is the median handheld's fraction of time with at least one detectable transmission. The meter is the median across handhelds of their median once-per-second firmware estimates. The meter counts packet airtime when the radio finishes a send or a qualifying receive.
+
+**What the meter counted.** In the default runs, private group texts accounted for 52.1% of credited milliseconds, precise positions 22.0%, DMs 17.9%, public texts 4.3%, and everything else 3.7%. Counting the same milliseconds by forwarding status, 91.6% came from relays that could not read the payload. These percentages describe the packet mix. Switching one source off can free capacity for another. With fewer texts, more radios fell below the 25% gate and sent due positions. With private GPS off, more private messages and their copies occupied the channel. Node announcements remain even with texts and GPS off.
+
+**Which GPS settings?** The [2026 community guide](https://efmesh.com/docs/recommended-settings.html) turns off position sharing on the primary channel. It recommends precise squad sharing, a one-hour base interval and smart updates after 100 m and at least 30 seconds. The stock rows use these settings, a 30-second GPS poll, no optional flags and no optional public position sharing. These are stationary tests, so the movement thresholds have no effect here.
+
+The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41) blocks positions on the event channel. It has a 900-second base interval, a 200 m and 300-second smart threshold, and a separate coarse forest-chat option. The sample squad key cannot share positions. Both test setups assume that the 65% of users active in squads have configured their own keys and enabled precise sharing. That fraction, the private text rate and the fraction of radios able to hear one another need field measurements.
+
+To isolate the effect in **Network load → Still**, set **Text rate** to 0.25×. Check **Sender radio**. Repeat with **Private GPS** at 0% and **Forest-chat GPS** off. Compare reach, wait times and drops at the same locations. The 25% and 40% firmware checks apply to each radio's own counter. A reading of 20% leaves some headroom for scheduled traffic. A sustained 50% can delay it, but neither number implies a specific delivery rate.
+
+Run `node scripts/load_sources.mjs 42 43 44 45 46 > out/load-sources.csv` to reproduce the table.
+
 ## Matched 400-radio experiment
 
 Five afternoon layouts (seeds 42–46) each have 50,000 attendees, 400 handhelds and five camp clients. Each run uses MediumFast with three relay hops, a minute of warm-up and four minutes of observation. All radios can forward. Each handheld has a 65% chance of actively using its private group and sharing precise fixes there. Coarse forest-chat updates are enabled.

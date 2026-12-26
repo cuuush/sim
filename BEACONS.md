@@ -41,6 +41,28 @@ In the quiet Peak night layout, the first [public send from Camp AC](https://cuu
 
 With unrelated traffic off, Node 145 heard eight of eight sends from Node 461. Node 461 heard seven of eight in reverse. These counts describe one layout and one set of relay timers. They cannot establish a permanent coverage hole. In **Reach by area** or **Delivery**, open **Camp beacons** to check the actual decision for each radio on a particular send.
 
+## Router Late at camp
+
+**Keep camp nodes on Client unless the organizers coordinate a change.** The [EF Mesh camp guide](https://efmesh.com/docs/camp-nodes.html) says to leave even a high, continuously powered radio on Client. In a [May 2026 planning discussion](https://www.reddit.com/r/ElectricForest/comments/1tebul7/), the proposed exception was to check coverage on site and potentially ask a few operators to switch. The [EF27 event build](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/AdminModule.cpp#L977-L983) maps both router roles back to Client on device configuration writes. This does not establish what roles previously configured radios actually used.
+
+On stock 2.8.4 alpha, [Router gets an early randomized opportunity](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioInterface.cpp#L903-L948). Router Late starts with the same signal-based timer as Client. If another relay's [readable duplicate](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/FloodingRouter.cpp#L128-L170) arrives first, Router Late can [move its pending packet behind ordinary traffic](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioLibInterface.cpp#L801-L822). The delay from that duplicate is (16 + 2^CW) slots, where the contention window exponent CW depends on the signal of the queued copy. Further duplicates do not restart that delay. The packet still needs a hop, queue space and a free channel. Unreadable packets take the separate encrypted relay path.
+
+### Paired public broadcasts on stock firmware
+
+The [offline study](scripts/camp_roles.mjs) varies only the five camp radios' forwarding policy. The same 500 handhelds and five camps use MediumFast, three hops and the [stock community settings from the load study](OCCUPANCY.md#what-generates-the-load-at-500-handhelds). Each of ten Afternoon layouts runs four independent public messages, one each from Ranch, Sherwood Court, Tripolee and Camp AC. Each test starts fresh with the same traffic requests in both runs. It injects one message at 2:10 and follows it through completion. Airtime and relay rates cover the first four minutes after a one-minute warm-up.
+
+| Mean across 40 sends per policy | Client | Router Late |
+|---|---:|---:|
+| Other handhelds reached out of 499 | 323.3 | 343.3 |
+| Detectable airtime, median handheld | 53.13% | 53.75% |
+| Radio meter, median handheld | 40.10% | 40.52% |
+| Relay transmissions per minute, five beacons combined | 5.44 | 7.71 |
+| Sends with any camp relay | 7 of 40 | 15 of 40 |
+
+Mean reach rose from 64.8% to 68.8%, but Router Late helped in 19 pairs, hurt in 20 and tied in one. The median difference was one fewer handheld reached. Half the layouts improved on average. A few large gains mattered more to the mean than the typical result. The extra 42% in camp relay transmissions also changed contention before each test message. These trials cannot predict which specific camp pole should change roles.
+
+The [queue experiment](scripts/late_relay.mjs) assumes no favorites or zero-cost hops and leaves all other firmware settings unchanged. It applies only to offline stock tests. The web simulator keeps all camp radios on Client. [Per-send results](out/camp-roles.csv) can be reproduced with `node scripts/camp_roles.mjs 42 43 44 45 46 47 48 49 50 51 > out/camp-roles.csv`.
+
 ### What if beacons ignored duplicates?
 
 In an earlier fixed-window sensitivity test using the previous receiver model, the five camp clients kept their queued relays when a duplicate would normally cancel them. Only the `cancelReadable` decision for camp clients changed. This was a hypothetical simulation change. The live site uses the firmware-style rule above.

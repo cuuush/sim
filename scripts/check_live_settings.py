@@ -128,6 +128,8 @@ def run(page):
     check_load_layout(page)
     el(".live-settings").tap(timeout=TIMEOUT)
     el("#stress-preset").select_option("MediumTurbo")
+    el("#stress-traffic").fill("0.25")
+    expect(el("#stress-traffic")).to_have_attribute("aria-valuetext", "0.25× · ≈0.22 new texts/min total")
     for key, value in [("hops", 1), ("power", 19), ("traffic", 0), ("burst", 25),
                        ("burstWindow", 0), ("packetSize", 81)]:
         el("#stress-" + key).fill(str(value))

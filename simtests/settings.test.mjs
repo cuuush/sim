@@ -57,6 +57,15 @@ test('Resumes advanced values, traffic and custom beacon positions without stori
   assert.equal(data.size, 1);
 });
 
+test('Quarter-rate routine texting survives refresh and named presets', () => {
+  const { app, base, tab } = browser();
+  const low = { ...defaults, traffic: 0.25 };
+  app.remember(low, base);
+  assert.equal(tab().current.settings.traffic, 0.25);
+  assert.ok(app.save('Quiet afternoon', low, base));
+  assert.equal(tab().list()[0].settings.traffic, 0.25);
+});
+
 test('A scenario cannot replace manual controls. Further radio and beacon edits still persist', () => {
   const { app, base, tab } = browser();
   const manual = { ...defaults, traffic: 2.5, mixedTraffic: false, chatSize: 10, move: true, burst: 50 };

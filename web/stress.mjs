@@ -1,6 +1,8 @@
 import { ackFrame, positionFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { timeline } from './timeline.mjs';
+import { hourlyTexts } from './traffic-mix.mjs';
+import { ranges as bounds } from './settings.mjs';
 import { buildOf, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
 import { loadMinutes, measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
 
@@ -37,11 +39,12 @@ const sliders = [
   {
     key: 'traffic',
     label: 'Text rate',
-    min: 0,
-    max: 30,
-    step: 0.5,
+    min: bounds.traffic[0],
+    max: bounds.traffic[1],
+    step: bounds.traffic[2],
     unit: '×',
-    hint: (n, c) => '≈' + ((0.4 + 0.004 * c.squadShare) * n).toFixed(2) + ' texts/h per user',
+    hint: (n, c) => n === 0 ? 'Routine texts off' :
+      '≈' + (hourlyTexts(c.squadShare / 100) * n * c.users / 60).toFixed(2) + ' new texts/min total',
   },
   {
     key: 'burst',
@@ -171,7 +174,7 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     <button class="accent" id="watchTraffic">Watch traffic</button>
     ${!continuous && applyTimed ? '<button class="outline" id="applyTimed">Use for map and Live</button>' : ''}
     <p class="stress-help">EF27 allows three relays per path. Higher limits in EF27 are hypothetical. Meshtastic 2.8.4 Alpha allows seven. Switching firmware restarts the clock and keeps the selected modem and map.</p>
-    <p class="stress-help">The 1× text rate assumes ${(0.4 + 0.004 * c.squadShare).toFixed(2)} messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
+    <p class="stress-help">At 1× each handheld averages ${hourlyTexts(c.squadShare / 100).toFixed(2)} texts per hour, including DMs. Text rate counts new routine messages across all handhelds. Surges, relays and automatic updates are separate and can still happen at 0×. Reach and wait cover the surge alone when enabled, otherwise all channel texts. A zero-second surge requests all messages at 2:00. Radios still wait for channel access.</p>
     ${c.mixedTraffic ? `<p class="stress-help"><span id="stress-mix"></span> At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
     <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
     <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
