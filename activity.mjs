@@ -300,7 +300,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, switchMode
           info =
             '<p><strong>Radio estimate · ' +
             load.meter[index].toFixed(1) +
-            '%</strong> counts packets completed here, including estimated CRC errors after synchronization, in six rotating 10-second buckets. Airtime also includes overlapping signals the radio could never lock onto.</p>' +
+            '%</strong> counts packets completed here, including estimated CRC errors after a valid header, in six rotating 10-second buckets. Airtime also includes overlapping signals the radio could never lock onto.</p>' +
             observerReport(sender().split(' → ')[0], load.series) +
             '<p>Across the network in the last ' +
             load.series.length +

@@ -13,7 +13,7 @@ export function retrySeconds(radio, bytes, pki, busySeconds) {
 export function reliability(radio, events, repeat, cancel) {
   function schedule(p, now) {
     const state = p.channel;
-    p.deadline = now + retrySeconds(radio, p.size, p.pki, state.busy[p.from]);
+    p.deadline = now + retrySeconds(radio, p.size, p.pki, state.meters?.seconds(p.from, now) ?? state.busy[p.from]);
     const expire = (t) => {
       if (!p.pending) return;
       if (t < p.deadline) {

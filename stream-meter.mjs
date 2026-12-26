@@ -2,27 +2,36 @@
 // Integrate the union at each listener independently. A separate decoder
 // estimates which frames could generate a firmware RX or bad-CRC readout.
 // Neither counter participates in forwarding or changes the traffic.
+import { deviceMeters, uptimeOffsets } from './radio-time.mjs';
 import { decoder, radioReadout } from './reception.mjs';
 
-const blank = () => ({ tx: 0, relays: 0, opaque: 0, kept: 0, cancelled: 0, textTx: 0, posTx: 0, demand: 0, burst: 0 });
-export function streamMeter(stations, radio, captureDb, rxInterrupts = false) {
+const blank = () => ({
+  tx: 0,
+  relays: 0,
+  opaque: 0,
+  kept: 0,
+  cancelled: 0,
+  textTx: 0,
+  posTx: 0,
+  demand: 0,
+  burst: 0,
+});
+export function streamMeter(stations, radio, captureDb, rxInterrupts = false, seed) {
   const n = stations.points.length;
   const rx = decoder(n, radio.symbol, (f, i) => f.levels[i], captureDb, rxInterrupts);
   const air = new Set();
   const tails = new Float64Array(n).fill(-60);
   const spans = Array.from({ length: n }, () => []);
-  const buckets = Array.from({ length: 6 }, () => new Float64Array(n));
-  let bucket = 0,
-    boundary = -50,
-    row = blank(),
+  const offsets =
+    seed == null
+      ? new Uint32Array(n)
+      : uptimeOffsets(
+          seed,
+          stations.points.map((_, i) => -1 - i),
+        );
+  const meters = deviceMeters(offsets, false);
+  let row = blank(),
     transmissions = [];
-  function roll(t) {
-    while (boundary <= t) {
-      bucket = (bucket + 1) % buckets.length;
-      buckets[bucket].fill(0);
-      boundary += 10;
-    }
-  }
   function start(t, end, wave, born, from, kind, scan, opaque, audience) {
     const heard = stations.heard(scan, from, t);
     // Passive listeners are outside the transmitting ID space.
@@ -56,21 +65,20 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false) {
   function complete(frame) {
     rx.advance(air, frame.end);
     air.delete(frame);
-    roll(frame.end);
     for (const i of frame.audible) {
-      if (radioReadout(frame, i)) buckets[bucket][i] += Math.floor((frame.end - frame.t) * 1000 + 1e-7);
+      if (radioReadout(frame, i))
+        meters.credit(i, frame.end, Math.floor((frame.end - frame.t) * 1000 + 1e-7));
     }
     rx.release(frame);
   }
   function read(t) {
-    roll(t);
     const busy = spans.map((list) => {
       let seconds = 0;
       while (list.length && list[0][1] <= t - 60) list.shift();
       for (const [a, b] of list) seconds += Math.min(t, b) - Math.max(t - 60, a);
       return Math.min(100, (seconds * 100) / 60);
     });
-    const meter = busy.map((_, i) => buckets.reduce((sum, b) => sum + b[i], 0) / 600);
+    const meter = busy.map((_, i) => meters.milliseconds(i, t) / 600);
     const result = { t, busy, meter, row, transmissions };
     row = blank();
     transmissions = [];

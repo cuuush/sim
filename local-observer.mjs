@@ -1,13 +1,67 @@
+import { deviceMeters } from './radio-time.mjs';
+import { trafficLegend, trafficKind } from './message-type.mjs';
+
+// The simulator can identify an unreadable packet using its transmitter.
+// Only track the selected radio. No per-device traffic logs are retained.
+const kinds = [...Object.keys(trafficLegend), 'privateFix'];
+function breakdown(row) {
+  if (!row.credits) return '';
+  const total = row.credits.reduce((a, b) => a + b, 0);
+  if (!total) return '<p class="sub">No airtime credited in the current meter window.</p>';
+  const entries = kinds
+    .map((kind, i) => {
+      const [color, name] = trafficLegend[kind] ?? trafficLegend.position;
+      const label = kind === 'privateFix' ? 'Private GPS' : kind === 'position' ? 'Coarse GPS' : name;
+      return { color, label, ms: row.credits[i] };
+    })
+    .filter((entry) => entry.ms)
+    .sort((a, b) => b.ms - a.ms);
+  return (
+    '<div class="meter-mix"><div class="meter-stack" aria-hidden="true">' +
+    entries.map(({ color, ms }) => '<i style="background:' + color + ';flex:' + ms + '"></i>').join('') +
+    '</div>' +
+    entries
+      .map(
+        ({ color, label, ms }) =>
+          '<div><span style="color:' +
+          color +
+          '">' +
+          label +
+          '</span><b>' +
+          (ms / 1000).toFixed(2) +
+          ' s</b></div>',
+      )
+      .join('') +
+    '<p class="sub">' +
+    ((100 * row.relayMs) / total).toFixed(1) +
+    '% of this meter came from relay copies. The simulation knows the types of encrypted and damaged frames. A radio may only see their airtime.</p></div>'
+  );
+}
 // Virtual serial log on the selected handheld or beacon. Read counters before
 // duplicate filtering. No packet objects are retained in the graph history.
 const counters = () => ({
-  good: 0, bad: 0, repeats: 0, opaqueRepeats: 0, texts: 0,
-  sent: 0, forwarded: 0, cancelled: 0, drops: 0,
+  good: 0,
+  bad: 0,
+  repeats: 0,
+  opaqueRepeats: 0,
+  texts: 0,
+  sent: 0,
+  forwarded: 0,
+  cancelled: 0,
+  drops: 0,
 });
 
-export function localObserver() {
+export function localObserver(offset) {
+  const ledger = deviceMeters(new Uint32Array(kinds.length + 1).fill(offset), false);
   let current = counters();
   return {
+    credit(packet, relay, t, ms) {
+      const { kind, group, pki } = packet;
+      const key =
+        kind === 'privateFix' ? kind : trafficKind({ kind, audience: pki ? 'dm' : group ? 'group' : null });
+      ledger.credit(kinds.indexOf(key), t, ms);
+      if (relay) ledger.credit(kinds.length, t, ms);
+    },
     receive(failed, repeat, opaque, text) {
       if (failed) current.bad++;
       else {
@@ -22,10 +76,16 @@ export function localObserver() {
       current.sent++;
       if (relay) current.forwarded++;
     },
-    cancel() { current.cancelled++; },
-    drop() { current.drops++; },
-    read(meter, queue) {
-      const row = { ...current, meter: meter * 100 / 60, queue };
+    cancel() {
+      current.cancelled++;
+    },
+    drop() {
+      current.drops++;
+    },
+    read(meter, queue, t) {
+      const row = { ...current, meter: (meter * 100) / 60, queue };
+      row.credits = kinds.map((_, i) => ledger.milliseconds(i, t));
+      row.relayMs = ledger.milliseconds(kinds.length, t);
       current = counters();
       return row;
     },
@@ -38,12 +98,21 @@ export function observerReport(name, series) {
   const sum = (key) => samples.reduce((count, row) => count + row[key], 0);
   const cell = (label, value) => '<div class="data"><span>' + label + '</span><b>' + value + '</b></div>';
   const last = samples.at(-1);
-  const forwarded = sum('forwarded'), cancelled = sum('cancelled');
-  const ratio = forwarded + cancelled === 0 ? '—' : Math.round(100 * cancelled / (forwarded + cancelled)) + '%';
-  return '<details><summary>Sender radio · ' + name + ' · ' + last.meter.toFixed(1) + '%</summary>' +
-    '<p class="sub">Simulated radio counters for the last ' + samples.length +
+  const forwarded = sum('forwarded'),
+    cancelled = sum('cancelled');
+  const ratio =
+    forwarded + cancelled === 0 ? '—' : Math.round((100 * cancelled) / (forwarded + cancelled)) + '%';
+  return (
+    '<details><summary>Sender radio · ' +
+    name +
+    ' · ' +
+    last.meter.toFixed(1) +
+    '%</summary>' +
+    '<p class="sub">Simulated radio counters for the last ' +
+    samples.length +
     ' s. The meter uses its own six 10-second buckets, including warm-up.</p>' +
     cell('Radio meter now', last.meter.toFixed(1) + '%') +
+    breakdown(last) +
     cell('Good frames', sum('good')) +
     cell('First copies', sum('good') - sum('repeats')) +
     cell('Repeat copies', sum('repeats')) +
@@ -56,5 +125,7 @@ export function observerReport(name, series) {
     cell('Canceled / (sent relays + canceled)', ratio) +
     cell('Waiting now', last.queue) +
     cell('Queue drops', sum('drops')) +
-    '<p class="sub">Repeats include echoes and unreadable packets. Firmware duplicate counters can exclude some of these. A canceled relay frees a queue slot. A full queue can discard a different packet.</p></details>';
+    (last.routineHops == null ? '' : cell('Routine hop limit', last.routineHops)) +
+    '<p class="sub">Repeats include echoes and unreadable packets. Firmware duplicate counters can exclude some of these. A canceled relay frees a queue slot. A full queue can discard a different packet.</p></details>'
+  );
 }

@@ -589,3 +589,22 @@ body.monitoring .map-info { top: 160px; }
   .live-probe { padding: 1px 0; }
   #trafficLab #loadModes button { height: 24px; }
 }
+
+.meter-mix {
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.meter-stack {
+  display: flex;
+  gap: 1px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.meter-mix > div:not(.meter-stack) {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 2px 0;
+}
