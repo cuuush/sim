@@ -1651,3 +1651,25 @@ tr.highlight {
     font-size: 14px;
   }
 }
+.firmware-row > div {
+  display: flex;
+  align-items: center;
+}
+#firmwareHelp {
+  color: var(--blue);
+  width: 34px;
+  height: 36px;
+  justify-content: center;
+}
+#firmware {
+  width: min(185px, 62%);
+  min-width: 0;
+  padding-inline: 6px;
+  font-size: 14px;
+}
+#firmwareHint {
+  margin: -7px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}

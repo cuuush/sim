@@ -1,6 +1,7 @@
 import { ackFrame, positionFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { timeline } from './timeline.mjs';
+import { buildOf, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
 import { loadMinutes, measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
 
 const count = (n) => n.toLocaleString('en-US');
@@ -16,13 +17,13 @@ const sliders = [
     min: 0,
     max: 7,
     unit: '',
-    hint: (n) =>
+    hint: (n, c) =>
       n === 0
         ? 'Direct only'
-        : n > 3
+        : n > buildOf(c).maxHops
           ? 'Above EF27 · test only'
           : n === 3
-            ? 'EF27 default'
+            ? 'Default'
             : 'Relays per path',
   },
   {
@@ -40,7 +41,7 @@ const sliders = [
     max: 30,
     step: 0.5,
     unit: '×',
-    hint: (n) => '≈' + (0.66 * n).toFixed(2) + ' texts/h per user',
+    hint: (n, c) => '≈' + ((0.4 + 0.004 * c.squadShare) * n).toFixed(2) + ' texts/h per user',
   },
   {
     key: 'burst',
@@ -74,7 +75,8 @@ const sliders = [
     min: 15,
     max: 1800,
     unit: ' s',
-    hint: (n, c) => (c.eventMode && n < 300 ? 'EF27 event minimum · 300 s' : 'Minimum for motion'),
+    hint: (n, c) => ((c.firmware === 'stock' ? c.forestPositions : c.eventMode) && n < 300
+      ? 'Effective minimum · 300 s' : 'Minimum for motion'),
   },
   {
     key: 'smartDistance',
@@ -85,6 +87,8 @@ const sliders = [
     hint: () => 'From last fix',
   },
   { key: 'relay', label: 'Relays', min: 0, max: 100, unit: '%', hint: () => 'Handheld share' },
+  { key: 'privatePositionShare', label: 'Private GPS', min: 0, max: 100, unit: '%',
+    hint: (n, c) => c.firmware === 'stock' && c.forestPositions ? 'Public takes priority' : 'Of active group users' },
 ];
 
 function radioInfo(c) {
@@ -96,7 +100,7 @@ function radioInfo(c) {
     ['Proof ACK', ackFrame()],
   ];
   return `<div class="stress-line"><strong>Airtime per packet</strong>
-    <span>SF${m.sf} · ${m.khz} kHz · CR 4/${m.cr + 4} · ${c.power} dBm · ${relayLabel(c.hops)}</span></div>
+    <span>SF${m.sf} · ${m.khz} kHz · CR 4/${m.cr + 4} · ${c.power} dBm · ${relayLabel(c.hops, c)}</span></div>
     <div class="stress-air">${packets
       .map(([name, bytes]) => readout(name + ' · ' + bytes + ' B', (m.air(bytes) * 1000).toFixed(3) + ' ms'))
       .join('')}</div>
@@ -132,6 +136,10 @@ export function stress({ c, open, track, apply, result, continuous = false }) {
         <div id="stress-burst-report" class="stress-result"></div>
       </div>
       <div class="stress-options">
+        <div class="stress-range firmware-choice">
+          <label for="stress-firmware">Firmware<select id="stress-firmware" name="firmware">${firmwareOptions(c)}</select></label>
+          <small id="stress-sharing"></small>
+        </div>
         <select name="preset" id="stress-preset" aria-label="Modem preset">${options}</select>
         <select name="positionProfile" id="stress-positionProfile" aria-label="GPS position frame">
         <option value="full" ${c.positionProfile === 'full' ? 'selected' : ''}>GPS 59 B · Full</option>
@@ -143,7 +151,7 @@ export function stress({ c, open, track, apply, result, continuous = false }) {
         </div>
         <div class="stress-range">
           <label for="stress-smart">Smart position checks<input type="checkbox" id="stress-smart" name="smartEnabled" aria-describedby="smartHelp" ${c.smartEnabled !== false ? 'checked' : ''}></label>
-          <small id="smartHelp">Check movement every 5 s. A fresh GPS fix can still trigger an update with this off in the EF27 build.</small>
+          <small id="smartHelp">Check movement every 5 s. When sharing is on, a fresh fix can trigger an update even with polling off.</small>
         </div>
         <div class="stress-range">
           <label for="stress-gate">Hold GPS on busy channels<input type="checkbox" id="stress-gate" name="positionGate" aria-describedby="gateHelp" ${c.positionGate !== false ? 'checked' : ''}></label>
@@ -154,12 +162,16 @@ export function stress({ c, open, track, apply, result, continuous = false }) {
           <small id="retryHelp">Android and Apple clients can request up to three attempts per channel text. Hearing a relay stops retries, even if group members missed it. Leave off for the single-attempt study.</small>
         </div>
         ${ranges}
+        <div class="stress-range">
+          <label for="stress-coarse"><span id="stress-coarse-label"></span><input type="checkbox" id="stress-coarse" name="forestPositions"></label>
+          <small id="stress-coarse-note"></small>
+        </div>
       </div>
     </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
-    <p class="stress-help">A relay forwards a received packet. The draft EF27 firmware allows up to three relays along each path on every preset. Many radios can forward in parallel. Higher limits model a coordinated firmware change. Switching modems restarts the clock at 0:00.</p>
+    <p class="stress-help">EF27 allows three relays per path. Higher limits in EF27 are hypothetical. Meshtastic 2.8.4 Alpha allows seven. Switching firmware restarts the clock and keeps the selected modem and map.</p>
     <p class="stress-help">The 1× text rate assumes ${(0.4 + 0.004 * c.squadShare).toFixed(2)} messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
-    ${c.mixedTraffic ? `<p class="stress-help">${mixedAssumptions(c)} At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
+    ${c.mixedTraffic ? `<p class="stress-help"><span id="stress-mix"></span> At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
     <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
     <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
@@ -206,10 +218,30 @@ export function stress({ c, open, track, apply, result, continuous = false }) {
     };
     el.oninput();
   }
+  function firmwareControls() {
+    const stock = c.firmware === 'stock';
+    const coarse = root.querySelector('#stress-coarse');
+    coarse.checked = c.forestPositions;
+    root.querySelector('#stress-coarse-label').textContent = stock ? 'Public GPS' : 'Forest-chat GPS';
+    root.querySelector('#stress-coarse-note').textContent = stock
+      ? '15 bits · overrides private GPS' : '19 bits · can accompany private GPS';
+    root.querySelector('#stress-sharing').textContent = sharingSummary(c);
+    root.querySelector('#stress-privatePositionShare').disabled = stock && c.forestPositions;
+    const mix = root.querySelector('#stress-mix');
+    if (mix) mix.textContent = mixedAssumptions(c);
+    for (const key of ['smartDistance', 'smartTime', 'privatePositionShare', 'hops']) {
+      const field = root.querySelector('#stress-' + key);
+      field.value = c[key];
+      field.oninput();
+    }
+  }
+  firmwareControls();
   optionsPanel.onchange = ({ target: el }) => {
     const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? el.valueAsNumber : el.value;
     if (el.name === 'preset' || el.name === 'positionProfile') preview();
-    if (c[el.name] !== value) apply({ [el.name]: value });
+    if (c[el.name] === value) return;
+    apply(el.name === 'firmware' ? firmwarePatch(c, value) : { [el.name]: value });
+    if (['firmware', 'forestPositions', 'privatePositionShare'].includes(el.name)) firmwareControls();
   };
   updateStress(c, result);
 }

@@ -2,6 +2,7 @@ import { campAt } from './camping.mjs';
 import { distribution, festivalScenarios, parked, stages } from './scene.mjs';
 import { presets } from './rf.mjs';
 import { routingModes } from './audience.mjs';
+import { builds, buildOf, firmwareKeys } from './firmware.mjs';
 
 // Share bounds with the advanced settings form. Treat local storage as
 // untrusted input before it can reach a worker or size an allocation.
@@ -29,6 +30,8 @@ export const ranges = {
   traffic: [0, 30, 0.5],
   squadShare: [0, 100],
   privatePositionShare: [0, 100],
+  positionSeconds: [60, 86400],
+  telemetrySeconds: [1800, 86400],
   smartTime: [15, 1800],
   smartDistance: [10, 1000],
   keepalive: [900, 14400],
@@ -86,7 +89,25 @@ function settingsFrom(c) {
   c = { squadShare: 65, privatePositionShare: 100, forestPositions: true, forestFirst: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
+  // An unversioned setup predates the selector and uses the EF model.
+  if (c.firmware !== undefined) {
+    if (typeof c.firmware !== 'string' || !Object.hasOwn(builds, c.firmware)) return null;
+    if (c.firmware === 'stock' && c.eventMode) return null;
+    settings.firmware = c.firmware;
+    settings.otherFirmware = null;
+    if (c.otherFirmware != null) {
+      const alternate = {};
+      for (const key of firmwareKeys) {
+        const value = c.otherFirmware[key];
+        if (ranges[key] ? !inRange(value, ranges[key]) : typeof value !== 'boolean') return null;
+        alternate[key] = value;
+      }
+      if (c.firmware === 'ef27' && alternate.eventMode) return null;
+      settings.otherFirmware = alternate;
+    }
+  }
   for (const [key, range] of Object.entries(ranges)) {
+    if (c.firmware == null && (key === 'positionSeconds' || key === 'telemetrySeconds')) continue;
     const n = key === 'beaconSeed' ? (c.beaconSeed ?? c.seed) : c[key];
     if (!inRange(n, range)) return null;
     settings[key] = n;
@@ -154,7 +175,8 @@ const scenarioGroups = [
 ];
 
 export function settingsStore(params, storage = () => localStorage) {
-  const linked = ['scenario', 'source', 'inspect'].some((key) => params.has(key));
+  const linked = ['scenario', 'source', 'inspect'].some((key) => params.has(key)) ||
+    Object.hasOwn(builds, params.get('firmware'));
   let error = '',
     previous,
     preferred;
@@ -270,7 +292,7 @@ export function showPresets(store, c, base, open, load) {
       item.querySelector('b').textContent = row.name;
       const { preset, users, hops, beacons } = row.settings;
       item.querySelector('small').textContent =
-        `${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'}`;
+        `${buildOf(row.settings).short} · ${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'}`;
       const [apply, remove] = item.querySelectorAll('button');
       apply.setAttribute('aria-label', 'Load ' + row.name);
       remove.setAttribute('aria-label', 'Delete ' + row.name);

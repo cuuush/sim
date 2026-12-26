@@ -6,6 +6,7 @@ import { recipients } from './audience.mjs';
 import { receptionPath, trialEnd } from './forwarding.mjs';
 import { grow } from './growth.mjs';
 import { generate } from './scene.mjs';
+import { builds, buildOf, sharingSummary } from './firmware.mjs';
 
 const $ = (id) => document.getElementById(id);
 const nameOf = (preset) => preset.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -208,6 +209,8 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
   const campName = route.map((leg) => nodes[leg.from]).find((n) => n.beacon)?.name;
   const via = camp ? (friend >= 0 ? ' via ' + (campName || 'camp') : camp + ' via camp') : '';
   const changes = {
+    firmware: buildOf(c).label,
+    positions: sharingSummary(c),
     preset: nameOf(c.preset),
     users: c.users + ' handhelds',
     beacons: c.beacons + (c.beacons === 1 ? ' beacon' : ' beacons'),
@@ -237,7 +240,7 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     queueNote: queueNote(trial),
     waitNote: group.length ? waitNote(trial, ids, c.users) : '',
     gap: !complete && !pending ? [...areas.values()].sort((a, b) => b.missing - a.missing)[0] : null,
-    settings: { preset: c.preset, beacons: c.beacons, hops: c.hops },
+    settings: { firmware: c.firmware ?? 'ef27', preset: c.preset, beacons: c.beacons, hops: c.hops },
     complete,
     total: ids.length,
     pending,
@@ -335,7 +338,7 @@ function log(history) {
     ? `<details class="case-log"><summary>Recent results</summary>${history
         .map(
           (r) =>
-            `<p><b>${r.title} · ${r.result}</b><br>${r.changes.preset} · ${r.changes.hops} · ${r.changes.users} · ${r.changes.beacons}</p>`,
+            `<p><b>${r.title} · ${r.result}</b><br>${r.changes.firmware} · ${r.changes.preset} · ${r.changes.hops} · ${r.changes.users} · ${r.changes.beacons}</p>`,
         )
         .join('')}</details>`
     : '';
@@ -375,11 +378,19 @@ export function compareRuns(now, prior) {
         ? 'Same outcome in both runs.'
         : 'Previously ' + prior.result.toLowerCase() + '.';
   }
+  if (changes.includes('firmware')) {
+    if (prior.complete && now.complete) result = `Last delivery ${duration(prior.last)} → ${duration(now.last)}`;
+    if (now.mode === 'DM') result += `<br>ACK ${duration(prior.ack)} → ${duration(now.ack)}`;
+    result += `<br>Transmissions ${prior.transmissions} → ${now.transmissions}`;
+    if (prior.transmissions && now.transmissions)
+      result += `<br>Last TX ${duration(prior.end)} → ${duration(now.end)}`;
+  }
   return `<div class="case-change" role="status"><b>${edits.join(' · ')}</b>${result}</div>`;
 }
 
 export function showReview({ r, prior, history, open, replay, inspect, adjust, choose, compare }) {
   const test = nextTest(r, prior);
+  const alternate = r.settings.firmware === 'stock' ? 'ef27' : 'stock';
   const note = takeaway(r);
   const route = r.path ? r.path + r.via : r.via;
   const members = r.friends
@@ -391,7 +402,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
   open(
     'Review',
     `<div class="case-review">
-    <div class="case-name">${r.location}</div>
+    <div class="case-name">${r.location} · ${r.changes.firmware}</div>
     <strong class="case-outcome ${r.complete ? 'ok' : 'warn'}">${r.result}</strong>
     ${note ? `<p class="case-note">${note}</p>` : ''}
     ${r.transmissions ? `<p class="case-clock">From request · Wait ${duration(r.delay)}${r.last == null ? '' : ' · Last delivery ' + duration(r.last)}${r.pending ? ' · Cutoff ' + duration(r.cutoff) : ' · Last TX ' + duration(r.end)}</p>` : ''}
@@ -416,6 +427,8 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
         <div><b>${r.forwards}</b>Radios forwarding</div>
       </div>
       <p>${r.changes.preset} · ${r.changes.hops} · ${r.changes.beacons}${r.distanceM == null ? '' : ' · ' + r.distanceM + ' m at send'}</p>
+      <p>${r.changes.positions}</p>
+      <button id="caseFirmware" class="outline">Try ${builds[alternate].label}${r.settings.hops > builds[alternate].maxHops ? ' · 3 hops' : ''}</button>
       ${r.opaque ? `<p>${r.opaque} radios forwarded encrypted copies without reading the message. They can keep sending after delivery.</p>` : ''}
       ${route ? `<p>First delivery · ${route}</p>` : ''}
       ${r.mode === 'DM' ? '<p>The radios already know each other’s public keys in this test. A confirmation tells you the radio got the text. Only your friend can tell you they read it.</p>' : '<p>Only the simulator can see who got the broadcast. A relay echo can stop retries even if someone missed it.</p>'}
@@ -441,4 +454,5 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     if (!evidence.hidden) evidence.scrollIntoView({ block: 'nearest' });
   };
   $('caseCompare').onclick = () => compare(test.patch);
+  $('caseFirmware').onclick = () => compare({ firmware: alternate });
 }

@@ -47,7 +47,7 @@ export function probeSize(c, dm) {
 // Compact reproduces efsim/firmware.py lines 75–80. Full adds the fields
 // enabled by mesh/NodeDB.cpp lines 1434–1438 and populated by
 // modules/PositionModule.cpp lines 210–269. The field numbers/types are in
-// mesh/generated/meshtastic/mesh.pb.h lines 2584–2607. Both 19 and 32 bits
+// mesh/generated/meshtastic/mesh.pb.h lines 2584–2607. All 15, 19 and 32 bits
 // of precision use fixed-width coordinates and a one-byte precision value.
 // These are examples. GNSS availability, values and settings change sizes.
 export function positionFrame(profile = 'compact') {

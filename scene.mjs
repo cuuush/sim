@@ -1,4 +1,5 @@
 import { energyDefaults } from './energy.mjs';
+import { builds } from './firmware.mjs';
 import { sampleCamp, campAt } from './camping.mjs';
 export { camps } from './camping.mjs';
 // Coordinate frame of the 2025 layout over the National Map orthophoto.
@@ -232,7 +233,8 @@ export const festivalDefaults = {
 // Keep archived RF timing experiments reproducible while sharing one
 // current model between the app, benchmarks, and optional path caches.
 export const interactiveDefaults = {
-  ...festivalDefaults, broadcastAck: true, mixedTraffic: true, structures: true, rxInterrupts: true,
+  ...festivalDefaults, ...builds.ef27.defaults, firmware: 'ef27', otherFirmware: null,
+  broadcastAck: true, mixedTraffic: true, structures: true, rxInterrupts: true,
 };
 
 // Largest remainders preserve the exact population, even in small groups.

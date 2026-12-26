@@ -1,3 +1,5 @@
+import { buildOf } from './firmware.mjs';
+
 // This projection is local to the 1,800 × 1,800 festival map. Fit a cubic to
 // PROJ EPSG:26916 → EPSG:4326 at x,y = 0,100,...,1800 using the scene origin
 // (549500 + 1.5*x, 4820200 - 1.5*y). Validation on a 5-unit grid gave a max
@@ -23,24 +25,25 @@ export function coordinates({ x, y }) {
   return { lat: Math.round(lat), lon: Math.round(lon) };
 }
 
-// EF27 5741a58, src/mesh/PositionPrecision.cpp L70–82. Keep 19 high bits
-// of each signed coordinate. Negative longitudes also round down on a shift.
-const center = (e7) => (e7 & ~8191) + 4096;
-export function cell(point) {
+// PositionPrecision.cpp (EF27 5741a58 L70–82, stock 24904d0 L46–59).
+// The modeled coarse channels retain either 19 or 15 high bits. Signed
+// shifts round negative longitudes down before adding half a cell.
+const center = (e7, bits) => (e7 & (-1 << (32 - bits))) + (1 << (31 - bits));
+export function cell(point, bits = 19) {
   const { lat, lon } = coordinates(point);
-  // A pair of signed 19-bit cell indices fits exactly in a JS number.
-  return (lat >> 13) * 524288 + (lon >> 13);
+  const shift = 32 - bits;
+  return (lat >> shift) * 2 ** bits + (lon >> shift);
 }
 
 // PositionModule.cpp L774–820 and gps/GeoCoord.cpp L440–475.
-export function smartDistance(a, b, fullPrecision) {
+export function smartDistance(a, b, fullPrecision, coarseBits = 19) {
   const p = coordinates(a),
     q = coordinates(b);
   const rad = Math.PI / 180e7;
-  const lat1 = fullPrecision ? p.lat : center(p.lat),
-    lat2 = fullPrecision ? q.lat : center(q.lat);
-  const lon1 = fullPrecision ? p.lon : center(p.lon),
-    lon2 = fullPrecision ? q.lon : center(q.lon);
+  const lat1 = fullPrecision ? p.lat : center(p.lat, coarseBits),
+    lat2 = fullPrecision ? q.lat : center(q.lat, coarseBits);
+  const lon1 = fullPrecision ? p.lon : center(p.lon, coarseBits),
+    lon2 = fullPrecision ? q.lon : center(q.lon, coarseBits);
   const z = (((lat1 + lat2) * rad) / 2) ** 2;
   const cos = 0.9999932946 + z * (-0.4999124376 + z * (0.0414877472 - z * 0.0012712095));
   return Math.fround(6366000 * rad * Math.hypot((lon2 - lon1) * cos, lat2 - lat1));
@@ -48,28 +51,45 @@ export function smartDistance(a, b, fullPrecision) {
 
 // Start at t=-60 with a valid fix and independent phases in an already
 // running festival. Here squad means that 32-bit sharing is enabled on a
-// real private key. Forest-chat uses 19 bits. Ordinary CLIENT, no GPS jitter.
+// real private key. Ordinary CLIENT, no GPS jitter.
 export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhase, send, gate }) {
-  const forest = c.forestPositions !== false;
+  const stock = c.firmware === 'stock';
+  const { defaults } = buildOf(c);
+  // Stock 24904d0 starts with position sharing off (Channels.cpp:178–180).
+  // If enabled, its default public primary uses the 15-bit public key cap
+  // (PositionPrecision.h:11). EF27 uses 19 bits on forest-chat.
+  const coarse = c.forestPositions ?? defaults.forestPositions;
+  const coarseBits = stock ? 15 : 19;
   // PositionModule.cpp:823–852. With no enabled channel a fresh fix
   // cannot trigger a mesh update or an entry in the utilization gate.
-  if (!squad && !forest) return null;
+  if (!squad && !coarse) return null;
   // EF27 5741a58 uses the highest precision for the primary transmission
   // (PositionModule.cpp:377–428) but the first enabled channel to check
   // stationarity (L575–615, PositionPrecision.cpp:59–68). A squad added
   // after forest-chat can therefore inherit the coarse stationary floor.
-  const coarseFirst = !squad || (forest && c.forestFirst === true);
-  const interval = 900 * scale;
+  // Stock PositionModule.cpp:363–378 sends only on the first enabled
+  // channel. An opted-in public primary precedes a private squad.
+  const coarseFirst = !squad || (coarse && (stock || c.forestFirst === true));
+  const privatePrimary = squad && !(stock && coarse);
+  const secondaryEnabled = !stock && squad && coarse;
+  const position = c.positionSeconds ?? defaults.positionSeconds;
+  const interval = (stock && coarse ? Math.max(3600, position) : position) * scale;
   const stationary = Math.max(21960, interval); // Default.h:22–26,46
-  const minimum = c.eventMode ? Math.max(300, c.smartTime) : c.smartTime;
+  // NodeDB.cpp:741–757 applies the stock minimum on the selected default
+  // channel only. EF27's event build applies it to every selected channel.
+  const smartTime = c.smartTime ?? defaults.smartTime;
+  const enforceMinimum = stock ? coarse : (c.eventMode ?? defaults.eventMode);
+  const minimum = enforceMinimum ? Math.max(300, smartTime) : smartTime;
+  const distance = c.smartDistance ?? defaults.smartDistance;
+  const keepalive = c.keepalive ?? defaults.keepalive;
   let lastPrimary = -60 - primaryPhase * (coarseFirst ? stationary : interval);
-  let lastCopy = -60 - copyPhase * c.keepalive;
+  let lastCopy = secondaryEnabled ? -60 - copyPhase * keepalive : -Infinity;
   let last = initial,
     copy = initial,
     current = initial;
   // The member precision is set at packet allocation (PositionModule.cpp
   // L502–503). Secondary sends restore the primary ID, not its precision.
-  let precise = squad && (!forest || lastPrimary >= lastCopy);
+  let precise = privatePrimary && lastPrimary >= lastCopy;
   let heldPrimary = false,
     heldCopy = false;
   function held(t, primary, secondary) {
@@ -79,9 +99,9 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     heldPrimary = primary;
     heldCopy = secondary;
   }
-  const smart = (t) => t - lastPrimary >= minimum && smartDistance(current, last, precise) >= c.smartDistance;
+  const smart = (t) => t - lastPrimary >= minimum && smartDistance(current, last, precise, coarseBits) >= distance;
   const copyDue = (t) =>
-    squad && forest && t - lastCopy >= 900 && (t - lastCopy >= c.keepalive || cell(current) !== cell(copy));
+    secondaryEnabled && t - lastCopy >= 900 && (t - lastCopy >= keepalive || cell(current) !== cell(copy));
   function secondary(t) {
     precise = false;
     if (send(t, 'position')) {
@@ -90,8 +110,8 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     }
   }
   function primary(t) {
-    precise = squad;
-    if (!send(t, squad ? 'privateFix' : 'position')) return false;
+    precise = privatePrimary;
+    if (!send(t, privatePrimary ? 'privateFix' : 'position')) return false;
     last = current;
     lastPrimary = t;
     // A successful primary also checks secondary channels (L392–397).
@@ -99,6 +119,18 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     return true;
   }
   return {
+    // Snapshot the held fix at packet allocation. Relays carry that same
+    // position even if a later GPS sample arrives before transmission.
+    get point() {
+      return current;
+    },
+    // A readable update changes the precision used for smart distance
+    // (PositionModule.cpp EF27:131–132, stock:117–118). A local channel
+    // precision of 0 or 32 leaves that calculation untruncated. This never
+    // changes which channel we send on or when we last sent.
+    receive(kind) {
+      precise = kind === 'privateFix' || !coarse;
+    },
     // GPS.cpp:1717–1731 and PositionModule.cpp:837–876. Publication of a
     // new fix invokes trySmartBroadcast outside runOnce's utilization gate.
     fix(t, point) {
@@ -113,7 +145,7 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
       const blocked = c.positionGate !== false && busySeconds >= 15;
       const secondaryDue = copyDue(t);
       if (secondaryDue && !blocked) secondary(t);
-      const due = coarseFirst && cell(current) === cell(last) ? stationary : interval;
+      const due = coarseFirst && cell(current, coarseBits) === cell(last, coarseBits) ? stationary : interval;
       // The firmware checks position_broadcast_smart_enabled only in
       // runOnce(). The fresh-fix callback above bypasses that check.
       const primaryDue = t - lastPrimary >= due || (c.smartEnabled !== false && smart(t));

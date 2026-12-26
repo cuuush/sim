@@ -29,6 +29,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, switchMode
     stream,
     initial = 0,
     preset = c.preset,
+    firmware = c.firmware,
     channel = audienceValue(c),
     selected = 0,
     speed = 1,
@@ -114,7 +115,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, switchMode
     // The same clock time is useful for matched settings, except when
     // switching modems or audiences. Mixed and Public share chatSize=0.
     stream = null;
-    if (continuous || preset !== c.preset || channel !== audienceValue(c)) initial = 0;
+    if (continuous || preset !== c.preset || firmware !== c.firmware || channel !== audienceValue(c)) initial = 0;
+    firmware = c.firmware;
     channel = audienceValue(c);
     preset = c.preset;
     trace = undefined;

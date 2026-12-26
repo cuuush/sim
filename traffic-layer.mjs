@@ -3,12 +3,13 @@ export { trafficLegend, trafficKind };
 // Walkers move between waypoints. Packet fields, transmitter badges and
 // receiver samples all use the RF snapshot chosen at the start of the frame.
 import { LOW, HIGH, clamp } from './scene.mjs';
+import { figureOpacity } from './people.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
 import { PulseLayer, pulsePositions, inkFor } from './pulse.mjs';
 import { roundedRect } from './canvas.mjs';
 
 const turn = 2 * Math.PI,
-  size = 420,
+  size = 840,
   step = (HIGH - LOW) / size;
 const inks = Object.fromEntries(Object.entries(trafficLegend).map(([kind, [hex]]) => [kind, inkFor(hex)]));
 
@@ -166,11 +167,17 @@ export class TrafficLayer extends PulseLayer {
 
   crowd(ctx, sx, sy, z, w, h, map) {
     const [a, b, f] = interpolate(this.people, this.time);
-    // At walking zoom, draw individual attendees. At venue zoom, use a
-    // six-metre density grid refreshed every quarter simulation second.
-    if (z > 2) {
+    // Fade the three-metre density raster into the same pre-rendered
+    // figures used in stationary views, at the same camera scale.
+    const detail = figureOpacity(z);
+    if (detail < 1) {
+      ctx.globalAlpha = 1 - detail;
+      this.density(ctx, sx, sy, z, a, b, f);
+      ctx.globalAlpha = 1;
+    }
+    if (detail > 0) {
       const { figures } = map;
-      figures.begin(ctx, z, h, map.scene, map.c, a.length / 2);
+      figures.begin(ctx, z, h, map.scene, map.c, a.length / 2, w);
       const margin = figures.margin;
       if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
       const { bounds } = this.blocks;
@@ -186,9 +193,12 @@ export class TrafficLayer extends PulseLayer {
           if (y >= -margin && y <= h + margin) figures.add(i / 2, x, y, px, py, dx, dy, f);
         }
       }
+      if (detail < 1) ctx.globalAlpha = detail;
       figures.finish();
-      return;
+      if (detail < 1) ctx.globalAlpha = 1;
     }
+  }
+  density(ctx, sx, sy, z, a, b, f) {
     if (!this.grid) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;
@@ -207,7 +217,7 @@ export class TrafficLayer extends PulseLayer {
         data[k] = 255;
         data[k + 1] = 196;
         data[k + 2] = 129;
-        data[k + 3] = Math.min(120, data[k + 3] + 9);
+        data[k + 3] = Math.min(120, data[k + 3] + 36);
       }
       this.grid.putImageData(this.im, 0, 0);
     }

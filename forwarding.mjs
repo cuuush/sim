@@ -103,9 +103,10 @@ export function channelKeys(c, n, source, enableProbe) {
 // each simulated packet has a unique object and remembers its insertion number
 // at this radio. A duplicate never refreshes the slot. The caller makes a separate
 // forwarding exception for repeated origin transmissions.
-export function claimOpaque(writes, stamps, i) {
+export const opaqueHistorySize = 32;
+export function claimOpaque(writes, stamps, i, capacity = opaqueHistorySize) {
   const previous = stamps[i];
-  if (previous && writes[i] - previous < 32) return false;
+  if (previous && writes[i] - previous < capacity) return false;
   stamps[i] = ++writes[i];
   return true;
 }

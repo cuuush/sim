@@ -1,6 +1,7 @@
 // Visual detail only. One drawing per visible attendee, including the
 // people carrying radios. No placement or simulator randomness is consumed.
-import { illustrate, looks } from './attendee-art.mjs';
+import { compactZoom, CrowdRaster } from './crowd-raster.mjs';
+import { looks } from './attendee-art.mjs';
 import { clamp, distribution, stages } from './scene.mjs';
 import { index } from './rf.mjs';
 
@@ -23,40 +24,62 @@ export function facing(x, y) {
   return (y > threshold ? 0 : y < -threshold ? 4 : 2) + Number(x < 0);
 }
 
-// A single lazy sheet, <=9 MiB, including two walking poses and a
-// festival pose. At the deepest zoom draw vector shapes directly so
-// that outlines and accessories stay sharp even on a retina display.
+// Blend between the whole-crowd raster and the depth-sorted symbols.
+// Both use the same coordinates. No step replaces thousands of dots at once.
+export function figureOpacity(z) {
+  const t = clamp((z - 4.5) / 4, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+// scripts/build_people.py bakes the artwork offline. Decode once, off the
+// draw path. Keep the same immutable images across zooms, walks and scenes.
+async function sheet(name, cell, rows) {
+  const img = new Image();
+  img.decoding = 'async';
+  img.fetchPriority = 'low';
+  try {
+    const loaded = new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+    });
+    img.src = new URL('./data/' + name + '.webp', import.meta.url).href;
+    await loaded;
+    if (img.decode) await img.decode();
+    if (img.naturalWidth === cell * looks && img.naturalHeight === cell * rows) return img;
+  } catch {
+    // Optional artwork. Retain a usable map if a download or decode fails.
+  }
+  return null;
+}
+
 class Wardrobe {
-  prepare(z) {
-    const cell = z < 12 ? 24 : z < 78 ? 64 : 0;
-    if (cell === this.cell) return;
-    this.cell = cell;
-    this.sheet ??= document.createElement('canvas');
-    this.sheet.width = looks * cell;
-    this.sheet.height = 24 * cell;
-    if (!cell) return;
-    this.ready = new Uint8Array(looks * 24);
-    this.ctx = this.sheet.getContext('2d');
+  async load(redraw) {
+    this.small = await sheet('crowd', 20, 6);
+    if (this.small) {
+      try {
+        this.raster = new CrowdRaster(this.small);
+      } catch {
+        // Pixel access may be restricted. drawImage also works on its own.
+      }
+      redraw();
+    }
+    this.full = await sheet('attendees', 64, 24);
+    if (this.full) redraw();
   }
   paint(ctx, code, x, y, size) {
-    const cell = this.cell;
-    const look = code % looks, view = (code / looks) | 0;
-    if (!cell) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(size / 112, size / 112);
-      illustrate(ctx, look, view % 6, (view / 6) | 0, true);
-      ctx.restore();
+    // Vary detail with the actual footprint of each figure. Crowded
+    // sections stay simple for longer than the people on open paths.
+    const full = this.full && (size >= 22 + code % 8 || !this.small);
+    const image = full ? this.full : this.small;
+    if (!image) {
+      ctx.fillStyle = '#ffbd90';
+      ctx.fillRect(x - size * 0.18, y - size * 0.32, size * 0.36, size * 0.64);
       return;
     }
-    const left = look * cell, top = view * cell;
-    if (!this.ready[code]) {
-      const g = this.ctx;
-      g.setTransform(cell / 112, 0, 0, cell / 112, left + cell / 2, top + cell / 2);
-      illustrate(g, look, view % 6, (view / 6) | 0, cell > 24);
-      this.ready[code] = 1;
-    }
-    ctx.drawImage(this.sheet, left, top, cell, cell, x - size / 2, y - size / 2, size, size);
+    const cell = full ? 64 : 20;
+    const view = (code / looks) | 0;
+    ctx.drawImage(image, (code % looks) * cell, (full ? view : view % 6) * cell, cell, cell,
+      x - size / 2, y - size / 2, size, size);
   }
 }
 
@@ -66,18 +89,19 @@ export class People {
   constructor() {
     this.wardrobe = new Wardrobe();
   }
+  load(redraw) {
+    return this.ready ??= this.wardrobe.load(() => {
+      this.dropTile();
+      redraw();
+    });
+  }
   dropTile() {
     if (this.tile) this.tile.image.width = 0;
     this.tile = null;
   }
   release() {
-    // Return backing pixels when an overview raster takes over. Avoid
-    // retaining a previous layout when the user changes scenes zoomed out.
-    if (this.wardrobe.sheet) {
-      this.wardrobe.sheet.width = 0;
-      this.wardrobe = new Wardrobe();
-    }
     this.dropTile();
+    this.wardrobe.raster?.release();
     this.scene = this.ctx = this.owners = null;
   }
   // At stage scale thousands of tiny people may share the viewport. Keep
@@ -86,12 +110,12 @@ export class People {
   // Live walking uses the current interpolated positions directly.
   stationary(map) {
     const { ctx, scene, c, cx, cy, zoom: z, w, h, ratio, peopleTiles } = map;
-    const cacheable = z < 26, tile = this.tile;
+    const cacheable = z <= compactZoom, tile = this.tile;
     if (cacheable && tile && this.scene === scene && this.seed === c.crowdSeed &&
         tile.ratio === ratio && tile.w === w && tile.h === h) {
       const k = z / tile.z;
       const dx = (tile.cx - cx) * z, dy = (tile.cy - cy) * z;
-      if (k >= 0.9 && k <= 1.1 &&
+      if (k >= 0.78 && k <= 1.3 &&
           2 * Math.abs(dx) + w <= tile.width * k && 2 * Math.abs(dy) + h <= tile.height * k) {
         ctx.drawImage(tile.image, (w - tile.width * k) / 2 + dx, (h - tile.height * k) / 2 + dy,
           tile.width * k, tile.height * k);
@@ -105,7 +129,7 @@ export class People {
       if (g) {
         width += 2 * Math.ceil(w * 0.2);
         height += 2 * Math.ceil(h * 0.2);
-        const scale = Math.min(ratio, Math.sqrt(1572864 / (width * height)));
+        const scale = Math.min(ratio, 1, Math.sqrt(1572864 / (width * height)));
         const px = Math.floor(width * scale), py = Math.floor(height * scale);
         if (image.width !== px) image.width = px;
         if (image.height !== py) image.height = py;
@@ -115,7 +139,7 @@ export class People {
         this.tile = { image, width, height, cx, cy, z, w, h, ratio };
       } else this.dropTile();
     } else this.dropTile();
-    this.begin(target, z, height, scene, c);
+    this.begin(target, z, height, scene, c, scene.people.length / 2, width);
     const pad = this.margin, p = scene.people;
     const sx = (x) => (x - cx) * z + width / 2, sy = (y) => (y - cy) * z + height / 2;
     for (const [key, indices] of peopleTiles) {
@@ -130,7 +154,7 @@ export class People {
     this.finish(map.signalVisible && z >= 36 ? scene.nodes[map.selected]?.person : undefined);
     if (this.tile) ctx.drawImage(this.tile.image, (w - width) / 2, (h - height) / 2, width, height);
   }
-  begin(ctx, z, h, scene, c, n = scene.people.length / 2) {
+  begin(ctx, z, h, scene, c, n = scene.people.length / 2, w = 0) {
     if (this.scene !== scene || this.seed !== c.crowdSeed || this.next?.length !== n) {
       this.scene = scene;
       this.seed = c.crowdSeed;
@@ -147,15 +171,19 @@ export class People {
     }
     this.ctx = ctx;
     this.z = z;
+    this.width = w;
+    this.height = h;
+    this.count = 0;
+    if (z > compactZoom * 1.3) this.wardrobe.raster?.release();
     this.margin = Math.ceil(figureSize(z, 0) * 0.6);
     const rows = Math.ceil(h) + this.margin * 2 + 1;
     if (!this.head || this.head.length < rows) this.head = new Int32Array(rows + 256);
     this.rows = rows;
     this.head.fill(-1, 0, rows);
-    this.wardrobe.prepare(z);
   }
   add(id, x, y, ax, ay, dx = 0, dy = 0, step = 0) {
     if (id < 0 || id >= this.next.length) return;
+    this.count++;
     const hash = mix((id + 1) ^ this.seed);
     let look = hash % looks;
     const owner = this.owners.get(id);
@@ -195,17 +223,21 @@ export class People {
   finish(selected) {
     const ctx = this.ctx;
     let focused = false;
+    const raster = this.wardrobe.raster;
+    const batch = this.z <= compactZoom && this.count >= 128 && raster?.start(this.width, this.height);
+    const painter = batch ? raster : this.wardrobe;
     ctx.save();
     ctx.globalAlpha *= clamp(0.54 + this.z / 42, 0.61, 1);
     for (let j = 0; j < this.rows; j++)
       for (let k = this.head[j]; k >= 0; k = this.next[k]) {
         if (k === selected) focused = true;
-        else this.wardrobe.paint(ctx, this.codes[k], this.x[k], this.y[k], this.size[k]);
+        else painter.paint(ctx, this.codes[k], this.x[k], this.y[k], this.size[k]);
       }
     // Keep the selected wearer legible in a packed crowd, once, at their
     // actual location. Never resurrect a stale sprite outside this frame.
     if (focused)
-      this.wardrobe.paint(ctx, this.codes[selected], this.x[selected], this.y[selected], this.size[selected]);
+      painter.paint(ctx, this.codes[selected], this.x[selected], this.y[selected], this.size[selected]);
+    if (batch) raster.composite(ctx);
     ctx.restore();
   }
 }
