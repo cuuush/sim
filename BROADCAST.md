@@ -10,15 +10,17 @@ A packet crosses a kilometer in 3.34 microseconds. Sending the complete frame an
 
 | Scenario | Traffic | Preset | Received | Wait | One frame | Last delivery | Last recorded TX end | Distinct forwarders |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| Public, afternoon | Quiet | MediumFast | 498/499 | 0.03 s | 191 ms | 3.65 s | 5.90 s | 33 |
-| Public, afternoon | Routine | MediumFast | 383/499 | 1.18 s | 191 ms | 362.59 s | 362.59 s | 31 |
-| Public, afternoon | Routine | MediumTurbo | 463/499 | 0.10 s | 95 ms | 5.80 s | 5.80 s | 26 |
-| Group, main gate | Quiet | MediumFast | 4/4 | 0.03 s | 222 ms | 1.32 s | 55.64 s | 500 |
-| Group, main gate | Routine | MediumFast | 4/4 | 0.13 s | 222 ms | 87.95 s | 5,538.23 s | 340 |
-| Group, main gate | Routine | MediumTurbo | 4/4 | 0.17 s | 111 ms | 49.14 s | 4,682.05 s | 482 |
-| DM, stages | Routine | MediumFast | 1/1 | 0.29 s | 201 ms | 10.93 s | 140.64 s | 77 |
+| Public, afternoon | Quiet | MediumFast | 498/499 | 0.03 s | 191 ms | 2.50 s | 4.61 s | 50 |
+| Public, afternoon | Routine | MediumFast | 257/499 | 0.41 s | 191 ms | 16.21 s | 16.21 s | 19 |
+| Public, afternoon | Routine | MediumTurbo | 421/499 | 0.10 s | 95 ms | 13.16 s | 44.24 s | 29 |
+| Group, main gate | Quiet | MediumFast | 4/4 | 0.03 s | 222 ms | 1.32 s | 53.14 s | 500 |
+| Group, main gate | Routine | MediumFast | 4/4 | 4.09 s | 222 ms | 493.70 s | 7,002.12 s | 363 |
+| Group, main gate | Routine | MediumTurbo | 4/4 | 0.52 s | 111 ms | 13.23 s | 3,051.29 s | 458 |
+| DM, stages | Quiet | MediumFast | 1/1 | 0.03 s | 201 ms | 1.16 s | 55.77 s | 371 |
+| DM, stages | Routine | MediumFast | 0/1 | 0.39 s | 201 ms | — | 382.89 s | 227 |
+| DM, stages | Routine | MediumTurbo | 1/1 | 0.19 s | 101 ms | 7.92 s | 268.35 s | 378 |
 
-The DM acknowledgment returned after 14.33 s. The gate group’s last friend received the MediumFast message after 87.95 s. The final queued transmission ended at 5,538.23 s. **These extreme tails are unvalidated model outputs under sustained contention.** Do not use them as typical delivery times. The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L99) remembers 32 distinct unreadable packets at each relay. A duplicate leaves an existing queued copy intact. After eviction, a late copy with hops left can create another forwarding opportunity. In this run 340 distinct forwarders generated 725 outbound relay transmissions in addition to two origin attempts. See the [matched cancellation experiments](OCCUPANCY.md) before making a deployment decision.
+With routine traffic, the DM failed on MediumFast and arrived without a return ACK on MediumTurbo. Even in the quiet MediumFast trial, it arrived at 1.16 s and the sender got the ACK at 55.49 s. The gate group’s last friend received the MediumFast message after 493.70 s. The final queued transmission ended at 7,002.12 s. **These extreme tails are unvalidated model outputs under sustained contention.** Do not use them as typical delivery times. The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L99) remembers 32 distinct unreadable packets at each relay. A duplicate leaves an existing queued copy intact. After eviction, a late copy with hops left can create another forwarding opportunity. In this run 363 distinct forwarders generated 838 outbound relay transmissions in addition to two origin attempts. See the [matched cancellation experiments](OCCUPANCY.md) before making a deployment decision.
 
 The same group packet can reach every friend before most relays start transmitting. “Last delivery” counts the first successful reception at each intended radio. “Last recorded TX end” includes additional relays, retries and replies. Group broadcasts never give the sender a receipt from each member. See [receiver assumptions](SIMULATION.md#reading-a-route) for the remaining uncertainty.
 

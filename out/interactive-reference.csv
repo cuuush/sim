@@ -1,5 +1,5 @@
 seed,preset,users,hops,structures,rx_interrupts,rx_rearm,profile,scenario,layout,chat_size,requests,targets,delivered,delivery_pct,wait95_s,median_busy_pct,mode,confirmed,mean_tx_seconds
-42,MediumFast,500,3,true,true,true,chat,spread,night,5,125,500,147,29.4,4.444558,68.570405,,,
-42,MediumFast,500,3,true,true,false,no_resets,spread,night,5,125,500,139,27.8,15.816435,92.755197,,,
-42,MediumFast,800,3,true,true,true,chat,spread,night,5,200,800,167,20.875,17.76738,76.818833,,,
-42,MediumFast,500,3,true,true,true,dm,,back40,,8,,5,,,,auto,3,7.4688
+42,MediumFast,500,3,true,true,true,chat,spread,night,5,125,500,156,31.2,14.861558,68.914955,,,
+42,MediumFast,500,3,true,true,false,no_resets,spread,night,5,125,500,145,29,20.886528,92.598133,,,
+42,MediumFast,800,3,true,true,true,chat,spread,night,5,200,800,152,19,17.332418,76.683577,,,
+42,MediumFast,500,3,true,true,true,dm,,back40,,8,,7,,,,auto,3,56.807744

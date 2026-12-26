@@ -28,9 +28,14 @@ test('Live radio counters at the selected sender match a separate timed run, wit
     assert.equal(sample.row.tx,reference.load.series[i].tx);
     assert.equal(sample.row.observer.queue,sample.health.depth[id]);
     assert.ok(sample.row.observer.meter>=0 && sample.row.observer.meter<=100);
+    const {credits, meter, relayMs} = sample.row.observer;
+    const total = credits.reduce((sum, ms) => sum + ms, 0);
+    assert.equal(total, Math.round(meter * 600), 'message type breakdown matches all credited milliseconds');
+    assert.ok(relayMs <= total);
     for (const [j, pct] of sample.busy.entries()) assert.ok(Math.abs(pct-reference.load.monitors[j].busy[i])<1e-5);
   }
   const html = observerReport('Node 018',rows.slice(-60));
   assert.match(html,/Sender radio · Node 018/);
   assert.match(html,/last 60 s/);
+  assert.match(html,/relay copies/);
 });

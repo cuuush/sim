@@ -1,3 +1,5 @@
+import { trafficLegend, trafficKind } from './message-type.mjs';
+export { trafficLegend, trafficKind };
 // Walkers move between waypoints. Packet fields, transmitter badges and
 // receiver samples all use the RF snapshot chosen at the start of the frame.
 import { LOW, HIGH, clamp } from './scene.mjs';
@@ -8,26 +10,7 @@ import { roundedRect } from './canvas.mjs';
 const turn = 2 * Math.PI,
   size = 420,
   step = (HIGH - LOW) / size;
-// Show the original message class on every hop, even if the transmitting
-// radio itself cannot read the payload. Chevrons mark forwarded copies.
-export const trafficLegend = {
-  text: ['#b6ff91', 'Public'],
-  group: ['#ff9bcb', 'Group'],
-  dm: ['#cca0ff', 'DM'],
-  position: ['#61dfff', 'Position'],
-  ack: ['#ffbf57', 'ACK'],
-  other: ['#e2e8f0', 'Other'],
-};
 const inks = Object.fromEntries(Object.entries(trafficLegend).map(([kind, [hex]]) => [kind, inkFor(hex)]));
-
-export function trafficKind(event) {
-  const kind = event.kind;
-  if (kind === 'text' || kind === 'probe') return event.audience || 'text';
-  if (kind === 'dm' || kind === 'group') return kind;
-  if (kind === 'position' || kind === 'privateFix') return 'position';
-  if (kind === 'ack' || kind === 'reply' || kind === 'receipt') return 'ack';
-  return 'other';
-}
 
 // Include every second touched by each frame, then test the actual [t,end)
 // interval. Seeking both ways preserves exact concurrency and air duration.

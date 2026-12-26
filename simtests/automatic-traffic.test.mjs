@@ -17,6 +17,7 @@ test('EF27 CLIENT information and device telemetry include the selected protobuf
     '78'.repeat(32) +
     '48004801';
   assert.equal(nodeInfoFrame('t1000e'), bytes(user));
+  assert.equal(nodeInfoFrame('rak3401'), bytes(user));
   assert.equal(nodeInfoFrame('x1'), bytes(user) + 1);
   assert.equal(nodeInfoFrame('stationG3'), bytes(user) + 1);
   assert.equal(

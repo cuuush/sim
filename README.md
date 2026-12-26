@@ -23,9 +23,9 @@ The starting scenario puts 500 radios on backpack clips, inside packs and in clo
 
 [Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched public broadcasts at seven stages](out/paired-broadcast.csv) · [Interactive reference tests](out/interactive-reference.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
 
-In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other handhelds on a quiet channel and 330 with routine traffic. These are medians across five simulated layouts. Late relay copies can outlast delivery by minutes, especially for private groups. The [timing examples](BROADCAST.md#current-model) separate recipient delivery from the last transmission. Very long waits under congestion remain unvalidated.
+In 35 paired afternoon broadcasts, a typical sender reached 498 of 499 other handhelds on a quiet channel and 319 with routine traffic. These are medians across five simulated layouts. Late relay copies can outlast delivery by minutes, especially for private groups. The [timing examples](BROADCAST.md#current-model) separate recipient delivery from the last transmission. Very long waits under congestion remain unvalidated.
 
-**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.32% detectable airtime and 41.04% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion.
+**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.48% detectable airtime and 40.99% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
 To repeat these checks, run the following from the repository root with Node 24.
 

@@ -77,7 +77,7 @@ export function ackFrame(proof = true, pkiFallback = false) {
 // request for replies. NodeDB.cpp:653–677,2448–2466, NodeInfoModule.cpp:
 // 182–192 and generated/meshtastic/mesh.pb.h:186,314,324,2611–2620.
 export function nodeInfoFrame(hardware) {
-  const model = { t1000e: 71, x1: 128, stationG3: 134 }[hardware];
+  const model = { t1000e: 71, x1: 128, rak3401: 117, stationG3: 134 }[hardware];
   if (!Number.isInteger(model)) throw new RangeError('Unknown node model');
   const identity = 2 + 9 + 2 + 15 + 2 + 4; // !1234abcd, Meshtastic abcd, abcd
   return dataFrame(identity + 8 + 1 + varintBytes(model) + 34 + 2);

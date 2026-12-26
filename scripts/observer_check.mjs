@@ -35,7 +35,12 @@ console.log(
     'publicRequestsHour,allRequestsHour,publicRxMedianHour,publicRxMeanHour,channelRxMedianHour,channelRxMeanHour,allRxMedianHour,allRxMeanHour,' +
     'firstMin,opaqueFirstMin,opaqueRepeatMin,readableRepeatMin,' +
     Object.values(firstKinds).join(',') +
-    ',positionCancelMin,fleetPositionStartsMin,fleetCoarseStartsMin,fleetPrivateFixStartsMin,fleetPositionHoldsMin,fleetPositionHeldEnd',
+    ',positionCancelMin,fleetPositionStartsMin,fleetCoarseStartsMin,fleetPrivateFixStartsMin,fleetPositionHoldsMin,fleetPositionHeldEnd,' +
+    'creditedMs,relayMs,opaqueRelayMs,' +
+    Object.keys(firstKinds)
+      .map((k) => k + 'Ms')
+      .join(',') +
+    ',campMeter,stageMeter,pathMeter,meterP10,meterP90',
 );
 for (const seed of seeds.length ? seeds : [42]) {
   const base = {
@@ -72,11 +77,38 @@ for (const seed of seeds.length ? seeds : [42]) {
     currentForestFirst: { rxInterrupts: true, structures: true, forestFirst: true },
     currentNoTexts: { rxInterrupts: true, structures: true, traffic: 0 },
     currentHalfRate: { rxInterrupts: true, structures: true, traffic: 0.5 },
+    ...Object.fromEntries(
+      Object.entries({
+        synchronized: { localClocks: false },
+        directProxy: { estimateDirect: true },
+        allT1000: { x1Share: 0 },
+        allX1: { x1Share: 100 },
+        power22: { power: 22 },
+        capture3: { captureDb: 3 },
+        capture10: { captureDb: 10 },
+        noise6: { extraNoise: 6 },
+        noRetry: { broadcastAck: false },
+        active0: { squadShare: 0 },
+        active30: { squadShare: 0.3 },
+        active100: { squadShare: 1 },
+        noFix: { gpsSeconds: 0 },
+        publicFixFlagsOff: { positionProfile: 'flagsOff' },
+        telemetryOn: { deviceTelemetry: true },
+        client70: { relay: 70 },
+        client0: { relay: 0 },
+        publicGroup: { sharedKeys: true },
+        twoHops: { hops: 2 },
+        oneHop: { hops: 1 },
+        mediumTurbo: { preset: 'MediumTurbo' },
+      }).map(([name, change]) => [name, { rxInterrupts: true, structures: true, ...change }]),
+    ),
     structuresRearm: { structures: true, rxRearm: true },
     publicFixRearm: { publicFixOnly: true, rxRearm: true },
   })) {
     const settings = {
       ...c,
+      ...audit,
+      squadShare: c.squadShare, // audit overrides use fractions, UI uses percentages.
       traffic: audit.traffic ?? 1,
       extraNoise: audit.extraNoise ?? 0,
       rxRearm: audit.rxRearm,
@@ -85,7 +117,7 @@ for (const seed of seeds.length ? seeds : [42]) {
       structures: !!audit.structures,
     };
     const r = auditLoad(settings, [settings.structures ? screened : scan], audit);
-    if (!['noSquads', 'noTexts', 'currentNoTexts', 'currentHalfRate'].includes(name)) {
+    if (audit.squadShare == null && audit.traffic == null) {
       offered ??= audit.offered;
       assert.deepEqual(audit.offered, offered);
     }
@@ -98,9 +130,19 @@ for (const seed of seeds.length ? seeds : [42]) {
     const incoming = (key) => [median(radios.map((r) => r[key])) / hours, rate(key) * 60];
     assert.ok(radios.every((r) => r.publicTexts <= r.channelTexts && r.channelTexts <= r.allTexts));
     if (audit.traffic === 0) assert.equal(rate('allTexts'), 0);
-    const meter = median(audit.readings.map(median));
+    const local = audit.readings.map(median);
+    const area = (f) => median(local.filter((_, i) => f(nodes[i].group)));
+    const meter = median(local.slice());
+    const rank = local.slice().sort((a, b) => a - b);
+    const credited = Object.values(audit.credited).reduce((total, ms) => total + ms, 0);
+    assert.equal(
+      credited,
+      Object.keys(firstKinds).reduce((n, k) => n + (audit.credited[k] ?? 0), 0),
+    );
+    assert.ok(credited >= audit.creditedRelay && audit.creditedRelay >= audit.creditedOpaque);
     const duty = median(radios.map((r) => (100 * r.txSeconds) / seconds));
-    const cancel = (100 * rate('cancelled')) / (rate('cancelled') + rate('relays'));
+    const decisions = rate('cancelled') + rate('relays');
+    const cancel = decisions ? (100 * rate('cancelled')) / decisions : '';
     const ranch = median(Array.from(r.load.monitors[0].busy));
     const minutes = seconds / 60;
     const first = Object.keys(firstKinds).map((kind) =>
@@ -113,16 +155,26 @@ for (const seed of seeds.length ? seeds : [42]) {
       assert.ok(radio.opaqueFirst <= count && radio.positionCancelled <= radio.cancelled);
     }
     const firstTotal = first.reduce((a, b) => a + b, 0);
-    assert.equal(firstTotal, radios.reduce((sum, radio) => sum + radio.good - radio.duplicate, 0));
+    assert.equal(
+      firstTotal,
+      radios.reduce((sum, radio) => sum + radio.good - radio.duplicate, 0),
+    );
     // Match the visible time window by actual origin start, even if the
     // request was queued during warm-up. Ignore relay copies and the drain.
     const starts = (kind) => r.load.transmissions.filter((e) => !e.wave && e.kind === kind).length;
-    const coarse = starts('position'), precise = starts('privateFix');
-    assert.equal(coarse + precise, r.load.series.reduce((sum, row) => sum + row.posTx, 0));
+    const coarse = starts('position'),
+      precise = starts('privateFix');
+    assert.equal(
+      coarse + precise,
+      r.load.series.reduce((sum, row) => sum + row.posTx, 0),
+    );
     // Count one hold per transition into a blocked, due state, not every
     // five-second poll. A primary and secondary may both be held.
     const holds = r.load.gates.reduce((sum, gate) => sum + gate.positions, 0);
-    assert.equal(r.gated, r.load.gates.reduce((sum, gate) => sum + gate.held, 0));
+    assert.equal(
+      r.gated,
+      r.load.gates.reduce((sum, gate) => sum + gate.held, 0),
+    );
     console.log(
       [
         seed,
@@ -158,6 +210,15 @@ for (const seed of seeds.length ? seeds : [42]) {
         precise / minutes,
         holds / minutes,
         r.gated,
+        credited,
+        audit.creditedRelay,
+        audit.creditedOpaque,
+        ...Object.keys(firstKinds).map((k) => audit.credited[k] ?? 0),
+        area((g) => g === 7),
+        area((g) => g < 7),
+        area((g) => g === 8),
+        rank[Math.floor(rank.length / 10)],
+        rank[Math.floor(rank.length * 0.9)],
       ]
         .map((x) => (typeof x === 'number' ? +x.toFixed(3) : x))
         .join(','),
