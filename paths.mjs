@@ -19,18 +19,18 @@ function pathSettings(c) {
 }
 
 export function geometryTag(terrain, c, nodes, density = checksum(terrain.density)) {
-  const settings = [3, ...terrain.tag, density, c.users, ...pathSettings(c)];
+  const settings = [4, ...terrain.tag, density, c.users, ...pathSettings(c)];
   const slots = shadowSlots(nodes);
-  const placements = new Float64Array(c.users * 7);
+  const placements = new Float64Array(c.users * 8);
   for (let i = 0; i < c.users; i++) {
     const p = nodes[i];
     // Browser and Node trigonometry can differ by a few double-precision
     // ulps. Round only the key, far below the site grid's resolution.
     placements.set(
-      [p.x, p.y, p.fx, p.fy, p.person, p.radioHeight, slots[i]].map((value) =>
+      [p.x, p.y, p.fx, p.fy, p.person, p.radioHeight, p.carry, slots[i]].map((value) =>
         Math.round((value ?? -100) * 1e8),
       ),
-      7 * i,
+      8 * i,
     );
   }
   return [...settings, checksum(placements)].join(',');
@@ -172,6 +172,7 @@ export function snapshot(terrain, c, nodes, previous, bundle, collect, extension
         p.fx,
         p.fy,
         p.person,
+        p.carry,
         p.beacon ? (p.radioHeight ?? c.mast) : p.radioHeight,
         p.beacon ? c.beaconGain : null,
       ]),
@@ -216,6 +217,7 @@ export function rasterKey(scan, c, source) {
     node.fx,
     node.fy,
     node.person,
+    node.carry,
     node.radioHeight,
     txPower(c, node),
     ...(node.beacon ? [node.radioHeight ?? c.mast, c.beaconGain] : []),

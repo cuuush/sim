@@ -1,3 +1,4 @@
+import { carries } from './scene.mjs';
 import { heightStudy } from './sensitivity.mjs';
 import { usKit } from './beacons.mjs';
 
@@ -19,10 +20,12 @@ const table = (id, headers, body = '') =>
   '</tbody></table>';
 
 export function heightTable(site, c, from, to) {
+  const placement = p => p.beacon ? 'Camp beacon' : carries[p.carry]?.name ?? 'Handheld';
   const rows = heightStudy(site, c, from, to);
   if (rows.length === 1) return '';
   return (
     '<h3>Direct path at different heights</h3>' +
+    `<p class="sub">${placement(from)} → ${placement(to)}</p>` +
     table(
       'heights',
       ['Height · m', 'Roof runs', 'Roof loss', 'Signal'],
@@ -40,7 +43,7 @@ export function heightTable(site, c, from, to) {
         )
         .join(''),
     ) +
-    '<p class="sub">Sender → receiver. A 1.22 m pack sits about 4 ft up. Raising a card to 2.1 m changes the ray, crowd clearance and ground reflection. We hold body loss fixed. Even a clear center line can skim roofs in the Fresnel zone. Signal is median direct power before random shadowing.</p>'
+    '<p class="sub">Sender → receiver. Raising a card to 2.1 m changes the ray, crowd clearance and ground reflection. We hold body loss fixed. Even a clear center line can skim roofs in the Fresnel zone. Signal is median direct power before random shadowing.</p>'
   );
 }
 

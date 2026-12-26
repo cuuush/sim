@@ -1,5 +1,5 @@
 // All lengths in metres, frequencies in Hz, powers in dBm. See FIELD.md for limitations.
-import { W, LOW, HIGH, M, clamp, clearSpot, distance, parked, random } from './scene.mjs';
+import { carries, W, LOW, HIGH, M, clamp, clearSpot, distance, parked, random } from './scene.mjs';
 
 export const txPower = (c, node) => (node.beacon ? c.beaconPower : c.power);
 export const preambleSymbols = 16;
@@ -94,7 +94,8 @@ export function crowdLoss(c, people) {
   const cap = c.crowdCap ?? 24;
   return cap * (1 - Math.exp((-c.crowdSlope * people) / cap)) * c.bodies;
 }
-export const antennaHeight = (c, p) => p.radioHeight ?? (p.beacon ? c.mast : c.handheld);
+export const antennaHeight = (c, p) => p.radioHeight ?? (p.beacon ? c.mast :
+  Math.max(0.3, c.handheld + (carries[p.carry]?.offset ?? 0)));
 const C = 299792458;
 export const wavelength = C / 915e6;
 // Tolerance of the illustrated specular path against the gridded ground.
@@ -127,7 +128,8 @@ export function reflection(d, a, b) {
 function wearable(node, ux, uy) {
   if (node.beacon) return 0;
   const facing = node.fx === undefined ? 0 : node.fx * ux + node.fy * uy;
-  return 1 + 0.5 * facing;
+  const mode = carries[node.carry];
+  return mode ? mode.wear * (1 + mode.facing * facing) : 1 + 0.5 * facing;
 }
 
 export function pathLoss(site, c, a, b, profile = null, exposure = null) {

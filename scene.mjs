@@ -285,7 +285,37 @@ function forestPoint(rng, canopy) {
   return { x, y, name: 'Sherwood Forest' };
 }
 
-// Draw a broad floor with a modest preference toward the stage front. Keep
+// Divide the full projected length of each main floor into equal thirds.
+// The mapped stage front gives the direction, not necessarily the boundary.
+const floorAxes = stages.slice(0, 3).map(({x,y,front,angle,rx,ry}) => {
+  const dx = front[0] - x, dy = front[1] - y;
+  const width = Math.hypot(rx * (dx * Math.cos(angle) + dy * Math.sin(angle)),
+    ry * (dy * Math.cos(angle) - dx * Math.sin(angle)));
+  return { x: dx / width, y: dy / width };
+});
+export function floorThird(i, p) {
+  const axis = floorAxes[i], stage = stages[i];
+  const depth = (p.x - stage.x) * axis.x + (p.y - stage.y) * axis.y;
+  return depth > 1/3 ? 0 : depth < -1/3 ? 2 : 1;
+}
+// Relative draw weights before enforcing torso separation and clearings.
+const floorWeights = [1, 0.26, 0.09];
+
+// Carry assumptions relative to the height and body loss controls.
+// The directional term reverses for a front pocket. A side pocket has
+// weaker front/back dependence. No additional absorption for bag contents.
+export const carries = [
+  { name: 'Backpack clip', offset: 0, wear: 1, facing: 0.5 },
+  { name: 'Inside backpack', offset: -0.17, wear: 1.25, facing: 0.4 },
+  { name: 'Front pocket', offset: -0.37, wear: 1.5, facing: -0.4 },
+  { name: 'Side pocket', offset: -0.32, wear: 1.35, facing: 0.1 },
+];
+function carryFor(person, seed) {
+  const u = random(seed ^ Math.imul(person + 1, 0x45d9f3b))();
+  return u < 0.4 ? 0 : u < 0.8 ? 1 : u < 0.95 ? 2 : 3;
+}
+
+// Keep
 // about 7.5 m around the stage itself clear. Tree crowns over the forest
 // stages shade the crowd, so filtering them out would force 2,700 people
 // into just the small gaps between trees at Honeycomb.
@@ -308,7 +338,7 @@ function festivalPoint(i, rng, site, occupied, lone, population, explore) {
       const dx = x - stage.x,
         dy = y - stage.y;
       const depth = ((p.x - stage.x) * dx + (p.y - stage.y) * dy) / (dx * dx + dy * dy);
-      if (rng() > 0.72 + 0.28 * depth) continue;
+      if (rng() > (i < 3 ? floorWeights[floorThird(i, p)] : 0.72 + 0.28 * depth)) continue;
       if (i < 3 && site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW]) continue;
     }
     // A grid of torso-sized cells bounds neighbor lookups independently of
@@ -419,6 +449,7 @@ export function generate(c, site) {
       const angle = f ? Math.atan2(f[1] - p.y, f[0] - p.x) + (yaw() + yaw() - 1) * 1.4 : yaw() * 2 * Math.PI;
       nodes.push({
         ...p,
+        ...(occupied && { carry: carryFor(p.person, c.crowdSeed) }),
         radioId: nodes.length,
         group: i,
         camper: solo,
