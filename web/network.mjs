@@ -10,7 +10,7 @@ import { listeners } from './monitors.mjs';
 import { fleet } from './energy.mjs';
 import { receivers as receiverFleet } from './receivers.mjs';
 import { decoder, receptionFailure, radioReadout } from './reception.mjs';
-import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath, trialEnd } from './forwarding.mjs';
+import { channelKeys, claimOpaque, opaqueHistorySize, packetPriority, cancelReadable, receptionPath, trialEnd } from './forwarding.mjs';
 import { positionFrame, ackFrame, probeSize, nodeInfoFrame, telemetryFrame } from './frames.mjs';
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
 import { deviceMeters, uptimeOffsets, telemetryPoll } from './radio-time.mjs';
@@ -142,7 +142,17 @@ export function isolatedDMs(c, scan, target) {
 
 // Offline paired experiments only. Keep counterfactual firmware rules out
 // of the selectable radio settings and live/packet experiment paths.
-export function auditLoad(c, scans, audit) {
+export function auditLoad(c, scans, audit, sender = null) {
+  // One selected broadcast may be injected into a controlled background.
+  // A cutoff on new routine demand never discards a queued packet, ACK
+  // or retry, and is unavailable on the normal simulator and live paths.
+  if (sender != null && (!Number.isInteger(sender) || sender < 0 || sender >= scans[0].nodes.length ||
+      !Number.isFinite(c.probeAt) || c.probeAt < 0 || c.probeAt >= 240 ||
+      c.burst || c.move || c.timedStudy)) throw Error('Use one stationary broadcast with routine demand');
+  if (audit.stopDemandAt != null && (sender == null || !Number.isFinite(audit.stopDemandAt) ||
+      audit.stopDemandAt < c.probeAt)) throw Error('Stop routine demand at or after the selected request');
+  if (audit.historySize != null && (!Number.isSafeInteger(audit.historySize) || audit.historySize < 1))
+    throw Error('Invalid history size');
   audit.cancelled = 0;
   audit.relayKinds = {};
   audit.opaqueKinds = {};
@@ -170,7 +180,7 @@ export function auditLoad(c, scans, audit) {
     channelTexts: 0,
     allTexts: 0,
   }));
-  return run({ ...c, omitProbes: true }, scans, 0, -1, false, true, false, null, audit);
+  return run({ ...c, omitProbes: sender == null }, scans, sender ?? 0, -1, false, true, false, null, audit);
 }
 
 // A single event heap survives all pulls. Only completed seconds leave the
@@ -207,6 +217,8 @@ function run(
   if (!c.omitProbes && (friend === source || (dmProbe && friend < 0)))
     throw Error('Choose a different recipient');
   const radio = modem(c),
+    timerNoise = radio.noise - (audit?.timerSnrDelta ?? 0),
+    historySize = audit?.historySize ?? opaqueHistorySize,
     n = scans[0].nodes.length,
     end = rolling ? Infinity : c.omitProbes && c.loadMinutes === 10 ? 600 : 240;
   const probeTimes = c.omitProbes
@@ -352,7 +364,7 @@ function run(
   // for offline comparisons only and is never set by the interactive UI.
   const follow = !isolated && !c.omitProbes && !c.timedStudy;
   const ongoing = rolling || follow;
-  const demandEnd = ongoing ? Infinity : end;
+  const demandEnd = ongoing ? (audit?.stopDemandAt ?? Infinity) : end;
   const drainEnd = isolated ? Infinity : end + 60;
   let airborne = 0,
     tracesOnAir = 0;
@@ -408,6 +420,9 @@ function run(
   }
   // Router.cpp:631–650 applies the routine limit at the source only.
   function send(t, from, kind, size, to = -1, limit = c.hops, answered = null, once = false, trace = null) {
+    // A diagnostic extreme where no background DM has a known destination
+    // key. Keep the offered message schedule and every non-DM draw intact.
+    if (audit?.noDMKeys && kind === 'dm') return null;
     if (scaling && to < 0) limit = scaling.limit(from, kind, limit);
     // A private channel message is one broadcast with a different key.
     // Only unicast uses the PKI/recipient-ACK path.
@@ -417,7 +432,7 @@ function run(
     const pki = text && to >= 0;
     const group =
       kind === 'probe'
-        ? keys.probe
+        ? (audit?.publicProbe ? null : keys.probe)
         : (kind === 'privateFix' || privateChat) && !audit?.sharedKeys
           ? keys.squads[from]
           : null;
@@ -452,9 +467,16 @@ function run(
       reached: 0,
       atBeacon: false,
     };
-    if (audit && text) p.auditKind = pki ? 'dm' : privateChat ? 'group' : 'public';
+    if (audit && text) p.auditKind = pki ? 'dm' : (privateChat || group) ? 'group' : 'public';
     p.seen[from] = 2;
     if (kind === 'probe') {
+      if (audit) {
+        audit.atRequest = shared.queues.map(q => ({
+          waiting: q.length,
+          opaque: q.filter(e => e.opaque).length,
+          oldest: q.reduce((age, e) => Math.max(age, t - e.queuedAt), 0),
+        }));
+      }
       p.trace = [];
       p.events = [];
       // A request may outlive the load chart. Count every copy separately
@@ -570,6 +592,7 @@ function run(
   let queueDrops = 0,
     sourceDrops = 0;
   function removedCopy(p, from, wave, time, reason, entry) {
+    if (audit?.onRemoval && reason !== 'evicted' && reason !== 'rejected') audit.onRemoval(from, entry);
     const root = p.root;
     if (!root) return;
     const counts = root.queueStats;
@@ -592,11 +615,12 @@ function run(
       priority = packetPriority(p.kind, wave > 0, opaque, p.pki),
       rank = 2 * priority + Number(wave > 0);
     const head = q[0];
+    let removed = null;
     if (q.length === queueCapacity) {
       // The relay tie-breaker affects ordering only. MeshPacketQueue
       // permits replacing a normal packet only at strictly higher priority.
       const evict = priority > q[queueCapacity - 1].priority;
-      const removed = evict ? q.pop() : null;
+      removed = evict ? q.pop() : null;
       const dropped = removed?.p ?? p;
       removedCopy(dropped, from, removed?.wave ?? wave, now, evict ? 'evicted' : 'rejected', removed);
       // Count the queue event at its actual time and radio. The
@@ -612,7 +636,10 @@ function run(
           if (dropped.message && dropped.message.start == null) dropped.message.dropped = true;
         }
       }
-      if (!evict) return false;
+      if (!evict) {
+        audit?.onOffer?.(from, { p, wave, priority, opaque }, false, null);
+        return false;
+      }
     }
     let at = q.length;
     while (at > 0 && rank > q[at - 1].rank) at--;
@@ -630,6 +657,7 @@ function run(
     for (let i = at; i < q.length; i++) if (q[i].stats) q[i].stats.overtaken++;
     if (p.root) p.root.queueStats.waiting++;
     q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now, stats });
+    audit?.onOffer?.(from, q[at], true, removed);
     if (replaceHead) recordHead(q[0], now);
     if (replaceHead || q[0] !== head) arm(from, now, p.channel);
     return true;
@@ -702,6 +730,7 @@ function run(
         return;
       }
       const entry = q.shift();
+      audit?.onService?.(from, entry, q);
       if (entry.p.root) entry.p.root.queueStats.waiting--;
       recordHead(q[0], t);
       const { p, wave, branch, opaque } = entry;
@@ -775,7 +804,7 @@ function run(
         tx.slots = scheduled === entry ? count : null;
         tx.slotMs = radio.slot * 1000;
         if (entry.duplicateTx != null) tx.duplicateTx = entry.duplicateTx;
-        if (branch) tx.snr = Math.trunc(clamp(branch.dbm - radio.noise, -20, 10));
+        if (branch) tx.snr = Math.trunc(clamp(branch.dbm - timerNoise, -20, 10));
         txIndex = root.events.length;
         event = { ...tx, end: finish - root.born, received: [], snapshot: scan };
         const sender = p.details?.[from];
@@ -996,7 +1025,7 @@ function run(
             !originRepeat &&
             p.opaqueStamps &&
             p.opaqueStamps[i] &&
-            state.opaqueWrites[i] - p.opaqueStamps[i] < 32
+            state.opaqueWrites[i] - p.opaqueStamps[i] < historySize
           )
             continue;
           const recordMiss = strongest && !p.seen[i];
@@ -1201,7 +1230,7 @@ function run(
               continue;
             }
             const previous = p.opaqueStamps[i];
-            const inserted = claimOpaque(state.opaqueWrites, p.opaqueStamps, i);
+            const inserted = claimOpaque(state.opaqueWrites, p.opaqueStamps, i, historySize);
             if (!inserted && !originRepeat) continue;
             // These categories say which rule let this exact copy through.
             // A retry arriving after FIFO turnover would qualify either way.
@@ -1238,7 +1267,7 @@ function run(
             if (status) status.reason = 'hopLimit';
             continue;
           }
-          const snr = Math.trunc(clamp(level - radio.noise, -20, 10));
+          const snr = Math.trunc(clamp(level - timerNoise, -20, 10));
           const cw = 3 + Math.floor((snr + 20) / 6);
           const ancestry = event
             ? { from, dbm: level, tx: txIndex, opaqueCause }
@@ -1301,6 +1330,7 @@ function run(
         return;
       }
       const repeat = (t) => {
+        if (t >= demandEnd) return;
         f(t);
         events.add(t + interval, repeat);
       };
@@ -1375,6 +1405,7 @@ function run(
       // Preserve its place on exact ties, even with a packet at that time.
       const order = events.order++;
       const poll = (now) => {
+        if (now >= demandEnd) return;
         clock.tick(now, shared.meters.seconds(i, now));
         if (now + 5 < demandEnd) events.add(now + 5, poll, false, order);
       };
@@ -1408,7 +1439,9 @@ function run(
       for (let t = start - logSurvival(texts()) / rate; t < stop; t -= logSurvival(texts()) / rate) {
         const { kind, size } = routineMessage(c, squad, texts(), lengths);
         const to = peer(c.users, i, texts(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
-        events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
+        // Keep all draws through 240 s even in a demand-stop audit. A
+        // shorter loop would change the earlier schedule for later radios.
+        if (t < demandEnd) events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
       }
     };
     offer(-60, 240, texts, lengths);
@@ -1417,6 +1450,7 @@ function run(
       const nextText = random(c.seed + 51001 + i),
         nextSize = random(c.seed + 61001 + i);
       const later = (t) => {
+        if (t >= demandEnd) return;
         const { kind, size } = routineMessage(c, squad, nextText(), nextSize);
         const to = peer(c.users, i, nextText(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
         send(t, i, kind, size, kind === 'dm' ? to : -1);

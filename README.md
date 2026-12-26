@@ -27,6 +27,8 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 **[Why can one group text take over an hour to finish?](QUEUE-AUDIT.md)** In the [main gate example](https://cuuush.github.io/sim/?scenario=gate), all four friends received their first copy by 63.39 s. The last transmission ended at 2,830.28 s. The last queued copy was evicted at 4,032.27 s. The timeline shows the entire run. Choose 1× for simulated real time or Auto to compress playback. The audit includes firmware checks, 35 paired tests and the limits of these estimates. The long waits have yet to be verified on hardware.
 
+**[Can we trust that 47-minute result?](QUEUE-PRESSURE.md)** See the [timeline](charts/gate-timeline.svg), [90 controlled runs](out/receivers/group-pressure.csv) and the replay of 251,625 queue offers through EF27's C++ code. Continuing background traffic prolonged relay waits well beyond delivery. The radio timing and private traffic assumptions still need measurements on the intended cards.
+
 **[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
 To repeat these checks, run the following from the repository root with Node 24.
@@ -34,6 +36,8 @@ To repeat these checks, run the following from the repository root with Node 24.
 ```sh
 node scripts/scenario_timing.mjs > out/receivers/scenarios.csv
 node scripts/group_queues.mjs 42 43 44 45 46 > out/receivers/group-queues.csv
+node scripts/group_pressure.mjs 42 43 44 45 46 > out/receivers/group-pressure.csv
+node scripts/gate_timeline.mjs > charts/gate-timeline.svg
 node scripts/interactive_reference.mjs
 node scripts/paired_broadcast.mjs 42 43 44 45 46 > out/paired-broadcast.csv
 node scripts/observer_check.mjs 42 43 44 45 46 > out/observer-400.csv

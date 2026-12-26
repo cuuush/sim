@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simulate } from '../web/network.mjs';
+import { auditLoad, simulate } from '../web/network.mjs';
 import { festivalDefaults, W } from '../web/scene.mjs';
 import { densityOf, readSite } from '../web/rf.mjs';
 import { geometryTag, packPaths, siteTag } from '../web/paths.mjs';
@@ -27,6 +27,40 @@ const config = {
 };
 const run = (options = {}, isolated = false) =>
   simulate({ ...config, collectAmbient: true, ...options }, [{ nodes, loss }], 0, 1, true, true, isolated);
+
+test('an offline queue replay observes the same group send as normal playback', () => {
+  const c = {
+    ...config, probeGroup: [1, 2], burst: 0, mixedTraffic: true, broadcastAck: true,
+    hops: 2, rxInterrupts: true, collectAmbient: true,
+  };
+  const scans = [{ nodes, loss }];
+  const normal = simulate(c, scans, 0, -1, false, true);
+  const queued = new Set();
+  const audit = {
+    onOffer(id, entry, accepted, evicted) {
+      if (evicted) assert(queued.delete(evicted));
+      if (accepted) queued.add(entry);
+    },
+    onService(id, entry) { assert(queued.delete(entry)); },
+    onRemoval(id, entry) { assert(queued.delete(entry)); },
+  };
+  const study = auditLoad(c, scans, audit, 0);
+  assert.deepEqual(study.trials, normal.trials);
+  assert.deepEqual(study.load.ambient, normal.load.ambient);
+  assert.equal(audit.atRequest.length, nodes.length);
+
+  const stop = { stopDemandAt: c.probeAt };
+  const cut = auditLoad(c, scans, stop, 0);
+  assert.deepEqual(stop.atRequest, audit.atRequest);
+  const before = e => e.t < c.probeAt;
+  assert.deepEqual(cut.load.transmissions.filter(before), normal.load.transmissions.filter(before));
+  assert(cut.load.transmissions.length < normal.load.transmissions.length);
+  assert(cut.trials[0].events.some(e => e.wave && e.t > 0));
+  assert.equal(cut.trials[0].queueStats.waiting, 0);
+  assert(!cut.trials[0].truncated);
+  assert.throws(() => auditLoad(c, scans, { stopDemandAt: c.probeAt - 1 }, 0), /Stop routine/);
+  assert.throws(() => auditLoad(c, scans, { historySize: 0 }, 0), /history size/);
+});
 
 test('an optional diagnostic trace partitions all selected and background sends exactly once, including receipts', () => {
   const {
