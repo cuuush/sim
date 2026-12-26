@@ -7,6 +7,7 @@ const { Path2D, DOMMatrix } = globalThis;
 globalThis.Path2D = class {
   moveTo() {}
   lineTo() {}
+  quadraticCurveTo() {}
   addPath() {}
 };
 globalThis.DOMMatrix = class {

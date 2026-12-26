@@ -1,7 +1,8 @@
 // Original festival-style cartography, hand aligned to the orthophoto.
 // These outlines and landmarks are decorative. Only scene.mjs controls where
 // people are placed, and the RF model always uses the measured site grid.
-import { camps, clamp, LOW, paths, random, stages, W } from './scene.mjs';
+import { camps, clamp, LOW, random, stages, W } from './scene.mjs';
+import { traceFootways, venueGates, avenueWidth, trailWidth } from './footways.mjs';
 
 const ink = '#172923';
 const path = (d) => new Path2D(d);
@@ -54,14 +55,28 @@ const lanes = path(
     'M685 777L685 1189M438 959L446 1187L1130 1198M187 1024L449 1039L879 1047L1079 1046' +
     'M880 973L880 1306M357 1185L445 1187M1245 258L1233 319M1358 643L1614 654M1348 342L1359 798',
 );
-const footways = new Path2D();
-for (const line of paths) {
-  footways.moveTo(...line[0]);
-  for (const pt of line.slice(1)) footways.lineTo(...pt);
+const avenues = new Path2D();
+const trails = new Path2D();
+traceFootways(avenues, trails);
+
+export function drawFootways(ctx, z, aerial = false) {
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  // Keep the aerial readable at street zoom. On the festival map use
+  // a continuous grass wash, with a wider apron around the main aisle.
+  const main = aerial ? Math.min(6, 5 / z) : avenueWidth;
+  const forest = aerial ? Math.min(4, 3 / z) : trailWidth;
+  const edge = Math.min(1.6, 1.8 / z);
+  if (!aerial) stroke(ctx, avenues, '#d4e87740', main + 7);
+  stroke(ctx, avenues, '#26341977', main + edge);
+  stroke(ctx, trails, '#26341977', forest + edge);
+  stroke(ctx, avenues, aerial ? '#ffe6ab96' : '#c4d675', main);
+  stroke(ctx, trails, aerial ? '#ffe6ab96' : '#c4d675', forest);
+  ctx.restore();
 }
+
 const gates = [
-  [904, 968],
-  [1360, 623],
+  ...venueGates,
   [1218, 1333],
   [1619, 803],
   [669, 766],
@@ -442,11 +457,7 @@ export class Festival {
       stroke(ctx, road, '#27251f', 8);
       stroke(ctx, lanes, '#482d28ad', 5);
       stroke(ctx, lanes, '#f6cf83ac', 2.8);
-      stroke(ctx, footways, '#4f3c24bd', 10);
-      stroke(ctx, footways, '#cba359', 7);
-      ctx.setLineDash([3, 8]);
-      stroke(ctx, footways, '#f7edc3', 3.3);
-      ctx.setLineDash([]);
+      drawFootways(ctx, z);
       if (z > 0.34) {
         ctx.globalAlpha = clamp(z * 0.3, 0.17, 0.45);
         drawTents(ctx, viewport);

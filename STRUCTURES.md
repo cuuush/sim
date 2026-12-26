@@ -44,7 +44,7 @@ For each object, let `D` be its positive excess diffraction in dB and `f` the sc
 
 East increases x and south increases y. In NAD83 / UTM zone 16N, easting is `549500 + 1.5 × x` m and northing is `4820200 − 1.5 × y` m. The 3,600 × 3,600 aerial covers **0 to 1,800** on both axes. Divide native pixel coordinates by two. The 3 m terrain grid covers **60 to 1,740** after trimming 90 m from each edge. Using that trimmed extent on the original photograph would misplace roofs. Width, depth and height are meters. Angle is clockwise from east along the width.
 
-Temporary features were aligned locally against [stage fronts, paths and roads](web/scene.mjs), [gates](web/festival.mjs) and [camp interiors](web/camping.mjs). A single scale for the entire poster would distort distances between camping, the forest and the stages. The coordinates below are map units.
+Temporary features were aligned locally against [stage fronts, paths and roads](web/scene.mjs), [gates](web/footways.mjs) and [camp interiors](web/camping.mjs). A single scale for the entire poster would distort distances between camping, the forest and the stages. The coordinates below are map units.
 
 | Landmark | Reference | Estimated center | Size in meters |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Temporary features were aligned locally against [stage fronts, paths and roads](
 | The Observatory | Front (1253, 549) | (1253, 545) | 15 × 10 |
 | Honeycomb | Front (1304, 597) | (1305, 594) | 12 × 8 |
 | Grand Artique Trading Post | Front (1170, 565) | (1170, 562) | 14 × 8 |
-| Good Life Stage | Village edge south of gate (1360, 623) | (1350, 706) | 18 × 11 |
+| Good Life Stage | Village edge south of gate (1355, 623) | (1350, 706) | 18 × 11 |
 | Main Street north food west | Path near (722, 998) | (722, 982) | 23 × 6 |
 | Main Street southwest booths | Path near (710, 998) | (710, 1021) | 21 × 6 |
 | Back 40 main roof | Aerial pixel (2880, 2338) | (1440, 1169) | 38 × 24 |
@@ -63,6 +63,12 @@ Temporary features were aligned locally against [stage fronts, paths and roads](
 The first seven rectangles sit behind the existing audience fronts. The west stage uses the older Carousel Club area as an approximate anchor for the 2026 Center Stage. Good Life Stage is located from the village boundary and eastern entrances. These two positions are particularly uncertain. Stage dimensions cover the production core. Open truss wings, speaker towers and dance floors are outside the footprint. The height represents equipment or canopy that may obstruct a path. It excludes tall, mostly open rigging.
 
 The campground map places sponsor clusters 1–3 along Main Street. The venue guide places 4–8 near Tripolee, 9–13 south of Ranch, 14 north of Ranch and 15 near Sherwood Court. Short blocks with openings represent these locations. Food, bars, lockers, medical tents, stores and camp service pods follow the same local alignment. A pod gets one compact service block. Off-site shuttle destinations, satellite parking, the Ferris wheel, water taps and hammock icons add no walls.
+
+## Venue trails
+
+The [2026 trails](web/footways.mjs) follow the concourse from Main Street through Tripolee to the southern Ranch market. Narrower paths pass the forest stages, continue around the edges of Sherwood Court and reach three Good Life entrances. The illustrated guide obscures some junctions with trees and icons, so the exact curves, gate positions and widths are estimates. Both map styles use the same geometry. The [trail test](simtests/footways.test.mjs) checks that the drawn aisles clear the structure footprints.
+
+The crowd sampler still spreads visitors around the broader [walking corridors](web/scene.mjs). The trails are a visual guide. They do not move simulated people, remove canopy or change radio paths. The clearance measurements below refer to the crowd model’s centerlines.
 
 ## Checks and limitations
 

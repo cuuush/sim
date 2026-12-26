@@ -1,9 +1,9 @@
 import { sensitivities } from './receivers.mjs';
 import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
-import { M, LOW, HIGH, W, clamp, stages, roads, paths, camps, distribution } from './scene.mjs';
+import { M, LOW, HIGH, W, clamp, stages, roads, camps, distribution } from './scene.mjs';
 import { drawStructures } from './structures.mjs';
-import { Festival } from './festival.mjs';
+import { Festival, drawFootways } from './festival.mjs';
 import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
@@ -563,6 +563,13 @@ export class MapView {
     // shows the crowns, so keep the registered tint subtle on that layer.
     if (canopy && (view === 'terrain' || !festival)) tile(canopy, view === 'terrain' ? 0.78 : 0.36);
 
+    if (!festival && this.layers.camps) {
+      ctx.save();
+      ctx.translate(sx(0), sy(0));
+      ctx.scale(z, z);
+      drawFootways(ctx, z, true);
+      ctx.restore();
+    }
     if (this.c.structures && this.layers.structures) {
       ctx.save();
       ctx.translate(sx(0), sy(0));
@@ -585,7 +592,6 @@ export class MapView {
         ctx.strokeRect(sx(l), sy(t), (r - l) * z, (b - t) * z);
       }
       for (const line of roads) path(ctx, line.map(pt), '#f8e6b455', clamp(2.5 * z, 1, 5));
-      for (const line of paths) path(ctx, line.map(pt), '#f4dfbd95', clamp(z * 2.7, 1.2, 5), [4, 4]);
     }
     // At phone overview scale the site occupies about 850 device pixels.
     // Keep only one backing per layer. Before closer inspection switch to
