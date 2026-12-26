@@ -96,6 +96,19 @@
   cursor: pointer;
   gap: 4px;
 }
+.stress-options .firmware-choice {
+  grid-column: 1 / -1;
+}
+#body #stress-firmware {
+  width: min(70%, 190px);
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: 13px;
+}
+#body #stress-sharing {
+  color: var(--blue);
+  margin-top: 5px;
+}
 #body #stress-preset,
 #body #stress-positionProfile {
   min-width: 0;

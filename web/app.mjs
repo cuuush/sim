@@ -55,6 +55,7 @@ import { MapView } from './map.mjs';
 import { setup, journeys, relocate } from './journeys.mjs';
 import { campAt } from './camping.mjs';
 import { ranges, campLayout, restoreCamp, settingsStore, showPresets } from './settings.mjs';
+import { buildOf, firmwareGuide, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
 
 const $ = (id) => document.getElementById(id),
   dialog = $('dialog');
@@ -70,6 +71,7 @@ const c = { ...freshDefaults(), ...saved.current?.settings };
 // Preserve the original radio IDs and locations in published night examples.
 const linkParams = new URLSearchParams(location.search);
 if (linkParams.has('source') || linkParams.has('inspect')) Object.assign(c, night, { split: [...night.split] });
+if (linkParams.get('firmware') === 'stock') Object.assign(c, firmwarePatch(c, 'stock'));
 if (linkParams.has('structures')) c.structures = linkParams.get('structures') === '1';
 const pathsDirectory = () => c.structures ? '2026/' : '';
 const startupPaths = pathsDirectory() + (c.scene === 'day' ? 'afternoon' : 'paths');
@@ -501,12 +503,12 @@ function hopHint(n) {
   $('hopHint').textContent =
     n === 0
       ? 'Direct only · simulation test'
-      : n > 3
+      : n > buildOf(c).maxHops
         ? 'Hypothetical · EF27 caps the network at 3'
         : n === 3
-          ? 'EF27 default · up to three relays per path'
+          ? 'Default · up to three relays per path'
           : 'Up to ' + n + ' relay' + (n === 1 ? '' : 's') + ' per path';
-  $('hopHint').classList.toggle('gap', n > 3);
+  $('hopHint').classList.toggle('gap', n > buildOf(c).maxHops);
 }
 function controls() {
   $('presetHint').textContent = saved.error ? 'Storage unavailable' : 'Save & load';
@@ -537,6 +539,8 @@ function controls() {
   $('power').value = c.power;
   $('powerVal').textContent = c.power + ' dBm';
   $('preset').value = c.preset;
+  $('firmware').value = c.firmware;
+  $('firmwareHint').textContent = sharingSummary(c);
   $('hops').value = c.hops;
   hopHint(c.hops);
   $('placeCamp').disabled = c.beacons >= 20 || !latest;
@@ -1093,10 +1097,16 @@ function receive({ data: d, versionId, cached }) {
     inspectRadio(id);
   }
   if (quickComparison?.version === version && dialog.open && $('caseCompare') && isScenario()) {
-    currentReview().comparedBeacons = quickComparison.addedBeacons;
+    const { addedBeacons, compareFirmware } = quickComparison;
+    currentReview().comparedBeacons = addedBeacons;
     quickComparison = undefined;
-    dialog.close();
-    pulse();
+    // Keep both builds' delivery and final TX times together. Replay
+    // still shows every transmission and removal from the new run.
+    if (compareFirmware) reviewScenario();
+    else {
+      dialog.close();
+      pulse();
+    }
   }
   if (reopenBeacon != null) {
     const id = reopenBeacon;
@@ -1381,14 +1391,16 @@ function reviewScenario() {
     inspect: () => details(),
     choose: stories,
     compare: (patch) => {
-      const button = $('caseCompare');
+      const compareFirmware = !!patch.firmware;
+      const button = $(compareFirmware ? 'caseFirmware' : 'caseCompare');
+      if (compareFirmware) patch = firmwarePatch(c, patch.firmware);
       button.textContent = 'Testing…';
       for (const el of $('body').querySelectorAll('button')) el.disabled = true;
       $('body').querySelector('.case-review').setAttribute('aria-busy', 'true');
       const addedBeacons = patch.beacons > c.beacons;
       map.restoreReview();
       changeSettings(patch);
-      quickComparison = { version, addedBeacons };
+      quickComparison = { version, addedBeacons, compareFirmware };
     },
     adjust: () => {
       dialog.close();
@@ -1485,6 +1497,8 @@ function metrics() {
       radioName(source) +
       '. RF reception counts other handhelds that demodulated each packet, including those without the key.</p>' +
       rows([
+        ['Firmware', buildOf(c).label],
+        ['Position sharing', sharingSummary(c)],
         [
           'Direct RF reach · current snapshot',
           pct(
@@ -1512,8 +1526,8 @@ function metrics() {
         ['Position starts by 4:00', r.positionStartsInWindow],
         ['Position starts by 5:00', r.onAirPos],
         ['Queued fixes replaced by fresher positions', r.stalePositions],
-        ['Forest fixes reaching camp', c.beacons ? pct(r.positions) : 'No beacons'],
-        ['Distinct Forest senders heard at camp', r.heardOrigins + ' / ' + r.publicOrigins],
+        ['Shared fixes reaching camp', c.beacons ? pct(r.positions) : 'No beacons'],
+        ['Distinct shared GPS senders heard at camp', r.heardOrigins + ' / ' + r.publicOrigins],
         ['On-air transmissions', fmt(r.attempts)],
         ['Relays', fmt(r.relays)],
         ['Carrier-sense deferrals', fmt(r.deferrals)],
@@ -2024,6 +2038,7 @@ function population(key) {
   };
 }
 function advanced() {
+  const stock = c.firmware === 'stock';
   open(
     'Simulation settings',
     '<form id="tuning"><h3>Population</h3>' +
@@ -2057,25 +2072,28 @@ function advanced() {
       input('campBattery', 'Camp battery at 3.7 V (mAh)') +
       input('campIdle', 'Whole camp node listening at 5 V (mA)') +
       input('beaconInterval', 'Camp node info interval (s)') +
-      '<h3>Packet load</h3><label>Event mode scaling<input type="checkbox" name="event" ' +
-      (c.eventMode ? 'checked' : '') +
-      '></label>' +
+      '<h3>Packet load · ' + buildOf(c).label + '</h3>' +
+      (stock ? '' : '<label>Event scaling (off for test)<input type="checkbox" name="event" ' +
+        (c.eventMode ? 'checked' : '') + '></label>') +
       '<label>Send device telemetry<input type="checkbox" name="telemetry" ' +
       (c.deviceTelemetry ? 'checked' : '') +
       '></label>' +
+      input('telemetrySeconds', 'Base telemetry interval (s)') +
       input('packetSize', 'Text frame size (B)') +
       input('traffic', 'Text rate multiplier') +
       input('squadShare', 'Active private groups (% of handhelds)') +
       input('privatePositionShare', 'Share precise GPS (% of group users)') +
-      '<label>Share coarse GPS on forest-chat<input type="checkbox" name="forestPositions" ' +
-      (c.forestPositions ? 'checked' : '') + '></label>' +
-      '<label>forest-chat before the private channel<input type="checkbox" name="forestFirst" ' +
-      (c.forestFirst ? 'checked' : '') + '></label>' +
-      '<p class="sub">Group activity is an assumption. Private GPS needs a real group key. EF27 checks the first enabled channel for movement between cells and sends on the most precise one.</p>' +
-      '<p class="sub">EF27 event mode enforces at least 300 seconds between smart sends. Disable event mode to test shorter intervals.</p>' +
+      '<label>' + (stock ? 'Share on public primary (15 bits)' : 'Share coarse GPS on forest-chat (19 bits)') +
+      '<input type="checkbox" name="forestPositions" ' + (c.forestPositions ? 'checked' : '') + '></label>' +
+      (stock
+        ? '<p class="sub">Stock sends on one channel. The public primary overrides private GPS and enforces minimums of 3,600 s for routine positions and 300 s for smart updates. Both sharing options start off.</p>'
+        : '<label>forest-chat before the private channel<input type="checkbox" name="forestFirst" ' +
+          (c.forestFirst ? 'checked' : '') + '></label>' +
+          '<p class="sub">Groups need a private key to share precise GPS. EF27 checks the first enabled channel for movement between cells, sends on the most precise one and can send a second coarse fix. Event mode enforces a 300 s smart minimum.</p>') +
+      input('positionSeconds', 'Base position interval (s)') +
       input('smartTime', 'Smart position minimum (s)') +
       input('smartDistance', 'Movement threshold (m)') +
-      input('keepalive', 'Forest keepalive (s)') +
+      (stock ? '' : input('keepalive', 'Forest keepalive (s)')) +
       '<h3>Handheld fleet</h3><p>The default is half magnetic T1000-E and half USB-C MeshTracker X1. This split sets receiver sensitivity and battery use. Both cards share the antenna and TX settings.</p>' +
       input('x1Share', 'MeshTracker X1 share (%)') +
       input('gpsSeconds', 'GPS interval (s, 0 for off)') +
@@ -2095,6 +2113,10 @@ function advanced() {
   $('tuning').onsubmit = (e) => {
     e.preventDefault();
     const data = new FormData(e.target);
+    if (+data.get('tx') < +data.get('idle') || +data.get('x1Tx') < +data.get('x1Idle')) {
+      alert('Transmitting current must be at least the listening current.');
+      return;
+    }
     const flow = data.has('flowControl');
     data.delete('flowControl');
     const structures = data.has('structures');
@@ -2108,10 +2130,6 @@ function advanced() {
     c.deviceTelemetry = data.has('telemetry');
     data.delete('telemetry');
     const change = [...data.keys()].filter((k) => k !== 'event' && Number(data.get(k)) !== (c[k] ?? c.seed));
-    if (+data.get('tx') < +data.get('idle') || +data.get('x1Tx') < +data.get('x1Idle')) {
-      alert('Transmitting current must be at least the listening current.');
-      return;
-    }
     if (c.structures !== structures) {
       c.structures = structures;
       geo++;
@@ -2133,7 +2151,7 @@ function advanced() {
       ));
       geo++;
     }
-    c.eventMode = data.has('event');
+    c.eventMode = !stock && data.has('event');
     for (const [k, v] of data) if (k !== 'event') c[k] = +v;
     c.chatSize = Math.min(c.chatSize, c.users);
     dialog.close();
@@ -2325,13 +2343,14 @@ function notes() {
   open(
     'Help',
     `
+  <details><summary>Firmware · ${buildOf(c).label}</summary>${firmwareGuide(c)}</details>
   <section id="faq">
   <h3>FAQ · Why does that happen?</h3>
   <details><summary>Why can a group of five trigger hundreds of relays?</summary>
-  <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. The EF27 draft checks a short duplicate history for these copies. A relay without the key remembers 32 eligible packet IDs. Hearing a neighbor repeat one can prevent a new send while leaving its first copy queued. A retry from the original sender can add another copy. After 32 other insertions, the original ID falls out of memory. A late copy with hops left can trigger forwarding again. Radios that can read the message use different duplicate rules.</p>
+  <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. Both firmware builds check a short duplicate history for these copies. A relay without the key remembers 32 eligible packet IDs. Hearing a neighbor repeat one can prevent a new send while leaving its first copy queued. A retry from the original sender can add another copy. After 32 other insertions, the original ID falls out of memory. A late copy with hops left can trigger forwarding again. Radios that can read the message use different duplicate rules.</p>
   <p>Group starts with background traffic. Choose Propagation only for a quiet test. Open Delivery to check each friend. A relay echo can stop retries, but it cannot confirm delivery to the whole group.</p></details>
   <details><summary>Why are radios still sending after delivery?</summary>
-  <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. A relay can wait behind higher-priority packets and have its send timer restarted by an incoming packet. The EF27 queue has no general age limit. Extreme simulated waits depend on the assumed traffic, receiver and channel model. We have not verified those durations on festival radios. The animated wave stretches the flight so you can see it.</p>
+  <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. A relay can wait behind higher-priority packets and have its send timer restarted by an incoming packet. Neither firmware queue has a general age limit. Extreme simulated waits depend on the assumed traffic, receiver and channel model. We have not verified those durations on festival radios. The animated wave stretches the flight so you can see it.</p>
   <p>Timeline includes the entire exchange. Tap Last delivery to see when the final successful recipient got a copy, or Last TX to inspect the transmission that finished last. Each hop shows sends and distinct radios. Their counts can differ when the same radio sends again. Late copies can consume airtime even when they reach nobody new.</p>
   <p>The clock measures time since the request. Playback cues the first send. Drag back to zero to see the initial wait. Ticks above the slider are sends. Amber ticks below mark rejected, evicted or cancelled copies. Queued counts copies of this request and its replies. Queue clear marks the last removal if it comes after the final send. Replay defaults to ½×. Choose 1× for simulated real time or Auto to compress the full exchange. Auto can pass several sends in one screen refresh. Open ••• or Delivery → Transmission order to inspect individual packets.</p></details>
   <details><summary>How can the map show a route so quickly?</summary>
@@ -2350,22 +2369,22 @@ function notes() {
   <h3>Test a connection</h3>
   <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
   <p>Radio-to-radio calculations finish first. The colored signal map samples 44,100 extra points to show estimated direct coverage between radios. It does not determine who gets the packet. Tap the reach count for a comparison with the same broadcast on a quiet channel.</p>
-  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes members have set a private key in place of the public EF27 squad placeholder. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
+  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes each group has set its own private key. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
   <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
   <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The blue edge uses T1000-E sensitivity, or X1 if every handheld is an X1. Link details uses the selected receiver in each direction. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
   <p>Open Camp beacons in Reach by area or Delivery for each beacon’s decision on that send. Client mode with rebroadcast ALL lets beacons relay eligible packets. A beacon can hear another copy while it waits and cancel its own transmission. A packet with no hops left stops there.</p>
   <p>Tap the pie chart for reach by area on the next send. Replay repeats the last send. Link details traces the first copy a receiver decoded and shows terrain, trees, cars and signal strength. A relay forwards a copy. Three relay hops allow up to four radio links. A direct message also requests an acknowledgment.</p>
   <details><summary>How direct messages find a route</summary>
-  <p>Choose Direct and tap the receiver. Tap Direct again to adjust routing. Both radios must already have each other’s public keys in this test. Automatic models EF27 choosing a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
+  <p>Choose Direct and tap the receiver. Tap Direct again to adjust routing. Both radios must already have each other’s public keys in this test. Automatic selects a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
   <p>Each radio starts with an empty neighbor list. It learns who is nearby from readable packets. A next hop needs a unique matching neighbor last heard directly within two hours. A person may have moved since then. A final retry can flood if a directed send fails.</p>
   <p>With Test eight send times, the eight sends form one sequence. Only evidence available before a send can guide it. Changing the setup resets route memory. Forget between sends clears that memory for each DM. Traceroute first tries one readable request and reply before the sequence. These comparisons happen in the simulator. They do not change your firmware.</p>
   <p>Direct requests an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open the radio details to see the first routing choice and what the radios learned.</p></details>
   <details><summary>Why can Airtime exceed the radio meter?</summary>
   <p>Airtime measures detectable signals at the chosen place, including overlapping packets that never synchronize. Radio est. counts completed packets in six 10-second buckets on a local clock. A bad payload can count. A lost header does not. Most clients hold routine updates at 25%. A remote report may miss the busiest periods.</p>
-  <p>Tap the area status in Live, then Sender radio to see what this radio actually logged. In long sessions the EF27 model can reduce hops for routine reports after an hour of history. Texts and DMs keep the selected budget. <a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md" target="_blank" rel="noopener">See the airtime audit</a>.</p></details>
+  <p>Tap the area status in Live, then Sender radio to see what this radio actually logged. In long sessions both models can reduce hops for routine reports after an hour of history. Texts and DMs keep the selected budget. <a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md" target="_blank" rel="noopener">See the airtime audit</a>.</p></details>
   <h3>Plan the network</h3><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
   <p>Network load starts with mixed traffic. Android and Apple clients can request another attempt if they hear no relay echo. Switch Phone app retries off in Settings to repeat the single-attempt study. Under Results, open “How much does radio timing matter?” to compare two receive timer models with identical crowd movement and text demand.</p>
-  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Zero tests direct coverage in the simulator. When a phone requests an ACK with zero hops, EF27 uses the configured hop limit. Four through seven model a coordinated firmware change. A preset change applies to every radio.</p>
+  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Stock 2.8.4 allows up to seven. Zero tests direct coverage. A real phone requesting an ACK with zero hops can use the configured hop limit. Four through seven in EF27 model a hypothetical build. A preset change applies to every radio.</p>
   <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
@@ -2375,7 +2394,7 @@ function notes() {
   <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>A regular send tests one message with background traffic in a repeatable experiment. Propagation only silences unrelated traffic. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live and Timed test each start with a copy of your map setup. Switching modes restarts the clock and restores that mode’s settings. Closing Network load returns to your original map setup and reruns its message test. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
   <details><summary>Why can other radios report less activity?</summary>
   <p>Ordinary clients hold routine telemetry when their meter reaches 25%. Reports heard over the air therefore favor quieter radios and times. The connected radio can keep reporting locally. A meter above 20% alone does not mean texts fail. Check actual waits, drops and deliveries.</p>
-  <p>EF27 normally cancels a queued readable relay after hearing a duplicate on a busy channel. A radio without the group key checks a separate 32-packet history. It can ignore the second copy yet still forward its queued first copy. The older firmware in the field trial checked duplicates before decoding, which can produce different results.</p></details>
+  <p>An ordinary client normally cancels a queued readable relay after hearing a duplicate on a busy channel. A radio without the group key checks a separate 32-packet history. It can ignore the second copy yet still forward its queued first copy. The older firmware in the field trial checked duplicates before decoding, which can produce different results.</p></details>
   <details><summary>Map layers and assumptions</summary>
   <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
   <h3>Snapshot assumptions</h3>
@@ -2387,8 +2406,8 @@ function notes() {
   <p>Vehicles use the <a target="_blank" href="https://electricforest.com/passes/">current 12 × 35 ft plots</a> on the 2025 layout. Paired rows share an estimated 5.5 m aisle. Zoom into GA camping to see cars and RVs. In Advanced, set parking occupancy to zero to compare the same radio locations without vehicle roofs.</p>
   </details><details><summary>Radio model and limitations</summary>
   <p>915 MHz smooth-ground two-ray propagation, terrain and roof diffraction, woodland attenuation and adjustable crowd and body losses. A radio wave crosses 1 km in 3.34 μs. The highlight stretches an outward sweep over packet airtime so you can follow the transmission. It cannot show physical wave travel at this timescale. Radio markers change on actual simulated decode or send events, with shadowing and packet overlaps included. Ground interference is included in the link budget.</p>
-  <p>This is an experimental model of <a target="_blank" href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27</a> behavior. The app runs on your device without radio or firmware access. Verify the predictions with measurements before adopting settings.</p>
-  <p>Packet airtime follows the EF27 modem settings. All presets use a 915 MHz reference. The two cards use boosted chip sensitivity estimates. Values between published T1000-E chip settings are interpolated. Camp sensitivity uses a noise model. These are estimates before field calibration.</p>
+  <p>The selected model is ${buildOf(c).label}. The app runs on your device without radio or firmware access. Verify the predictions with measurements before adopting settings.</p>
+  <p>Packet airtime follows the selected modem settings. All presets use a 915 MHz reference. The two cards use boosted chip sensitivity estimates. Values between published T1000-E chip settings are interpolated. Camp sensitivity uses a noise model. These are estimates before field calibration.</p>
   <p>A receiver needs five consecutive usable preamble symbols. Each overlapping signal adds to the interference, even below sensitivity. This model needs a 6 dB lead over their combined power. If interference corrupts the header the model releases the receiver at the header boundary. After a valid header it waits for the full packet, including a failed payload. Crowd locations, parked cars and body losses are estimates.</p>
   </details><button class="outline" id="save">Download scenario and results</button>`,
   );
@@ -2396,6 +2415,7 @@ function notes() {
     const a = document.createElement('a');
     const object = {
       config: packetConfig(),
+      firmwareRevision: buildOf(c).ref,
       source,
       friend,
       dm,
@@ -2624,7 +2644,7 @@ function wire() {
     showPresets(saved, c, base, open, ({ settings, camp }) => {
       dialog.close();
       exitTraffic();
-      Object.assign(c, settings);
+      Object.assign(c, { firmware: 'ef27', otherFirmware: null }, buildOf({ firmware: settings.firmware }).defaults, settings);
       updateParking();
       populate({ camp: camp ?? null, action: 'load' });
       sheet(true);
@@ -2659,6 +2679,9 @@ function wire() {
     .map((p) => '<option>' + p + '</option>')
     .join('');
   $('preset').onchange = (e) => changeSettings({ preset: e.target.value });
+  $('firmware').innerHTML = firmwareOptions(c);
+  $('firmware').onchange = (e) => changeSettings(firmwarePatch(c, e.target.value));
+  $('firmwareHelp').onclick = () => open('Firmware models', firmwareGuide(c));
   $('caseUpdate').onclick = () => {
     dismiss();
     pulse();

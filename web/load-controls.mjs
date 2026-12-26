@@ -1,4 +1,5 @@
 import { cohort, messageMix, scoreMessages } from './traffic-results.mjs';
+import { buildOf, sharingSummary } from './firmware.mjs';
 import { loadVerdict, queueSummary, queueValue } from './queue-view.mjs';
 // Profile names describe offered demand. Channel access and smart GPS
 // scheduling remain active in every case. Timed bursts are app requests.
@@ -32,9 +33,9 @@ export function describe(c) {
   );
 }
 
-export function relayLabel(hops) {
+export function relayLabel(hops, config = {}) {
   if (hops === 0) return 'Direct only';
-  return hops + (hops === 1 ? ' hop' : ' hops') + (hops > 3 ? ' (test only)' : '');
+  return hops + (hops === 1 ? ' hop' : ' hops') + (hops > buildOf(config).maxHops ? ' (test only)' : '');
 }
 
 export const audienceValue = (c) => (c.mixedTraffic ? 'mixed' : String(c.chatSize || 0));
@@ -64,6 +65,8 @@ export function measureLoad(c, r) {
     relays: r.load.series?.reduce((sum, row) => sum + row.relays, 0),
     opaqueRelays: r.load.opaqueRelays,
     rxRearms: r.rxRearms,
+    firmware: c.firmware,
+    gpsSeconds: c.gpsSeconds,
     squadShare: c.squadShare,
     privatePositionShare: c.privatePositionShare,
     forestPositions: c.forestPositions,
@@ -113,7 +116,7 @@ export function measureLoad(c, r) {
 
 const $ = (id) => document.getElementById(id);
 export const mixedAssumptions = (c) =>
-  'Mixed assigns every radio a group. About ' + (c.squadShare ?? 65) + '% actively send group texts. Of those, ' + (c.privatePositionShare ?? 100) + '% allow precise group positions. Coarse forest-chat positions are ' + (c.forestPositions === false ? 'off.' : 'on.') + ' Other members can receive them. Anyone can send in the surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
+  'Mixed assigns every radio a group. About ' + (c.squadShare ?? 65) + '% actively send group texts. ' + sharingSummary(c) + '. Anyone can send in the surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
 const ft = (m) => Math.round(m / 0.3048) + ' ft';
 const wait = (n) => (n == null ? '—' : n < 1 ? Math.round(1000 * n) + ' ms' : n.toFixed(1) + ' s');
@@ -284,11 +287,12 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
     open(
       'Network load results',
       '<p>' +
+        buildOf(r).label + ' · ' +
         r.users +
         ' handhelds · ' +
         r.preset +
         ' · ' +
-        relayLabel(r.hops) +
+        relayLabel(r.hops, r) +
         ' · ' +
         r.power +
         ' dBm · ' +
@@ -300,7 +304,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         '<p class="load-verdict">' +
         loadVerdict(r) +
         '</p>' +
-        (r.hops > 3
+        (r.hops > buildOf(r).maxHops
           ? '<p class="sub">The draft EF27 profile caps forwarding at three hops. This test assumes a higher limit across the whole network.</p>'
           : '') +
         '<div class="power-readout">' +
@@ -392,13 +396,13 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
               ' camp' +
               (h.customHeight ? ' · custom heights' : ' at ' + h.mast + ' m') +
               '<small>' +
-              h.minutes + ' min · ' + h.description +
+              buildOf(h).short + ' · ' + h.minutes + ' min · ' + h.description +
               ' · ' +
               h.channel +
               ' · ' +
               h.preset +
               ' · ' +
-              relayLabel(h.hops) +
+              relayLabel(h.hops, h) +
               ' · ' +
               h.power +
               ' dBm' +
@@ -422,7 +426,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         '<details><summary>What these scenarios assume</summary>' +
         (r.mixedTraffic ? `<p class="sub">${mixedAssumptions(r)}</p>` : '') +
         '<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
-        '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. The draft EF27 event profile enforces a 300 s minimum when enabled. Start times assume an already running fleet.</p>' +
+        '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. EF27 event mode and the stock public primary enforce a 300 s minimum. Start times assume an already running fleet.</p>' +
         '<p class="sub">The one-minute text preset keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. The simultaneous presets request all their texts at 2:00. Use the audience menu to compare with public broadcasts under the same demand. Having everyone text at once is an extreme test. These fractions are adjustable assumptions.</p></details>',
     );
     $('seekPeak').onclick = () => showPeak(r.index, r.end);

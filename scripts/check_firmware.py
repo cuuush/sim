@@ -1,0 +1,98 @@
+"""Exercise the built firmware selector with the local server in check_ui.py."""
+import csv
+from pathlib import Path
+import shutil
+
+from playwright.sync_api import expect, sync_playwright
+
+from check_ui import TIMEOUT, URL, check_width, exercise, ready, replay_ready
+
+
+def phone(page):
+    el = page.locator
+
+    def settings():
+        if el("#sheet").get_attribute("aria-expanded") == "false":
+            el("#sheet").tap()
+        check_width(page)
+
+    settings()
+    expect(el("#firmware")).to_have_value("ef27")
+    el("#firmwareHelp").tap()
+    expect(el("#dialogTitle")).to_have_text("Firmware models")
+    el("#close").tap()
+    el("#firmware").select_option("stock")
+    expect(el("#firmwareHint")).to_have_text("GPS sharing off")
+    el("#advanced").tap()
+    expect(el("[name=privatePositionShare]")).to_have_value("0")
+    expect(el("[name=smartDistance]")).to_have_value("100")
+    expect(el("[name=positionSeconds]")).to_have_value("3600")
+    expect(el("[name=keepalive]")).to_have_count(0)
+    el("[name=users]").fill("80")
+    el("[name=privatePositionShare]").fill("25")
+    el("#tuning button").tap()
+    ready(page)
+    page.reload()
+    ready(page)
+    settings()
+    expect(el("#firmware")).to_have_value("stock")
+    expect(el("#firmwareHint")).to_contain_text("25%")
+    el("#firmware").select_option("ef27")
+    expect(el("#firmwareHint")).to_contain_text("100%")
+    el("#firmware").select_option("stock")
+    ready(page)
+    expect(el("#firmwareHint")).to_contain_text("25%")
+    if el("#sheet").get_attribute("aria-expanded") == "true":
+        el("#sheet").tap()
+    el("#loadTest").tap()
+    el(".live-settings").tap(timeout=TIMEOUT)
+    expect(el("#stress-firmware")).to_have_value("stock")
+    el("#stress-coarse").check()
+    expect(el("#stress-privatePositionShare")).to_be_disabled()
+    el("#stress-firmware").select_option("ef27")
+    expect(el("#stress-privatePositionShare")).to_be_enabled()
+    expect(el("#stress-smartDistance")).to_have_value("200")
+    check_width(page)
+    el("#watchTraffic").tap()
+    el("#loadModes button").last.tap()
+    el(".live-settings").tap(timeout=TIMEOUT)
+    expect(el("#stress-firmware")).to_have_value("stock")
+    expect(el("#stress-coarse")).not_to_be_checked()
+    el("#stress-firmware").select_option("ef27")
+    expect(el("#stress-sharing")).to_contain_text("Forest-chat")
+    el("#watchTraffic").tap()
+    el("#loadTest").tap()
+    ready(page)
+    expect(el("#firmware")).to_have_value("stock")
+    print("PASS firmware selection, save, reload, Live and Timed isolation", flush=True)
+
+    # Compare against the same source, four recipients and trace in Node.
+    path = Path(__file__).resolve().parents[1] / "out/receivers/firmware-comparison.csv"
+    with path.open() as f:
+        reference = {r["firmware"]: r for r in csv.DictReader(f) if r["seed"] == "42" and r["sharing"] != "off"}
+    page.goto(URL + "?firmware=ef27&scenario=gate")
+    replay_ready(page)
+    el(".replay-details").tap()
+    el("#caseMore").tap()
+    expect(el("#caseFirmware")).to_contain_text("Meshtastic")
+    el("#caseFirmware").tap()
+    pair = el(".case-change")
+    expect(pair).to_be_visible(timeout=TIMEOUT)
+    for field in ["tx", "last_delivery_s", "last_tx_end_s"]:
+        values = [reference[build][field] for build in ["ef27", "stock"]]
+        if field != "tx":
+            values = [f"{float(s):.2f} s" for s in values]
+        expect(pair).to_contain_text(" → ".join(values))
+    check_width(page)
+    el("#caseReplay").tap()
+    replay_ready(page)
+    end = float(el(".replay-seek").get_attribute("max"))
+    assert abs(end - float(reference["stock"]["queue_clear_s"])) < 0.001
+    print("PASS both gate traces and complete stock replay", flush=True)
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=["--disable-dev-shm-usage"])
+        exercise(browser, phone, 390, 844)
+        browser.close()

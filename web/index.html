@@ -197,6 +197,15 @@
               <h2>Radio settings</h2>
               <button id="advanced">Advanced<i data-icon="adjust"></i></button>
             </div>
+            <div class="row firmware-row">
+              <div><label for="firmware">Firmware</label>
+                <button id="firmwareHelp" aria-label="Compare firmware behavior" title="Compare firmware behavior">
+                  <i data-icon="help"></i>
+                </button>
+              </div>
+              <select id="firmware" aria-describedby="firmwareHint"></select>
+            </div>
+            <p id="firmwareHint"></p>
             <div class="row">
               <label for="preset">Modem preset</label
               ><select id="preset"></select>

@@ -3,6 +3,7 @@ import { writeSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { scenario, source, scan } from './gate_fixture.mjs';
 import { auditLoad } from '../web/network.mjs';
+import { firmwareConfig } from '../web/firmware.mjs';
 
 const packets = new WeakMap(), copies = new WeakMap();
 let id = 0, tag = 0, output = '';
@@ -34,10 +35,16 @@ const audit = {
   },
 };
 record([scan.nodes.length]);
-const { trials: [t] } = auditLoad(scenario, [scan], audit, source);
+const profile = process.argv[2] ?? 'ef27';
+const config = firmwareConfig(scenario, profile);
+const { trials: [t] } = auditLoad(config, [scan], audit, source);
 assert.equal(t.truncated, false);
 assert.equal(t.queueStats.waiting, 0);
-assert.equal(t.events.length, 811);
-assert.equal(+t.end.toFixed(4), 2830.276);
+assert(t.events.length > 1 && t.end > 0);
+console.error(profile, t.events.length, 'selected transmissions, final TX end', t.end.toFixed(4), 's');
+if (profile === 'ef27') {
+  assert.equal(t.events.length, 811);
+  assert.equal(+t.end.toFixed(4), 2830.276);
+}
 record([0, tag]);
 flush();

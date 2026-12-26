@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
-"""Exercise pinned EF27 relay and queue functions without a radio or PlatformIO.
+"""Exercise pinned EF27 and upstream relay, queue and timing functions on a host.
 
-Usage: python3 check_ef27_queue.py /path/to/efmesh-firmware [--gate]
-The repository must contain the pinned commit. Reads git objects, never the working tree.
+Usage: python3 check_ef27_queue.py /path/to/efmesh-firmware [--stock /path/to/meshtastic-firmware] [--gate] [--radiolib LR_common.cpp]
+Each repository must contain its pinned commit. Reads git objects, never the working tree.
 The simplified host provides packets already classified as unreadable, an unlicensed
 client in ALL mode, an unlimited allocator and an interface with no service until
 the test explicitly dequeues a packet. --gate replays one synthetic run's queue operations.
 Offer times, service opportunities, cancellation requests and RF are inputs, not under test.
 """
+import argparse
+import hashlib
 from pathlib import Path
+import re
 import subprocess
-import sys
 import tempfile
 
-PIN = "5741a58a2dc2ce1524216333269a92b35c20f146"
+EF27 = "5741a58a2dc2ce1524216333269a92b35c20f146"
+STOCK = "24904d026546b3cab49344010a1948474e725d2f"  # v2.8.4.24904d0 Alpha
+RADIOLIB = "5878f990bdb4c95c75494a21562c0c5a49659c6f"
+SCRIPTS = Path(__file__).resolve().parent
 
 
-if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--gate"]):
-    raise SystemExit("Usage: python3 check_ef27_queue.py /path/to/efmesh-firmware [--gate]")
+def source_reader(repo, commit):
+    cache = {}
 
+    def read(path, start=1, end=None):
+        if path not in cache:
+            data = subprocess.check_output(
+                ["git", "-C", repo, "--no-replace-objects", "show", f"{commit}:{path}"], text=True
+            )
+            cache[path] = data.splitlines()
+        return "\n".join(cache[path][start-1:end]) + "\n"
 
-def firmware(name, start=1, end=None):
-    data = subprocess.check_output(
-        ["git", "-C", sys.argv[1], "--no-replace-objects", "show", f"{PIN}:src/mesh/{name}"], text=True
-    )
-    return "\n".join(data.splitlines()[start-1:end]) + "\n"
+    return read
 
 
 stubs = r"""
@@ -33,29 +41,24 @@ stubs = r"""
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
+#include <type_traits>
 #include <vector>
 
-#define USERPREFS_EVENT_MODE 1
 #define LOG_WARN(...)
 #define LOG_TRACE(...)
+#define LOG_INFO(...)
 #define IS_ONE_OF(val,...) inSet(val,{__VA_ARGS__})
 bool inSet(int val, std::initializer_list<int> xs) {
     return std::find(xs.begin(),xs.end(),val)!=xs.end();
 }
-namespace Default { constexpr uint8_t eventModeRelayHopLimit=2; }
 namespace Throttle { bool deadlinePassedAt(uint32_t, uint32_t) {return false;} }
 namespace Time { uint32_t getMillis() {return 0;} }
 using NodeNum = uint32_t;
 using PacketId = uint32_t;
 enum ErrorCode {ERRNO_OK, ERRNO_SHOULD_RELEASE};
-enum { meshtastic_MeshPacket_Priority_UNSET=0, meshtastic_MeshPacket_Priority_DEFAULT=64,
-       meshtastic_MeshPacket_Priority_RELIABLE=70, meshtastic_MeshPacket_Priority_RESPONSE=80,
-       meshtastic_MeshPacket_Priority_HIGH=100, meshtastic_MeshPacket_Priority_ACK=120 };
-enum { meshtastic_Config_DeviceConfig_RebroadcastMode_ALL, meshtastic_Config_DeviceConfig_RebroadcastMode_ALL_SKIP_DECODING,
-       meshtastic_Config_DeviceConfig_RebroadcastMode_LOCAL_ONLY, meshtastic_Config_DeviceConfig_RebroadcastMode_KNOWN_ONLY,
-       meshtastic_Config_DeviceConfig_RebroadcastMode_CORE_PORTNUMS_ONLY=5 };
 enum { meshtastic_MeshPacket_decoded_tag=1, meshtastic_PortNum_ROUTING_APP,
-       meshtastic_PortNum_TEXT_MESSAGE_APP, meshtastic_PortNum_ADMIN_APP };
+       meshtastic_PortNum_TEXT_MESSAGE_APP, meshtastic_PortNum_ADMIN_APP,
+       meshtastic_PortNum_POSITION_APP, meshtastic_PortNum_TEXT_MESSAGE_COMPRESSED_APP };
 constexpr NodeNum broadcast=0xffffffffu, us=2;
 constexpr int NO_NEXT_HOP_PREFERENCE=0;
 struct meshtastic_MeshPacket {
@@ -75,7 +78,7 @@ NodeNum getFrom(const Packet *p){return p->from;}
 bool nodeInfoLiteHasUser(int){return false;}
 struct {int getMeshNode(NodeNum){return 0;} int getLastByteOfNodeNum(NodeNum n){return n&255;}} db;
 auto *nodeDB=&db;
-struct {struct {int rebroadcast_mode=0;} device;} config;
+struct {struct {int rebroadcast_mode=0;} device; struct {uint8_t hop_limit=3;} lora;} config;
 struct {bool is_licensed=false;} owner;
 struct {
     uint32_t released=0;
@@ -84,7 +87,6 @@ struct {
 } packetPool;
 """
 
-queue = firmware("MeshPacketQueue.h", 6) + firmware("MeshPacketQueue.cpp", 10)
 router = r"""
 struct Router {
     MeshPacketQueue tx{MAX_TX_QUEUE};
@@ -92,8 +94,7 @@ struct Router {
     unsigned offered=0, lastPriority=0;
     ErrorCode send(Packet *p) {
         ++offered;
-        if(isBroadcast(p->to)) p->want_ack=false;
-        fixPriority(p);
+        // BROADCAST_AND_PRIORITY
         lastPriority=p->priority;
         return tx.enqueue(p) ? ERRNO_OK : ERRNO_SHOULD_RELEASE;
     }
@@ -103,11 +104,46 @@ struct NextHopRouter : Router {
     NextHopRouter();
     bool relayOpaquePacket(const Packet *p);
     bool opaqueWasSeenRecently(NodeNum from,PacketId id);
-""" + firmware("NextHopRouter.h", 122, 122) + firmware("NextHopRouter.h", 143, 148) + "};\n"
-router += firmware("NextHopRouter.cpp", 16, 100)
+"""
 
 checks = r"""
 int main() {
+    // Decoded messages that took the ordinary duplicate path only.
+    // Busy meters are injected. The real module decides when to cancel.
+    unsigned chat,channelMs,txMs,directNodes,first,second,rows=0;
+    while (scanf("%u%u%u%u%u%u",&chat,&channelMs,&txMs,&directNodes,&first,&second)==6) {
+        RepeatScalingModule repeats;
+        busyNow=RepeatScalingModule::meshTooBusy(channelMs/600.0f,txMs/36000.0f,directNodes);
+        Packet frame;
+        frame.which_payload_variant=meshtastic_MeshPacket_decoded_tag;
+        frame.decoded.portnum=chat ? meshtastic_PortNum_TEXT_MESSAGE_APP : meshtastic_PortNum_POSITION_APP;
+        repeats.noteScheduled(&frame);
+        // Later duplicates have no decoded port available when filtered.
+        frame.which_payload_variant=0;
+        assert(repeats.shouldCancelDupe(&frame)==first);
+        if (!first) assert(repeats.shouldCancelDupe(&frame)==second);
+        ++rows;
+    }
+    assert(rows==36);
+    puts("PASS 36 readable duplicate cases across channel, TX and direct-neighbor thresholds");
+    // A seven-hop incoming frame and a seven-hop local configuration
+    // expose differences hidden by the standard three-hop test case.
+    NextHopRouter caps;
+    Packet incoming;
+    incoming.hop_limit=incoming.hop_start=config.lora.hop_limit=7;
+    assert(caps.relayOpaquePacket(&incoming));
+    const auto limit=Default::getConfiguredOrDefaultHopLimit(config.lora.hop_limit);
+    const auto *relay=caps.tx.getFront();
+    assert(limit==EXPECTED_LIMIT && relay->hop_start==limit && relay->hop_limit==limit-1);
+    printf("PASS configured 7 gives %u locally and %u hops left after first opaque relay\n",
+           unsigned(limit),unsigned(relay->hop_limit));
+    config.lora.hop_limit=3;
+    Packet direct;
+    direct.to=3; direct.channel=0; direct.want_ack=true;
+    NextHopRouter dm;
+    assert(dm.relayOpaquePacket(&direct));
+    assert(dm.tx.getFront()->priority==70 && dm.tx.getFront()->want_ack);
+    static_assert(NextHopRouter::NUM_RELIABLE_RETX==3 && NextHopRouter::NUM_RELIABLE_UNICAST_ATTEMPTS==5);
     Packet original;
     Packet echo=original;
     --echo.hop_limit;
@@ -153,16 +189,99 @@ int main() {
     puts("PASS 10,000 deliberately higher-priority arrivals overtook one relay (no clock or RF)");
 }
 """
-source = stubs + firmware("RadioInterface.h", 19, 19) + queue + router
-with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
-    exe = Path(folder) / "queue"
-    def build(main):
-        subprocess.run(["c++", "-std=c++20", "-x", "c++", "-", "-o", str(exe)], input=source + main, text=True, check=True)
-    build(checks)
-    subprocess.run([exe], check=True)
-    if "--gate" in sys.argv:
-        build(Path(__file__).with_name("gate_queue_replay.cpp").read_text())
-        with tempfile.TemporaryFile(dir=folder) as trace:
-            subprocess.run(["node", Path(__file__).with_name("gate_queue_trace.mjs")], stdout=trace, check=True)
-            trace.seek(0)
-            subprocess.run([exe], stdin=trace, check=True)
+
+
+def compile_host(exe, source):
+    subprocess.run(["c++", "-std=c++20", "-x", "c++", "-", "-o", str(exe)], input=source, text=True, check=True)
+
+
+def build_flags(read, profile):
+    # Only active numeric event settings. Stock's examples are commented out.
+    prefs = read("efmesh/userPrefs.ef27.jsonc" if profile == "ef27" else "userPrefs.jsonc")
+    macros = "".join(f"#define {k} {v}\n" for k, v in re.findall(
+        r'^\s*"(USERPREFS_EVENT_MODE(?:_HOP_LIMIT)?)"\s*:\s*"(\d+)"', prefs, re.MULTILINE
+    ))
+    return macros + read("src/mesh/MeshTypes.h", 38, 41)
+
+
+def queue_source(read, profile):
+    return "".join([
+        build_flags(read, profile), f"#define EXPECTED_LIMIT {3 if profile == 'ef27' else 7}\n", stubs,
+        read("src/mesh/generated/meshtastic/mesh.pb.h", 626, 651),
+        read("src/mesh/generated/meshtastic/config.pb.h", 78, 96),
+        read("src/mesh/Default.h", 90, 104), read("src/mesh/Default.h", 114, 114), "};\n",
+        read("src/mesh/Default.cpp", 92, 99),
+        read("src/mesh/RadioInterface.h", 19, 19),
+        read("src/mesh/MeshPacketQueue.h", 6), read("src/mesh/MeshPacketQueue.cpp", 10),
+        read("src/mesh/mesh-pb-constants.h", 194, 202),
+        read("src/modules/RepeatScalingModule.h", 21, 78),
+        read("src/modules/RepeatScalingModule.cpp", 9, 35),
+        "bool busyNow; bool RepeatScalingModule::meshTooBusyForExtraRepeats() {return busyNow;}\n",
+        read("src/modules/RepeatScalingModule.cpp", 55, 176),
+        router.replace("// BROADCAST_AND_PRIORITY", read("src/mesh/Router.cpp", 621, 623)
+                       + read("src/mesh/Router.cpp", 666, 666)),
+        read("src/mesh/NextHopRouter.h", 113, 115), read("src/mesh/NextHopRouter.h", 122, 122),
+        read("src/mesh/NextHopRouter.h", 143, 148), "};\n",
+        read("src/mesh/NextHopRouter.cpp", 16, 100)
+    ])
+
+
+def timing_source(read, profile, radiolib):
+    if RADIOLIB not in read("platformio.ini"):
+        raise ValueError("Unexpected RadioLib revision")
+    lr = ""
+    if radiolib:
+        raw = radiolib.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != "3227df27efe86c14af60eb684aa43e929def060f5c05d50f97b91e5f746f6d34":
+            raise ValueError(f"Expected src/modules/LR11x0/LR_common.cpp from jgromes/RadioLib {RADIOLIB}")
+        # Only the LoRa branch of LRxxxx::calculateTimeOnAir, lines 93-119.
+        lr = "#define CHECK_LR 1\nuint32_t lrMicros(DataRate dr, PacketConfig pc, size_t len) {\n"
+        lr += "\n".join(raw.decode().splitlines()[92:119]) + "\n}\n"
+    for path in ["LR11x0Interface.h", "LR20x0Interface.h"]:
+        if "getCadSymbolCountSubGhz() const override { return 4; }" not in read("src/mesh/" + path):
+            raise ValueError("Unexpected CAD symbol count for " + path)
+    template = (SCRIPTS / "firmware_timing.cpp").read_text()
+    return (build_flags(read, profile) + template
+            .replace("// MODEMS", read("src/mesh/generated/meshtastic/config.pb.h", 323, 384)
+                     + read("src/mesh/MeshRadio.h", 16, 16) + read("src/mesh/MeshRadio.h", 216, 301)
+                     + read("src/mesh/RadioInterface.h", 21, 24) + read("src/mesh/RadioInterface.h", 36, 56))
+            .replace("// LR_TIMING", lr)
+            .replace("// INTERVAL_SCALING", read("src/mesh/Default.h", 119, 158))
+            .replace("// RADIO_DEFAULTS", read("src/mesh/RadioInterface.h", 98, 120)
+                     + read("src/mesh/RadioInterface.h", 133, 134))
+            .replace("// RADIO_METHODS", read("src/mesh/RadioInterface.cpp", 837, 869)
+                     + read("src/mesh/RadioInterface.cpp", 1596, 1616)))
+
+
+def check(repo, commit, profile, args):
+    read = source_reader(repo, commit)
+    print(f"Testing {profile} at {commit}", flush=True)
+    scratch = SCRIPTS.parent / "out/raw"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+        exe = Path(folder) / "host"
+        source = queue_source(read, profile)
+        compile_host(exe, source + checks)
+        vectors = subprocess.check_output(["node", SCRIPTS / "firmware_vectors.mjs", profile, commit, "--dupes"])
+        subprocess.run([exe], input=vectors, check=True)
+        compile_host(exe, timing_source(read, profile, args.radiolib))
+        vectors = subprocess.check_output(["node", SCRIPTS / "firmware_vectors.mjs", profile, commit])
+        subprocess.run([exe], input=vectors, check=True)
+        if args.gate:
+            compile_host(exe, source + (SCRIPTS / "gate_queue_replay.cpp").read_text())
+            with tempfile.TemporaryFile(dir=folder) as trace:
+                subprocess.run(["node", SCRIPTS / "gate_queue_trace.mjs", profile], stdout=trace, check=True)
+                trace.seek(0)
+                subprocess.run([exe], stdin=trace, check=True)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("ef27", type=Path)
+    cli.add_argument("--stock", type=Path, help="Also check the pinned Meshtastic 2.8.4 Alpha checkout")
+    cli.add_argument("--gate", action="store_true", help="Replay each profile's complete gate experiment")
+    cli.add_argument("--radiolib", type=Path, help="Also check LR_common.cpp from the pinned RadioLib version")
+    options = cli.parse_args()
+    check(options.ef27, EF27, "ef27", options)
+    if options.stock:
+        check(options.stock, STOCK, "stock", options)

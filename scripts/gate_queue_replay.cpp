@@ -1,4 +1,4 @@
-// Appended to the pinned EF27 sources by check_ef27_queue.py --gate.
+// Appended to either pinned firmware by check_ef27_queue.py --gate.
 // Match gate_queue_trace.mjs admissions, victims and service order by copy.
 int main() {
     unsigned size, op, index, tag, id, wave, limit, priority, opaque;

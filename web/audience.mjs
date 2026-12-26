@@ -1,7 +1,7 @@
 import { random } from './scene.mjs';
 
 export const routingModes = {
-  auto: 'Automatic · EF27',
+  auto: 'Automatic',
   fresh: 'Forget between sends',
   trace: 'Traceroute first',
 };
@@ -16,7 +16,7 @@ const audienceHelp = `
   <h3>Everyone</h3>
   <p id="broadcastHelp">Send one public broadcast. There are no individual acknowledgments. Hearing a relay can stop retries. Track one radio to score only that receiver while the message stays public.</p>
   <h3>Group</h3>
-  <p>Group size includes the sender. Members can read one encrypted broadcast. Other radios can relay it. Tap a member to replace them on the map. Privacy assumes the group has replaced the public EF27 squad key with its own secret.</p>
+  <p>Group size includes the sender. Members can read one encrypted broadcast. Other radios can relay it. Tap a member to replace them on the map. Privacy assumes the group has provisioned its own private key.</p>
   <h3>Direct</h3>
   <p>The line previews the first copy to reach the receiver in a simulated send. Radios can flood the message or use a learned next hop. Open Link details → Packet trace to see the path. The shaded area estimates direct signal between radios and can finish drawing later.</p>
   <p>Tap the receiving radio on the map. Its acknowledgment (ACK) confirms the radio decoded the DM. An ACK can get lost on the return trip. It cannot tell you if your friend read the message.</p>

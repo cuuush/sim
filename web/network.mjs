@@ -17,6 +17,8 @@ import { deviceMeters, uptimeOffsets, telemetryPoll } from './radio-time.mjs';
 import { createHopScaling } from './adaptive-hops.mjs';
 import { modem, shadowSlots, txPower } from './rf.mjs';
 import { positionClock } from './position.mjs';
+import { positionFingerprint, publicPositionHistory } from './position-history.mjs';
+import { buildOf, intervalScale } from './firmware.mjs';
 import { routineMessage, peer } from './traffic-mix.mjs';
 import { random, clamp, distance } from './scene.mjs';
 
@@ -143,11 +145,13 @@ export function isolatedDMs(c, scan, target) {
 // Offline paired experiments only. Keep counterfactual firmware rules out
 // of the selectable radio settings and live/packet experiment paths.
 export function auditLoad(c, scans, audit, sender = null) {
+  const groupSource = sender ?? audit.groupSource ?? 0;
+  if (!Number.isInteger(groupSource) || groupSource < 0 || groupSource >= scans[0].nodes.length)
+    throw Error('Invalid group sender');
   // One selected broadcast may be injected into a controlled background.
   // A cutoff on new routine demand never discards a queued packet, ACK
   // or retry, and is unavailable on the normal simulator and live paths.
-  if (sender != null && (!Number.isInteger(sender) || sender < 0 || sender >= scans[0].nodes.length ||
-      !Number.isFinite(c.probeAt) || c.probeAt < 0 || c.probeAt >= 240 ||
+  if (sender != null && (!Number.isFinite(c.probeAt) || c.probeAt < 0 || c.probeAt >= 240 ||
       c.burst || c.move || c.timedStudy)) throw Error('Use one stationary broadcast with routine demand');
   if (audit.stopDemandAt != null && (sender == null || !Number.isFinite(audit.stopDemandAt) ||
       audit.stopDemandAt < c.probeAt)) throw Error('Stop routine demand at or after the selected request');
@@ -180,7 +184,7 @@ export function auditLoad(c, scans, audit, sender = null) {
     channelTexts: 0,
     allTexts: 0,
   }));
-  return run({ ...c, omitProbes: sender == null }, scans, sender ?? 0, -1, false, true, false, null, audit);
+  return run({ ...c, omitProbes: sender == null }, scans, groupSource, -1, false, true, false, null, audit);
 }
 
 // A single event heap survives all pulls. Only completed seconds leave the
@@ -242,6 +246,7 @@ function run(
   // preserve a device's phase across placement, fleet and modem changes.
   const phased = c.localClocks ?? c.rxInterrupts;
   const offsets = phased ? uptimeOffsets(c.seed, shadowSlots(scans[0].nodes)) : new Uint32Array(n);
+  const positionHistory = publicPositionHistory(c, offsets);
   const observer = rolling ? localObserver(offsets[source]) : null;
   const stations = monitor ? listeners(c, scans, hardware.reference) : null;
   if (rolling && !stations) throw Error('Live listeners require terrain data');
@@ -467,6 +472,7 @@ function run(
       reached: 0,
       atBeacon: false,
     };
+    if (positionHistory && kind === 'position') p.positionMark = positionFingerprint(positionClocks[from].point);
     if (audit && text) p.auditKind = pki ? 'dm' : (privateChat || group) ? 'group' : 'public';
     p.seen[from] = 2;
     if (kind === 'probe') {
@@ -589,6 +595,8 @@ function run(
       (c.rxInterrupts ? radioReadout(frame, i) : !receptionFailure(frame, i));
   }
   const positionBytes = positionFrame(c.positionProfile);
+  const positionClocks = [];
+  const telemetrySeconds = c.telemetrySeconds ?? buildOf(c).defaults.telemetrySeconds;
   let queueDrops = 0,
     sourceDrops = 0;
   function removedCopy(p, from, wave, time, reason, entry) {
@@ -1054,6 +1062,13 @@ function run(
           const unreadable = opaqueAt(p, i);
           if (!unreadable && state.pending[i]?.size) retries.extend(state.pending[i], air);
           if (onlyTimer) continue;
+          // A public update in the same cell still took airtime. Filter
+          // before module delivery and forwarding, using the fix at send.
+          if (first && !unreadable && p.kind === 'position' && positionHistory?.drop(i, p.from, p.positionMark, now)) {
+            p.seen[i] = 2;
+            if (audit && now >= 0 && now < end) audit.positionFiltered = (audit.positionFiltered ?? 0) + 1;
+            continue;
+          }
           // Learn about the original sender only after a successful readable
           // decode. Forwarders of a private DM cannot inspect that message.
           if (!unreadable && (first || originRepeat)) {
@@ -1076,6 +1091,11 @@ function run(
             // Keep the first successful physical decode, even for an encrypted
             // payload the receiver cannot read or a packet with no hops left.
             p.seen[i] = 1;
+            // PositionModule updates its local precision on a readable
+            // position, before any decision to forward it. Retain the
+            // original motion model in unversioned historical studies.
+            if (c.firmware && !unreadable && (p.kind === 'position' || p.kind === 'privateFix'))
+              positionClocks[i]?.receive(p.kind);
             if (p.parent) p.parent[i] = from;
             if (event && status && status.at == null) {
               event.received.push(i);
@@ -1319,7 +1339,7 @@ function run(
   // Existing audit inputs use a fraction. The adjustable fleet settings are
   // percentages. Keep the original squad and traffic draws exactly in place.
   const squadShare = audit?.squadShare ?? (c.squadShare ?? 65) / 100;
-  const privateShare = audit?.publicFixOnly ? 0 : (c.privatePositionShare ?? 100) / 100;
+  const privateShare = audit?.publicFixOnly ? 0 : (c.privatePositionShare ?? buildOf(c).defaults.privatePositionShare) / 100;
   const privateOptIn = random(c.seed + 78289);
   const gpsPhases = random(c.seed + 68311);
   for (let i = 0; !isolated && i < n; i++) {
@@ -1331,8 +1351,8 @@ function run(
       }
       const repeat = (t) => {
         if (t >= demandEnd) return;
-        f(t);
-        events.add(t + interval, repeat);
+        const next = f(t) ?? interval;
+        events.add(t + next, repeat);
       };
       events.add(first, repeat);
     };
@@ -1346,10 +1366,7 @@ function run(
       continue;
     }
     demand(); // Keep the historical demand phases after removing the ESP32 mix.
-    const cap = 120; // Both modeled cards have the nRF52840 hot node store.
-    const heard = neighbours[i];
-    const scale =
-      1 + (Math.max(0, Math.min(cap, heard) - 40) * 2 ** radio.sf) / (radio.khz * (c.eventMode ? 25 : 100));
+    const scale = intervalScale(c, radio, neighbours[i]);
     const squad = demand() < squadShare;
     // EF27 PositionPrecision.cpp:25–56. The published sample squad key
     // cannot send fixes. A provisioned member can text without enabling
@@ -1374,7 +1391,7 @@ function run(
           // EF27 PositionModule.cpp:439–465,498–500. A fresh primary
           // supersedes its own unsent predecessor. A coarse secondary
           // saves and restores the primary ID. Relays remain independent.
-          if (!privateFix || kind === 'privateFix') {
+          if (c.firmware === 'stock' || !privateFix || kind === 'privateFix') {
             const stale = shared.queues[i].find((e) => !e.wave && e.p.from === i && e.p.kind === kind);
             if (stale) {
               cancel(stale.p, i);
@@ -1386,6 +1403,7 @@ function run(
         gate: (change) => positionGate(i, change),
       });
     if (clock) {
+      positionClocks[i] = clock;
       // No stage movement before t=0. The independent GPS clock samples
       // the interpolated route, then the radio retains that fix between polls.
       const fix = (t) => {
@@ -1413,7 +1431,7 @@ function run(
     }
     // EF27 configures an interval but mesh telemetry is opt-in. A blocked
     // report stays due at the next 60 s DeviceTelemetry::runOnce() poll.
-    const interval = 1800 * scale;
+    const interval = telemetrySeconds * scale;
     const firstReport = -60 + demand() * interval;
     if (c.deviceTelemetry)
       telemetryPoll(events, firstReport, demandEnd, interval, (t) => {
@@ -1428,8 +1446,16 @@ function run(
     // 30 min minimum since the last send. Assume steady prior operation
     // without ad-hoc replies. NodeInfoModule.cpp:154–175,244–254.
     periodic(10800 * Math.ceil((1800 * scale) / 10800), (t) => {
-      if (shared.meters.seconds(i, t) < 24) send(t, i, 'nodeinfo', nodeInfoFrame(hardware.isX1[i] ? 'x1' : 't1000e'));
-      else if (gates && t >= 0 && t < end) gates[i].nodeInfo++;
+      if (shared.meters.seconds(i, t) < 24) {
+        if (c.firmware) {
+          const stale = shared.queues[i].find((e) => !e.wave && e.p.kind === 'nodeinfo');
+          if (stale) cancel(stale.p, i, 'stale', t);
+        }
+        if (send(t, i, 'nodeinfo', nodeInfoFrame(hardware.isX1[i] ? 'x1' : 't1000e'))) return;
+      } else if (gates && t >= 0 && t < end) gates[i].nodeInfo++;
+      // A gated or rejected attempt leaves the previous timestamp intact.
+      // Poll again in 3 h even when a successful send would defer longer.
+      if (c.firmware) return 10800;
     });
     const rate = ((0.4 + (squad ? 0.4 : 0)) * c.traffic) / 3600;
     if (rate === 0) continue;

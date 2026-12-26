@@ -1,6 +1,7 @@
 // Coverage always scores the selected audience. Keep direct reception and
 // end-to-end delivery separate, including when one member is a camp client.
 import { recipients } from './audience.mjs';
+import { buildOf } from './firmware.mjs';
 import { hopColors } from './hops.mjs';
 const $ = (id) => document.getElementById(id);
 const miss = hopColors.length;
@@ -190,8 +191,8 @@ export function experiment({
   const timing = oneSend ? 'one request at ' + c.probeAt + ' s' : 'the same eight send times';
   open(
     title,
-    `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'}</p>
-    <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : 'Try other settings with the same radios. The draft EF27 limit is 3. Higher values require different firmware.'} Each row runs ${timing}. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
+    `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'} · ${buildOf(c).short}</p>
+    <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : c.firmware === 'stock' ? 'Stock allows up to seven relay hops.' : 'EF27 limits forwarding to three hops. Higher limits are hypothetical.'} Each row runs ${timing}. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
     <table class="checks plan"><thead><tr><th>${candidate ? 'Height' : 'Preset · hops'}</th><th>Received</th>${dm ? '<th>ACK</th>' : ''}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
     <p id="checkStatus" role="status">Running test…</p>
     <p class="sub">${oneSend ? 'One send cannot establish reliability.' : 'The eight trials share radio paths, so small differences can be timing effects.'}</p>`,
