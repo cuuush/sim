@@ -8,6 +8,7 @@ import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
+import { People, figureSize } from './people.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
 import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
 
@@ -95,7 +96,7 @@ function population(people, colorAt, width) {
     const color = colorAt(i);
     if (color !== previous) ctx.fillStyle = color + '90';
     previous = color;
-    ctx.fillRect((people[i] - LOW) * M, (people[i + 1] - LOW) * M, 1.9, 1.9);
+    ctx.fillRect((people[i] - LOW) * M - 1.1, (people[i + 1] - LOW) * M - 1.1, 2.2, 2.2);
   }
   return im;
 }
@@ -177,6 +178,7 @@ export class MapView {
   effect = this.overlay.getContext('2d');
   view = 'signal';
   signalVisible = true;
+  figures = new People();
   spotlight = -1;
   style = 'festival';
   friend = -1;
@@ -623,11 +625,16 @@ export class MapView {
       this.mini.width = 0;
       this.mini = null;
     }
-    if (this.people && (z >= 2.7 || !this.layers.people)) {
+    const walking = this.live?.people?.length > 1;
+    if (!this.layers.people || (walking ? z <= 2 : z < 2.7)) this.figures.release();
+    else if (walking) this.figures.dropTile();
+    if (this.people && (walking || z >= 2.7 || !this.layers.people)) {
       this.people.width = 0;
       this.people = null;
     }
-    if (this.layers.people && !this.live) {
+    // Stationary load sessions can keep the full crowd on the base canvas.
+    // Only walkers need repainting with the simulation clock.
+    if (this.layers.people && (!this.live || this.live.people?.length === 1)) {
       if (z < 2.7) {
         const width = overview ? 1260 : 2520;
         if (this.people?.width !== width) {
@@ -636,17 +643,8 @@ export class MapView {
         }
         tile(this.people, view === 'crowd' ? 1 : 0.7);
       } else {
-        const p = this.scene.people;
         if (!this.peopleTiles) this.indexPeople(this.scene);
-        for (const [key, indices] of this.peopleTiles) {
-          if (!visible(sx((key % 32) * 64), sy(Math.floor(key / 32) * 64), 65 * z)) continue;
-          for (const i of indices) {
-            const x = sx(p[i]),
-              y = sy(p[i + 1]);
-            if (!visible(x, y)) continue;
-            dot(ctx, x, y, Math.max(0.9, 0.16 * z), this.peopleColor(i) + '9a', '#391c1766', 0.5);
-          }
-        }
+        this.figures.stationary(this);
       }
     }
     // Until the packet model returns, the selected endpoints are just
@@ -706,6 +704,8 @@ export class MapView {
       ctx.restore();
     }
     if (!dynamic) {
+      const portraits = this.layers.people && z >= 36;
+      const badgeOffset = portraits ? Math.min(h * 0.32, figureSize(z, 0) * 0.5 + 9) : 16;
       for (let i = 0; i < nodes.length; i++) {
         const p = nodes[i],
           tone = inbound
@@ -742,16 +742,22 @@ export class MapView {
               : inbound || preview
                 ? clamp(2 + z, 2.45, 6)
                 : clamp(1.4 + z * 1.15, 1.8, 6);
-          if (z > 1.7 || p.group >= 7) glow(ctx, x, y, 10, tone);
-          dot(ctx, x, y, r, tone, preview ? '#061622ed' : '#072a3dc0', 0.9);
+          if (portraits) {
+            // Leave the face and clothes visible. The center pip stays at
+            // the exact radio coordinate for all layer and link modes.
+            dot(ctx, x, y, 3.5, tone, '#061622', 1.2);
+          } else {
+            if (z > 1.7 || p.group >= 7) glow(ctx, x, y, 10, tone);
+            dot(ctx, x, y, r, tone, preview ? '#061622ed' : '#072a3dc0', 0.9);
+          }
           if (z > 9) {
             ctx.textAlign = 'center';
             ctx.font = '800 11px Manrope';
             ctx.lineWidth = 3;
             ctx.strokeStyle = '#081b25';
-            ctx.strokeText('#' + (i + 1), x, y - 16);
+            ctx.strokeText('#' + (i + 1), x, y - badgeOffset);
             ctx.fillStyle = 'white';
-            ctx.fillText('#' + (i + 1), x, y - 16);
+            ctx.fillText('#' + (i + 1), x, y - badgeOffset);
           }
         }
       }
@@ -760,6 +766,10 @@ export class MapView {
       for (const id of audience) {
         if (!nodes[id]) continue;
         const [x, y] = this.screen(nodes[id]);
+        if (portraits && !nodes[id].beacon) {
+          dot(ctx, x, y, badgeOffset - 8, null, '#ff9bcb', 2.5);
+          continue;
+        }
         glow(ctx, x, y, 33, '#ff8dc5');
         dot(ctx, x, y, 17, '#f15fa533', '#ff9bcb', 1.5);
         dot(ctx, x, y, 10, '#3c1f35', '#ff9bcb', 2);
@@ -768,10 +778,16 @@ export class MapView {
       if (this.signalVisible) {
         const [tx, ty] = this.screen(nodes[this.selected]);
         const accent = inbound ? targetPink : lime;
-        glow(ctx, tx, ty, 36, accent);
-        dot(ctx, tx, ty, 19, accent + '20', accent + 'ad', 1.3);
-        dot(ctx, tx, ty, 10, '#16222b', accent, 2);
-        dot(ctx, tx, ty, 5, accent);
+        if (portraits && !nodes[this.selected].beacon) {
+          dot(ctx, tx, ty, badgeOffset - 8, null, '#061622c0', 5);
+          dot(ctx, tx, ty, badgeOffset - 8, null, accent, 2.5);
+          dot(ctx, tx, ty, 3.5, accent, '#061622', 1.25);
+        } else {
+          glow(ctx, tx, ty, 36, accent);
+          dot(ctx, tx, ty, 19, accent + '20', accent + 'ad', 1.3);
+          dot(ctx, tx, ty, 10, '#16222b', accent, 2);
+          dot(ctx, tx, ty, 5, accent);
+        }
       }
       if (!preview && this.target >= 0 && nodes[this.target])
         dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
@@ -1414,7 +1430,7 @@ export class MapView {
         return gold;
       if (transmitted(forward[i], events, time)) return waveColor(events[forward[i].tx].wave);
       if (decoded(forward[i], time)) return waveColor(events[forward[i].receivedTx]?.wave);
-      return state.done && !trial.truncated ? missed : waiting;
+      return state.done && !trial.truncated && (!targets.size || targets.has(i)) ? missed : waiting;
     };
     for (let i = 0; i < nodes.length; i++) {
       const [x, y] = screen(i);

@@ -1,3 +1,4 @@
+import { logSurvival } from './poisson.mjs';
 import { localObserver } from './local-observer.mjs';
 import { reliability } from './reliability.mjs';
 import { nextHops } from './next-hop.mjs';
@@ -108,6 +109,7 @@ class Events {
         }
         a[i] = last;
       }
+      this.now = current.t;
       current.f(current.t);
     }
   }
@@ -590,9 +592,19 @@ function run(
     }
     let at = q.length;
     while (at > 0 && rank > q[at - 1].rank) at--;
-    q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now });
+    // Instrument the selected packet only. Queue diagnostics never change
+    // priority, draw additional slots or charge waiting time as airtime.
+    const stats = p.root
+      ? { ahead: at, overtaken: 0, rxRestarts: 0, busyChecks: 0, toHeadMs: at ? null : 0 }
+      : null;
+    for (let i = at; i < q.length; i++) if (q[i].stats) q[i].stats.overtaken++;
+    q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now, stats });
+    if (replaceHead) recordHead(q[0], now);
     if (replaceHead || q[0] !== head) arm(from, now, p.channel);
     return true;
+  }
+  function recordHead(entry, t) {
+    if (entry?.stats && entry.stats.toHeadMs == null) entry.stats.toHeadMs = (t - entry.queuedAt) * 1000;
   }
   function cancel(p, from, reason = 'suppressed', now) {
     const q = p.channel.queues[from];
@@ -609,6 +621,7 @@ function run(
     }
     if (p.details) p.details[from].reason = reason;
     q.splice(at, 1);
+    if (at === 0) recordHead(q[0], events.now);
     // RadioLibInterface.cpp:371–390 removes the packet without restarting
     // the radio's timer. The next packet can use the pending opportunity.
   }
@@ -638,6 +651,7 @@ function run(
           wait = f;
       }
       if (wait) {
+        if (q[0].stats) q[0].stats.busyChecks++;
         // Count only actual busy checks by this originating request.
         // Unrelated queue delays, relays and ACKs have their own clocks.
         if (!q[0].wave && q[0].p.kind === 'probe') q[0].p.busyDeferrals++;
@@ -656,6 +670,7 @@ function run(
         return;
       }
       const entry = q.shift();
+      recordHead(q[0], t);
       const { p, wave, branch, opaque } = entry;
       waiting[from] = 1;
       const legacyCredit = audit?.energyGate ? new Uint16Array(n) : null;
@@ -721,6 +736,7 @@ function run(
         };
         // Log the timer that actually fired. A new front packet can
         // inherit a pending opportunity from an earlier queue entry.
+        Object.assign(tx, entry.stats);
         tx.waitMs = (t - entry.queuedAt) * 1000;
         tx.slots = scheduled === entry ? count : null;
         tx.slotMs = radio.slot * 1000;
@@ -781,7 +797,11 @@ function run(
         campStats[from - c.users].forwarded++;
       txTime[from] += Math.max(0, Math.min(end, finish) - Math.max(t, 0));
       const audible = (frame.audible = receiversAt(scan, from, frame));
-      for (let j = 0; j < audible.length; j++) {
+      // Only the fixed observation window needs graph intervals. While
+      // following late copies every receiver still runs the decoder and
+      // updates its own meter below. The legacy audit uses these spans too.
+      const sampleCount = t < end || legacyCredit ? audible.length : 0;
+      for (let j = 0; j < sampleCount; j++) {
         const i = audible[j];
         const start = Math.max(tail[i], t),
           add = Math.max(0, finish - start);
@@ -880,6 +900,8 @@ function run(
             if (now >= 0 && now < end) rxRearms++;
             // Invalidate the old timer before drawing the new delay. The
             // receive interrupt precedes application-level filtering.
+            const head = state.queues[i][0];
+            if (head.stats) head.stats.rxRestarts++;
             state.deadline[i] = Infinity;
             arm(i, now, state);
           }
@@ -1010,7 +1032,10 @@ function run(
               if (p.auditKind === 'public') counter.publicTexts++;
             }
             if (i < c.users) p.reached++;
-            if (intended) p.hits++;
+            if (intended) {
+              p.hits++;
+              if (p.root && p.group) p.lastHit = now - p.born;
+            }
             if (p.message) {
               p.message.heard = p.reached;
               p.message.reached = p.hits;
@@ -1329,7 +1354,7 @@ function run(
     // Keep the original four-minute demand identical when extending a walk.
     // A Poisson arrival process can restart at the boundary without bias.
     const offer = (start, stop, texts, lengths) => {
-      for (let t = start - Math.log(1 - texts()) / rate; t < stop; t -= Math.log(1 - texts()) / rate) {
+      for (let t = start - logSurvival(texts()) / rate; t < stop; t -= logSurvival(texts()) / rate) {
         const { kind, size } = routineMessage(c, squad, texts(), lengths);
         const to = peer(c.users, i, texts(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
         events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
@@ -1344,9 +1369,9 @@ function run(
         const { kind, size } = routineMessage(c, squad, nextText(), nextSize);
         const to = peer(c.users, i, nextText(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
         send(t, i, kind, size, kind === 'dm' ? to : -1);
-        events.add(t - Math.log(1 - nextText()) / rate, later);
+        events.add(t - logSurvival(nextText()) / rate, later);
       };
-      events.add(240 - Math.log(1 - nextText()) / rate, later);
+      events.add(240 - logSurvival(nextText()) / rate, later);
     } else if (end > 240) offer(240, end, random(c.seed + 51001 + i), random(c.seed + 61001 + i));
   }
   // One set ends while the other audiences stay. Keep these extra messages
@@ -1458,7 +1483,10 @@ function run(
     let through = drainEnd;
     while (airborne || hasWork((p) => p.root)) {
       through += 10;
-      if (progress && through % 60 === 10) progress(through - 10);
+      if (progress && through % 60 === 10) {
+        const p = probes.length === 1 && probes[0];
+        progress(through - 10, p?.group ? { hits: p.hits, targets: p.targets, last: p.lastHit } : null);
+      }
       events.run(through);
     }
   }

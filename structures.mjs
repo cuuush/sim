@@ -1,6 +1,8 @@
 // See STRUCTURES.md for registration, sources and uncertainty. Positions
 // are centers in the same 1.5 m map units as scene.mjs. Dimensions and
 // heights are meters. Angles are clockwise from east along the width.
+import { M } from './scene.mjs';
+
 const roof = (kind) => (name, x, y, width, depth, angle, height) => ({
   name,
   kind,
@@ -28,12 +30,37 @@ function supplied(row, shift = 0) {
     row,
     truck(
       row.name + ' · service truck',
-      row.x + (shift * Math.cos(a) + back * Math.sin(a)) / 1.5,
-      row.y + (shift * Math.sin(a) - back * Math.cos(a)) / 1.5,
+      row.x + (shift * Math.cos(a) + back * Math.sin(a)) / M,
+      row.y + (shift * Math.sin(a) - back * Math.cos(a)) / M,
       7.6, 2.5, row.angle, 3.6,
     ),
   ];
 }
+
+// Anchor one row at each vendor or food symbol. The guide pixels identify
+// the source icon, not a global affine transform of the illustrated map.
+// Keep all eight canopies adjacent. Retail fronts are 10 ft, food 12 ft.
+// Each footprint participates in the RF grid and in the zoomed drawing.
+const count = 8;
+const feet = 0.3048;
+function market(kind, name, guide, pixel, x, y, angle, serviceShift) {
+  const pitch = (kind === 'vendor' ? 10 : 12) * feet;
+  const row = { ...roof(kind)(name, x, y, count * pitch, 20 * feet, angle, kind === 'vendor' ? 3 : 3.4),
+    guide, pixel, count };
+  const a = (angle * Math.PI) / 180;
+  const booths = Array.from({ length: count }, (_, i) => {
+    const delta = ((i - (count - 1) / 2) * pitch) / M;
+    return {
+      ...roof(kind)(name + ' · booth ' + (i + 1),
+        x + delta * Math.cos(a), y + delta * Math.sin(a), pitch, row.depth, angle, row.height),
+      row, booth: i + 1,
+    };
+  });
+  if (serviceShift != null) booths.push(supplied(row, serviceShift)[1]);
+  return booths;
+}
+
+const venue = 'venue', camp = 'camp';
 
 export const structures = [
   // Likely permanent roofs from NAIP. Use separate wings and leave
@@ -80,18 +107,15 @@ export const structures = [
 
   // Main Street. North and south strips leave a continuous walkable aisle.
   vendor('Main Street · west store', 695, 980, 12, 6, 1, 3),
-  ...supplied(food('Main Street · north food west', 722, 982, 23, 6, 1, 3.4), -4),
+  ...market('food', 'Main Street · north food west', camp, [583, 977], 722, 982, 1, -4),
   tent('Main Street · salon', 744, 982, 9, 6, 1, 3),
-  tent('Main Street · brand 1', 766, 982, 13, 8, 1, 4),
-  ...supplied(food('Main Street · north food east', 790, 983, 20, 6, 1, 3.4), 3),
+  tent('Main Street · brand 1', 763, 982, 13, 8, 1, 4),
+  ...market('food', 'Main Street · north food east', camp, [631, 979], 790, 983, 1, 3),
   vendor('Main Street · merchandise', 811, 983, 15, 6, 1, 3),
-  tent('Main Street · brand 2', 830, 984, 11, 7, 1, 3),
-  ...supplied(food('Main Street · gate food', 850, 984, 14, 6, -11, 3.4), -2),
+  tent('Main Street · brand 2', 830, 984, 11, 7, 1, 4),
   tent('Main Street · Brainery', 746, 1009, 18, 10, 1, 4),
-  vendor('Main Street · southwest booths', 710, 1021, 21, 6, 181, 3),
-  ...supplied(vendor('Main Street · south market west', 741, 1022, 24, 6, 181, 3), 5),
-  ...supplied(vendor('Main Street · south market east', 788, 1023, 23, 6, 181, 3), -3),
-  vendor('Main Street · southeast booths', 818, 1023, 16, 6, 181, 3),
+  ...market('vendor', 'Main Street · south market west', camp, [572, 1016], 710, 1021, 181, 5),
+  ...market('vendor', 'Main Street · south market east', camp, [648, 1018], 802, 1023, 181, -3),
   tent('Main Street · brand 3', 842, 1024, 13, 8, 1, 4),
   tent('GA gate · medical', 863, 964, 9, 6, -10, 3),
   vendor('GA gate · lockers', 885, 963, 11, 5, -20, 3),
@@ -99,22 +123,22 @@ export const structures = [
 
   // Tripolee to Ranch. Follow the two edges of the diagonal concourse.
   vendor('Tripolee · west bar', 932, 950, 12, 5, -29, 3),
-  tent('Tripolee · brands 4 and 5', 953, 939, 13, 7, -29, 4),
-  ...supplied(food('Tripolee · food', 963, 930, 16, 6, -29, 3.4), 2),
-  tent('Tripolee · medical', 972, 922, 8, 6, -37, 3),
+  tent('Tripolee · brands 4 and 5', 951, 941, 10, 6, -29, 4),
+  ...market('food', 'Tripolee · food', venue, [209, 928], 962, 928, -31, 2),
+  tent('Tripolee · medical', 974, 918, 8, 6, -37, 3),
   tent('Tripolee · brands 6 to 8', 983, 911, 18, 7, -41, 4),
   vendor('Tripolee · north bar', 1011, 929, 12, 5, -41, 3),
   vendor('Tripolee · east bar', 1034, 941, 10, 5, 45, 3),
   vendor('Tripolee · south bar', 949, 1035, 12, 5, 180, 3),
-  vendor('Ranch approach · lower market', 1032, 874, 18, 6, -40, 3),
+  ...market('vendor', 'Ranch approach · lower market', venue, [314, 874], 1030, 876, -40, 0),
   vendor('Ranch approach · west bar', 1047, 853, 12, 5, -40, 3),
-  vendor('Ranch approach · upper market', 1061, 838, 15, 6, -40, 3),
+  ...market('vendor', 'Ranch approach · upper market', venue, [379, 788], 1061, 838, -40),
   ...supplied(vendor('Ranch · merchandise', 1075, 805, 18, 8, -25, 4), -3),
   tent('Ranch · medical', 1112, 792, 9, 6, -21, 3),
-  tent('Ranch · brands 9 and 10', 1110, 840, 14, 7, -22, 4),
-  vendor('Ranch · south market', 1126, 834, 16, 6, 161, 3),
-  tent('Ranch · brands 11 to 13', 1159, 833, 18, 7, -12, 4),
-  ...supplied(food('Ranch · south food', 1142, 829, 15, 6, 166, 3.4), 1),
+  tent('Ranch · brands 9 and 10', 1105, 844, 14, 7, -22, 4),
+  ...market('vendor', 'Ranch · south market', venue, [448, 784], 1122, 836, 161, 0),
+  tent('Ranch · brands 11 to 13', 1167, 837, 18, 7, -12, 4),
+  ...market('food', 'Ranch · south food', venue, [484, 752], 1146, 830, 166, 1),
   vendor('Ranch · south bar', 1185, 837, 13, 5, 171, 3),
   vendor('Ranch · north bar', 1166, 738, 15, 5, -15, 3),
 
@@ -123,24 +147,24 @@ export const structures = [
   tent('Ranch north · brand 14', 1144, 721, 12, 7, -28, 3),
   food('Gingerbread Haus', 1099, 708, 12, 8, -10, 4),
   vendor('Forest south · lockers', 1131, 693, 10, 5, -15, 3),
-  food('Forest south · food', 1148, 710, 16, 6, 165, 3.4),
+  ...market('food', 'Forest south · food', venue, [533, 584], 1150, 710, 165),
   vendor('Forest south · bar', 1180, 701, 13, 5, 165, 3),
   tent('Uplift Lounge', 1155, 681, 13, 9, -14, 4),
   tent('Forest · medical', 1196, 631, 9, 6, -10, 3),
   tent('The Chapel', 1165, 621, 15, 8, -14, 5),
   tent('Silent Disco · equipment', 1166, 538, 10, 6, -7, 3),
   tent('Wander Whirled · medical', 1109, 455, 8, 6, 0, 3),
-  ...supplied(food('Wander Whirled · food', 1117, 420, 16, 6, -92, 3.4), 2),
+  ...market('food', 'Wander Whirled · food', venue, [503, 230], 1117, 420, -92, 2),
   vendor('Wander Whirled · bar', 1139, 434, 13, 5, 22, 3),
   vendor('Sherwood Court · southwest bar', 1155, 470, 13, 5, 19, 3),
-  vendor('Sherwood Court · southwest market', 1159, 490, 17, 6, 167, 3),
-  ...supplied(food('Sherwood Court · south food', 1205, 506, 19, 6, 168, 3.4), 2),
-  vendor('Sherwood Court · south market', 1241, 463, 16, 6, -5, 3),
+  ...market('vendor', 'Sherwood Court · southwest market', venue, [599, 252], 1159, 490, 167),
+  ...market('food', 'Sherwood Court · south food', venue, [639, 268], 1204.5, 505, 179, 2),
+  ...market('vendor', 'Sherwood Court · south market', venue, [650, 248], 1241, 463, -5),
   vendor('Sherwood Court · west bar', 1144, 373, 14, 5, -70, 3),
   tent('Sherwood Court · brand 15', 1151, 346, 10, 6, -62, 4),
   vendor('Sherwood Court · east bar', 1292, 377, 15, 5, 82, 3),
   vendor('Sherwood Court · east store', 1294, 408, 10, 6, 83, 3),
-  ...supplied(food('Sherwood Court · east food', 1278, 443, 16, 6, 83, 3.4), -2),
+  ...market('food', 'Sherwood Court · east food', venue, [752, 273], 1282, 441, 83, -2),
 
   // Good Life Village and camp service points. Each pod represents one
   // short service core. The entire camping plot remains permeable.
@@ -149,9 +173,9 @@ export const structures = [
   tent('Good Life · village north pod', 1373, 576, 12, 6, 88, 3),
   vendor('Good Life · general store', 1374, 602, 11, 6, 88, 3),
   tent('Good Life · medical', 1375, 635, 9, 6, 88, 3),
-  ...supplied(food('Good Life · food', 1375, 657, 14, 6, 88, 3.4), 1),
+  ...market('food', 'Good Life · food', camp, [1125, 703], 1375, 657, 88, 1),
   ...supplied(food('Good Life · Woodland Kitchen & Bar', 1368, 688, 17, 8, 87, 4), -3),
-  vendor('Good Life · village market', 1374, 709, 12, 6, 86, 3),
+  ...market('vendor', 'Good Life · village market', camp, [1147, 707], 1374, 709, 86),
   tent('Good Life · Electric Avenue pod', 1372, 761, 12, 6, 88, 3),
   tent('Good Life · village east pod', 1602, 605, 12, 6, 88, 3),
   tent('Good Life · RV pod', 1654, 703, 12, 6, 88, 3),
@@ -189,7 +213,7 @@ function layer(batch, color) {
 function paint(s, batch, level) {
   const { kind, width: w, depth: d } = s;
   const a = (s.angle * Math.PI) / 180;
-  const c = Math.cos(a) / 1.5, t = Math.sin(a) / 1.5;
+  const c = Math.cos(a) / M, t = Math.sin(a) / M;
   const x = s.x - (w * c - d * t) / 2;
   const y = s.y - (w * t + d * c) / 2;
   function polygon(color, ...points) {
@@ -207,8 +231,8 @@ function paint(s, batch, level) {
   function disc(color, u, v, radius) {
     const path = layer(batch, color);
     const px = x + u * c - v * t, py = y + u * t + v * c;
-    path.moveTo(px + radius / 1.5, py);
-    path.arc(px, py, radius / 1.5, 0, Math.PI * 2);
+    path.moveTo(px + radius / M, py);
+    path.arc(px, py, radius / M, 0, Math.PI * 2);
     path.closePath();
   }
   if (!level) return box(colors[kind], 0, 0, w, d);
@@ -237,7 +261,7 @@ function paint(s, batch, level) {
     }
   } else if (kind === 'food' || kind === 'vendor') {
     const kitchen = kind === 'food';
-    const n = Math.max(1, Math.round(w / 4.2));
+    const n = s.row ? 1 : Math.max(1, Math.round(w / 4.2));
     const bay = w / n;
     for (let i = 0; i < n; i++) {
       const left = i * bay;
@@ -262,7 +286,7 @@ function paint(s, batch, level) {
           box('#8c9b9c', left + 0.22, 0.3, bay - 0.44, 1.35);
           box('#e0e8e6', left + 0.22, 0.3, bay - 0.52, 1.19);
           box('#45474a', left + 0.32, 0.4, bay * 0.45, 0.98);
-          if (i % 2) {
+          if ((s.booth ?? i) % 2) {
             for (let j = 0; j < 5; j++)
               box('#929493', left + 0.42 + j * bay * 0.084, 0.48, 0.06, 0.82);
           } else {

@@ -62,11 +62,12 @@ export function deliveryTiming(trial, recipients, source) {
   return { arrivals, forwards };
 }
 
-export function replayPlan({ trial, users, audience = [], source, scenario = false }) {
+export function replayPlan({ trial, users, audience = [], source, scenario = false }, stopAt = Infinity) {
   const { forward, backward } = trial;
-  const limit =
+  const cutoff =
     trial.truncated && Number.isFinite(trial.observationEnd) ? Math.max(0, trial.observationEnd) : Infinity;
-  const events = limit === Infinity ? trial.events : trial.events.filter((e) => e.t <= limit);
+  const limit = Math.min(cutoff, stopAt);
+  const events = limit === Infinity ? trial.events : trial.events.filter((e) => e.t <= cutoff && e.t < stopAt);
   const clock = viewingClock(events, limit, scenario);
   const starts = events.map((event) => event.t);
   const recipients = new Set(audience.length ? audience : Array.from({ length: users }, (_, i) => i));
@@ -113,6 +114,34 @@ export function replayPlan({ trial, users, audience = [], source, scenario = fal
         : lastArrival
       : undefined;
   return { ...clock, events, at, missedIds, lastArrival, completeAt };
+}
+
+// A group story ends at the last first decode by a friend. If nobody
+// received it, show the opening exchange. Only do this after the engine
+// has resolved the request. An incomplete observation keeps its cutoff.
+// The inspector and Steps always retain the original timeline.
+export function groupPlayback(options, history, openingEnd) {
+  if (!options.group || !history.events.length) return history;
+  const until = options.trial.truncated ? history.duration : history.lastArrival ?? openingEnd;
+  const plan = until < history.duration ? replayPlan(options, until) : history;
+  const first = history.events[0].t;
+  if (plan.duration - first <= 10) return plan;
+
+  // Auto preserves the first two seconds of propagation at ½×, then
+  // compresses long waits and dense repeats. The slider, packet times
+  // and delivery counts remain on the unmodified simulation clock.
+  const split = first + 2;
+  const anchor = plan.toView(first);
+  const after = anchor + 2 * (split - first);
+  const shift = after - plan.toView(split);
+  return {
+    ...plan,
+    speed: 'auto',
+    toView: (t) =>
+      t <= first ? plan.toView(t) : t <= split ? anchor + 2 * (t - first) : plan.toView(t) + shift,
+    fromView: (v) =>
+      v <= anchor ? plan.fromView(v) : v <= after ? first + (v - anchor) / 2 : plan.fromView(v - shift),
+  };
 }
 
 export function replayClock(plan) {
@@ -200,11 +229,13 @@ export function scenarioProgress(state, { trial, audience }, dm) {
 export function createReplay(element, options) {
   const { trial, source, radioName, title, onSeek, onDetails, onClose } = options;
   const dm = !!trial.routing || !!trial.backward;
-  const plan = replayPlan(options);
-  const { events } = plan;
-  const compact = hopOverview(trial, plan, options.hops);
-  const { start, duration } = plan;
-  const introEnd = compact.duration;
+  const history = replayPlan(options);
+  const compact = hopOverview(trial, history, options.hops);
+  const deliveryPlan = groupPlayback(options, history, compact.duration);
+  let plan = deliveryPlan;
+  let { events, duration } = plan;
+  const start = plan.start;
+  const introEnd = options.group ? duration : compact.duration;
   // Cue playback at first TX, then pause scenarios for Review without
   // discarding subsequent relays or shifting the time axis.
   let opening = !!options.review && introEnd < duration;
@@ -218,9 +249,9 @@ export function createReplay(element, options) {
     stepClock,
     unwatchStep;
   const overview = compact;
-  const span = duration - start;
+  let span = duration - start;
   const percent = (time) => (span ? (100 * (time - start)) / span : 0) + '%';
-  const timer = replayClock(plan);
+  let timer = replayClock(plan);
   timer.seek(compact.start);
   const bar = document.createElement('section');
   const simple = options.review;
@@ -254,9 +285,9 @@ export function createReplay(element, options) {
   const following = `<button type="button" class="replay-next" aria-label="Next transmission" title="Next transmission">${icon('Next')}</button>`;
   const elapsed = `<div class="replay-clock" role="timer" title="Elapsed time since the request / ${trial.truncated ? 'observation cutoff' : 'end of the last recorded transmission'}"><b></b><span> / ${seconds(duration)} s</span></div>`;
   const rates = `
-      <select class="replay-speed" aria-label="Playback speed" title="1× plays in real time">
+      <select class="replay-speed" aria-label="Playback speed" title="1× plays in real time. Auto shortens long exchanges.">
         <option value="1">1×</option><option value="0.5" selected>½×</option><option value="0.25">¼×</option>
-        <option value="2">2×</option><option value="4">4×</option>${simple ? '' : '<option value="auto">Auto</option>'}
+        <option value="2">2×</option><option value="4">4×</option>${simple && !options.group ? '' : '<option value="auto">Auto</option>'}
       </select>`;
   bar.innerHTML = simple
     ? `${header}
@@ -356,6 +387,10 @@ export function createReplay(element, options) {
   function showPackets(visible) {
     range.max = span || 1;
     range.setAttribute('aria-label', 'Time since request');
+    if (options.group && !trial.truncated)
+      clock.parentElement.title = plan === deliveryPlan
+        ? plan.lastArrival == null ? 'Opening exchange · no group deliveries' : 'Elapsed time / last group delivery'
+        : 'Elapsed time / last recorded transmission';
     more?.setAttribute('aria-expanded', String(visible));
     range.disabled = speed.disabled = playButton.disabled = !span;
     if (simple) {
@@ -383,6 +418,22 @@ export function createReplay(element, options) {
     write(clock, seconds(time));
     write(endTime, ' / ' + seconds(duration) + ' s');
   }
+  // Selecting a transmission from Delivery opens the original packet
+  // history, even for a relay well after the last friend received a copy.
+  // Replay returns to the conversation. Scrubbing never changes scope.
+  function usePlan(nextPlan) {
+    if (plan === nextPlan) return;
+    unwatch();
+    plan = nextPlan;
+    events = plan.events;
+    duration = compact.duration = plan.duration;
+    span = duration - start;
+    timer = replayClock(plan);
+    unwatch = followVisibility(timer);
+    speed.value = plan.speed;
+    ticks.replaceChildren();
+    showPackets(simple && !packets.hidden);
+  }
   function describe() {
     const { index, active, received, total, confirmed, forwarders, lastArrival } = state;
     const done = state.done;
@@ -393,7 +444,12 @@ export function createReplay(element, options) {
     const finalMiss = done && !cutoff && missed > 0 && duration > 0;
     write(report, simple ? 'Review' : finalMiss ? missed + ' missed ›' : 'Delivery');
     report.dataset.tone = finalMiss ? 'miss' : '';
-    const message = !simple && done && !dm && trial.broadcastAck ? broadcastStatus(trial) : '';
+    let message = '';
+    if (!done && options.group && timer.speed === 'auto')
+      message = 'Auto skips ahead · Clock shows simulated time';
+    else if (!simple && done && plan.duration < history.duration)
+      message = 'Later copies in ' + (finalMiss ? 'Transmission order' : 'Delivery → Transmission order');
+    else if (!simple && done && !dm && trial.broadcastAck) message = broadcastStatus(trial);
     if (line.hidden !== !message) line.hidden = !message;
     write(line, message);
     prev.disabled = state.previous < 0;
@@ -442,7 +498,7 @@ export function createReplay(element, options) {
       sender = radioName(event.from);
       color = tone(event);
       action = (event.wave ? hopName(event.wave) + ' · ' : '') + transmissionLabel(event, dm);
-      const seq = `TX ${index + 1}/${events.length}`;
+      const seq = `TX ${index + 1}/${history.events.length}`;
       if (done) {
         const target = options.friend;
         const problems = {
@@ -675,7 +731,8 @@ export function createReplay(element, options) {
     unwatchStep?.();
     page = h;
     const duration = guide.steps[h]?.duration ?? 0;
-    stepClock = liveClock(duration, animate ? 0 : duration, Number(speed.value), { start: 0 });
+    const rate = speed.value === 'auto' ? 0.5 : Number(speed.value);
+    stepClock = liveClock(duration, animate ? 0 : duration, rate, { start: 0 });
     unwatchStep = followVisibility(stepClock);
     if (h >= 0 && animate) {
       stepClock.play(performance.now());
@@ -732,16 +789,18 @@ export function createReplay(element, options) {
     render(plan.at(timer.time));
   }
   function cue() {
+    usePlan(deliveryPlan);
     timer.seek(compact.start);
     opening = !!simple && introEnd < duration;
     render(plan.at(timer.time));
   }
-  function seek(seconds, index) {
+  function seek(seconds, index, inspect = false) {
     if (guided) mode(false);
     if (destroyed) return;
     stopFade();
     cancelAnimationFrame(frame);
     opening = false;
+    if (inspect && (index != null || seconds > duration)) usePlan(history);
     timer.seek(seconds);
     render(plan.at(timer.time, index));
   }
@@ -788,8 +847,9 @@ export function createReplay(element, options) {
     const value = speed.value === 'auto' ? 'auto' : Number(speed.value);
     plan.speed = value;
     timer.rate(value, performance.now());
-    stepClock?.rate(value, performance.now());
+    stepClock?.rate(value === 'auto' ? 0.5 : value, performance.now());
     if (playing) render(plan.at(timer.time), true);
+    if (!guided) describe();
   };
   find('details').onclick = () => {
     pause();
@@ -803,7 +863,12 @@ export function createReplay(element, options) {
   return {
     play,
     pause,
-    seek,
+    seek(seconds, index) {
+      // Review opens on the final frame of the story. An explicit
+      // packet or receiver timestamp may be in the longer relay log.
+      if (seconds === 'end') seek(duration);
+      else seek(seconds, index, true);
+    },
     destroy,
     get start() {
       return start;
