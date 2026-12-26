@@ -84,6 +84,26 @@ test('ambient activity continues past the last selected frame while the observat
   }
 });
 
+test('a completed private send retains ambient traffic up to a silent queue removal', () => {
+  // Deliberately excessive demand to exercise a late eviction in a small fixture.
+  const n = 6;
+  const nodes = Array.from({ length: n }, (_, i) => ({ x: 500 + i, y: 990, group: 8, person: i }));
+  const loss = Float32Array.from({ length: n * n }, (_, i) => (i % (n + 1) ? 100 : Infinity));
+  const options = {
+    ...config, seed: 11, users: n, attendees: n, hops: 3, preset: 'MediumFast', traffic: 850,
+    probeGroup: [1, 2], timedStudy: true, collectAmbient: true,
+  };
+  const { trials: [trial], load } = simulate(options, [{ nodes, loss }], 0, -1, false, true);
+  assert.equal(trial.truncated, false);
+  const last = trial.removals.at(-1);
+  assert.ok(last.t > trial.end);
+  const inGap = e => e.t >= trial.at + trial.end && e.t < trial.at + last.t;
+  const background = load.transmissions.filter(inGap);
+  assert.ok(background.length > 0);
+  assert.deepEqual(load.ambient.filter(inGap), background);
+  assert.ok(load.ambient.every(e => e.t < trial.at + last.t));
+});
+
 test('omitting the background trace preserves congestion, outcomes and channel load', () => {
   const diagnostic = run();
   const scenario = run({ collectAmbient: false });

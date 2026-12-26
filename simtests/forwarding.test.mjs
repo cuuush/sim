@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simulate } from '../web/network.mjs';
-import { defaults } from '../web/scene.mjs';
+import { defaults, interactiveDefaults } from '../web/scene.mjs';
 import { modem } from '../web/rf.mjs';
 import { ackFrame } from '../web/frames.mjs';
 import {
@@ -185,7 +185,8 @@ test('a private group is one flood with readable targets, unreadable relays and 
       [[0], [0, 1], [0, 1], []],
     );
     assert.equal(t.backward, null);
-    assert.equal(t.events.filter((e) => e.from === 1 && e.opaque).length, 2);
+    const blind = t.events.filter(e => e.from === 1 && e.opaque);
+    assert.deepEqual(blind.map(e => e.opaqueCause), ['first', 'retry']);
     assert.ok(t.events.every((e) => e.via < 0 && !e.reply && !e.receipt));
     assert.equal(t.routing, undefined);
   }
@@ -315,4 +316,32 @@ test('concurrent private chats share the public RF channel, with member-specific
   assert.ok(messages.some((m) => m.heard > m.reached));
   const total = (key) => messages.reduce((a, m) => a + m[key], 0);
   assert.equal(privateRun.text, (100 * total('reached')) / total('targets'));
+});
+
+test('a readable direct retry upgrades a waiting longer route without rewriting first reception', () => {
+  const nodes = Array.from({ length: 3 }, (_, i) => ({ x: 600 + i, y: 990, radioId: i }));
+  const scan = (links) => {
+    const loss = new Float32Array(9).fill(Infinity);
+    for (const [i, j] of links) loss[i * 3 + j] = 95;
+    return { nodes, loss };
+  };
+  // At 30 s the destination can hear the sender directly, before its
+  // own forwarding timer for the earlier two-link path has expired.
+  const scans = [scan([[0, 1], [1, 2]]), scan([[0, 2], [1, 2], [2, 0]])];
+  const c = {
+    ...interactiveDefaults, seed: 1, users: 3, beacons: 0, hops: 2, probeAt: 26,
+    traffic: 0, probeGroup: [1, 2],
+  };
+  const t = simulate(c, scans, 0, -1, false, false, true).trials[0];
+  assert.equal(t.forward[2].receivedTx, 1);
+  assert.equal(t.events[2].retry, true);
+  const relay = t.events.at(-1);
+  assert.equal(relay.from, 2);
+  assert.equal(relay.wave, 1);
+  assert.equal(relay.parentTx, 2);
+  assert.equal(t.removals.length, 1);
+  assert.equal(t.removals[0].reason, 'replaced');
+  assert.equal(t.removals[0].wave, 2);
+  assert.equal(t.queueStats.waiting, 0);
+  assert.equal(t.queueStats.offered, t.events.length + 1);
 });

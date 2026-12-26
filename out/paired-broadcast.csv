@@ -5,7 +5,7 @@ seed,stage,node,aboveSensitivity,quietDirect,busyDirect,quietTotal,busyTotal,sen
 42,Center Stage,135,117,117,111,498,275,60.25,0.463,15,false
 42,The Observatory,154,174,174,116,498,312,74.90,0.511,26,false
 42,Honeycomb,177,140,140,58,498,298,63.11,0.713,15,false
-42,Grand Artique,198,117,117,57,499,473,58.28,0.655,27,false
+42,Grand Artique,198,117,117,57,499,470,58.28,0.655,26,false
 43,Ranch Arena,1,97,97,66,497,400,53.97,0.566,19,false
 43,Sherwood Court,53,107,107,96,493,351,51.12,0.317,18,false
 43,Tripolee,95,113,113,112,497,392,58.94,1.316,27,false
@@ -29,7 +29,7 @@ seed,stage,node,aboveSensitivity,quietDirect,busyDirect,quietTotal,busyTotal,sen
 45,Grand Artique,198,157,157,133,499,328,64.63,0.105,20,false
 46,Ranch Arena,1,94,94,59,499,349,50.10,0.049,13,false
 46,Sherwood Court,53,119,119,71,499,438,59.39,1.072,16,false
-46,Tripolee,95,107,107,58,499,234,54.20,1.798,21,false
+46,Tripolee,95,107,107,58,499,238,54.20,1.798,21,false
 46,Center Stage,135,98,98,75,489,231,50.11,0.349,12,false
 46,The Observatory,154,151,151,83,499,473,66.36,0.500,13,false
 46,Honeycomb,177,126,126,97,493,366,60.88,1.603,27,false

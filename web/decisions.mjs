@@ -1,19 +1,21 @@
 // Coverage always scores the selected audience. Keep direct reception and
 // end-to-end delivery separate, including when one member is a camp client.
 import { recipients } from './audience.mjs';
+import { hopColors } from './hops.mjs';
 const $ = (id) => document.getElementById(id);
-export const tones = ['#b6ff91', '#61dfff', '#cca0ff', '#ffbf57', '#ff8b84'];
+const miss = hopColors.length;
+export const tones = [...hopColors, '#ff8b84'];
 
 // A first-reception route omits other transmitters. Count the original
 // message's actual relays, including those with no new receivers.
-function messageRelay(trial, id) {
-  const sent = trial.events[trial.forward[id].tx];
-  return sent?.wave && !sent.reply && !sent.receipt && sent.from === id ? sent : null;
+function messageRelays(trial, id) {
+  return trial.events.filter((e) => e.from === id && e.wave && !e.reply && !e.receipt);
 }
-export function relayAction(trial, id, radioName) {
+export function relayAction(trial, id, radioName, sent = messageRelays(trial, id)) {
   const s = trial.forward[id];
-  const sent = messageRelay(trial, id);
-  if (sent) return 'Forwarded at ' + sent.t.toFixed(2) + ' s · Hop ' + sent.wave;
+  if (sent.length > 1)
+    return 'Forwarded ' + sent.length + ' times · ' + sent[0].t.toFixed(2) + '–' + sent.at(-1).t.toFixed(2) + ' s';
+  if (sent.length) return 'Forwarded at ' + sent[0].t.toFixed(2) + ' s · Hop ' + sent[0].wave;
   const dupe = trial.events[s.cancelledByTx];
   if (s.reason === 'suppressed' && dupe)
     return 'Cancelled after hearing ' + radioName(dupe.from) + ' at ' + dupe.end.toFixed(2) + ' s';
@@ -44,9 +46,10 @@ export function campForwarding(trial, source, nodes, radioName) {
   const rows = [];
   for (const [id, node] of nodes.entries()) {
     if (!node.beacon || id === source) continue;
-    if (messageRelay(trial, id)) forwarded++;
+    const sent = messageRelays(trial, id);
+    if (sent.length) forwarded++;
     rows.push(`<button type="button" data-camp-relay="${id}"><b>${radioName(id)} · ${node.name}</b>
-      <span>${relayAction(trial, id, radioName)}</span></button>`);
+      <span>${relayAction(trial, id, radioName, sent)}</span></button>`);
   }
   if (!rows.length) return '';
   return `<details class="camp-relays">
@@ -57,18 +60,19 @@ export function campForwarding(trial, source, nodes, radioName) {
 
 export function coverageCounts(preview, users, audience) {
   const ids = recipients(users, preview.source, audience);
-  const counts = [0, 0, 0, 0, 0];
+  const counts = tones.map(() => 0);
   for (const id of ids) {
     const d = preview.depth[id];
-    counts[d < 0 ? 4 : Math.min(3, d - 1)]++;
+    counts[d < 0 ? miss : d - 1]++;
   }
-  return { counts, total: ids.length, hits: ids.length - counts[4], ids };
+  return { counts, total: ids.length, hits: ids.length - counts[miss], ids };
 }
 export function reachCard(preview, users, audience, replayAvailable = false) {
   const { counts, total, hits } = coverageCounts(preview, users, audience);
   let n = 0;
   const slices = counts.map(
-    (count, i) => tones[i] + ' ' + (100 * n) / total + '% ' + (100 * (n += count)) / total + '%',
+    (count, i) => (i === miss && preview.trial?.truncated ? '#9bacb7' : tones[i]) +
+      ' ' + (100 * n) / total + '% ' + (100 * (n += count)) / total + '%',
   );
   return (
     '<span class="mini-pie" style="background:conic-gradient(' +
@@ -80,9 +84,9 @@ export function reachCard(preview, users, audience, replayAvailable = false) {
     '/' +
     total +
     '</b><small class="' +
-    (counts[4] ? 'gap' : '') +
+    (counts[miss] ? 'gap' : '') +
     '">' +
-    (counts[4] ? counts[4] + (preview.trial?.truncated ? ' unresolved' : ' missed') : counts[0] + ' direct') +
+    (counts[miss] ? counts[miss] + (preview.trial?.truncated ? ' unresolved' : ' missed') : counts[0] + ' direct') +
     ' · By area ›</small></span>'
   );
 }

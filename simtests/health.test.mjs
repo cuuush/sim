@@ -62,22 +62,24 @@ test('local queues move with radios, drops stay at the incident and requests sta
   assert.equal(healthAt({}, 60), null);
 });
 
-test('a retry rescues an evicted text without erasing the earlier queue event', () => {
-  const observer = queueHealth([{ nodes: [{ x: 500, y: 450 }] }], [], 3);
-  const m = { from: 0, born: 0.25, start: null, dropped: true };
-  observer.drop(0.5, 0, true, 0);
-  observer.sample(1, [[]], [m]);
-  observer.sample(2, [[{ p: { message: m }, wave: 0, queuedAt: 1.5 }]], [m]);
-  m.start = 2.25;
-  observer.sample(3, [[]], [m]);
-  assert.deepEqual(
-    observer.data.network.slice(1).map((s) => [s.evicted, s.textsDropped, s.textsPending, s.textsStarted]),
-    [
-      [1, 1, 0, 0],
-      [1, 0, 1, 0],
-      [1, 0, 0, 1],
-    ],
-  );
+test('timed and live report an eviction immediately while keeping the text pending through its final retry', () => {
+  for (const duration of [4, Infinity]) {
+    const observer = queueHealth([{ nodes: [{ x: 500, y: 450 }] }], [], duration);
+    const m = { from: 0, born: 0.25, start: null, dropped: true, retryPending: true };
+    const messages = [m];
+    const sample = (t, queue = []) => {
+      const s = observer.sample(t, [queue], messages)?.network ?? observer.data.network[t];
+      return [s.evicted, s.textsDropped, s.textsPending, s.textsStarted];
+    };
+    observer.drop(0.5, 0, true, 0);
+    assert.deepEqual(sample(1), [1, 0, 1, 0]);
+    m.retryPending = false;
+    assert.deepEqual(sample(2, [{ p: { message: m }, wave: 0, queuedAt: 1.5 }]), [1, 0, 1, 0]);
+    m.start = 2.25;
+    assert.deepEqual(sample(3), [1, 0, 0, 1]);
+    if (duration === Infinity) assert.equal(messages.length, 0);
+    assert.deepEqual(sample(4), [1, 0, 0, 1]);
+  }
 });
 
 function run(extra) {

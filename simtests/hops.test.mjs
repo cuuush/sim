@@ -96,9 +96,8 @@ test('Live starts at first TX at half speed, full inspection retains queue and l
   const overview = hopOverview(trial, full, 3);
   const timer = replayClock(overview);
   assert.equal(overview.start, 4);
-  assert.equal(overview.duration, 9.2);
-  assert.equal(overview.partial, false);
-  assert.equal(overview.excerpt, true);
+  assert.equal(overview.duration, full.duration);
+  assert.deepEqual(overview.sends, [[4], [4.3, 4.8], [4.7, 160], []]);
   assert.deepEqual(overview.senders, [[4], [4.3, 4.8], [4.7], []]);
   assert.equal(timer.speed, 0.5);
   timer.play(0);
@@ -106,7 +105,7 @@ test('Live starts at first TX at half speed, full inspection retains queue and l
   assert.equal(timer.tick(1800), 4.9);
   assert.equal(full.at(timer.time).confirmed, false);
   assert.equal(full.at(timer.tick(10400)).confirmed, true);
-  assert.equal(timer.playing, false);
+  assert.equal(timer.playing, true);
   assert.equal(full.duration, 170);
   assert.equal(full.events.length, 6);
   assert.equal(full.at(160.1).index, 5);
@@ -120,30 +119,29 @@ test('isolation, retries, in-flight packets, and unsent requests respect the cut
     { from: 0, wave: 0, t: 23, end: 23.2, received: [] },
   ];
   const noHit = hopOverview(trial, plan(trial, [1]), 0);
-  assert.equal(noHit.duration, 4.2);
-  assert.ok(noHit.partial);
+  assert.equal(noHit.duration, 170);
+  assert.deepEqual(noHit.sends, [[4, 23]]);
   assert.deepEqual(noHit.groups, [[]]);
   trial.observationEnd = 4.1;
   assert.equal(hopOverview(trial, plan(trial, [1]), 0).duration, 4.1);
   trial.events = [];
   const none = hopOverview(trial, plan(trial, [1]), 0);
-  assert.equal(none.duration, none.start);
+  assert.equal(none.start, 0);
   assert.equal(none.duration, 4.1);
 });
 
-test('long floods keep every delivery in the full timeline without playing idle gaps by default', () => {
+test('long floods retain the real idle gaps through the end of the observation', () => {
   const trial = sample();
   trial.events.push({ from: 4, wave: 3, t: 165, end: 165.2, received: [6] });
   trial.forward.push({ at: 165.2, receivedTx: 6 });
   const full = plan(trial, [1, 6]);
-  const short = hopOverview(trial, full, 3);
-  assert.equal(short.duration, 9.2);
-  assert.ok(short.partial);
-  const clock = replayClock(short);
+  const overview = hopOverview(trial, full, 3);
+  assert.equal(overview.duration, full.duration);
+  const clock = replayClock(overview);
   assert.equal(clock.speed, 0.5);
   clock.play(0);
   assert.equal(clock.tick(1000), 4.5);
-  assert.equal(clock.tick(16000), 9.2);
+  assert.equal(clock.tick(16000), 12);
   assert.equal(full.at(clock.time).received, 1);
   assert.equal(full.at(165.2).received, 2);
   clock.seek(4.4);

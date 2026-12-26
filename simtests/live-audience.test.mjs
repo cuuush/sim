@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siteData } from '../scripts/radio_audit.mjs';
 import { auditLoad, openNetwork, simulate } from '../web/network.mjs';
+import { liveProbeReading } from '../web/live.mjs';
 import { festivalDefaults } from '../web/scene.mjs';
 import { densityOf } from '../web/rf.mjs';
 
@@ -58,6 +59,65 @@ test('a failed live traceroute finishes its retries before the DM falls back to 
   const result = samples.at(-1).test;
   assert.equal(result.at, 0);
   assert.ok(result.done && !result.ack && !result.received);
+});
+
+test('overlapping sends keep earlier retries alive and retire each result exactly once', () => {
+  const live = openNetwork({ ...config, routing: 'auto' }, links(2, Infinity), 0, 1, true);
+  const first = live.advance(1, true)[0];
+  const second = live.advance(1, true)[0];
+  const rest = live.advance(60);
+  const last = rest.at(-1).test;
+  assert.equal(first.test.done, false);
+  assert.equal(second.test.number, 2);
+  assert.equal(second.test.earlier.active, 1);
+  assert.match(liveProbeReading(second.test).earlier, /1 active/);
+  assert.equal(last.earlier.active, 0);
+  assert.equal(last.earlier.missed, 1);
+  assert.equal(last.starts, 5);
+  const sent = [first, second, ...rest].flatMap((s) => s.transmissions).filter((e) => e.kind === 'probe');
+  assert.equal(sent.length, 10);
+  const next = live.advance(1, true)[0].test;
+  assert.equal(next.number, 3);
+  assert.equal(next.earlier.missed, 2);
+});
+
+test('an earlier private group broadcast can still be relaying after every member received it', () => {
+  const c = { ...config, users: 10, routing: 'auto', probeGroup: [1, 2] };
+  const live = openNetwork(c, links(10, 105));
+  const first = live.advance(1, true)[0].test;
+  const samples = live.advance(60, true);
+  const second = samples[0].test, last = samples.at(-1).test;
+  assert.equal(first.received, first.targets);
+  assert.ok(first.queueStats.waiting > 0 && !first.done);
+  assert.equal(second.earlier.active, 1);
+  assert.equal(last.earlier.all, 1);
+  assert.equal(last.earlier.active, 0);
+  assert.ok(last.done && last.received === 2 && last.relays > 0);
+  assert.equal(last.queueStats.waiting, 0);
+  assert.match(liveProbeReading(last).earlier, /1 reached all/);
+  assert.match(liveProbeReading(last).latest, /#2 · 2\/2 received/);
+});
+
+test('an evicted live copy stays pending until its retry succeeds or the last attempt is lost', () => {
+  // Deliberate overload, well above the UI range. ACKs can displace an
+  // original text from the full 16-entry queue before it first transmits.
+  for (const [seed, traffic, delivered] of [[4, 5000, true], [1, 2500, false]]) {
+    const c = { ...config, routing: 'auto', preset: 'LongFast', packetSize: 180, seed, traffic };
+    const live = openNetwork(c, links(2, 99));
+    const samples = [...live.advance(60, true), ...live.advance(60), ...live.advance(60)];
+    const pending = samples.find((s) => s.test.retrying).test;
+    const last = samples.at(-1).test;
+    assert.equal(pending.queueStats.evicted, 1);
+    assert.match(liveProbeReading(pending).latest, /Retry pending/);
+    assert.match(liveProbeReading(pending).copies, /1 evicted/);
+    assert.ok(samples.every((s) => !s.test.dropped || s.test.done));
+    assert.ok(samples.every(({ health: { network: h } }) =>
+      h.textsOffered === h.textsPending + h.textsDropped + h.textsStarted));
+    assert.ok(last.done);
+    assert.equal(last.dropped, !delivered);
+    assert.equal(last.received, Number(delivered));
+    assert.equal(liveProbeReading(last).latest.includes('Dropped before send'), !delivered);
+  }
 });
 
 test('timed and continuous load use the same selected squad without adding a user request', () => {

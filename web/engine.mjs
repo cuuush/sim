@@ -1,3 +1,4 @@
+import { trialEnd } from './forwarding.mjs';
 import { receivers } from './receivers.mjs';
 import { summarizeAreas } from './traffic-results.mjs';
 import { measureLoad, loadMinutes } from './load-controls.mjs';
@@ -34,7 +35,7 @@ function sendPulse({ id, trial: index, frame, source, c, isolated }) {
   if (scans.length > 1) {
     // Walking continues through silent intervals and a queue timeout.
     const indexAt = (t) => Math.min(scans.length - 1, Math.round(Math.max(0, trial.at + t) / 60));
-    const last = indexAt(trial.observationEnd ?? trial.end);
+    const last = indexAt(trialEnd(trial));
     for (let i = indexAt(0); i <= last; i++) fields.positions[i] ??= pulsePositions(scans[i].nodes);
   }
   self.postMessage({ id, fields, trial: index });

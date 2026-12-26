@@ -4,7 +4,7 @@
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
-Choose a message in **Scenarios**. **Timeline** cues the first transmission at ½×. The clock includes the wait since the request. Scrub backward to see that wait or forward to see late relays and acknowledgments. **•••** shows individual transmissions. **Steps** groups every recorded transmission by hop. Group scenarios pause for **Review** at the last delivery. Other scenarios pause after the opening action or ten simulated seconds. Review scores the complete experiment. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
+Choose a message in **Scenarios**. **Timeline** cues the first transmission at ½×. Scrub back to see the initial wait. It plays through every later send and queue removal. Tap **Last delivery**, **Last TX** or **Queue clear** to inspect different moments. **•••** steps through individual transmissions. **Steps** groups the recorded sends by hop. Review is available throughout and opens automatically at the end. Tap **? → FAQ** to learn why a group of five can involve hundreds of radios.
 
 | Scenario | What to look for |
 |---|---|
@@ -23,14 +23,17 @@ The starting scenario puts 500 radios on backpack clips, inside packs and in clo
 
 [Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched public broadcasts at seven stages](out/paired-broadcast.csv) · [Interactive reference tests](out/interactive-reference.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
 
-In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other handhelds on a quiet channel and 339 with routine traffic. These are medians across five simulated layouts. A group replay ends at the last friend’s first reception. If nobody receives it, the replay shows the opening exchange. Check **Delivery → Transmission order** for later copies. Long group exchanges use Auto to shorten viewing time. Choose 1× to follow the simulated clock. The [timing examples](BROADCAST.md#current-model) separate recipient delivery from the last transmission. Very long waits under congestion remain unvalidated.
+In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other handhelds on a quiet channel and 339 with routine traffic. These are medians across five simulated layouts.
 
-**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.39% detectable airtime and 41.06% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
+**[Why can one group text take over an hour to finish?](QUEUE-AUDIT.md)** In the [main gate example](https://cuuush.github.io/sim/?scenario=gate), all four friends received their first copy by 63.39 s. The last transmission ended at 2,830.28 s. The last queued copy was evicted at 4,032.27 s. The timeline shows the entire run. Choose 1× for simulated real time or Auto to compress playback. The audit includes firmware checks, 35 paired tests and the limits of these estimates. The long waits have yet to be verified on hardware.
+
+**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
 To repeat these checks, run the following from the repository root with Node 24.
 
 ```sh
 node scripts/scenario_timing.mjs > out/receivers/scenarios.csv
+node scripts/group_queues.mjs 42 43 44 45 46 > out/receivers/group-queues.csv
 node scripts/interactive_reference.mjs
 node scripts/paired_broadcast.mjs 42 43 44 45 46 > out/paired-broadcast.csv
 node scripts/observer_check.mjs 42 43 44 45 46 > out/observer-400.csv
@@ -130,7 +133,7 @@ Incoming reach tests freeze the crowd and silence unrelated traffic. To test a s
 
 Choose **Direct** and tap a receiver. DMs request an acknowledgment (ACK) by default. Reopen the audience button to change routing. **Auto** uses route evidence learned earlier in the simulation. **Fresh** forgets it between sends. **Trace** first tries a traceroute. The radios are assumed to have exchanged keys. Try [eight sends](https://cuuush.github.io/sim/?scenario=stages&series=8). Delivery shows the chosen next hop, relay echo and returning ACK. An ACK confirms the recipient’s radio replied. Only a human response confirms someone saw it.
 
-Everyone and Group use broadcasts. **Track one radio** scores a public broadcast at one chosen receiver. A private group sends one encrypted broadcast that other radios can relay. This assumes a group secret has replaced the public EF27 squad placeholder. The optional retry setting tries again after silence, up to three attempts. Hearing a relay stops retries. The simulator can show which members decoded a packet, information a real group sender does not have.
+Everyone and Group use broadcasts. **Track one radio** scores a public broadcast at one chosen receiver. A private group sends one encrypted broadcast that other radios can relay. This assumes a group secret has replaced the public EF27 squad placeholder. The optional retry setting tries again after silence, up to three attempts. An eligible echo received during the retry window can stop further attempts. The simulator can show which members decoded a packet, information a real group sender does not have.
 
 ## Check a camp beacon
 

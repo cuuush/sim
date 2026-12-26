@@ -131,6 +131,48 @@ export function demandTrace(series) {
   return { counts, peak, percent, path: liveTrace(percent, null, counts.length) };
 }
 
+// A queue event is about one packet copy. A request is unsent only once
+// every chance to put its first copy on air has passed.
+export function liveProbeReading(test, submitting = false) {
+  if (!test || test.tracing)
+    return { latest: submitting ? 'Submitting…' : test ? 'Finding route…' : 'Ready to send' };
+  const status = [];
+  if (submitting) status.push('Submitting…');
+  status.push('#' + test.number);
+  if (test.dropped) status.push('Dropped before send');
+  else if (test.retrying) status.push('Retry pending');
+  else if (!test.starts) status.push(test.done ? 'Not sent' : 'Queued');
+  else {
+    status.push(test.received + '/' + test.targets + ' received');
+    if (test.starts > 1) status.push(test.starts + ' sends');
+    status.push(test.relays + (test.relays === 1 ? ' relay' : ' relays'));
+    if (test.ack) status.push('ACK');
+    if (test.done) status.push('Final');
+  }
+  const counts = (label, fields) => {
+    const values = fields.filter(([n]) => n).map(([n, name]) => n + ' ' + name);
+    return values.length ? [label, ...values].join(' · ') : '';
+  };
+  const q = test.queueStats,
+    prior = test.earlier;
+  return {
+    latest: status.join(' · ') + (test.starts && !test.done ? '…' : ''),
+    copies: counts('Copies', [
+      [test.starts || test.retrying ? q.waiting : 0, 'queued'],
+      [q.rejected, 'rejected'],
+      [q.evicted, 'evicted'],
+      [q.cancelled, 'cancelled'],
+    ]),
+    earlier: counts('Earlier', [
+      [prior.active, 'active'],
+      [prior.all, 'reached all'],
+      [prior.partial, 'partial'],
+      [prior.missed, 'missed all'],
+      [prior.unsent, 'unsent'],
+    ]),
+  };
+}
+
 const symbol = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const buttons = {
   Play: symbol('M6 4v16l14-8z'),
@@ -268,7 +310,8 @@ export function createLive(
     graph.style.setProperty('--progress', '100%');
     find('controls').insertAdjacentHTML(
       'beforebegin',
-      '<div class="live-probe"><strong></strong><span role="status"></span></div>',
+      '<div class="live-probe" role="status"><strong></strong><span class="live-latest"></span>' +
+        '<span class="live-copies"></span><span class="live-earlier"></span></div>',
     );
     find('probe').firstChild.textContent = stream.sender();
   }
@@ -367,23 +410,12 @@ export function createLive(
         scale = drawTraces();
         const test = load.test;
         find('burst').disabled = stream.sending || !!test?.tracing;
-        find('probe').lastChild.textContent = stream.sending
-          ? 'Submitting…'
-          : !test
-            ? 'Ready to send'
-            : test.tracing ? 'Finding route…' : test.dropped
-              ? 'Queue drop'
-              : !test.starts
-                ? test.done
-                  ? 'Not sent'
-                  : 'Queued'
-                : test.received +
-                  '/' +
-                  test.targets +
-                  ' heard · ' +
-                  test.relays +
-                  ' relays' +
-                  (test.ack ? ' · ACK' : test.done ? ' · Final' : '…');
+        const reading = liveProbeReading(test, stream.sending);
+        for (const key of ['latest', 'copies', 'earlier']) {
+          const label = find(key);
+          if (label.textContent !== (reading[key] ?? '')) label.textContent = reading[key] ?? '';
+        }
+        find('latest').classList.toggle('unsent', !!test?.dropped);
       }
       const value = liveReading(load, t, selected);
       const area = healthAt(load, t, selected);

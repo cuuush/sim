@@ -67,6 +67,12 @@ test('traffic score includes queued chat requests in reach but not in source wai
   const dropped = report([{ ...text, start: null, reached: 0, dropped: true }]);
   assert.equal(dropped.dropped, 1);
   assert.equal(dropped.started, 0);
+  const retrying = report([
+    { ...text, start: null, reached: 0, dropped: true, retryPending: true },
+    { ...text, start: null, reached: 0, dropped: true, queued: true },
+  ]);
+  assert.equal(retrying.dropped, 0);
+  assert.equal(retrying.started, 0);
 });
 test('no requests, no starts and zero delivery remain distinguishable', () => {
   const empty = report([]);

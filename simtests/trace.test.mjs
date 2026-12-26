@@ -260,6 +260,12 @@ test('queue loss and automatic traffic gates are distinct under extreme syntheti
   // Deliberately exceed the UI range to exercise all three unsent outcomes.
   const r = run(null, { ...heavy, users: 25, hops: 2, traffic: 450, seed: 3, deviceTelemetry: true }, true);
   const outcomes = new Set(r.trials.map((t) => t.forward[0].reason));
+  for (const t of r.trials) {
+    const q = t.queueStats;
+    assert.equal(q.offered, q.waiting + t.events.length + t.removals.length);
+    assert.equal(t.removals.length, q.rejected + q.evicted + q.cancelled);
+    assert.equal(q.waiting, t.openWaits?.length ?? 0);
+  }
   for (const code of ['evicted', 'rejected', 'queued']) assert.ok(outcomes.has(code));
   for (const t of r.trials.filter((p) => !p.events.length)) {
     assert.equal(t.end, 0);

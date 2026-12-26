@@ -10,7 +10,7 @@ import { listeners } from './monitors.mjs';
 import { fleet } from './energy.mjs';
 import { receivers as receiverFleet } from './receivers.mjs';
 import { decoder, receptionFailure, radioReadout } from './reception.mjs';
-import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath } from './forwarding.mjs';
+import { channelKeys, claimOpaque, packetPriority, cancelReadable, receptionPath, trialEnd } from './forwarding.mjs';
 import { positionFrame, ackFrame, probeSize, nodeInfoFrame, telemetryFrame } from './frames.mjs';
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
 import { deviceMeters, uptimeOffsets, telemetryPoll } from './radio-time.mjs';
@@ -581,6 +581,7 @@ function run(
     }
     root.removals?.push({
       t: time - root.born, from, wave, reply: !!p.answered, reason,
+      queuedAt: entry ? entry.queuedAt - root.born : null,
       wait: entry ? time - entry.queuedAt : 0,
     });
   }
@@ -769,6 +770,7 @@ function run(
         // Log the timer that actually fired. A new front packet can
         // inherit a pending opportunity from an earlier queue entry.
         Object.assign(tx, entry.stats);
+        tx.queuedAt = entry.queuedAt - root.born;
         tx.waitMs = (t - entry.queuedAt) * 1000;
         tx.slots = scheduled === entry ? count : null;
         tx.slotMs = radio.slot * 1000;
@@ -1204,14 +1206,23 @@ function run(
             // These categories say which rule let this exact copy through.
             // A retry arriving after FIFO turnover would qualify either way.
             if (event) opaqueCause = !previous ? 'first' : inserted ? 'expired' : 'retry';
-          } else if (!first && originRepeat) {
-            if (state.queues[i].some((e) => e.p === p)) continue;
           } else if (!first) {
             const q = state.queues[i];
             const at = q.findIndex((entry) => entry.p === p);
-            if (at < 0) continue;
             const queued = q[at];
-            if (wave + 1 >= queued.wave) {
+            // EF27 FloodingRouter.cpp:29–60 and NextHopRouter.cpp:137–148
+            // handle hop upgrades *before* the readable origin-retry check.
+            // A direct retry can replace a longer path still in this queue.
+            // Equal-depth retries leave that entry alone. A retry can also
+            // restart forwarding if there is no longer a queued copy.
+            if (queued && wave + 1 < queued.wave) {
+              replaceHead = at === 0;
+              removedCopy(p, i, queued.wave, now, 'replaced', queued);
+              q.splice(at, 1);
+            } else if (originRepeat) {
+              if (queued) continue;
+            } else {
+              if (!queued) continue;
               const direct = historicalCounts ? neighbours[i] : (scaling?.direct(i) ?? 0);
               if (cancelReadable(p.text, queued.dupes++, meters.seconds(i, now), meters.txSeconds(i, now), direct)) {
                 // The duplicate that cancels a relay need not be its first
@@ -1222,11 +1233,6 @@ function run(
               }
               continue;
             }
-            // A readable copy with more hops left replaces the queued copy.
-            // Keep its actual branch separate from the first RF observation.
-            replaceHead = at === 0;
-            removedCopy(p, i, queued.wave, now, 'replaced', queued);
-            q.splice(at, 1);
           } else if (wave >= p.limit) {
             p.seen[i] = 2;
             if (status) status.reason = 'hopLimit';
@@ -1588,8 +1594,12 @@ function run(
   let unsent = 0;
   for (const { queues, pending } of channels) {
     for (const q of queues)
-      for (const { wave, p } of q) {
-        if (p.root) p.root.truncated = true;
+      for (const { wave, p, queuedAt } of q) {
+        if (p.root) {
+          p.root.truncated = true;
+          (p.root.openWaits ??= []).push(queuedAt - p.root.born);
+        }
+        if (!wave && p.message && p.message.start == null) p.message.queued = true;
         if (!wave && p.born >= 0 && p.born < end) unsent++;
       }
     for (const entries of pending) {
@@ -1620,6 +1630,7 @@ function run(
     broadcastAck: !!(c.broadcastAck && !p.pki),
     trace: p.trace,
     queueStats: p.queueStats,
+    openWaits: p.openWaits,
     removals: p.removals,
     events: p.events,
     end: p.events.reduce((last, e) => Math.max(last, e.end), 0),
@@ -1640,7 +1651,7 @@ function run(
     const trial = trials[0];
     // A queued request can spend the entire observation waiting without
     // ever getting on air. Other radios keep using the channel meanwhile.
-    const until = trial.at + (trial.observationEnd ?? trial.end);
+    const until = trial.at + trialEnd(trial);
     while (ambient.length && ambient.at(-1).t >= until) ambient.pop();
   }
   for (const trial of trials) {

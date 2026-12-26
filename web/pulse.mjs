@@ -4,7 +4,7 @@ import { receivers } from './receivers.mjs';
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { txPower } from './rf.mjs';
 import { hopColors } from './hops.mjs';
-import { receptionPath } from './forwarding.mjs';
+import { receptionPath, trialEnd } from './forwarding.mjs';
 
 // Reserve negative codes for every sub-threshold sample. Rounding a
 // -0.2 dB margin to zero used to light receivers that could not demodulate.
@@ -72,7 +72,7 @@ export function atTime(trial, seconds) {
     if (event.parent >= 0) relays.push(event);
     if (event.end > seconds) active.push(i);
   }
-  return { active, relays, snapshot, done: seconds >= (trial.observationEnd ?? trial.end) };
+  return { active, relays, snapshot, done: seconds >= trialEnd(trial) };
 }
 export function decoded(summary, time) {
   return summary?.at != null && summary.at <= time;

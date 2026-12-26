@@ -259,8 +259,10 @@ def check_group(page):
     assert len(set(ids) & first_decodes) == int(delivery[0]) == replay["hits"]
     last_receipt = max((e["end"] for e in replay["log"] if set(map(str, e["received"])) & set(ids)), default=None)
     slider = page.locator(".replay-seek")
+    full_end = max(replay["lastRemoval"], max(e["end"] for e in replay["log"]))
+    assert abs(float(slider.get_attribute("max")) - full_end) < 1e-6
     if last_receipt is not None:
-        assert abs(float(slider.get_attribute("max")) - last_receipt) < 1e-6
+        assert full_end >= last_receipt
     page.locator(".replay-play").click()
     expect(page.locator(".replay-play")).to_have_text("Pause")
     page.locator(".replay-details").click()
@@ -271,14 +273,16 @@ def check_group(page):
     expect(page.locator(".probe-result")).to_have_text(f"{delivery[0]} of 4 received")
     selected = page.locator("#receiverId option").evaluate_all("nodes => nodes.map(el => el.value)")
     assert selected == ids, (selected, ids)
-    # The complete packet inspector stays available after a focused replay.
+    # Every view and subsequent replay shares the full timeline.
     page.locator("#order summary").click()
     page.locator("#eventList button").last.click()
-    assert float(slider.get_attribute("max")) == max(e["end"] for e in replay["log"])
+    assert float(slider.get_attribute("max")) == full_end
     finish_replay(page)
     page.locator(".replay-play").click()
+    full_end = max(replay["lastRemoval"], max(e["end"] for e in replay["log"]))
+    assert abs(float(slider.get_attribute("max")) - full_end) < 1e-6
     if last_receipt is not None:
-        assert abs(float(slider.get_attribute("max")) - last_receipt) < 1e-6
+        assert full_end >= last_receipt
     page.locator(".replay-details").click()
     page.locator("#close").click()
     page.locator(".replay-close").click()
@@ -769,6 +773,7 @@ def watch_wave_paints(page):
                     window.packets.request ??= this.trial.at;
                     window.packets.backward = !!this.trial.backward;
                     window.packets.hits = this.trial.messageHits;
+                    window.packets.lastRemoval = this.trial.removals?.at(-1)?.t ?? 0;
                     window.packets.targets = this.trial.messageTargets;
                     window.packets.log ??= this.trial.events.map(({wave,reply,receipt,t,end,from,opaque,received})=>({wave,reply,receipt,t,end,from,opaque,received}));
                     if (this.overview?.guide) {
@@ -829,10 +834,14 @@ def check_single(page):
     page.locator(".replay-guided").tap()
     expect(groups.locator("span")).to_have_text(["Direct", "Hop 1", "Hop 2", "Hop 3", "ACK"])
     log = page.evaluate("packets.log")
+    sent = [0] * 5
     senders = [set() for _ in range(5)]
     for event in log:
-        senders[4 if event["reply"] or event["receipt"] else event["wave"]].add(event["from"])
-    expect(groups.locator("b")).to_have_text([f"{len(ids)} sent" for ids in senders])
+        hop = 4 if event["reply"] or event["receipt"] else event["wave"]
+        senders[hop].add(event["from"])
+        sent[hop] += 1
+    expect(groups.locator("b")).to_have_text([f"{n} sent" for n in sent])
+    expect(groups.locator("small")).to_have_text([f"{len(ids)} radio" + ("s" if len(ids) != 1 else "") for ids in senders])
     for hop in range(4):
         if hop:
             expect(play).to_have_text(f"Hop {hop}")
@@ -864,7 +873,7 @@ def check_single(page):
     slider.press("Home")
     assert float(slider.get_attribute("min")) == 0
     overview_end = float(slider.get_attribute("max"))
-    assert overview_end == max(row["end"] for row in painted["log"])
+    assert overview_end == max(painted["lastRemoval"], max(row["end"] for row in painted["log"]))
     expect(page.locator(".replay-progress")).to_contain_text("Queued")
     play.tap()
     elapsed = slider.evaluate("""async slider => {
@@ -937,8 +946,22 @@ def check_quick_test(page):
     page.locator(".replay-live").tap()
     slider = page.locator(".replay-seek")
     end = float(slider.get_attribute("max"))
-    assert abs(end - 388.6454) < 0.001, end
-    expect(page.locator(".replay-speed")).to_have_value("auto")
+    assert abs(end - 4032.2727) < 0.001, end
+    expect(page.locator(".replay-speed")).to_have_value("0.5")
+    expect(page.locator(".replay-landmarks")).to_contain_text("811 TX · 716 after delivery")
+    expect(page.locator(".replay-ticks i")).to_have_count(811)
+    expect(page.locator(".replay-ticks em")).to_have_count(193)
+    page.locator(".replay-arrival").tap()
+    assert abs(float(slider.input_value()) - 63.3862) < .001
+    expect(page.locator(".replay-progress")).to_contain_text("4 of 4 friends reached")
+    expect(page.locator(".replay-play")).to_have_text("Play")
+    page.locator(".replay-final").tap()
+    assert abs(float(slider.input_value()) - 2830.0543) < .001
+    assert int(page.locator(".replay-waiting").inner_text().split()[0]) > 0
+    page.locator(".replay-clear").tap()
+    expect(page.locator(".replay-waiting")).to_have_text("0 queued")
+    expect(page.locator(".replay-play")).to_have_text("Replay")
+    check_width(page)
     expect(page.locator("#replay")).not_to_contain_text("Made it through the gate")
     page.locator(".replay-more").tap()
     assert float(slider.get_attribute("max")) == end
@@ -946,6 +969,13 @@ def check_quick_test(page):
     slider.press("End")
     page.locator(".replay-details").tap()
     expect(page.locator("#dialog")).not_to_contain_text("Unresolved at cutoff")
+    expect(page.locator(".case-clock").first).to_contain_text("Last TX 2830")
+    expect(page.locator(".case-review")).to_contain_text("716 started after delivery")
+    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 4032.27 s")
+    expect(page.locator(".queue-counts summary")).to_contain_text("112 rejected · 77 evicted · 4 cancelled")
+    page.locator(".queue-counts summary").tap()
+    expect(page.locator(".queue-counts")).to_contain_text("283 followed the ID leaving")
+    page.locator(".queue-counts summary").tap()
     people = page.locator(".case-friends li span")
     expect(people).to_have_count(4)
     names = people.all_text_contents()
@@ -983,8 +1013,8 @@ def check_quick_test(page):
     assert slider.evaluate("el => Math.abs(el.valueAsNumber - Number(el.max)) < 1e-6")
     times = page.locator(".case-friends li b").all_text_contents()
     last = max(float(t.split()[0]) / (1000 if t.endswith(" ms") else 1) for t in times)
-    assert abs(last - float(slider.get_attribute("max"))) < 0.01, (last, times, slider.get_attribute("max"))
-    expect(page.locator(".case-clock")).to_contain_text("Last delivery")
+    assert abs(last - 4.95) < 0.01 and abs(float(slider.get_attribute("max")) - 1719.5264) < 0.001
+    expect(page.locator(".case-clock").first).to_contain_text("Last delivery")
     page.locator("#caseChoose").tap()
     page.locator('[data-story="lone"]').tap()
     replay_ready(page)
@@ -1014,7 +1044,7 @@ def check_quick_test(page):
     page.locator("#sheet").tap()
     expect(page.locator("#shuffle")).to_be_visible()
     expect(page.locator("#caseUpdate")).to_be_hidden()
-    print("One-tap comparisons, early group Review, population and scenario exit passed", flush=True)
+    print("One-tap comparisons, full group timeline, population and scenario exit passed", flush=True)
 
 
 def check_hop_change(page):

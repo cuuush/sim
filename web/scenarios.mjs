@@ -1,9 +1,9 @@
 import { probeSize } from './frames.mjs';
 import { modem } from './rf.mjs';
 import { deliveryTiming } from './replay.mjs';
-import { waitNote } from './relay-wait.mjs';
+import { queueNote, waitNote } from './relay-wait.mjs';
 import { recipients } from './audience.mjs';
-import { receptionPath } from './forwarding.mjs';
+import { receptionPath, trialEnd } from './forwarding.mjs';
 import { grow } from './growth.mjs';
 import { generate } from './scene.mjs';
 
@@ -234,6 +234,7 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     mode,
     received,
     friends,
+    queueNote: queueNote(trial),
     waitNote: group.length ? waitNote(trial, ids, c.users) : '',
     gap: !complete && !pending ? [...areas.values()].sort((a, b) => b.missing - a.missing)[0] : null,
     settings: { preset: c.preset, beacons: c.beacons, hops: c.hops },
@@ -256,9 +257,11 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     noise: radio.noise,
     air: radio.air(bytes),
     end: trial.end,
+    duration: trialEnd(trial),
     forwards: forwards.length,
     opaque: new Set(trial.events.filter((e) => e.opaque && e.wave && !e.reply).map((e) => e.from)).size,
     transmissions: trial.events.length,
+    later: last == null ? null : trial.events.filter((e) => e.t >= last).length,
     attempts: trial.originAttempts,
     at: trial.at,
   };
@@ -391,13 +394,15 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     <div class="case-name">${r.location}</div>
     <strong class="case-outcome ${r.complete ? 'ok' : 'warn'}">${r.result}</strong>
     ${note ? `<p class="case-note">${note}</p>` : ''}
-    ${r.transmissions ? `<p class="case-clock">From request · Wait ${duration(r.delay)}${r.last == null ? '' : ' · Last delivery ' + duration(r.last)}${r.pending ? ' · Cutoff ' + duration(r.cutoff) : r.friends.length ? '' : ' · Last packet ' + duration(r.end)}</p>` : ''}
+    ${r.transmissions ? `<p class="case-clock">From request · Wait ${duration(r.delay)}${r.last == null ? '' : ' · Last delivery ' + duration(r.last)}${r.pending ? ' · Cutoff ' + duration(r.cutoff) : ' · Last TX ' + duration(r.end)}</p>` : ''}
+    ${r.transmissions ? `<p class="case-clock">${r.transmissions} ${r.transmissions === 1 ? 'transmission' : 'transmissions'}${r.later ? ' · ' + r.later + ' started after delivery' : ''}</p>` : ''}
     ${members ? `<ul class="case-friends" aria-label="Simulated delivery times">${members}</ul>` : ''}
+    ${r.queueNote ?? ''}
     ${r.waitNote ?? ''}
     ${compareRuns(r, prior)}
     <div class="case-actions">
       <button class="accent" id="caseCompare">${test.label}</button>
-      ${r.transmissions ? '<button id="caseReplay">Replay</button>' : ''}
+      ${r.duration ? '<button id="caseReplay">Replay</button>' : ''}
     </div>
     <div class="case-links">
       <button id="caseAdjust">Settings</button>
@@ -425,7 +430,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     </section>
   </div>`,
   );
-  if (r.transmissions) $('caseReplay').onclick = replay;
+  if (r.duration) $('caseReplay').onclick = replay;
   $('caseDetails').onclick = inspect;
   $('caseChoose').onclick = choose;
   $('caseAdjust').onclick = adjust;

@@ -116,6 +116,10 @@ test('listener explanation uses only the selected time and distinguishes airtime
   assert.match(queue, /200 ms/);
   assert.doesNotMatch(queue, /undefined|NaN/);
   assert.match(queueReport(health, 0, 1), /past 60 seconds/);
+  const live = queueReport({ ...health, stream: true }, 0, 1, 'drops');
+  assert.match(live, /Awaiting first send/);
+  assert.match(live, /waiting to retry/);
+  assert.doesNotMatch(live, /Open Results/);
 });
 
 test('local drops count the trailing minute at event time, even after the crowd moves on', () => {

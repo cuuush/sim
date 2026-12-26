@@ -181,6 +181,7 @@ test('Review separates actual first-send distance, radio delivery, return confir
   assert.equal(r.distanceM, 469);
   assert.equal(r.forwards, 1);
   assert.equal(r.transmissions, 4);
+  assert.equal(r.duration, 2.2);
   assert.equal(r.camp, 1);
   assert.equal(r.last, 0.7);
   assert.equal(r.ack, 2.2);
@@ -197,6 +198,7 @@ test('Review separates actual first-send distance, radio delivery, return confir
   for (const dm of [false, true]) {
     const waiting = reviewResult({ ...options, trial: pending, dm, friend: dm ? 1 : -1 });
     assert.match(waiting.result, /Still queued after 170/);
+    assert.equal(waiting.duration, 170);
     assert.equal(waiting.distanceM, null);
     assert.equal(waiting.complete, false);
   }

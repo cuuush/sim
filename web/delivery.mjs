@@ -1,7 +1,7 @@
 import { probeSize } from './frames.mjs';
 import { recipients, routingModes } from './audience.mjs';
 import { broadcastStatus, transmissionLabel } from './replay.mjs';
-import { waitNote } from './relay-wait.mjs';
+import { queueNote, removalRow, waitNote } from './relay-wait.mjs';
 import { hopColor } from './hops.mjs';
 import { explainReason } from './network.mjs';
 import { receivers } from './receivers.mjs';
@@ -10,18 +10,22 @@ import { campForwarding, relayAction } from './decisions.mjs';
 
 const seconds = (t) => (t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s');
 const power = (db) => db.toFixed(1) + ' dBm';
-const decoded = (s) => s.at !== null;
+const decoded = (s) => Number.isFinite(s?.at);
 
-function broadcastEvidence(trial, retry) {
-  const heard = retry ? '<b>' + broadcastStatus(trial) + '.</b> ' : '';
+export function broadcastEvidence(trial, retry) {
+  const heard = retry
+    ? '<b>' + broadcastStatus(trial) + '.</b> '
+    : trial.firstOverheard == null
+      ? ''
+      : '<b>The sender heard a relay at ' + seconds(trial.firstOverheard) + '.</b> ';
   return (
     '<p class="sub">' +
     heard +
-    'Only the simulator shows who received this broadcast. A real sender gets no individual delivery confirmations.</p>'
+    'No individual ACKs. Only the simulator shows who received this broadcast.</p>'
   );
 }
 
-function routingEvidence(routing, name) {
+function routingEvidence(routing, name, firstOverheard) {
   if (!routing) return '';
   const { mode, via, reason, attempts, ackAttempts, fallback, echo, trace, learnedVia, learning } = routing;
   const first = via >= 0 ? 'Next hop ' + name(via) : 'Flood';
@@ -33,7 +37,7 @@ function routingEvidence(routing, name) {
     ${trace ? '<p class="sub">Traceroute · ' + trace + '</p>' : ''}
     <p class="sub">${sends} from the sender · ${ackSends} from the recipient. Counts include retries.</p>
     ${fallback ? '<p class="sub">A retry used flooding so other eligible relays could help.</p>' : ''}
-    ${echo != null ? '<p class="sub">The sender overheard a relay at ' + seconds(echo) + '. Only a return ACK confirms delivery.</p>' : ''}
+    ${(firstOverheard ?? echo) != null ? '<p class="sub">The sender overheard a relay at ' + seconds(firstOverheard ?? echo) + (echo == null ? ' after retries stopped' : '') + '. Only a return ACK confirms delivery.</p>' : ''}
     ${learning || learnedVia >= 0 ? '<p class="sub">' + (learnedVia >= 0 ? 'Learned next hop ' + name(learnedVia) + '. ' : '') + (learning || '') + '</p>' : ''}
   </details>`;
 }
@@ -41,7 +45,7 @@ function routingEvidence(routing, name) {
 export function summarize(trial, ids) {
   const hits = ids.filter((id) => decoded(trial.forward[id]));
   const misses = ids.filter((id) => !decoded(trial.forward[id]));
-  const relays = trial.events.filter((e) => !e.reply && e.wave > 0);
+  const relays = trial.events.filter((e) => !e.reply && !e.receipt && e.wave > 0);
   const replies = trial.events.filter((e) => e.reply);
   return { hits, misses, relays, replies };
 }
@@ -109,6 +113,68 @@ export function deliveryBreakdown(trial, ids, source, nodes) {
     .filter((a) => a.missed.length)
     .sort((a, b) => b.missed.length - a.missed.length || a.total - b.total);
   return { hits, misses, direct, forwarded, viaCamp, relays, replies, gaps };
+}
+
+// A group can finish receiving long before the final relay. Keep both
+// clocks visible, including late retries and sends that reach nobody new.
+export function groupTiming(trial, hits) {
+  const first = trial.events[0];
+  if (!first) return '';
+  const last = hits.length ? Math.max(...hits.map((id) => trial.forward[id].at)) : null;
+  const after = last == null ? [] : trial.events.filter((e) => e.t >= last);
+  const redundant = after.filter((e) => (!trial.truncated || e.end <= trial.observationEnd) && !e.received.length).length;
+  return `<div class="delivery-times">
+    <span>First send<b>${seconds(first.t)}</b></span>
+    <span>Last delivery<b>${last == null ? '—' : seconds(last)}</b></span>
+    <span>${trial.truncated ? 'Cutoff' : 'Last TX end'}<b>${seconds(trial.truncated ? trial.observationEnd : trial.end)}</b></span>
+  </div>` +
+    (after.length
+      ? '<p class="sub">' + after.length + (after.length === 1 ? ' transmission started' : ' transmissions started') +
+        ' after the last delivery. ' + redundant + ' reached no new radios.</p>'
+      : '');
+}
+
+// The queue and the transmitting radio both belong to a particular
+// copy. A later transmission can use another hop or a different parent.
+const opaqueCause = {
+  first: 'First eligible copy without the key.',
+  retry: 'Sender retry while the packet ID was still in the relay cache.',
+  expired: 'Packet ID had left the 32-entry relay cache.',
+};
+
+export function transmissionRow(trial, index, dm, radioName) {
+  const e = trial.events[index];
+  const parent = trial.events[e.parentTx];
+  const duplicate = trial.events[e.duplicateTx];
+  const direction = e.receipt ? ' · zero hops'
+    : e.wave ? ' · Hop ' + e.wave
+    : e.via >= 0 ? ' · via ' + radioName(e.via) : dm ? ' · flood' : '';
+  const signal = e.parentDbm == null ? '' : power(e.parentDbm) + ' · SNR ' + e.snr + ' dB';
+  const input = parent ? 'From ' + radioName(parent.from) + ' · TX ' + (e.parentTx + 1) : '';
+  const details = [input, signal].filter(Boolean).join(' · ');
+  const timer = e.slots == null ? 'Inherited timer' : e.slots + ' × ' + e.slotMs + ' ms';
+  const queue = e.ahead == null ? '' : `<small>${e.ahead} ahead at first · ${e.overtaken} moved ahead${e.toHeadMs == null ? '' : ' · ' + seconds(e.toHeadMs / 1000) + ' to front'} · ${e.rxRestarts} timer restart${e.rxRestarts === 1 ? '' : 's'} on receive · ${e.busyChecks} busy check${e.busyChecks === 1 ? '' : 's'}</small>`;
+  const cause = e.opaque ? opaqueCause[e.opaqueCause] : '';
+  return `<button data-event="${index}">
+    <span style="color:${hopColor(e.wave)}">${index + 1}</span><span>${radioName(e.from)}</span><b>${e.t.toFixed(3)} s</b>
+    <span class="transmission-evidence">
+    <small>${transmissionLabel(e, dm)}${direction}${e.receipt ? '' : ' · ' + e.received.length + ' new receivers'}</small>
+    ${details ? '<small>' + details + '</small>' : ''}
+    ${e.waitMs == null ? '' : '<small>' + timer + ' · waited ' + seconds(e.waitMs / 1000) + '</small>'}
+    ${queue}
+    ${cause ? '<small>' + cause + '</small>' : ''}
+    ${e.opaque && e.alreadyQueued ? '<small>Another copy was already queued here.</small>' : ''}
+    ${duplicate ? '<small>Still queued after hearing TX ' + (e.duplicateTx + 1) + ' from ' + radioName(duplicate.from) + ' at ' + seconds(duplicate.end) + '.</small>' : ''}
+    </span></button>`;
+}
+
+export function radioHistory(trial, id, dm, radioName) {
+  const rows = [];
+  for (const [index, e] of trial.events.entries())
+    if (e.from === id) rows.push(transmissionRow(trial, index, dm, radioName));
+  if (!rows.length) return '';
+  return `<details><summary>${rows.length} ${rows.length === 1 ? 'transmission' : 'transmissions'} by this radio</summary>
+    <div class="radio-log">${rows.join('')}</div></details>`;
 }
 
 const suggestions = {
@@ -273,30 +339,23 @@ export function deliveryReport({
       let text;
       if (!isReceiver) text = '<p>' + explainReason(s) + '</p>';
       else if (got) {
-        const tx = t.events[s.tx];
-        const duplicate = t.events[tx?.duplicateTx];
-        const forwarded = tx
-          ? (tx.parentTx !== s.receivedTx
-              ? 'Forwarded a later copy from ' + radioName(tx.parent)
-              : 'Forwarded') +
-            ' at ' +
-            seconds(tx.t) +
-            '.'
-          : s.reason === 'suppressed'
-            ? relayAction(t, id, radioName) + '.'
-            : receipt[s.reason];
+        const sent = relays.filter((e) => e.from === id);
+        const kept = sent.filter((e) => e.duplicateTx != null).length;
+        const forwarded = sent.length || s.reason === 'suppressed'
+          ? relayAction(t, id, radioName, sent) + '.'
+          : receipt[s.reason];
         text =
           route(id) +
           (s.opaque
-            ? '<p class="sub">This radio heard an encrypted copy. It cannot read the message.</p>'
+            ? '<p class="sub">This radio decoded the frame but lacks the message key.</p>'
             : '') +
           (forwarded ? '<p class="sub">' + forwarded + '</p>' : '') +
-          (duplicate
-            ? '<p class="sub">Heard another copy from ' +
-              radioName(duplicate.from) +
-              ' at ' +
-              seconds(duplicate.end) +
-              ' while waiting. EF27 kept this relay queued because the radio lacked the key.</p>'
+          (sent.length && sent[0].parentTx !== s.receivedTx
+            ? '<p class="sub">The first relay used a later copy from ' + radioName(sent[0].parent) + '.</p>'
+            : '') +
+          (kept
+            ? '<p class="sub">' + kept + (kept === 1 ? ' copy stayed' : ' copies stayed') +
+              ' queued after another relay was heard.</p>'
             : '');
       } else text = renderMiss(f, id, source);
       if (dm && id === friend && got) {
@@ -326,6 +385,7 @@ export function deliveryReport({
        <div class="probe-line"><b>${radioName(id)} · ${nodes[id].name}</b><span>${role}</span></div>
        ${when ? '<p class="sub">' + when + ' · ' + playhead.status(id) + '</p><h4>' + (pending ? 'At cutoff' : 'Final result') + '</h4>' : ''}
        ${text}
+       ${radioHistory(t, id, dm, radioName)}
        ${series && isReceiver ? '<p class="sub">' + (s.opaque ? 'Heard the encrypted packet in ' : 'Received in ') + trialsFor(id) + ' of ' + trials.length + ' tests.</p>' : ''}
        <div class="probe-actions">
          ${locate ? '<button id="locateReceiver">Show on map</button>' : ''}
@@ -339,7 +399,6 @@ export function deliveryReport({
     }
     const relayIds = [...new Set(relays.map((e) => e.from))];
     const blindRelays = relayIds.filter((id) => f[id].opaque).length;
-    const lastDelivery = hits.length ? Math.max(...hits.map((id) => f[id].at)) : null;
     const groups = [
       ['targets', group.length ? 'Group' : 'Recipients', targets],
       ['misses', missing, misses],
@@ -363,34 +422,21 @@ export function deliveryReport({
             .join('')}</div>`
         : '';
     const receipts = replies.filter((e) => e.receipt).length;
-    const timerNote = (ev) => {
-      if (ev.waitMs == null) return '';
-      const signal = ev.parentDbm == null ? '' : power(ev.parentDbm) + ' · SNR ' + ev.snr + ' dB · ';
-      const timer = ev.slots == null ? 'inherited timer' : ev.slots + ' × ' + ev.slotMs + ' ms';
-      const long = ev.waitMs >= 10000 && ev.ahead != null
-        ? '<small>' + ev.ahead + ' ahead at first · ' + ev.overtaken + ' moved ahead · ' +
-            ev.rxRestarts + ' timer restarts on receive · ' + ev.busyChecks + ' busy checks</small>'
-        : '';
-      return '<small>' + signal + timer + ' · waited ' + seconds(ev.waitMs / 1000) + '</small>' + long;
-    };
-    const log = t.events
-      .map(
-        (ev, k) => `<button data-event="${k}">
-        <span style="color:${hopColor(ev.wave)}">${k + 1}</span><span>${radioName(ev.from)}<small>${transmissionLabel(ev, dm)}${ev.receipt ? ' · zero hops' : (ev.via >= 0 ? ' · via ' + radioName(ev.via) : dm && !ev.wave ? ' · flood' : '') + ' · ' + ev.received.length + ' new receivers'}</small>${timerNote(ev)}</span>
-        <b>${ev.t.toFixed(3)} s</b></button>`,
-      )
-      .join('');
     open(
       headline,
       `<div class="probe-report">
         <div class="probe-line"><b>${summary}</b><span>${series ? 'Test ' + (index + 1) : 'Request'} · ${t.at} s</span></div>
         ${config.probeText ? '<p class="story-message">' + probeSize(config, dm) + ' bytes per message packet</p>' : ''}
         ${chart(desc, breakdown, pending)}
+        ${group.length ? groupTiming(t, hits) : ''}
         ${pending ? '<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>' : ''}
-        ${dm ? routingEvidence(t.routing, radioName) : broadcastEvidence(t, config.broadcastAck)}
-        ${group.length ? '<p class="sub">Only members can read this broadcast. ' + t.heard + ' other handhelds heard the radio packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
-        ${group.length && first ? `<p class="sub">Wait ${seconds(first.t)}${lastDelivery == null ? '' : ' · Last delivery ' + seconds(lastDelivery)}${pending ? ' · Cutoff ' + seconds(t.observationEnd) : ''}. No individual ACKs.</p>` : ''}
+        ${dm ? routingEvidence(t.routing, radioName, t.firstOverheard) : broadcastEvidence(t, config.broadcastAck)}
+        ${group.length ? '<p class="sub">' + t.heard + ' other handhelds heard the packet, including ' + (t.heard - hits.length) + ' outside the group.</p>' : ''}
+        ${queueNote(t)}
         ${group.length ? waitNote(t, hits, config.users) : ''}
+        ${t.removals?.length ? `<details id="removals"><summary>Copies removed or refused · ${t.removals.length}</summary>
+          <p class="sub">Tap a row to see the queue at that time. These copies never went on air.</p>
+          <div id="removalList" class="radio-log"></div></details>` : ''}
         ${areaLinks}
         ${campForwarding(t, source, nodes, radioName)}
         <div id="receiver-list"><select aria-label="Filter radios" id="receiverFilter">${unselected.map(([v, n, ids]) => `<option value="${v}" ${initial === v ? 'selected' : ''}>${n} · ${ids.length}</option>`).join('')}</select>
@@ -398,12 +444,12 @@ export function deliveryReport({
         <input id="receiverSearch" type="search" autocomplete="off" aria-label="Find radio by name, number or area" placeholder="Find a radio number or area" hidden>
         <div id="probeNode"></div>
         <button id="repeat" class="accent">${series ? (first ? 'Replay test ' : 'Show test ') + (index + 1) : 'Replay'}</button>
-        ${relayIds.length ? `<p class="sub">${relayIds.length} ${relayIds.length === 1 ? 'radio' : 'radios'} forwarded the packet.${viaCamp.length ? ' The first copy passed through camp for ' + viaCamp.length + (viaCamp.length === 1 ? ' recipient.' : ' recipients.') : ''}</p>` : ''}
+        ${relayIds.length ? `<p class="sub">${relayIds.length} ${relayIds.length === 1 ? 'radio' : 'radios'} forwarded ${relays.length} ${relays.length === 1 ? 'copy' : 'copies'}.${viaCamp.length ? ' The first copy passed through camp for ' + viaCamp.length + (viaCamp.length === 1 ? ' recipient.' : ' recipients.') : ''}</p>` : ''}
         ${
-          log
+          first
             ? `<details id="order"><summary>Transmission order · ${t.events.length} ${t.events.length === 1 ? 'send' : 'sends'}</summary>
-          ${group.length ? `<p class="sub">${blindRelays} radios forwarded a copy without the group key. ${pending ? '' : 'Last transmission ended at ' + seconds(t.end) + '.'} ${lastDelivery != null && t.end > lastDelivery ? 'Later copies added no group deliveries.' : ''}</p>` : ''}
-          <p class="sub">Tap a send to jump to its start. A weaker signal generally gives a relay fewer random slots to choose from. Two radios can pick the same slot. SNR shows the estimate used for that delay. Total wait includes queueing, busy checks and the final timer. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList">${log}</div></details>`
+          ${group.length ? `<p class="sub">${blindRelays} radios forwarded a copy without the group key.</p>` : ''}
+          <p class="sub">Tap a send to jump to its start. A weaker signal generally gives a relay fewer random slots to choose from. Two radios can pick the same slot. SNR is an estimate. Total wait includes time in the queue, busy checks and the final timer. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList"></div></details>`
             : ''
         }
         ${comparison()}
@@ -481,11 +527,32 @@ export function deliveryReport({
     picker(chosen);
     $('testPhysics').onclick = () => check(index, current);
     $('repeat').onclick = () => play(index);
-    if ($('eventList'))
-      $('eventList').onclick = (e) => {
-        const item = e.target.closest('[data-event]');
-        if (item) play(index, t.events[+item.dataset.event].t, +item.dataset.event);
+    const jump = (e) => {
+      const item = e.target.closest('[data-event]');
+      if (item) play(index, t.events[+item.dataset.event].t, +item.dataset.event);
+    };
+    $('probeNode').onclick = jump;
+    if ($('removals')) {
+      const rows = $('removalList');
+      $('removals').ontoggle = (e) => {
+        if (e.target.open && !rows.childElementCount)
+          rows.innerHTML = t.removals.map(r => removalRow(r, radioName(r.from))).join('');
       };
+      rows.onclick = (e) => {
+        const row = e.target.closest('[data-removal]');
+        if (row) play(index, Number(row.dataset.removal));
+      };
+    }
+    if (first) {
+      // Opening a radio's result shouldn't allocate thousands of log rows.
+      // Build every row on the first expansion of the packet inspector.
+      const log = $('eventList');
+      log.onclick = jump;
+      $('order').ontoggle = (e) => {
+        if (e.target.open && !log.childElementCount)
+          log.innerHTML = t.events.map((_, k) => transmissionRow(t, k, dm, radioName)).join('');
+      };
+    }
     if ($('changeMode')) $('changeMode').onclick = () => inspect(index);
     for (const [i, b] of $('body').querySelectorAll('#trials button').entries())
       b.onclick = () => {

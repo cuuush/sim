@@ -2,15 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   broadcastStatus,
-  groupPlayback,
   replayClock,
-  replayNotifications,
   replayPlan,
   scenarioProgress,
 } from '../web/replay.mjs';
 import { simulate } from '../web/network.mjs';
 import { defaults } from '../web/scene.mjs';
-import { hopOverview } from '../web/hops.mjs';
 
 function groupFixture(arrivals, scenario, extra = {}) {
   const trial = {
@@ -24,64 +21,65 @@ function groupFixture(arrivals, scenario, extra = {}) {
     ...extra,
   };
   const options = { trial, users: 6, source: 0, audience: [1, 2], group: true, scenario };
-  const history = replayPlan(options);
-  const excerpt = hopOverview(trial, history, 3);
-  return { history, options, replay: groupPlayback(options, history, excerpt.duration) };
+  return replayPlan(options);
 }
 
-test('group timelines end at the last recipient while the packet inspector keeps every relay', () => {
+test('custom and scenario group timelines keep every relay on the same axis after delivery', () => {
   for (const scenario of [false, true]) {
-    const { replay, history, options } = groupFixture([1.2, 2.2], scenario);
-    assert.equal(replay.duration, 2.2);
+    const replay = groupFixture([1.2, 2.2], scenario);
     assert.equal(replay.speed, 0.5);
     assert.equal(replay.at(2).received, 1);
     assert.equal(replay.at(2.2).received, 2);
-    assert.equal(replay.at(2.2).done, true);
-    assert.equal(replay.at(2.2).next, -1);
-    assert.equal(history.duration, 4000.2);
-    assert.equal(history.at(4000).index, 3);
-    assert.equal(history.events, options.trial.events);
-    assert.equal(history.events.length, 4);
-    assert.equal(groupPlayback({ ...options, group: false }, history, 2.2), history);
+    assert.equal(replay.at(2.2).done, false);
+    assert.equal(replay.at(2.2).next, 2);
+    assert.equal(replay.duration, 4000.2);
+    assert.equal(replay.at(4000).index, 3);
+    assert.equal(replay.events.length, 4);
+    assert.equal(replay.later, 2);
+    assert.equal(replay.last, 3);
+    assert.equal(replay.at(4000.2).done, true);
   }
 });
 
-test('a late friend is counted at the actual time, even in Auto, and 1× keeps every wait', () => {
-  const { replay } = groupFixture([1.2, 388], true);
-  assert.equal(replay.speed, 'auto');
-  assert.equal(replay.duration, 388);
+test('real-time, half speed and explicit Auto all keep late friends and the final copy', () => {
+  const replay = groupFixture([1.2, 388], true);
+  assert.equal(replay.lastArrival, 388);
+  assert.equal(replay.later, 1);
   assert.equal(replay.at(387.999).received, 1);
   assert.equal(replay.at(388).received, 2);
-  for (const t of [0, 0.9, 1, 1.3, 2.2, 3, 29, 387.9, 388])
+  for (const t of [0, 0.9, 1, 1.3, 2.2, 3, 29, 387.9, 388, 2000, 4000.2])
     assert.ok(Math.abs(replay.fromView(replay.toView(t)) - t) < 1e-8);
   const clock = replayClock(replay);
   clock.seek(1);
   clock.play(0);
   assert.equal(clock.tick(2000), 2);
-  assert.equal(clock.tick(17000), 388);
-  assert.equal(clock.playing, false);
+  assert.equal(clock.tick(17000), 9.5);
   clock.rate(1, 18000);
   clock.seek(1);
   clock.play(18000);
   assert.equal(clock.tick(28000), 11);
+  clock.rate('auto', 28000);
+  assert.equal(clock.tick(48000), 4000.2);
+  assert.equal(clock.playing, false);
 });
 
-test('a partial or missed group can finish the story without treating a pending cutoff as final', () => {
-  const partial = groupFixture([1.2, null], false).replay;
-  assert.equal(partial.duration, 1.2);
+test('a partial or missed group retains all copies, with a real cutoff kept distinct', () => {
+  const partial = groupFixture([1.2, null], false);
+  assert.equal(partial.duration, 4000.2);
   assert.equal(partial.at(1.2).received, 1);
   assert.deepEqual(partial.missedIds, [2]);
-  const missed = groupFixture([null, null], true).replay;
-  assert.equal(missed.duration, 2.2);
+  const missed = groupFixture([null, null], true);
+  assert.equal(missed.duration, 4000.2);
   assert.equal(missed.at(2.2).received, 0);
+  assert.equal(missed.lastArrival, undefined);
+  assert.equal(missed.later, 0);
   assert.deepEqual(missed.missedIds, [1, 2]);
-  const pending = groupFixture([1.2, null], false, { truncated: true, observationEnd: 90 }).replay;
+  const pending = groupFixture([1.2, null], false, { truncated: true, observationEnd: 90 });
   assert.equal(pending.duration, 90);
   assert.equal(pending.at(89).done, false);
   assert.deepEqual(pending.missedIds, []);
   const unsent = groupFixture([null, null], false, { events: [], truncated: true, observationEnd: 100 });
-  assert.equal(unsent.history, unsent.replay);
-  assert.equal(unsent.replay.at(100).received, 0);
+  assert.equal(unsent.at(100).received, 0);
 });
 
 test('the actual DM route credits delivery and ACK only at their respective final decode times', () => {
@@ -155,12 +153,12 @@ test('a scenario follows the recipient through the forwarding tail and waits for
   assert.equal(readout(1.5), 'Delivered in 1.5 s');
   assert.equal(readout(2.5), 'Delivery confirmed');
   assert.equal(readout(30.5), 'Delivery confirmed');
-  assert.equal(plan.completeAt, 2.5);
+  assert.equal(plan.at(2.5).done, false);
   assert.equal(plan.duration, 31);
 
   trial.backward[0].at = null;
   const noAck = replayPlan(options);
-  assert.equal(noAck.completeAt, 1.5);
+  assert.equal(noAck.at(1.5).done, false);
   assert.equal(scenarioProgress(noAck.at(31), options, true), 'Delivered · No confirmation');
   const liveEnd = { ...noAck.at(31), overview: true };
   assert.equal(scenarioProgress(liveEnd, options, true), 'Delivered · No confirmation');
@@ -182,14 +180,14 @@ test('partial groups stay open and progress counts only recipients reached by th
   const plan = replayPlan(options);
   assert.equal(scenarioProgress(plan.at(1), options, false), '1 of 3 friends reached');
   assert.equal(scenarioProgress(plan.at(41), options, false), '2 of 3 friends reached');
-  assert.equal(plan.completeAt, undefined);
+  assert.equal(plan.lastArrival, 3);
   assert.equal(scenarioProgress(plan.at(41), { trial }, false), '2 of 3 radios reached');
   trial.forward[3].at = 3;
-  assert.equal(replayPlan(options).completeAt, 3);
+  assert.equal(replayPlan(options).at(3).done, false);
   trial.truncated = true;
   trial.observationEnd = 2.9;
   const cutoff = replayPlan(options);
-  assert.equal(cutoff.completeAt, undefined);
+  assert.equal(cutoff.lastArrival, 1);
   assert.equal(scenarioProgress(cutoff.at(2.9), options, false), '1 of 3 by time limit');
 });
 
@@ -213,22 +211,20 @@ test('a pending DM shows how many radios forwarded it even during silent interva
   assert.equal(readout(5.2), 'Not delivered');
 });
 
-test('early result fires once per player and gives priority to natural completion in the same frame', () => {
-  const seen = [];
-  const handlers = { onDelivered: (t) => seen.push(t), onFinish: () => seen.push('finish') };
-  const plan = mock([{ t: 0, end: 60 }], true);
-  const notify = replayNotifications({ completeAt: 2.1 }, handlers);
-  notify(plan.at(0), plan.at(2));
-  notify(plan.at(3), plan.at(4)); // seek past delivery, then resume
-  assert.deepEqual(seen, []);
-  notify(plan.at(2), plan.at(2.3));
-  notify(plan.at(0), plan.at(3)); // replay after review
-  assert.deepEqual(seen, [2.1]);
-  notify(plan.at(3), plan.at(60));
-  assert.deepEqual(seen, [2.1, 'finish']);
-  const late = replayNotifications({ completeAt: 59.99 }, handlers);
-  late(plan.at(59.98), plan.at(60));
-  assert.deepEqual(seen, [2.1, 'finish', 'finish']);
+test('a rejected or evicted request can have a full replay without inventing radio activity', () => {
+  const trial = {
+    events: [], forward: [{ reason: 'evicted' }, {}],
+    removals: [{ t: 1, reason: 'rejected', queuedAt: null }, { t: 333, reason: 'evicted', queuedAt: 3 }],
+  };
+  const plan = replayPlan({ trial, users: 2, source: 0, scenario: true });
+  assert.equal(plan.start, 0);
+  assert.equal(plan.duration, 333);
+  assert.equal(plan.lastTX, 0);
+  assert.equal(plan.at(1).queued, 0);
+  assert.equal(plan.at(5).queued, 1);
+  assert.equal(plan.at(332).active, false);
+  assert.equal(plan.at(333).queued, 0);
+  assert.equal(plan.at(333).done, true);
 });
 
 test('full scenarios begin at zero at half speed, preserving queue time, airtime and delivery', () => {
@@ -272,7 +268,7 @@ test('full scenarios begin at zero at half speed, preserving queue time, airtime
   assert.equal(timer.playing, false);
 });
 
-test('a scenario without a transmission has no empty playback even after a long queue wait', () => {
+test('a scenario without a transmission keeps any actual queue wait through cutoff', () => {
   for (const cutoff of [0, 170]) {
     const trial = {
       events: [],
@@ -282,9 +278,9 @@ test('a scenario without a transmission has no empty playback even after a long 
     };
     const replay = replayPlan({ trial, users: 2, source: 0, scenario: true });
     const timer = replayClock(replay);
-    assert.equal(replay.start, cutoff);
+    assert.equal(replay.start, 0);
     assert.equal(replay.duration, cutoff);
-    assert.equal(replay.at(timer.time).done, true);
+    assert.equal(replay.at(timer.time).done, !cutoff);
     assert.equal(replay.at(timer.time).received, 0);
     assert.equal(replay.at(timer.time).active, false);
     assert.equal(replay.fromView(replay.toView(cutoff)), cutoff);
@@ -508,4 +504,31 @@ test('replay names only final misses in the selected audience and keeps beacons 
   assert.equal(group.at(2).received, 1);
   const beacon = replayPlan({ trial, users: 5, source: 0, audience: [5] });
   assert.deepEqual(beacon.missedIds, [5]);
+});
+
+test('an eviction after the final TX stays visible and never becomes a transmission', () => {
+  const trial = {
+    events: [
+      { t: 1, end: 1.2, from: 0, wave: 0, queuedAt: 0 },
+      { t: 120, end: 120.2, from: 2, wave: 1, queuedAt: 1.2 },
+    ],
+    removals: [
+      { t: 1.2, reason: 'rejected', queuedAt: null },
+      { t: 4032, reason: 'evicted', queuedAt: 1.2 },
+    ],
+    forward: [{}, { at: 1.2 }, { at: 1.2 }],
+  };
+  const replay = replayPlan({ trial, users: 3, source: 0, audience: [1], group: true });
+  assert.equal(replay.events.length, 2);
+  assert.equal(replay.lastArrival, 1.2);
+  assert.equal(replay.lastTX, 120.2);
+  assert.equal(replay.duration, 4032);
+  for (const [t, waiting] of [[0, 1], [1.2, 2], [120, 1], [4032, 0], [2000, 1], [1, 0]]) {
+    assert.equal(replay.at(t).queued, waiting);
+    assert.equal(replay.at(t).done, t === 4032);
+  }
+  assert.equal(replay.at(2000).active, false);
+  assert.equal(replay.at(2000).received, 1);
+  assert.equal(replay.at(2000).next, -1);
+  assert.equal(replay.fromView(replay.toView(4032)), 4032);
 });

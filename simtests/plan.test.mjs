@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { crossings } from '../web/contour.mjs';
-import { coverageCounts, areasFor, relayAction, campForwarding } from '../web/decisions.mjs';
+import { coverageCounts, areasFor, relayAction, campForwarding, reachCard } from '../web/decisions.mjs';
+import { hopColors } from '../web/hops.mjs';
 import { setup } from '../web/journeys.mjs';
 import { simulate } from '../web/network.mjs';
 import { rasterKey, siteTag, snapshot } from '../web/paths.mjs';
@@ -72,16 +73,36 @@ test('beacon results identify the cancelling copy and count data transmissions i
   assert.doesNotMatch(campForwarding(trial, 2, nodes, name), /Higher Love/);
   assert.equal(campForwarding(trial, 0, nodes.slice(0, 2), name), '');
   assert.equal(campForwarding({ ...trial, events: [] }, 0, nodes, name), '');
+  trial.events.push(
+    { from: 3, wave: 1, t: 9, end: 9.2, reply: true },
+    { from: 3, wave: 3, t: 6348, end: 6348.2 },
+  );
+  assert.equal(relayAction(trial, 3, name), 'Forwarded 2 times · 0.70–6348.00 s');
+  assert.match(campForwarding(trial, 0, nodes, name), /1 of 4 forwarded/);
 });
 
 test('area summary filters to the intended recipients and distinguishes long routes from misses', () => {
   const nodes = ['A', 'A', 'B', 'B', 'C', 'B', 'D'].map((name) => ({ name }));
   const p = { source: 0, depth: [0, 1, 2, 3, 6, -1, 1] };
-  assert.deepEqual(coverageCounts(p, 6, []).counts, [1, 1, 1, 1, 1]);
+  assert.deepEqual(coverageCounts(p, 6, []).counts, [1, 1, 1, 0, 0, 1, 0, 0, 1]);
   const scope = [1, 5, 6];
-  assert.deepEqual(coverageCounts(p, 6, scope), { ids: scope, hits: 2, total: 3, counts: [2, 0, 0, 0, 1] });
+  assert.deepEqual(coverageCounts(p, 6, scope), {
+    ids: scope, hits: 2, total: 3, counts: [2, 0, 0, 0, 0, 0, 0, 0, 1],
+  });
   assert.deepEqual(areasFor(p, 6, scope, nodes)[0], { name: 'B', ids: [5], direct: 0, misses: [5] });
   assert.equal(coverageCounts({ source: 6, depth: [1, 1, 1, 1, -1, -1, 0] }, 6, []).total, 6);
+});
+
+test('the coverage pie matches map colors for every allowed hop and separates unresolved recipients', () => {
+  const preview = { source: 0, depth: [0, 1, 2, 3, 4, 5, 6, 7, 8, -1] };
+  for (const [i, color] of hopColors.entries()) {
+    const one = reachCard(preview, 10, [i + 1]);
+    assert.ok(one.includes(color + ' 0% 100%'));
+    assert.doesNotMatch(one, /missed/);
+  }
+  assert.match(reachCard(preview, 10, []), /1 missed/);
+  preview.trial = { truncated: true };
+  assert.match(reachCard(preview, 10, [9]), /#9bacb7 0% 100%.*1 unresolved/);
 });
 
 test('air per send includes overlapping forwards and ACKs, counting each transmitted frame once', () => {

@@ -1,7 +1,7 @@
 import { receivers, sensitivities } from './receivers.mjs';
 import { incoming, inboundMode } from './inbound-view.mjs';
 import { load } from './site-loader.mjs';
-import { receptionPath } from './forwarding.mjs';
+import { receptionPath, trialEnd } from './forwarding.mjs';
 // The browser regression checks inspect the same renderer that the app uses,
 // including when the production build has bundled the individual modules.
 export { PulseLayer } from './pulse.mjs';
@@ -345,8 +345,8 @@ function currentStatus(id) {
     if (sending) return sending.retry ? 'Retrying the message' : 'Sending the message';
     const ack = current.backward?.[id].at;
     if (ack != null && ack <= t) return 'ACK received';
-    const echo = current.routing?.echo;
-    if (echo != null && echo <= t) return 'Overheard a relay · awaiting ACK';
+    const echo = current.firstOverheard ?? current.echo;
+    if (echo != null && echo <= t) return dm ? 'Overheard a relay · no ACK yet' : 'Overheard a relay';
     return 'Sender';
   }
   if (s.tx >= 0 && current.events[s.tx].t <= t)
@@ -1045,9 +1045,7 @@ function receive({ data: d, versionId, cached }) {
     const g = d.groupProgress;
     if (g) {
       const count = g.hits + '/' + g.targets + ' received';
-      status(g.hits === g.targets && g.last != null
-        ? count + ' in ' + g.last.toFixed(2) + ' s · Tracing later relays…'
-        : count + ' so far · Checking queued copies…');
+      status(count + ' · ' + Math.floor(d.following / 60) + ' min simulated · Following relays…');
     } else status('Following queued messages and replies · ' + Math.floor(d.following / 60) + ' min simulated');
     return;
   }
@@ -1225,7 +1223,7 @@ function startReplay(current, data) {
   if (jumpTime != null) {
     replay.seek(jumpTime, jumpIndex);
   } else if (!dialog.open && !intent) {
-    if (single && !current.events.length) review();
+    if (single && !replay.duration) review();
     else replay.play();
   }
   jumpTime = jumpIndex = undefined;
@@ -1532,7 +1530,7 @@ function metrics() {
         ],
         ['Parked vehicles', fmt(site.parking.count)],
       ]) +
-      '<p class="sub">Battery and busy time cover four minutes. Delivery and queue drops include an extra minute to finish requests from those four minutes.</p>' +
+      '<p class="sub">Battery and busy time cover four minutes. Queue drops and position starts include one extra minute. For requests made in the first four minutes, background deliveries include arrivals up to ' + r.backgroundThrough + ' s from the start of the run. The selected message has its own complete record in Delivery.</p>' +
       '<h3>Handheld battery projection</h3>' +
       rows([
         ...(r.oldCount ? [[r.oldCount + ' × T1000-E · median', r.oldLife.toFixed(1) + ' h']] : []),
@@ -1635,8 +1633,8 @@ function details(focus = -1, selectedTest = trial) {
     locate: (id, i) => {
       dialog.close();
       const selected = packet().trials[i];
-      // A receiver chosen from Delivery can arrive after the initial playback pause.
-      const end = selected.observationEnd ?? selected.end;
+      // A removal can be the final event even after every transmitter stopped.
+      const end = trialEnd(selected);
       pulse(i, end);
       map.spotlight = id;
       const minute =
@@ -2330,18 +2328,18 @@ function notes() {
   <section id="faq">
   <h3>FAQ · Why does that happen?</h3>
   <details><summary>Why can a group of five trigger hundreds of relays?</summary>
-  <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. The EF27 draft checks a short duplicate history for these copies. Unlike public chat, hearing someone else forward a copy doesn’t cancel the encrypted copy already in its queue. Even one message can keep a large network busy.</p>
+  <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. The EF27 draft checks a short duplicate history for these copies. A relay without the key remembers 32 eligible packet IDs. Hearing a neighbor repeat one can prevent a new send while leaving its first copy queued. A retry from the original sender can add another copy. After 32 other insertions, the original ID falls out of memory. A late copy with hops left can trigger forwarding again. Radios that can read the message use different duplicate rules.</p>
   <p>Group starts with background traffic. Choose Propagation only for a quiet test. Open Delivery to check each friend. A relay echo can stop retries, but it cannot confirm delivery to the whole group.</p></details>
   <details><summary>Why are radios still sending after delivery?</summary>
-  <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. Waiting in queues, backoff, other traffic and retries can add seconds. The animated wave stretches the flight so you can see it.</p>
-  <p>Group replay ends when the last friend who gets the message first receives it. If nobody gets it, you see the opening exchange. Delivery → Transmission order keeps every later copy. Tap a row to jump to its send time. Press Replay to return to the group.</p>
-  <p>The clock includes queue time. Drag back to zero to see the initial wait. Long group exchanges start at ½× and use Auto to speed through repeated copies and pauses. Choose 1× for simulated real time. Other scenarios pause for Review at delivery or after up to 10 seconds of the exchange.</p></details>
+  <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. A relay can wait behind higher-priority packets and have its send timer restarted by an incoming packet. The EF27 queue has no general age limit. Extreme simulated waits depend on the assumed traffic, receiver and channel model. We have not verified those durations on festival radios. The animated wave stretches the flight so you can see it.</p>
+  <p>Timeline includes the entire exchange. Tap Last delivery to see when the final successful recipient got a copy, or Last TX to inspect the transmission that finished last. Each hop shows sends and distinct radios. Their counts can differ when the same radio sends again. Late copies can consume airtime even when they reach nobody new.</p>
+  <p>The clock measures time since the request. Playback cues the first send. Drag back to zero to see the initial wait. Ticks above the slider are sends. Amber ticks below mark rejected, evicted or cancelled copies. Queued counts copies of this request and its replies. Queue clear marks the last removal if it comes after the final send. Replay defaults to ½×. Choose 1× for simulated real time or Auto to compress the full exchange. Auto can pass several sends in one screen refresh. Open ••• or Delivery → Transmission order to inspect individual packets.</p></details>
   <details><summary>How can the map show a route so quickly?</summary>
   <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
   <details><summary>Why does a message sometimes miss Sherwood Forest?</summary>
   <p>Trees and people weaken the direct signal. A nearby relay might bridge the gap on one send and be busy or miss the packet on another. Try the same group with Propagation only, then with background traffic. Open Delivery to check who received it. A radio outside your group can forward an encrypted copy without reading it.</p></details>
   <details><summary>What do the hop numbers mean?</summary>
-  <p>Direct is the sender. A 1 marks the first relay on a path. A 2 marks the next relay. “52 sent” means 52 distinct radios transmitted at that depth. One tap in Steps groups those transmissions together, even if their actual times overlap other hops. The heard count also includes radios that cannot read the message.</p></details>
+  <p>Direct is the sender. A 1 marks the first relay on a path. A 2 marks the next relay. “52 sent” counts all sends at that depth. The radio count underneath counts each sender once. One tap in Steps groups those transmissions together, even if their actual times overlap other hops. The heard count also includes radios that cannot read the message.</p></details>
   <details><summary>How can fewer hops reach more people?</summary>
   <p>A higher limit gives distant radios more chances to hear a copy. It also gives more radios permission to transmit. Extra traffic can block or delay the only copy that would reach a friend. Compare several sends at the same locations before choosing a setting.</p></details>
   <details><summary>Why does my DM take a different route back?</summary>
@@ -2372,7 +2370,7 @@ function notes() {
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
-  <p>Group timelines focus on delivery. Transmission order covers the whole run. Tap a hop to highlight links. Open ••• to step through transmissions. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
+  <p>The timeline and Transmission order cover the whole run. Tap a hop to highlight links. Open ••• to step through transmissions. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
   <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>A regular send tests one message with background traffic in a repeatable experiment. Propagation only silences unrelated traffic. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live and Timed test each start with a copy of your map setup. Switching modes restarts the clock and restores that mode’s settings. Closing Network load returns to your original map setup and reruns its message test. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
   <details><summary>Why can other radios report less activity?</summary>

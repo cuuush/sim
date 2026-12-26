@@ -14,8 +14,8 @@ A packet crosses a kilometer in 3.34 microseconds. Sending the complete frame an
 | Public, afternoon | Routine | MediumFast | 217/499 | 4.45 s | 191 ms | 14.88 s | 14.88 s | 22 |
 | Public, afternoon | Routine | MediumTurbo | 387/499 | 0.19 s | 95 ms | 4.20 s | 4.39 s | 21 |
 | Group, main gate | Quiet | MediumFast | 4/4 | 0.03 s | 222 ms | 1.48 s | 54.26 s | 500 |
-| Group, main gate | Routine | MediumFast | 4/4 | 0.12 s | 222 ms | 388.65 s | 6,348.39 s | 350 |
-| Group, main gate | Routine | MediumTurbo | 4/4 | 0.44 s | 111 ms | 4.95 s | 1,772.08 s | 386 |
+| Group, main gate | Routine | MediumFast | 4/4 | 2.33 s | 222 ms | 63.39 s | 2,830.28 s | 461 |
+| Group, main gate | Routine | MediumTurbo | 4/4 | 0.44 s | 111 ms | 4.95 s | 1,719.53 s | 388 |
 | DM, stages | Quiet | MediumFast | 1/1 | 0.03 s | 201 ms | 1.16 s | 67.71 s | 293 |
 | DM, stages | Routine | MediumFast | 1/1 | 0.39 s | 201 ms | 6.12 s | 498.29 s | 360 |
 | DM, stages | Routine | MediumTurbo | 1/1 | 0.13 s | 101 ms | 7.44 s | 21.66 s | 137 |
@@ -24,11 +24,11 @@ In this run the MediumFast DM reached the friend in 6.12 s without an ACK reachi
 
 ### Why did the group clock show thousands of seconds?
 
-In the [gate scenario](https://cuuush.github.io/sim/?scenario=gate), four friends decoded the routine MediumFast send at 0.34, 3.23, 388.65 and 388.65 seconds after the request. The longest individual wait on the path to the last friends was **226.31 s**. That relay joined behind 11 packets. It took 210.89 s to reach the front for the first time. During the full wait, 13 packets moved ahead, reception restarted the transmit timer 50 times and two channel checks found it busy. These counters can overlap. They are not separate durations to add together.
+In the [gate scenario](https://cuuush.github.io/sim/?scenario=gate), the four friends decoded the MediumFast send at 6.21, 6.97, 42.55 and 63.39 seconds after the request. The slowest relay on the last delivery path, Node 384, waited **26.11 s**. It joined behind two packets and took 25.55 s to reach the front.
 
-The original timeline ended at the final transmission, **6,348.39 s**. Of 923 transmissions, 640 started after the last friend received the message and 628 of those reached no new radios. The group timeline now ends at the last first reception among friends. If nobody received it, the timeline shows the opening exchange. Review still scores the entire run. In **Delivery → Transmission order**, select a later copy to inspect the remaining transmissions. Auto shortens playback, keeping every timestamp on the simulation clock. Choose 1× for actual simulated seconds.
+**Delivery, final transmission and queue clearance are separate events.** Of 811 transmissions, 716 started after all four friends received their copies. Of those, 695 reached no new radios. The final transmission ended at 2,830.28 s. Another copy waited until 4,032.27 s before a higher-priority packet displaced it. During that final interval the selected message consumed no airtime. Routine network traffic continued.
 
-**These extreme tails are unvalidated model outputs under sustained contention.** Do not use them as typical delivery times. The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L99) remembers 32 distinct unreadable packets at each relay. A duplicate leaves an existing queued copy intact. After eviction, a late copy with hops left can create another forwarding opportunity. In this run 350 distinct forwarders generated 920 outbound relay transmissions in addition to three origin attempts. The [priority queue](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L17-L136) has no general age limit. An encrypted copy can wait behind higher-priority packets. The biggest uncertainties here are sustained private location traffic, carrier sensing and how often an actual receive interrupt resets the timer. Under the same seed with private position sharing disabled, the final friend received the text at 4.74 s. Use this comparison to gauge sensitivity to traffic assumptions. See the [matched cancellation experiments](OCCUPANCY.md) before making a deployment decision.
+The [queue audit](QUEUE-AUDIT.md) traces these copies and the earlier 6,348.39 s result, compares five seeds across seven conditions and checks EF27 source against the simulator. The long waits remain unverified on hardware. With only precise private positions disabled, the last friend received the text at **33.53 s**. The previous 4.74 s claim does not reproduce for this change.
 
 The same group packet can reach every friend before most relays start transmitting. “Last delivery” counts the first successful reception at each intended radio. “Last recorded TX end” includes additional relays, retries and replies. Group broadcasts never give the sender a receipt from each member. See [receiver assumptions](SIMULATION.md#reading-a-route) for the remaining uncertainty.
 
@@ -85,7 +85,7 @@ Use MediumFast with three hops as a baseline. Compare MediumTurbo at two and thr
 
 ## What moves on screen
 
-A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. Scrubbing uses those same timestamps. Manual sends offer Auto to shorten long waits. The timeline cues the first transmission at half speed and retains the time since the original request. Other scenarios pause for Review after the opening action. Use the slider to inspect late events or open ••• to step through individual transmissions. Steps groups actual senders by hop for illustration. The model excludes phone processing, Bluetooth and display latency.
+A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. The timeline cues the first transmission at half speed and retains the time since the original request. It stays open through late transmissions and queue removals. Scrubbing uses those same timestamps. Auto compresses time only when selected. Open ••• to step through individual transmissions. Steps groups actual senders by hop for illustration. The model excludes phone processing, Bluetooth and display latency.
 
 Each transmission uses its own radio position, output, receiver margins and movement snapshot. The outline follows directions with usable samples. The background brightens with signal margin. A radio can see a strong signal and lose the packet to interference or its own transmission. The color shows the transmitting hop. Each ACK restarts at Direct. In Network load the color identifies message type across all hops.
 

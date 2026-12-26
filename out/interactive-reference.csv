@@ -2,4 +2,4 @@ seed,preset,users,hops,structures,rx_interrupts,rx_rearm,profile,scenario,layout
 42,MediumFast,500,3,true,true,true,chat,spread,night,5,125,500,157,31.4,11.040007,69.307197,,,
 42,MediumFast,500,3,true,true,false,no_resets,spread,night,5,125,500,148,29.6,18.944128,91.838598,,,
 42,MediumFast,800,3,true,true,true,chat,spread,night,5,200,800,161,20.125,10.222404,76.485593,,,
-42,MediumFast,500,3,true,true,true,dm,,back40,,8,,8,,,,auto,5,25.963456
+42,MediumFast,500,3,true,true,true,dm,,back40,,8,,7,,,,auto,6,45.420032
