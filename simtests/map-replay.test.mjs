@@ -372,3 +372,23 @@ test('a cutoff leaves unobserved receivers unresolved, without a miss badge or c
   assert.equal(map.missedMarkers[0].id, 2);
   assert.ok(map.segments.length > 0);
 });
+
+test('several field samples in one frame refresh the live layer only once', t => {
+  const raf = globalThis.requestAnimationFrame, queue = [];
+  t.after(() => raf ? globalThis.requestAnimationFrame = raf : delete globalThis.requestAnimationFrame);
+  globalThis.requestAnimationFrame = fn => queue.push(fn);
+  const map = Object.create(MapView.prototype);
+  const event = { from: 1, snapshot: 0, t: 0, end: 1 };
+  let drawn = 0;
+  map.live = {time: .5, trial: {events: [event]}, draw(){ drawn++; }};
+  map.refreshField({ ...event, snapshot: 1 });
+  assert.equal(queue.length, 0);
+  for (let i = 0; i < 4; i++) map.refreshField(event);
+  assert.equal(queue.length, 1);
+  queue.shift()();
+  assert.equal(drawn, 1);
+  map.refreshField(event);
+  map.paintEffects();
+  queue.shift()();
+  assert.equal(drawn, 2);
+});

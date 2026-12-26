@@ -224,3 +224,16 @@
   line-height: 1.4;
   padding-block: 6px;
 }
+#body .delivery-areas button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding-block: 8px;
+  row-gap: 3px;
+}
+#body .area-why {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: normal;
+}

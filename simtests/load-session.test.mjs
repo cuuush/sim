@@ -63,3 +63,29 @@ test('a paused timed experiment cannot overwrite Live or the selected map setup'
   assert.deepEqual(c, original.c);
   assert.deepEqual(loadSession(c, base, audience).base.nodes, original.base.nodes);
 });
+
+test('leaving a Timed draft returns the latest Live settings and the remapped selection', () => {
+  const c = { ...festivalDefaults, split: [...festivalDefaults.split] };
+  const map = generate(c);
+  const session = loadSession(c, map, {source: 1, friend: 4, trial: 0});
+  const active = session.base;
+  active.nodes.pop();
+  c.beacons--;
+  c.move = true;
+  c.traffic = 7;
+  session.commit({ source: 2, friend: 8 });
+  session.select(false, { source: 2, friend: 8 });
+  c.traffic = 20;
+  c.move = false;
+  active.nodes.pop();
+  active.nodes.pop();
+  const result = session.restore();
+  assert.equal(c.traffic, 7);
+  assert.equal(c.move, true);
+  assert.equal(result.walkChanged, true);
+  assert.equal(result.changed, true);
+  assert.equal(result.source, 2);
+  assert.equal(result.friend, 8);
+  assert.equal(result.base.nodes.length, map.nodes.length - 1);
+  assert.equal(result.trial, 0);
+});

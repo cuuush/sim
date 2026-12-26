@@ -73,7 +73,7 @@ test('A scenario cannot replace manual controls. Further radio and beacon edits 
   assert.equal(settings.hops, 6);
   assert.equal(camp.at(-2).radioHeight, 2.8);
   app.remember(story, base, 'load');
-  assert.equal(tab().current.settings.traffic, 1);
+  assert.equal(tab().current.settings.traffic, manual.traffic);
 });
 
 test('Shared examples bypass autosave, including reset, and keep their own named copies', () => {

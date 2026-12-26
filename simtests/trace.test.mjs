@@ -136,6 +136,12 @@ test('equal-power overlaps identify the competitor, and a 6 dB lead permits capt
   assert.equal(s.reason, 'collision');
   assert.equal(s.best, -80);
   assert.equal(s.interference, -80);
+  assert.deepEqual(s.misses, { weak: 1, collision: 1, locked: 1, halfDuplex: 0 });
+  assert.equal(s.conflict.sameMessage, true);
+  assert.equal(s.conflict.kind, 'text');
+  assert.equal(s.conflict.wave, 1);
+  assert.equal(s.conflict.start, miss.events[2].t);
+  assert.equal(s.conflict.end, miss.events[2].end);
   assert.deepEqual([s.via, s.blocker].sort(), [2, 3]);
   assert.equal(s.at, null);
   assert.ok(miss.events[1].end > miss.events[2].t);
@@ -145,11 +151,19 @@ test('equal-power overlaps identify the competitor, and a 6 dB lead permits capt
   assert.equal(late.forward[1].reason, 'locked');
   assert.equal(late.forward[1].blocker, 2);
   assert.equal(late.forward[1].best, -74);
+  assert.equal(late.forward[1].bestTx, 2);
+  assert.deepEqual(late.forward[1].misses, s.misses);
+  const lock = late.forward[1].conflict;
+  assert.equal(lock.sameMessage, true);
+  assert.ok(Math.abs(lock.lockedAt - lock.start - 5 * modem(defaults).symbol) < 1e-9);
+  assert.ok(lock.lockedAt < late.events[2].t && late.events[2].t < lock.end);
   assert.equal(late.forward[1].at, null);
   const hit = run([...diamond, [1, 2, 94]]).trials[0];
   assert.equal(hit.forward[1].parent, 2);
   assert.equal(hit.forward[1].dbm, -74);
   assert.equal(hit.forward[1].blocker, undefined);
+  assert.equal(hit.forward[1].misses, undefined);
+  assert.equal(hit.forward[1].conflict, undefined);
   assert.equal(hit.forward[1].reason, 'hopLimit');
 });
 
@@ -187,6 +201,8 @@ test('simultaneous local TX takes precedence over external interference', () => 
   const id = blocked.findIndex((s) => s.reason === 'halfDuplex');
   assert.equal(blocked[id].blocker, id);
   assert.equal(blocked[id].interference, null);
+  assert.ok(blocked[id].misses.halfDuplex > 0);
+  assert.ok(blocked[id].conflict.end > blocked[id].conflict.start);
   assert.equal(blocked[id].at, null);
 });
 

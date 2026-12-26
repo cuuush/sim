@@ -102,6 +102,7 @@ export class People {
   release() {
     this.dropTile();
     this.wardrobe.raster?.release();
+    this.lastBatch = null;
     this.scene = this.ctx = this.owners = null;
   }
   // At stage scale thousands of tiny people may share the viewport. Keep
@@ -155,6 +156,7 @@ export class People {
     if (this.tile) ctx.drawImage(this.tile.image, (w - width) / 2, (h - height) / 2, width, height);
   }
   begin(ctx, z, h, scene, c, n = scene.people.length / 2, w = 0) {
+    this.lastBatch = null;
     if (this.scene !== scene || this.seed !== c.crowdSeed || this.next?.length !== n) {
       this.scene = scene;
       this.seed = c.crowdSeed;
@@ -227,7 +229,8 @@ export class People {
     const batch = this.z <= compactZoom && this.count >= 128 && raster?.start(this.width, this.height);
     const painter = batch ? raster : this.wardrobe;
     ctx.save();
-    ctx.globalAlpha *= clamp(0.54 + this.z / 42, 0.61, 1);
+    const opacity = clamp(0.54 + this.z / 42, 0.61, 1);
+    ctx.globalAlpha *= opacity;
     for (let j = 0; j < this.rows; j++)
       for (let k = this.head[j]; k >= 0; k = this.next[k]) {
         if (k === selected) focused = true;
@@ -237,7 +240,12 @@ export class People {
     // actual location. Never resurrect a stale sprite outside this frame.
     if (focused)
       painter.paint(ctx, this.codes[selected], this.x[selected], this.y[selected], this.size[selected]);
-    if (batch) raster.composite(ctx);
+    if (batch) {
+      raster.composite(ctx);
+      // The traffic renderer can reproject this same compact sheet until
+      // the next begin() call. No second canvas or pixel copy is needed.
+      this.lastBatch = { canvas: raster.layer.canvas, opacity };
+    }
     ctx.restore();
   }
 }

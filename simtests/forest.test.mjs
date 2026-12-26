@@ -286,6 +286,11 @@ test('a hidden beacon disrupts overlapping packets until the receiver captures t
   const missed = captured.trials[4].forward[1];
   assert.equal(missed.reason, 'locked');
   assert.equal(missed.blocker, 2);
+  assert.deepEqual(missed.misses, { weak: 0, collision: 0, locked: 1, halfDuplex: 0 });
+  assert.equal(missed.conflict.sameMessage, false);
+  assert.equal(missed.conflict.wave, 0);
+  const arrival = captured.trials[4].events[missed.bestTx].t;
+  assert.ok(missed.conflict.lockedAt <= arrival && arrival < missed.conflict.end);
 });
 
 test('quiet channel occupancy and battery projection match eight known on-air durations', () => {

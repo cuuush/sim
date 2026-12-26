@@ -63,8 +63,9 @@ def phone(page):
     el("#watchTraffic").tap()
     el("#loadTest").tap()
     ready(page)
-    expect(el("#firmware")).to_have_value("stock")
-    print("PASS firmware selection, save, reload, Live and Timed isolation", flush=True)
+    expect(el("#firmware")).to_have_value("ef27")
+    expect(el("#firmwareHint")).to_contain_text("100%")
+    print("PASS firmware selection, save, reload, Live carryover and Timed isolation", flush=True)
 
     # Compare against the same source, four recipients and trace in Node.
     path = Path(__file__).resolve().parents[1] / "out/receivers/firmware-comparison.csv"

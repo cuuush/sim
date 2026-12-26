@@ -17,7 +17,8 @@ const report = (messages) =>
 test('traffic profiles distinguish offered times and demand from a stage departure', () => {
   for (const [id, profile] of Object.entries(profiles)) assert.equal(profileFor(profile), id);
   assert.equal(profileFor({ ...c, departureShare: 0.2 }), 'custom');
-  assert.equal(describe({ ...c, departureShare: 15 }), 'Ranch exit · 15% text in 1 min');
+  assert.equal(describe({ ...c, departureShare: 15, burst: 0 }), 'Ranch exit · 15% text in 1 min');
+  assert.equal(describe({ ...c, departureShare: 15 }), 'Ranch exit · 15% text in 1 min + 200 texts in 60 s');
   assert.equal(profileFor({ ...c, burstWindow: 3 }), 'custom');
   assert.equal(describe(c), 'Walk + 200 texts in 60 s');
   assert.equal(describe({ ...c, ...profiles.all }), 'Walk + 800 texts at once');

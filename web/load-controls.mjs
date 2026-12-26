@@ -4,7 +4,7 @@ import { loadVerdict, queueSummary, queueValue } from './queue-view.mjs';
 // Profile names describe offered demand. Channel access and smart GPS
 // scheduling remain active in every case. Timed bursts are app requests.
 export const profiles = {
-  normal: { label: 'Normal', move: false, burst: 0, burstWindow: 5 },
+  normal: { label: 'Still', move: false, burst: 0, burstWindow: 5 },
   walk: { label: 'Walking', move: true, burst: 0, burstWindow: 5 },
   chat: { label: '25% text in 1 min', chatSize: 5, move: true, burst: 25, burstWindow: 60 },
   rush: { label: '25% text at once', move: true, burst: 25, burstWindow: 0 },
@@ -26,10 +26,11 @@ export function profileFor(c) {
 
 export function describe(c) {
   const count = Math.round((c.users * c.burst) / 100);
-  if (c.move && c.departureShare) return 'Ranch exit · ' + c.departureShare + '% text in 1 min';
+  const exit = c.move && c.departureShare ? 'Ranch exit · ' + c.departureShare + '% text in 1 min' : '';
+  if (exit && !count) return exit;
   if (!count) return c.move ? 'Crowds walk between sets' : 'Stationary · routine traffic';
   return (
-    (c.move ? 'Walk + ' : '') + count + ' texts ' + (c.burstWindow ? 'in ' + c.burstWindow + ' s' : 'at once')
+    (exit ? exit + ' + ' : c.move ? 'Walk + ' : '') + count + ' texts ' + (c.burstWindow ? 'in ' + c.burstWindow + ' s' : 'at once')
   );
 }
 
@@ -226,8 +227,30 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
     $('campToggle').setAttribute('aria-expanded', String(show));
     document.body.classList.toggle('camp-edit', show);
   };
+  // Phones put infrequently changed inputs in a disclosure. Keep it open
+  // across recomputations so users can adjust multiple controls together.
+  const setupButton = $('loadSetupToggle');
+  const setup = $('loadSetup');
+  const expanded = () => setupButton.getAttribute('aria-expanded') === 'true';
+  const showSetup = (show) => {
+    setupButton.setAttribute('aria-expanded', String(show));
+    el.classList.toggle('show-load-setup', show);
+    if (!show) toggle(false);
+  };
+  const dismiss = (event) => {
+    if (expanded() && !setup.contains(event.target) && !setupButton.contains(event.target)) showSetup(false);
+  };
+  const escape = (event) => {
+    if (event.key !== 'Escape' || !expanded() || $('dialog').open) return;
+    event.stopPropagation(); // Close the disclosure before leaving network load.
+    showSetup(false);
+    setupButton.focus();
+  };
+  setupButton.onclick = () => showSetup(!expanded());
+  document.addEventListener('pointerdown', dismiss, true);
+  document.addEventListener('keydown', escape, true);
   $('campToggle').onclick = () => toggle($('campHeight').hidden);
-  $('heightDone').onclick = () => toggle(false);
+  $('heightDone').onclick = () => showSetup(false);
   const sliders = { networkSize: 'users', liveMast: 'mast', liveBeacons: 'beacons' };
   const inputs = Object.entries(sliders);
   function paint() {
@@ -238,6 +261,9 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
       track(input);
     }
     $('networkCount').value = draft.users;
+    $('loadSetupLabel').textContent = draft.users + ' radios';
+    $('loadSetupPreset').textContent = profiles[profileFor(draft)]?.label ?? 'Custom';
+    setupButton.setAttribute('aria-label', 'Traffic setup, ' + draft.users + ' handhelds, ' + describe(draft));
     $('campCount').value = draft.beacons;
     $('antennaHeight').value = ft(draft.mast) + ' · ' + draft.mast.toFixed(1) + ' m';
     const varied = customHeight() && draft.mast === c.mast;
@@ -448,10 +474,15 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
       history.unshift(r);
       history.length = Math.min(12, history.length);
       $('runHistory').disabled = false;
-      $('runHistory').textContent = 'Results · ' + pct(r.reach) + ' ›';
+      const score = document.createElement('span');
+      score.textContent = pct(r.reach) + ' ›';
+      $('runHistory').replaceChildren('Results ', score);
     },
     destroy() {
-      toggle(false);
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('keydown', escape, true);
+      setupButton.onclick = null;
+      showSetup(false);
       el.hidden = true;
     },
   };

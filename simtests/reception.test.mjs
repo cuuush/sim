@@ -66,6 +66,24 @@ test('a preamble lock alone yields no RX_DONE when the explicit header fails', (
   );
 });
 
+test('an unrelated event during acquisition cannot turn a capture into a pre-existing lock', () => {
+  for (const interrupts of [false, true]) {
+    for (const extra of [[], [10], [1, 4, 9, 10, 11, 16, 29]]) {
+      // Four clean symbols cannot establish the first preamble. A later,
+      // stronger signal captures the receiver at symbol 9.
+      assert.deepEqual(observe([[0, -91], [4, -70]], { interrupts, extra }), [
+        ['collision', false],
+        ['', true],
+      ]);
+      // At exactly five symbols the first packet already had the lock.
+      assert.deepEqual(observe([[0, -91], [5, -70]], { interrupts, extra }), [
+        ['collision', !interrupts],
+        ['locked', false],
+      ]);
+    }
+  }
+});
+
 test('reacquisition needs five clean, complete symbols after the failed header ends', () => {
   for (const extra of [[], [24, 28.25, 31, 35]]) {
     const read = (offset) =>

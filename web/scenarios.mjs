@@ -58,11 +58,10 @@ export const scenarioTitle = (key) => titles.get(key);
 const activityName = (burst, window) =>
   !burst ? 'Routine' : window ? `${burst}% in ${window} s` : `${burst}% at once`;
 
-// A stress test from Network load shouldn't keep injecting a surge ten
-// seconds before every new one-message story. The fleet and radio settings
-// are shared. Normal background chat, GPS and the story's own rush remain.
-export function storyConfig(c) {
-  return { ...c, burst: 0, burstWindow: 5, chatSize: 0, mixedTraffic: true, traffic: 1 };
+// Keep the shared load. Only the scripted departure in a prior scene
+// needs clearing. A new script may explicitly start a fresh walk.
+export function storyConfig(c, move = c.move) {
+  return { ...c, move, departureShare: 0 };
 }
 export function picker({ open, icons, start }) {
   const card = ([key, title, route]) =>
@@ -89,7 +88,9 @@ export function picker({ open, icons, start }) {
 // Camp radios are appended after the handhelds, so their indices can move.
 export function resizeScenario(base, c, patch, site, source, friend, group) {
   const old = base.nodes;
-  const ids = [source, friend, ...group].filter((i) => i >= 0);
+  // The ordinary map also allows beacons as endpoints and groups larger
+  // than a downsized fleet. Only pin wearers in grow(), in priority order.
+  const ids = [source, friend, ...group].filter((i) => i >= 0 && i < c.users).slice(0, patch.users);
   let nodes = old;
   if (patch.users !== c.users)
     nodes = grow(
@@ -107,7 +108,7 @@ export function resizeScenario(base, c, patch, site, source, friend, group) {
   }
   const match = (i) => (i < 0 ? -1 : nodes.indexOf(old[i]));
   base.nodes = nodes;
-  return { source: match(source), friend: match(friend), group: group.map(match) };
+  return { source: match(source), friend: match(friend), group: group.map(match).filter(i => i >= 0) };
 }
 
 // A stage-share edit changes the surrounding crowd, not the conversation.

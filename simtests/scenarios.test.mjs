@@ -12,7 +12,7 @@ import {
 } from '../web/scenarios.mjs';
 import { festivalDefaults as defaults, movement } from '../web/scene.mjs';
 
-test('a new story keeps the fleet but does not inherit All send or a stress-test audience', () => {
+test('a new story keeps the shared fleet, traffic, surge, movement and channel settings', () => {
   const load = {
     ...defaults,
     preset: 'MediumTurbo',
@@ -26,11 +26,8 @@ test('a new story keeps the fleet but does not inherit All send or a stress-test
     beacons: 9,
   };
   const { config } = setup(storyConfig(load), 'stages');
-  assert.equal(config.burst, 0);
-  assert.equal(config.move, false);
-  assert.equal(config.traffic, 1);
-  assert.equal(config.mixedTraffic, true);
-  assert.equal(config.chatSize, 0);
+  for (const key of ['burst', 'burstWindow', 'move', 'traffic', 'mixedTraffic', 'chatSize'])
+    assert.equal(config[key], load[key], key);
   assert.equal(config.preset, 'MediumTurbo');
   assert.equal(config.users, 800);
   assert.equal(config.beacons, 9);

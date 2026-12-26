@@ -61,6 +61,7 @@ function diagnostics(n, source, packet) {
     tx: -1,
     reason: id === source ? 'queued' : 'unsent',
     best: null,
+    bestTx: -1,
     via: -1,
     snapshot: -1,
   }));
@@ -767,7 +768,8 @@ function run(
           wave,
           end: finish,
           loss: scans[scan].loss,
-          diagnostics: !!p.details && !batch,
+          packet: p,
+          diagnostics: !!p.details && !batch && !rolling,
           resume: [from],
         };
       if (
@@ -998,17 +1000,30 @@ function run(
           // Keep the strongest completed copy separate from the first one
           // decoded. A stronger relay can arrive after a successful decode.
           const strongest = status && (status.best === null || level > status.best);
+          // Repeated DM replies share one delivery record but have fresh
+          // packet history. A later failed ACK cannot undo an earlier hit.
+          const waitingForCopy = status && !p.seen[i] && status.at == null;
           if (strongest) {
             if (Number.isFinite(level)) {
               status.best = level;
+              status.bestTx = txIndex;
               status.via = from;
             }
-            if (!p.seen[i]) {
+            if (waitingForCopy) {
               status.snapshot = scan;
               if (level < hardware.levels[i]) status.reason = 'weak';
             }
           }
           if (seen && !onlyTimer) continue;
+          // Per-receiver counts explain mixed losses (e.g. two weak paths
+          // and a busy decoder). Space is bounded by radios, not relays.
+          if (waitingForCopy && frame.diagnostics) {
+            const miss = level < hardware.levels[i] ? 'weak' : receptionFailure(frame, i);
+            if (miss) {
+              const counts = (status.misses ??= { weak: 0, collision: 0, locked: 0, halfDuplex: 0 });
+              counts[miss]++;
+            }
+          }
           if (level < hardware.levels[i]) continue;
           // Keep evidence only if a *different relay* was successfully heard
           // while this exact opaque copy was still waiting. A carrier-sense
@@ -1036,7 +1051,7 @@ function run(
             state.opaqueWrites[i] - p.opaqueStamps[i] < historySize
           )
             continue;
-          const recordMiss = strongest && !p.seen[i];
+          const recordMiss = strongest && waitingForCopy;
           const failed = receptionFailure(frame, i);
           if (failed) {
             if (recordMiss) {
@@ -1105,6 +1120,7 @@ function run(
               status.parent = from;
               status.snapshot = scan;
               status.reason = 'queued';
+              if (status.misses) delete status.misses;
               if (status.blocker !== undefined) {
                 delete status.blocker;
                 delete status.interference;

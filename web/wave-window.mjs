@@ -59,15 +59,22 @@ export class WaveWindow {
     }
     return this.durations.get(events);
   }
-  seek(time, events, hasInitial = false) {
+  seek(time, events, hasInitial = false, inspect = -1) {
     // Limit message traffic even when scrubbing with a high-refresh phone.
-    if (events === this.events && time >= this.last && time - this.last < 0.1 && hasInitial === this.initial)
+    // Two sends can share a timestamp. A new selection always takes priority.
+    if (events === this.events && time >= this.last && time - this.last < 0.1 &&
+        hasInitial === this.initial && inspect === this.inspect)
       return;
     this.last = time;
     this.events = events;
     this.initial = hasInitial;
+    this.inspect = inspect;
     const wanted = new Map();
-    collect(events, time, wanted, 24, this.limit(events), hasInitial && events[0] ? keyOf(events[0]) : -1);
+    const skip = hasInitial && events[0] ? keyOf(events[0]) : -1;
+    const selected = events[inspect];
+    if (selected && selected.t <= time && time < selected.end && keyOf(selected) !== skip)
+      wanted.set(keyOf(selected), { from: selected.from, snapshot: selected.snapshot });
+    collect(events, time, wanted, 24, this.limit(events), skip);
     const signature = [...wanted.keys()].join(',');
     if (signature === this.signature) return;
     this.request([...wanted.values()]);

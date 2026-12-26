@@ -357,6 +357,14 @@ def chat_row(users):
                     and row['hops'] == '3' and row['chat_size'] == '5')
 
 
+def open_load_setup(page):
+    toggle = page.locator("#loadSetupToggle")
+    if toggle.is_visible() and toggle.get_attribute("aria-expanded") == "false":
+        toggle.tap()
+    expect(page.locator("#trafficProfiles")).to_be_visible()
+    check_width(page)
+
+
 def check_load(page):
     small, large = chat_row(500), chat_row(800)
     page.locator("#loadTest").tap()
@@ -402,6 +410,7 @@ def check_load(page):
     page.locator("#stress-retry").uncheck()
     ready(page)
     page.locator("#watchTraffic").tap()
+    open_load_setup(page)
     page.locator('[data-profile="chat"]').tap()
     results = page.locator("#runHistory")
     expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
@@ -426,6 +435,7 @@ def check_load(page):
     peak.tap()
     expect(page.locator(".live-time")).to_have_text(clock)
     expect(page.locator(".live-monitor option:checked")).to_have_text(area)
+    open_load_setup(page)
     page.locator("#campToggle").tap()
     page.locator('[data-mast="2.4"]').tap()
     expect(page.locator("#antennaHeight")).to_contain_text("8 ft")
@@ -454,6 +464,7 @@ def check_load(page):
     page.locator("#close").tap()
     expect(results).to_contain_text(shown_pct(small))
     print("Paired receive-timer test preserved the current run", flush=True)
+    open_load_setup(page)
     page.locator('[data-profile="rush"]').tap()
     expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
     # A fresh traffic profile starts at zero, even after viewing a peak.
@@ -472,6 +483,7 @@ def check_load(page):
     expect(page.locator("#stress-local")).to_contain_text("GA camping")
     page.locator("#watchTraffic").tap()
     expect(page.locator("#trafficChannel")).to_have_value("5")
+    open_load_setup(page)
     page.locator("#trafficChannel").select_option("0")
     expect(results).to_be_enabled(timeout=TIMEOUT)
     expect(page.locator(".live-time")).to_have_text(re.compile(r"^0:0[0-9]$"))

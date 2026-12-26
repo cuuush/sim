@@ -199,7 +199,7 @@ export function setup(c, id, site) {
     camp,
     split: [...split],
     focus: 0,
-    move: id === 'turnover' || id === 'exit',
+    move: !!c.move || id === 'turnover' || id === 'exit',
     probeText: messages[id] || '',
     departureShare: id === 'exit' ? 20 : 0,
   };

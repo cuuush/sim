@@ -169,7 +169,8 @@ const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 // the prior controls until someone actually edits the corresponding group.
 const scenarioGroups = [
   ['scene', 'stage', 'camp', 'focus', 'split'],
-  ['burst', 'burstWindow', 'move'],
+  ['burst', 'burstWindow'],
+  ['move'],
   ['mixedTraffic', 'chatSize'],
   ['traffic'],
 ];

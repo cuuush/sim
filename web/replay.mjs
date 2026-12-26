@@ -291,7 +291,7 @@ export function createReplay(element, options) {
   stats.title =
     'Distinct radios that forwarded the message. Delivery is the first full decode at each intended radio. Further relays and acknowledgments can follow.';
   status.title =
-    'Colors indicate the transmitting hop. Each sweep illustrates coverage during packet airtime.';
+    'Playback sweeps across the signal area. Pause or step to see the selected transmitter’s full sampled area. A radio only receives a packet after decoding it.';
   const hopRow = find('hops');
   const beacons = simple
     ? trial.forward
@@ -426,7 +426,9 @@ export function createReplay(element, options) {
             ? 'No delivery'
             : 'No delivery yet',
     );
-    const paused = !running && !done && state.time > start ? 'Paused · ' : '';
+    const paused = overview.inspect >= 0
+      ? 'Signal area · '
+      : !running && !done && state.time > start ? 'Paused · ' : '';
     let sender = radioName(source),
       action = 'Waiting',
       note = events.length ? 'First send at ' + seconds(events[0].t) + ' s' : '',
@@ -538,10 +540,15 @@ export function createReplay(element, options) {
                   : 'Waiting',
     );
   }
-  function render(value, playback = false) {
+  function render(value, purpose) {
+    const playback = purpose === 'play';
     const before = state;
     state = { ...value, overview: true };
     const { time, index, received, active, confirmed, done } = state;
+    // A seek can land at the exact start of a packet (zero sweep radius).
+    // Preview its sampled area without advancing any simulation clock or
+    // revealing the outcome of the transmission early.
+    overview.inspect = purpose === 'inspect' && active && !done ? index : -1;
     range.value = time - start;
     range.style.setProperty('--value', percent(time));
     range.setAttribute(
@@ -589,7 +596,7 @@ export function createReplay(element, options) {
   function tick(now) {
     if (destroyed) return;
     const time = timer.tick(now);
-    render(plan.at(time), true);
+    render(plan.at(time), 'play');
     if (!destroyed && timer.playing) frame = requestAnimationFrame(tick);
   }
   function stopFade() {
@@ -686,7 +693,10 @@ export function createReplay(element, options) {
   function mode(steps) {
     if (!simple || guided === steps) return;
     pause();
-    if (steps) showPackets(false);
+    if (steps) {
+      compact.inspect = -1;
+      showPackets(false);
+    }
     guided = steps;
     bar.classList.toggle('guided', steps);
     find('guided').setAttribute('aria-pressed', steps);
@@ -703,7 +713,7 @@ export function createReplay(element, options) {
         button.setAttribute('aria-pressed', h === compact.highlight);
       }
       showPackets(false);
-      render(plan.at(timer.time));
+      render(plan.at(timer.time), 'inspect');
     }
   }
   function play() {
@@ -712,6 +722,7 @@ export function createReplay(element, options) {
     if (destroyed || timer.playing || !span) return;
     if (state.done) cue();
     if (state.done) return;
+    compact.inspect = -1;
     timer.play(performance.now());
     describe();
     frame = requestAnimationFrame(tick);
@@ -729,7 +740,7 @@ export function createReplay(element, options) {
     if (destroyed || !timer.playing) return;
     cancelAnimationFrame(frame);
     timer.pause(performance.now());
-    render(plan.at(timer.time));
+    render(plan.at(timer.time), 'inspect');
   }
   function cue() {
     timer.seek(compact.start);
@@ -741,7 +752,16 @@ export function createReplay(element, options) {
     stopFade();
     cancelAnimationFrame(frame);
     timer.seek(seconds);
-    render(plan.at(timer.time, index));
+    // A hop filter is hidden in packet details. Clear it when seeking to
+    // a transmitter it would otherwise hide, including a return ACK.
+    const selected = plan.at(timer.time, index);
+    const event = events[selected.index];
+    if (selected.active && compact.highlight >= 0 &&
+        (event.reply || event.receipt || event.wave !== compact.highlight)) {
+      hopButtons[compact.highlight]?.setAttribute('aria-pressed', 'false');
+      compact.highlight = -1;
+    }
+    render(selected, 'inspect');
   }
   function step(i) {
     if (events[i]) seek(events[i].t, i);
@@ -791,7 +811,7 @@ export function createReplay(element, options) {
     plan.speed = value;
     timer.rate(value, performance.now());
     stepClock?.rate(value === 'auto' ? 0.5 : value, performance.now());
-    if (playing) render(plan.at(timer.time), true);
+    if (playing) render(plan.at(timer.time), 'play');
     if (!guided) describe();
   };
   find('details').onclick = () => {

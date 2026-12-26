@@ -190,7 +190,7 @@ test('the worker only prepares fields for the chosen message and preserves silen
         buffer,
         fine,
         paths,
-        walkCache: Array(4).fill(paths),
+        walkCache: Array(10).fill(paths),
       },
     });
     assert.ok(response.heat, response.error);
@@ -210,7 +210,8 @@ test('the worker only prepares fields for the chosen message and preserves silen
   assert.equal(unsent.fields.raster, null);
   assert.deepEqual(unsent.fields.margins, []);
   assert.equal(unsent.ambient, undefined);
-  assert.deepEqual(Object.keys(unsent.fields.positions), ['4']);
+  // A silent drain still follows the walking crowd to the fifth minute.
+  assert.deepEqual(Object.keys(unsent.fields.positions), ['4', '5']);
   const silent = replay(3, { seed: 12, probeAt: 30.1, traffic: 0 });
   assert.equal(silent.ambient, undefined);
   assert.ok(silent.trial.events.every((e) => e.snapshot === 1));

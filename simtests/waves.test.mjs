@@ -46,6 +46,20 @@ test('the look-ahead queue handles simultaneous relays, ACKs and backwards seeks
   assert.equal(atTime({ ...trial, truncated: true, observationEnd: 170 }, 37).done, false);
 });
 
+test('seeking between tied sends prioritizes the selected field over the 24-radio look-ahead', () => {
+  const sent = [];
+  const window = new WaveWindow((list) => sent.push(list));
+  const burst = Array.from({ length: 40 }, (_, from) => ({ from, t: 2, end: 3, snapshot: 0 }));
+  window.seek(2, burst, true);
+  window.seek(2, burst, true, 39);
+  window.seek(2, burst, true, 38);
+  window.seek(2.01, burst, true, 38);
+  assert.deepEqual(sent.map((list) => list[0].from), [1, 39, 38]);
+  assert.ok(sent.every((list) => list.length === 24 && !list.some((e) => e.from === 0)));
+  window.seek(3, burst, true, 38);
+  assert.deepEqual(sent.at(-1), []);
+});
+
 test('interpolation preserves blocked sectors and empty samples; it never changes a receiver margin', () => {
   const g = populated(-127);
   const x = 14,
@@ -102,6 +116,34 @@ test('the moving crest and fading edge respect holes, unsampled gaps and the cur
     assert.deepEqual(sweep(0.9), []);
     assert.ok(sweep(1).includes(800));
   }
+});
+
+test('inspection shows only sampled cells at packet start, even when two relays start together', () => {
+  const image = { data: new Uint8ClampedArray(210 * 210 * 4) };
+  const near = 100 * 210 + 10, far = near + 90, shadow = near + 45, other = near + 5;
+  const tiles = [
+    null,
+    waveTile({ indices: [near, shadow, far], power: [20, -1, 3] }, 64, 864),
+    waveTile({ indices: [other], power: [20] }, 140, 864),
+  ];
+  const layer = Object.assign(Object.create(PulseLayer.prototype), {
+    trial, fields: {}, pass: 0, image, ctx: { putImageData() {} }, tile: (i) => tiles[i],
+  });
+  const ctx = {
+    save() {}, restore() {}, setLineDash() {}, beginPath() {},
+    moveTo() {}, drawImage() {}, stroke() {}, arc() {},
+  };
+  const active = atTime(trial, 0.3).active;
+  const lit = (inspect) => {
+    layer.overview = { inspect };
+    layer.paint(ctx, active, 0.3, 0, 0, 1680);
+    return [near, shadow, far, other].filter((k) => image.data[4 * k + 3]);
+  };
+  assert.deepEqual(lit(-1), []);
+  assert.deepEqual(lit(1), [near, far]);
+  assert.deepEqual(lit(2), [other]);
+  assert.deepEqual(lit(-1), []);
+  assert.deepEqual(active, [1, 2]);
 });
 
 test('wave strength, outline and trails use the transmitting hop across senders, retries and ACKs', () => {

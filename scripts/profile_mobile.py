@@ -9,6 +9,8 @@ from time import perf_counter
 
 from playwright.sync_api import sync_playwright
 
+from check_ui import open_load_setup
+
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
@@ -71,17 +73,19 @@ def measure(browser, url, scale, stress=False, stationary_only=False):
     page.locator("#sender").tap()
     page.select_option("#nodeChoice","215")
     action("#use", "#metrics:enabled", "select_500")
-    action("#loadTest", "#runHistory:enabled", "stationary_500")
+    action("#loadTest", ".live-play", "live_500")
+    action("#loadModes button:last-child", "#runHistory:enabled", "stationary_500")
     if stationary_only:
         assert not errors, errors
         page.close()
         return readings
+    open_load_setup(page)
     action('[data-profile="chat"]', "#runHistory:enabled", "chat_500")
-    readings["score500"] = page.locator("#runHistory").inner_text()
+    readings["score500"] = page.locator("#runHistory").text_content()
     frames('traffic_frame')
     page.locator('#campToggle').tap()
     action('[data-fleet="800"]', "#runHistory:enabled", "chat_800")
-    readings["score800"] = page.locator("#runHistory").inner_text()
+    readings["score800"] = page.locator("#runHistory").text_content()
     if stress:
         # CDP describes the page isolate, excluding worker, native and GPU allocations.
         def sample():
@@ -89,7 +93,7 @@ def measure(browser, url, scale, stress=False, stationary_only=False):
             return cdp.send("Runtime.getHeapUsage")
         readings["page800"] = sample()
         action('[data-fleet="1000"]', "#runHistory:enabled", "chat_1000")
-        readings["score1000"] = page.locator("#runHistory").inner_text()
+        readings["score1000"] = page.locator("#runHistory").text_content()
         readings["page1000"] = sample()
         page.locator("#heightDone").tap()
         # All four changes happen before a response is possible. At most the
@@ -103,16 +107,17 @@ def measure(browser, url, scale, stress=False, stationary_only=False):
         readings["rapid_edits"] = page.evaluate("jobs")
         assert [edit[1] for edit in readings["rapid_edits"]] == [25, 100], readings
         assert page.locator('[data-profile="all"]').get_attribute('aria-pressed') == 'true'
-        readings["all1000"] = page.locator("#runHistory").inner_text()
+        readings["all1000"] = page.locator("#runHistory").text_content()
         readings["page_all1000"] = sample()
         page.locator('.live-burst').tap()
         frames('burst_frame')
+        open_load_setup(page)
         page.locator('[data-profile="chat"]').tap()
         page.wait_for_selector("#runHistory:enabled", state="attached")
-        assert readings["score1000"] == page.locator("#runHistory").inner_text()
+        assert readings["score1000"] == page.locator("#runHistory").text_content()
         page.locator("#campToggle").tap()
     action('[data-fleet="500"]', "#runHistory:enabled", "back_500")
-    assert readings["score500"] == page.locator("#runHistory").inner_text()
+    assert readings["score500"] == page.locator("#runHistory").text_content()
     readings["main_longest_ms"] = round(page.evaluate("Math.max(0,...window.longTasks)"))
     readings["main_long_count"] = page.evaluate("window.longTasks.length")
     assert not errors, errors

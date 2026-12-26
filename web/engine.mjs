@@ -10,7 +10,8 @@ import { inboundStudy } from './inbound.mjs';
 import { vehicles } from './vehicles.mjs';
 import { movement } from './scene.mjs';
 import { pulseFields, pulsePositions, marginCode } from './pulse.mjs';
-import { readSite, densityOf, field, txPower } from './rf.mjs';
+import { readSite, densityOf, txPower } from './rf.mjs';
+import { CoverageField } from './coverage-field.mjs';
 import { simulate, openNetwork } from './network.mjs';
 import { sampler } from './field-sampler.mjs';
 
@@ -46,14 +47,17 @@ function sendPulse({ id, trial: index, frame, source, c, isolated }) {
 function paint(job) {
   if (painting !== job) return;
   try {
-    const until = performance.now() + 22;
-    do {
-      field(job.terrain, job.c, job.sender, 210, job.data, job.row, job.row + 1);
-      job.row++;
-    } while (job.row < 210 && performance.now() < until);
-    if (job.row < 210) return setTimeout(() => paint(job), 0);
+    const finished = job.field.advance(performance.now() + 22);
+    const now = performance.now();
+    // Keep the map responsive even when long paths take several seconds.
+    if (job.field.completed > job.field.sent && (finished || !job.field.sent || now - job.lastPatch >= 40)) {
+      const patch = job.field.patch();
+      self.postMessage({ id: job.id, heatProgress: patch }, [patch.indices.buffer, patch.values.buffer]);
+      job.lastPatch = now;
+    }
+    if (!finished) return setTimeout(() => paint(job), 0);
     painting = null;
-    heat = job.data;
+    heat = job.field.data;
     fieldKey = job.key;
     self.postMessage({ id: job.id, heatReady: heat });
     if (job.pulse) sendPulse(job.pulse);
@@ -82,17 +86,17 @@ function advance(job) {
 let stream;
 self.onmessage = ({ data }) => {
   try {
-    const { c, source, friend, dm, base, frame, id, key } = data;
+    const { c, source, friend, dm, base, id, key } = data;
     if (data.pull) {
       if (stream?.id === id)
         self.postMessage({ id, samples: stream.session.advance(data.pull, data.inject) });
       return;
     }
     if (data.waveRequests) {
-      if (key === geometryKey && scans) sampleFields(scans, c, id, data.waveRequests);
-      else if (displayOnly?.id === id && displayOnly.key === key) {
+      if (displayOnly?.id === id && displayOnly.key === key) {
         // Retain density only for the requested waypoints, usually one
-        // of the five. Never fabricate a reusable matrix from display data.
+        // of the walk. A cached timed result can have more waypoints than
+        // the active RF job even if the starting geometry is unchanged.
         const { frames, terrain } = displayOnly;
         const wanted = new Set(data.waveRequests.map((e) => e.snapshot));
         for (const [i, frame] of frames.entries()) {
@@ -100,7 +104,7 @@ self.onmessage = ({ data }) => {
           else frame.terrain ??= { ...terrain, density: densityOf(frame.people) };
         }
         sampleFields(frames, c, id, data.waveRequests);
-      }
+      } else if (key === geometryKey && scans) sampleFields(scans, c, id, data.waveRequests);
       return;
     }
     if (data.quietComparison) {
@@ -144,6 +148,7 @@ self.onmessage = ({ data }) => {
     sampleFields(null, null, id, []);
     displayOnly = null;
     if (data.displayFrames) {
+      painting = null;
       stream = null;
       const terrain =
         site.occupancy === c.occupancy && site.crowdSeed === c.crowdSeed
@@ -167,13 +172,19 @@ self.onmessage = ({ data }) => {
     if (data.prepare) return;
     if (!data.timing) stream = null;
     const starting = data.extraKey ? extraBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
-    const minutes = data.live || data.timing ? loadMinutes(c) : 4;
+    // The report still measures the usual first four minutes. A queued
+    // map message can outlive that window. Give its retries, GPS traffic
+    // and relays the same moving RF paths as both Network load modes.
+    const minutes = loadMinutes(c);
     const steps = c.move ? minutes : 0;
     if (key !== geometryKey || scans?.length !== steps + 1) {
       const crowd = base ?? scans[0].movementBase;
-      const frames = [];
-      motion = [];
-      for (let i = 0; i <= steps; i++) {
+      // A burst-only edit can shorten or extend the same walk. Reuse the
+      // matching prefix and never expose its extra frames to a short run.
+      const reuse = key === geometryKey && scans;
+      const frames = reuse ? scans.slice(0, steps + 1) : [];
+      motion = reuse ? motion.slice(0, steps) : [];
+      for (let i = frames.length; i <= steps; i++) {
         const { nodes, people } = movement(crowd, c, i * 60);
         // Reuse the RF model's exact waypoints for the live display.
         // A second 50,000-person simulation would block the UI thread.
@@ -188,7 +199,9 @@ self.onmessage = ({ data }) => {
       scans = frames;
       geometryKey = key;
     }
-    const current = scans[frame],
+    // A newly selected short test may inherit a late replay waypoint.
+    const frame = Math.min(data.frame, steps),
+      current = scans[frame],
       n = current.nodes.length;
     if (data.timing) {
       // A matched run of the same offered messages, independent of the
@@ -296,17 +309,16 @@ self.onmessage = ({ data }) => {
       const job = {
         id,
         key: fk,
-        terrain: current.terrain,
-        c,
-        sender: current.nodes[source],
-        row: 0,
-        data: new Float32Array(210 * 210),
+        field: new CoverageField(current.terrain, c, current.nodes[source]),
       };
       painting = job;
       setTimeout(() => paint(job), 0);
     } else if (id !== painting.id) {
       painting.id = id;
       painting.pulse = null;
+      // The new request may have cleared its canvas. Replay the computed
+      // prefix without recalculating any rays or retaining a message log.
+      painting.field.sent = 0;
     }
   } catch (e) {
     self.postMessage({

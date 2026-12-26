@@ -107,7 +107,7 @@ function radioInfo(c) {
       <p class="stress-help">Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
-export function stress({ c, open, track, apply, result, continuous = false }) {
+export function stress({ c, open, track, apply, applyTimed, result, continuous = false }) {
   const options = Object.keys(presets)
     .map((name) => `<option ${name === c.preset ? 'selected' : ''}>${name}</option>`)
     .join('');
@@ -169,6 +169,7 @@ export function stress({ c, open, track, apply, result, continuous = false }) {
       </div>
     </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
+    ${!continuous && applyTimed ? '<button class="outline" id="applyTimed">Use for map and Live</button>' : ''}
     <p class="stress-help">EF27 allows three relays per path. Higher limits in EF27 are hypothetical. Meshtastic 2.8.4 Alpha allows seven. Switching firmware restarts the clock and keeps the selected modem and map.</p>
     <p class="stress-help">The 1× text rate assumes ${(0.4 + 0.004 * c.squadShare).toFixed(2)} messages per hour per handheld, including DMs. The top reach and wait figures cover the surge alone when enabled, otherwise all channel texts. Set the surge spread to zero for simultaneous requests at 2:00. Radios still wait for channel access. Automatic updates continue at 0×.</p>
     ${c.mixedTraffic ? `<p class="stress-help"><span id="stress-mix"></span> At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
@@ -187,6 +188,11 @@ export function stress({ c, open, track, apply, result, continuous = false }) {
     for (const el of root.querySelectorAll('#stress-summary,.stress-chart,#stress-detail,#fleetTrend')) el.hidden = true;
     root.querySelector('.stress-split').style.gridTemplateColumns = '1fr';
   }
+  const use = root.querySelector('#applyTimed');
+  if (use) use.onclick = () => {
+    root.closest('dialog').close();
+    applyTimed();
+  };
   root.querySelector('#watchTraffic').onclick = () => root.closest('dialog').close('watch');
   const optionsPanel = root.querySelector('.stress-options');
   const preview = () => {

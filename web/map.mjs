@@ -1,3 +1,5 @@
+import { colorSignal, CoveragePreview } from './coverage-preview.mjs';
+import { Backdrop } from './camera.mjs';
 import { sensitivities } from './receivers.mjs';
 import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
@@ -77,15 +79,7 @@ function surface(site, kind) {
   });
 }
 function signalSurface(heat, threshold) {
-  return pixels(Math.sqrt(heat.length), (a, k, i) => {
-    const m = heat[i] - threshold;
-    if (m < -3) return;
-    const f = clamp(m / 34, 0, 1);
-    a[k] = 12 + f ** 3 * 114;
-    a[k + 1] = 144 + 96 * f;
-    a[k + 2] = 202 - 110 * f;
-    a[k + 3] = (78 + 66 * f) * clamp(1 + m / 3, 0, 1);
-  });
+  return pixels(Math.sqrt(heat.length), (a, k, i) => colorSignal(a, k, heat[i] - threshold));
 }
 function population(people, colorAt, width) {
   const im = raster(width),
@@ -179,6 +173,7 @@ export class MapView {
   view = 'signal';
   signalVisible = true;
   figures = new People();
+  backdrop = new Backdrop();
   spotlight = -1;
   style = 'festival';
   friend = -1;
@@ -239,16 +234,34 @@ export class MapView {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const w = cvs.clientWidth,
       h = cvs.clientHeight;
-    if (this.ratio === ratio && this.w === w && this.h === h) return;
-    this.ratio = ratio;
+    if (this.displayRatio === ratio && this.w === w && this.h === h) return;
+    this.displayRatio = ratio;
     this.w = w;
     this.h = h;
-    cvs.width = Math.round(this.w * this.ratio);
-    cvs.height = Math.round(this.h * this.ratio);
-    this.overlay.width = cvs.width;
-    this.overlay.height = cvs.height;
-    this.mobile = this.w <= 760;
+    this.mobile = w <= 760;
+    this.resizeBuffers(ratio);
     this.fit();
+  }
+  resizeBuffers(ratio) {
+    this.ratio = ratio;
+    const width = Math.round(this.w * ratio), height = Math.round(this.h * ratio);
+    for (const canvas of [this.canvas, this.overlay]) {
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+    }
+  }
+  // Resize directly before drawing both layers, never between the two paints.
+  moving(wheel = false) {
+    this.gesturing = true;
+    clearTimeout(this.settle);
+    if (wheel) this.settle = setTimeout(() => this.settled(), 135);
+  }
+  settled() {
+    if (!this.gesturing) return;
+    this.gesturing = false;
+    this.backdrop.release();
+    clearTimeout(this.settle);
+    this.redraw();
   }
   setScene(scene, c, selected, reset) {
     const replace = scene !== this.scene;
@@ -257,7 +270,7 @@ export class MapView {
     this.selected = selected;
     if (replace) this.cacheScene(scene);
     this.result = null;
-    this.heat = null;
+    this.heat = this.coverage = null;
     if (reset || !this.cx) this.fit();
     else this.redraw();
   }
@@ -310,8 +323,23 @@ export class MapView {
     this.direct = data.direct;
     this.setHeat(data.heat);
   }
+  appendCoverage(patch) {
+    if (this.heat || this.live) return;
+    if (patch.completed === patch.indices.length) {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      this.coverage = new CoveragePreview(patch.total, sensitivities(this.c).reference, reduce);
+    }
+    if (!this.coverage) return;
+    this.coverage.append(patch, performance.now());
+    if (this.showCoverage()) this.requestEffects();
+  }
+  showCoverage() {
+    return this.coverage && !this.live && !this.animation && !this.inbound &&
+      !this.drag?.preview && this.signalVisible && this.view === 'signal';
+  }
   setHeat(values) {
     if (values) {
+      this.coverage = null;
       const threshold = sensitivities(this.c).reference;
       this.heat = signalSurface(values, threshold);
       this.boundary = boundary(values, threshold);
@@ -503,8 +531,25 @@ export class MapView {
     $('scale').style.width = (m * this.zoom) / M + 'px';
     $('scale').textContent = Math.round(m / 0.3048) + ' ft';
   }
+  foreground(ctx, { sx, sy, z, w, h }, opacity) {
+    if (this.c.structures && this.layers.structures) {
+      ctx.save();
+      ctx.translate(sx(0), sy(0));
+      ctx.scale(z, z);
+      drawStructures(ctx, z, { sx, sy, w, h });
+      ctx.restore();
+    }
+    if (this.layers.lines && this.lines?.width) {
+      ctx.globalAlpha = opacity;
+      const size = (HIGH - LOW) * z;
+      ctx.drawImage(this.lines, sx(LOW), sy(LOW), size, size);
+      ctx.globalAlpha = 1;
+    }
+  }
   draw(now) {
     if (!this.scene || !this.w || !this.cx) return;
+    const ratio = this.gesturing ? 1 : this.displayRatio;
+    if (ratio && ratio !== this.ratio) this.resizeBuffers(ratio);
     const dynamic = this.animation || this.live;
     const view = this.live ? 'traffic' : this.view;
     const preview =
@@ -536,17 +581,15 @@ export class MapView {
     const festival = this.style === 'festival';
     const canopy = this.layers.trees ? this.canopy : null;
     if (festival) {
-      this.festival.draw(ctx, {
-        sx,
-        sy,
-        w,
-        h,
-        z,
-        layers: this.layers,
-        canopy: view === 'terrain' ? null : canopy,
-      });
-      ctx.fillStyle = view === 'terrain' ? '#0b191eb0' : '#081d3355';
-      ctx.fillRect(0, 0, w, h);
+      const land = (g, viewport) => {
+        const { w, h } = viewport;
+        this.festival.draw(g, { ...viewport, canopy: view === 'terrain' ? null : canopy });
+        g.fillStyle = view === 'terrain' ? '#0b191eb0' : '#081d3355';
+        g.fillRect(0, 0, w, h);
+        if (view !== 'terrain') this.foreground(g, viewport, 0.16);
+      };
+      if (!this.gesturing || !this.backdrop.paint(this, view, land))
+        land(ctx, { sx, sy, z, w, h, layers: this.layers, gesturing: false });
     } else {
       if (!this.aerial) {
         this.aerial = image('data/aerial.jpg');
@@ -574,14 +617,8 @@ export class MapView {
       drawFootways(ctx, z, true);
       ctx.restore();
     }
-    if (this.c.structures && this.layers.structures) {
-      ctx.save();
-      ctx.translate(sx(0), sy(0));
-      ctx.scale(z, z);
-      drawStructures(ctx, z);
-      ctx.restore();
-    }
-    if (this.layers.lines) tile(this.lines, view === 'terrain' ? 0.9 : festival ? 0.16 : 0.46);
+    if (!festival || view === 'terrain')
+      this.foreground(ctx, { sx, sy, z, w, h }, view === 'terrain' ? 0.9 : 0.46);
     if (view === 'signal' && !dynamic && !inbound && this.signalVisible && this.heat && !this.drag?.preview) {
       tile(this.heat);
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
@@ -611,6 +648,7 @@ export class MapView {
           const mini = this.mini.getContext('2d');
           mini.scale(width / (2 * W), width / (2 * W));
           parking.draw(mini, {
+            overview: true,
             sx: (x) => x - LOW,
             sy: (y) => y - LOW,
             z: 1,
@@ -620,7 +658,7 @@ export class MapView {
         }
         tile(this.mini, clamp((1.4 - z) * 1.3, 0, 1));
       }
-      parking.draw(ctx, { sx, sy, z, w, h });
+      parking.draw(ctx, { sx, sy, z, w, h, gesturing: this.gesturing });
     }
     if (this.mini && (!this.layers.cars || (z >= 1.4 && !this.mobile))) {
       this.mini.width = 0;
@@ -925,8 +963,33 @@ export class MapView {
       ctx.restore();
     }
     this.scale();
-    if (this.live) this.live.draw(this, true);
+    this.paintEffects(now);
+  }
+  // RF grids can arrive several times within a display frame. A pending
+  // map paint, clock tick or seek already picks up the latest samples.
+  requestEffects() {
+    if (this.pending) return;
+    this.effectsDirty = true;
+    if (!this.effectFrame) this.effectFrame = requestAnimationFrame((now) => {
+      this.effectFrame = 0;
+      if (!this.pending && this.effectsDirty) this.paintEffects(now);
+    });
+  }
+  paintEffects(now, force = true) {
+    this.effectsDirty = false;
+    if (this.live) this.live.draw(this, force);
     else if (this.animation) this.drawReplay();
+    else if (this.coverageDrawn || this.showCoverage()) {
+      const ctx = this.effect, z = this.zoom;
+      ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+      ctx.clearRect(0, 0, this.w, this.h);
+      this.coverageDrawn = !!this.showCoverage();
+      if (!this.coverageDrawn) return;
+      const extent = (HIGH - LOW) * z;
+      ctx.drawImage(this.coverage.image(now ?? performance.now()),
+        (LOW - this.cx) * z + this.w / 2, (LOW - this.cy) * z + this.h / 2, extent, extent);
+      if (this.coverage.recent.length) this.requestEffects();
+    }
   }
   drawHopRoute(ctx, nodes, preview, incoming) {
     const focus = incoming?.at(-1) ?? preview.focus;
@@ -1029,7 +1092,7 @@ export class MapView {
     }
     this.live.time = seconds;
     this.waveWindow?.seek(seconds, data.load.transmissions);
-    if (!this.pending) this.live.draw(this);
+    if (!this.pending) this.paintEffects(undefined, !!this.effectsDirty);
   }
   stopTraffic() {
     if (!this.live) return;
@@ -1075,7 +1138,7 @@ export class MapView {
     pulse.highlight = overview?.highlight;
     pulse.settle = settle;
     pulse.time = seconds;
-    if (fields) this.waveWindow?.seek(seconds, trial.events, !!fields.raster);
+    if (fields) this.waveWindow?.seek(seconds, trial.events, !!fields.raster, overview?.inspect);
     const sameAudience = pulse.audience === audience;
     if (!sameAudience) {
       pulse.audience = audience;
@@ -1086,7 +1149,7 @@ export class MapView {
     // edits and viewport changes still force a draw through redraw().
     if (this.pending || (!changed && sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil))
       return;
-    this.drawReplay();
+    this.paintEffects();
   }
   // When paused on a transmission, incorporate arriving samples without
   // seeking the deck or repainting the fixed festival map.
@@ -1096,9 +1159,11 @@ export class MapView {
     if (!layer) return;
     const time = layer.time;
     const matches = (e) => e.from === from && e.snapshot === snapshot && e.t <= time && e.end > time;
-    if (!layer.trial.events.some(matches)) return;
-    if (this.live) this.live.draw(this, true);
-    else this.drawReplay();
+    const events = layer.trial.events;
+    // The live layer already indexes active sends by second. A new RF
+    // sample needn't rescan thousands of old transmissions in a timed run.
+    if (layer.air ? !layer.air(time).some(i => matches(events[i])) : !events.some(matches)) return;
+    this.requestEffects();
   }
   stop() {
     this.waveWindow?.stop();
@@ -1555,6 +1620,7 @@ export class MapView {
       glow(ctx, x, y, 27, color);
       if (e.wave) relayBadge(ctx, x, y, e, color);
       else dot(ctx, x, y, 5, color, 'white', 1.6);
+      if (i === overview?.inspect) dot(ctx, x, y, 13, null, '#fff', 2);
     }
     if (pulse.scenario) {
       ctx.save();
@@ -1658,8 +1724,14 @@ export class MapView {
     return best;
   }
   bind() {
-    const el = this.canvas,
-      pos = (e) => [e.clientX, e.clientY - el.getBoundingClientRect().top];
+    const el = this.canvas;
+    // Avoid forcing layout after the scale or live chart changed on every
+    // pointer move. The canvas is fixed for the duration of the gesture.
+    let bounds;
+    const pos = (e) => {
+      if (!this.pointers.size || !bounds) bounds = el.getBoundingClientRect();
+      return [e.clientX - bounds.left, e.clientY - bounds.top];
+    };
     const step = (f) => {
       if (!this.scene) return;
       const { left, top, bottom } = this.padding();
@@ -1670,7 +1742,9 @@ export class MapView {
     $('fit').onclick = () => this.fit();
     el.onwheel = (e) => {
       e.preventDefault();
-      if (this.cx) this.zoomAt(Math.exp(-clamp(e.deltaY, -220, 220) * 0.0025), ...pos(e));
+      if (!this.cx) return;
+      this.moving(true);
+      this.zoomAt(Math.exp(-clamp(e.deltaY, -220, 220) * 0.0025), ...pos(e));
     };
     el.onkeydown = (e) => {
       if (e.key === '+' || e.key === '=') step(1.8);
@@ -1726,8 +1800,8 @@ export class MapView {
         };
       } else if (this.pointers.size === 2) {
         const [[x1, y1], [x2, y2]] = [...this.pointers.values()];
+        if (this.drag?.preview) this.redraw();
         this.drag = null;
-        this.redraw();
         this.pinch = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, d: Math.max(1, Math.hypot(x2 - x1, y2 - y1)) };
       }
     };
@@ -1747,6 +1821,7 @@ export class MapView {
           midX = (x1 + x2) / 2,
           midY = (y1 + y2) / 2,
           d = Math.max(1, Math.hypot(x1 - x2, y1 - y2));
+        this.moving();
         this.cx -= (midX - this.pinch.x) / this.zoom;
         this.cy -= (midY - this.pinch.y) / this.zoom;
         this.zoomAt(d / this.pinch.d, midX, midY);
@@ -1760,6 +1835,7 @@ export class MapView {
         if (g.id >= 0 && g.allowed)
           g.preview = { ...this.scene.nodes[g.id], ...this.point(g.px + dx, g.py + dy) };
         else {
+          this.moving();
           this.cx = g.cx - dx / this.zoom;
           this.cy = g.cy - dy / this.zoom;
           this.bound();
@@ -1778,10 +1854,19 @@ export class MapView {
       }
       this.drag = null;
       this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) {
+        this.pinch = null;
+        this.settled();
+      }
     };
-    el.onpointercancel = (e) => {
+    el.onlostpointercapture = el.onpointercancel = (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
       this.drag = null;
       this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) {
+        this.pinch = null;
+        this.settled();
+      }
       this.redraw();
     };
     el.onpointerleave = () => {

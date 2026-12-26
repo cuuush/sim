@@ -2,6 +2,34 @@
 
 [Open Forest Mesh](https://cuuush.github.io/sim/) · [Read the raw timings](out/festival-mobile.csv) · [See the radio study](FESTIVAL.md)
 
+## Panning and pinching during Live traffic
+
+[Frame timings](out/mobile-gestures.csv) · [Benchmark](scripts/profile_gestures.py) · [Earlier build](https://github.com/cuuush/sim/tree/ada6385)
+
+Each cell is a median across three runs at 393 × 852, device pixel ratio 2, in headless Chromium 156. Each path has 48 animation frames with touch input sent through the map’s pointer handlers. The last column gives the median of the three 95th-percentile frame intervals. Lower intervals are better.
+
+| Camera path | Map fps before → after | Live fps before → after | Live p95 before → after |
+|---|---:|---:|---:|
+| Festival overview | 11.7 → 54.3 | 11.7 → 54.3 | 116.7 → 33.3 ms |
+| Pan over parking | 13.6 → 58.8 | 13.6 → 58.8 | 100.0 → 16.8 ms |
+| Stage pinch | 18.5 → 56.5 | 18.5 → 58.8 | 100.0 → 16.7 ms |
+| Close pinch | 16.8 → 56.5 | 17.1 → 60.0 | 100.0 → 16.7 ms |
+
+The benchmark checks that the actual worker and Live clock keep advancing. Frames over 34 ms in Live fell from 522 of 576 to 6 of 576. The slowest updated Live interval was 83.4 ms. Different frame rates span different amounts of simulated time and encounter different on-air packets. The CSV includes the time and transmission counts. No canvas readbacks are forced. These measurements cover the active gesture only. The earlier 122 ms result below measured a different workload. Compositor speed, memory pressure, initial loading and the cost of restoring full detail on a physical phone can differ.
+
+During a gesture, the app uses a lower resolution for the map and effects, a temporary background capped at 3 MiB and cached parking artwork up to 6 MiB. It redraws fine detail when input stops. The moving crowd and radio overlays use the current camera. The map batches arriving RF grids into one refresh per frame. These rendering changes leave packet times, receiver thresholds, vehicle geometry and propagation calculations intact.
+
+The worker checks actual radios first. It then sends real field samples in increasing distance from the sender. The first batch contains 256 cells. The rest appear as they finish. Sorting and progress messages add some work. The completed field matched all 44,100 values of the original scan in [the equivalence test](simtests/coverage-progress.test.mjs). The signal preview and packet replay use different clocks.
+
+Run in a checkout with Chromium and Python Playwright. The benchmark uses the source modules so it can observe the same private map object on both revisions.
+
+```sh
+mkdir -p out/raw/gesture-base
+git archive ada6385 web | tar -x -C out/raw/gesture-base
+python3 scripts/profile_gestures.py --frames 48 --runs 3 --root out/raw/gesture-base/web
+python3 scripts/profile_gestures.py --frames 48 --runs 3
+```
+
 ## Pinch zoom at Ranch Arena
 
 <img src="charts/crowd-stage.png" width="285" alt="Ranch Arena crowd with radio 001 selected on a 20 ft scale"> <img src="charts/crowd-close.png" width="285" alt="The same radio with its wearer on the 5 ft scale">

@@ -21,7 +21,6 @@ import { trafficHistory } from './traffic-results.mjs';
 import { scenarioBlob } from './export.mjs';
 import { loadMinutes } from './load-controls.mjs';
 import { explainReason } from './network.mjs';
-import { grow } from './growth.mjs';
 import { showCamp, showChecks, heightTable } from './checks.mjs';
 import { groupReach } from './pulse.mjs';
 import { positionFrame, probeSize } from './frames.mjs';
@@ -31,6 +30,7 @@ import { showPlacement } from './placement-view.mjs';
 import { canopyStats } from './trees.mjs';
 import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './preview.mjs';
 import { compose, groupMembers, changeSpeaker } from './audience.mjs';
+import { copyEvidence } from './miss-reasons.mjs';
 import { deliveryReport } from './delivery.mjs';
 import { createReplay } from './replay.mjs';
 import { hopColors, hopName, handheldReach, compareReach, beforeColor, currentColor, through } from './hops.mjs';
@@ -449,6 +449,10 @@ function focusReach(id) {
   };
   map.redraw();
 }
+function coverageProgress() {
+  const field = map.coverage;
+  return field ? 'Drawing coverage · ' + Math.floor(100 * field.completed / field.total) + '%' : 'Drawing coverage…';
+}
 function legend() {
   if (map.inbound) return;
   const spec = sensitivities(c);
@@ -479,7 +483,7 @@ function legend() {
         .join('') +
       (map.heat
         ? '<span class="rf-edge">' + spec.label + ' edge · ' + spec.reference.toFixed(1) + ' dBm</span>'
-        : '<span class="rf-edge pending-edge">Drawing coverage…</span>');
+        : '<span class="rf-edge pending-edge">' + coverageProgress() + '</span>');
     return;
   }
   const threshold = spec.reference;
@@ -634,7 +638,7 @@ async function calculate(id, timing) {
         startWorker();
         worker.postMessage({ id, prepare: true, buffer, fine, paths, c });
       }
-      if (worker.geo !== geo) {
+      if (worker.geo !== geo || worker.motionLength !== prior.motion.length) {
         worker.displayVersion = id;
         const displayFrames = [{ nodes: base.nodes, people: base.people }, ...prior.motion];
         worker.postMessage({ id, key: geo, c, displayFrames });
@@ -667,7 +671,7 @@ async function calculate(id, timing) {
   if (extraKey && worker.extraKey !== extraKey) extraCache = await optionalPath(extraKey);
   if (c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
     const kind = c.scene === 'day' ? 'daywalk' : base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
-    const longWalk = live && kind.endsWith('walk') && loadMinutes(c) === 10;
+    const longWalk = kind.endsWith('walk') && loadMinutes(c) === 10;
     const cacheName = directory + (longWalk ? kind + '10' : kind);
     if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== cacheName) {
       cacheKey = cacheName;
@@ -721,6 +725,7 @@ async function calculate(id, timing) {
   worker.geo = geo;
   worker.users = c.users;
   worker.moving = c.move;
+  worker.motionLength = c.move ? loadMinutes(c) : 0;
   worker.busy = id;
 }
 function updateMap(reset) {
@@ -783,7 +788,14 @@ function editorState() {
 function run(reset = false, play = false, compare = null, restoring = false) {
   endIncoming(false);
   // Freeze the request time even if a queue moves TX into a later waypoint.
-  if (!restoring) manualSendAt = c.move ? Math.min(230, 60 * frame + 10) : 130;
+  if (!restoring && !live) {
+    // Match the warm channel used in scenarios, including a walking
+    // surge at 120 s. Keep the displayed RF snapshot at request time.
+    manualSendAt = 130;
+    if (!story && !isolated) frame = c.move ? 2 : 0;
+    else if (isScenario()) frame = c.move ? Math.round(scenarioAt / 60) : 0;
+    else if (!c.move) frame = 0;
+  }
   // A changed ad hoc setup creates a fresh experiment. Its first trial
   // is a preview, never a message the user has already sent.
   if (!play && !story && !restoring) {
@@ -807,19 +819,18 @@ function run(reset = false, play = false, compare = null, restoring = false) {
   editorState();
   $('metrics').disabled = true;
   $('pulse').disabled = $('path').disabled = $('placeCamp').disabled = true;
-  if (!live) status(c.move ? 'Computing the crowd movement…' : 'Computing radio paths…');
+  if (!live) status(c.move ? 'Computing the crowd movement…' : 'Calculating reach from ' + radioName(source) + '…');
   dispatch();
 }
 function closeReplay() {
   if (!story) return stopPulse();
   dismiss();
-  // Keep the visible placement and radio edits. Discard the staged message,
-  // traffic overrides, movement and comparison before returning to the map.
+  // Keep live traffic edits. A walk forced by the scenario itself is
+  // temporary, as is its staged message.
   const keepPair = scenarioAt == null && friend >= 0;
   isolated = beforeStory?.isolated ?? false;
-  if (beforeStory) Object.assign(c, beforeStory.traffic);
   c.chatSize = Math.min(c.chatSize, c.users);
-  c.move = false;
+  c.move = beforeStory?.move ?? c.move;
   leaveRanchMode();
   clearStory();
   frame = trial = 0;
@@ -1057,6 +1068,14 @@ function receive({ data: d, versionId, cached }) {
     const msg = 'Walking · map snapshot ' + d.step + ' / ' + d.total;
     if (live) live.progress(msg);
     else status(msg);
+    return;
+  }
+  if (d.heatProgress && !d.heatReady) {
+    if (latest && !live) {
+      map.appendCoverage(d.heatProgress);
+      const label = $('legend').querySelector('.pending-edge');
+      if (label && !pulsing) label.textContent = coverageProgress();
+    }
     return;
   }
   if (d.heatReady) {
@@ -1421,22 +1440,34 @@ function baseline() {
   if (!isScenario() || !packet()) return null;
   return { ...currentReview(), signal: handheldReach(packet().trials[trial], base.nodes, c.users, source) };
 }
+// A settings edit keeps the same physical sender and audience, even when
+// adding handhelds moves the beacon indices. Only removing the selected
+// beacon itself needs a new sender and a camera reset.
+function resizeRadios(patch) {
+  ({ source, friend, group } = resizeScenario(base, c, patch, site, source, friend, group));
+  const removedSender = source < 0;
+  if (removedSender) {
+    source = base.nodes.findIndex((p, id) => !p.beacon && id !== friend && !group.includes(id));
+    if (source < 0) source = group.pop();
+  }
+  if (friend < 0) dm = false;
+  map.target = -1;
+  geo++;
+  return removedSender;
+}
 function changeSettings(changes) {
   const before = isScenario() ? baseline() : null;
   const patch = { ...c, ...changes };
-  if (patch.users !== c.users || patch.beacons !== c.beacons) {
-    ({ source, friend, group } = resizeScenario(base, c, patch, site, source, friend, group));
-    geo++;
-  }
+  const resized = patch.users !== c.users || patch.beacons !== c.beacons;
+  const refit = resized && resizeRadios(patch);
   Object.assign(c, patch);
   c.chatSize = Math.min(c.chatSize, c.users);
   trial = 0;
-  run(false, false, before);
+  run(refit, false, before);
 }
 function startStory(key, series = new URLSearchParams(location.search).get('series') === '8') {
   c.chatSize = Math.min(c.chatSize, c.users);
-  const { burst, burstWindow, chatSize, mixedTraffic, traffic } = c;
-  beforeStory ??= { isolated, traffic: { burst, burstWindow, chatSize, mixedTraffic, traffic } };
+  beforeStory ??= { isolated, move: c.move };
   openingView = quickComparison = undefined;
   // The short Ranch exit begins at t=0. Other stories sample the same
   // request time ten seconds into the optional meetup surge.
@@ -1444,7 +1475,7 @@ function startStory(key, series = new URLSearchParams(location.search).get('seri
   isolated = false;
   map.signalVisible = true;
   story = key;
-  const scene = setup(series ? c : storyConfig(c), story, site);
+  const scene = setup(storyConfig(c, beforeStory.move), story, site);
   restoreCamp(scene.base, site, campLayout(base));
   Object.assign(c, scene.config);
   saved.remember(c, scene.base, 'scenario');
@@ -1653,7 +1684,7 @@ function details(focus = -1, selectedTest = trial) {
       map.spotlight = id;
       const minute =
         isScenario() && c.move
-          ? Math.min(4, Math.round((selected.at + end) / 60))
+          ? Math.min(loadMinutes(c), Math.round((selected.at + end) / 60))
           : (selected.events.at(-1)?.snapshot ?? frame);
       map.locate(id, minute === frame ? shown.nodes : movement(base, c, minute * 60).nodes);
     },
@@ -1721,7 +1752,8 @@ function packetEvidence(preview, legs, id) {
       : 'The first send used flooding. Eligible radios can relay it.';
   const missed =
     Number.isFinite(sample.best) && sample.via >= 0
-      ? '<p>Strongest attempt from ' + radioName(sample.via) + ' · ' + signal(sample.best) + '</p>'
+      ? '<p>Strongest attempt from ' + radioName(sample.via) + ' · ' + signal(sample.best) + '</p><p>' +
+        copyEvidence(sample, t.events, radioName) + '</p>'
       : '';
   const ack =
     dm && id === friend && legs.length
@@ -2108,7 +2140,7 @@ function advanced() {
       '<h3>Reproducibility</h3>' +
       input('seed', 'Placement & traffic seed') +
       input('beaconSeed', 'Beacon seed') +
-      '<p class="sub">A new seed or population replaces manual placements. When a new car covers a radio, the radio shifts to the nearest free area beside the car.</p><button class="accent">Apply settings</button></form>',
+      '<p class="sub">Population edits keep the selected sender and recipients where possible. A new beacon seed moves the camp radios. When a new car covers a radio, the radio shifts beside the car.</p><button class="accent">Apply settings</button></form>',
   );
   $('tuning').onsubmit = (e) => {
     e.preventDefault();
@@ -2139,61 +2171,30 @@ function advanced() {
       geo++;
     }
     if (change.includes('mast')) clearHeights();
-    if (restore && change.includes('users')) {
-      ({ source, friend, group } = resizeScenario(
-        base,
-        c,
-        { ...c, users: +data.get('users') },
-        site,
-        source,
-        friend,
-        group,
-      ));
-      geo++;
-    }
+    if (change.includes('users')) resizeRadios({ ...c, users: +data.get('users') });
     c.eventMode = !stock && data.has('event');
     for (const [k, v] of data) if (k !== 'event') c[k] = +v;
     c.chatSize = Math.min(c.chatSize, c.users);
     dialog.close();
     sheet(restore);
     updateParking();
-    if (restore && (change.includes('attendees') || change.includes('seed'))) {
+    if (change.includes('attendees') || change.includes('seed')) {
       base = redistribute(base, c, site, [source, friend, ...group]);
       geo++;
     }
-    if (restore && change.includes('beaconSeed')) {
+    if (change.includes('beaconSeed')) {
       base.nodes = base.nodes.slice(0, c.users).concat(generate(c, site).nodes.slice(c.users));
       geo++;
     }
-    if (!restore && change.some((k) => ['seed', 'attendees', 'users', 'beaconSeed'].includes(k)))
-      populate({ camp: change.includes('beaconSeed') ? null : campLayout(base) });
-    else {
-      if (
-        change.some((k) =>
-          [
-            'handheld',
-            'mast',
-            'shadow',
-            'forest',
-            'bodies',
-            'wear',
-            'crowdSlope',
-            'crowdCap',
-            'cardGain',
-            'beaconGain',
-            'occupancy',
-          ].includes(k),
-        )
-      )
-        geo++;
-      run(false, false, before);
-    }
+    const geometry = ['handheld', 'mast', 'shadow', 'forest', 'bodies', 'wear',
+      'crowdSlope', 'crowdCap', 'cardGain', 'beaconGain', 'occupancy'];
+    if (change.some((k) => geometry.includes(k))) geo++;
+    run(!restore && source >= c.users && change.includes('beaconSeed'), false, before);
   };
 }
 function changeCrowd(patch) {
   const before = isScenario() ? baseline() : null;
   Object.assign(c, patch);
-  if (!isScenario()) return populate();
   base = redistribute(base, c, site, [source, friend, ...group]);
   geo++;
   run(false, false, before);
@@ -2355,6 +2356,9 @@ function notes() {
   <p>The clock measures time since the request. Playback cues the first send. Drag back to zero to see the initial wait. Ticks above the slider are sends. Amber ticks below mark rejected, evicted or cancelled copies. Queued counts copies of this request and its replies. Queue clear marks the last removal if it comes after the final send. Replay defaults to ½×. Choose 1× for simulated real time or Auto to compress the full exchange. Auto can pass several sends in one screen refresh. Open ••• or Delivery → Transmission order to inspect individual packets.</p></details>
   <details><summary>How can the map show a route so quickly?</summary>
   <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
+  <details><summary>Why do some radios at Ranch miss the same broadcast?</summary>
+  <p>A radio can follow one packet at a time. It can miss a strong copy while locked onto a different packet or transmitting. Competing signals can also prevent a lock or corrupt a packet. A nearby radio may have a clear channel or receive a different relay. Local airtime alone cannot tell you which happened.</p>
+  <p>Tap the reach pie for the strongest missed copy per radio. Pick an area, open the radio’s link profile and expand Packet trace to see the failed copies and any competing transmission. After playback, look in Delivery → Signal evidence. The shaded area estimates signal strength. A radio lights up only after decoding a complete packet.</p></details>
   <details><summary>Why does a message sometimes miss Sherwood Forest?</summary>
   <p>Trees and people weaken the direct signal. A nearby relay might bridge the gap on one send and be busy or miss the packet on another. Try the same group with Propagation only, then with background traffic. Open Delivery to check who received it. A radio outside your group can forward an encrypted copy without reading it.</p></details>
   <details><summary>What do the hop numbers mean?</summary>
@@ -2368,7 +2372,7 @@ function notes() {
   </section>
   <h3>Test a connection</h3>
   <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
-  <p>Radio-to-radio calculations finish first. The colored signal map samples 44,100 extra points to show estimated direct coverage between radios. It does not determine who gets the packet. Tap the reach count for a comparison with the same broadcast on a quiet channel.</p>
+  <p>Radio-to-radio calculations finish first. The map then samples 44,100 points outward from the sender. The bright edge shows which points were just calculated. The percentage tracks calculation progress. This sweep is separate from the packet clock. The thin outline appears when the direct signal estimate is complete. Cached maps can appear immediately. Tap the reach count for a comparison with the same broadcast on a quiet channel.</p>
   <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes each group has set its own private key. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
   <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
   <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The blue edge uses T1000-E sensitivity, or X1 if every handheld is an X1. Link details uses the selected receiver in each direction. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
@@ -2389,9 +2393,9 @@ function notes() {
   <details><summary>Playback and traffic</summary>
   <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
   <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
-  <p>The timeline and Transmission order cover the whole run. Tap a hop to highlight links. Open ••• to step through transmissions. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
+  <p>The timeline and Transmission order cover the whole run. Tap a hop to highlight links. Open ••• to step through transmissions. Pause or seek inside a transmission to see its sampled signal area. The white ring marks the selected transmitter. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
   <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
-  <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>A regular send tests one message with background traffic in a repeatable experiment. Propagation only silences unrelated traffic. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live and Timed test each start with a copy of your map setup. Switching modes restarts the clock and restores that mode’s settings. Closing Network load returns to your original map setup and reruns its message test. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
+  <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>On a phone, tap the radio count to change the load preset. Tap the local reading to collapse or expand the chart. A regular send tests one message with background traffic in a repeatable experiment. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live edits carry over to the map and scenarios. Timed tests stay separate unless you choose Use for map and Live. The map reruns the background traffic from a fresh queue. It requests a single send at 2:10, ten seconds after a configured surge begins. The Ranch exit starts ten seconds into its own rush. Propagation only silences background traffic. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime shows the last 60 seconds at the selected listener. At 80%, detectable signals occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
   <details><summary>Why can other radios report less activity?</summary>
   <p>Ordinary clients hold routine telemetry when their meter reaches 25%. Reports heard over the air therefore favor quieter radios and times. The connected radio can keep reporting locally. A meter above 20% alone does not mean texts fail. Check actual waits, drops and deliveries.</p>
   <p>An ordinary client normally cancels a queued readable relay after hearing a duplicate on a busy channel. A radio without the group key checks a separate 32-packet history. It can ignore the second copy yet still forward its queued first copy. The older firmware in the field trial checked duplicates before decoding, which can produce different results.</p></details>
@@ -2445,12 +2449,18 @@ function exitTraffic() {
   const original = loadVisit.restore();
   loadVisit = null;
   ({ base, source, friend, dm, group, frame, trial, hasMessage, manualSendAt } = original);
-  map.target = original.target;
-  // Invalidate any in-flight load work, including a paused timed result.
-  // Restoring the same radios also restores any pending map placement undo.
+  map.target = original.changed ? -1 : original.target;
+  // Invalidate any in-flight work, including a paused timed result.
   geo++;
-  if (placementUndo?.geo === original.geo) placementUndo.geo = geo;
-  run(false, false, original.previousCase, true);
+  if (original.changed) {
+    if (original.walkChanged && beforeStory) beforeStory.move = c.move;
+    trial = 0;
+    hasMessage = false;
+    run(false, false, original.previousCase);
+  } else {
+    if (placementUndo?.geo === original.geo) placementUndo.geo = geo;
+    run(false, false, original.previousCase, true);
+  }
 }
 function wire() {
   dialog.addEventListener('close', () => {
@@ -2496,6 +2506,11 @@ function wire() {
       map,
       c,
       base,
+      applyTimed() {
+        loadVisit.commit(loadSelection());
+        saved.remember(c, base);
+        exitTraffic();
+      },
       switchMode(continuous) {
         ({ source, friend, dm, group, frame } = loadVisit.select(continuous, loadSelection()));
         geo++;
@@ -2511,41 +2526,8 @@ function wire() {
         dispatch(true);
       },
       apply: (patch) => {
-        if (patch.users != null || patch.beacons != null) {
-          const old = base.nodes;
-          if (patch.users != null) {
-            const keep = [source, friend, ...group]
-              .filter((id) => id >= 0 && id < c.users)
-              .slice(0, patch.users)
-              .map((id) => old[id]);
-            const resized = grow(base, c, site, patch.users, keep);
-            base.nodes = resized.nodes;
-          } else {
-            const keep = old.slice(0, c.users + patch.beacons);
-            base.nodes = keep.concat(
-              patch.beacons > c.beacons ? generate({ ...c, ...patch }, site).nodes.slice(keep.length) : [],
-            );
-          }
-          // Pole IDs move as handhelds are added. Track identities before
-          // falling back to a new sender if an edited radio disappeared.
-          const lookup = (id) => base.nodes.indexOf(old[id]);
-          const from = lookup(source),
-            to = lookup(friend);
-          const kept = group.map(lookup).filter((id) => id >= 0);
-          if (from < 0 || (friend >= 0 && to < 0) || kept.length !== group.length) {
-            source = Math.max(0, from);
-            friend = -1;
-            group = [];
-            dm = false;
-            hasMessage = false;
-          } else {
-            source = from;
-            friend = to;
-            group = kept;
-          }
-          map.target = -1;
-          geo++;
-        }
+        if (patch.users != null || patch.beacons != null)
+          resizeRadios({ ...c, ...patch });
         if (patch.mast != null) {
           clearHeights();
           geo++;
@@ -2557,7 +2539,12 @@ function wire() {
           trial = 0;
         }
         Object.assign(c, patch);
+        frame = c.move ? Math.min(frame, loadMinutes(c)) : 0;
         c.chatSize = Math.min(c.chatSize, c.users);
+        if (live.continuous) {
+          loadVisit.commit(loadSelection());
+          saved.remember(c, base);
+        }
         run();
       },
     });
@@ -2705,7 +2692,7 @@ function wire() {
     b.onclick = () => {
       const scene = b.dataset.scene,
         s = scenarios[scene];
-      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: false });
+      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: beforeStory?.move ?? c.move });
       populate();
       dismiss();
     };
@@ -2754,22 +2741,7 @@ function wire() {
       if (k === 'stage') {
         const share = c.stage === 100 ? 0.6 : c.camp / (100 - c.stage);
         changeCrowd({ stage: next, camp: Math.round((100 - next) * share) });
-      } else if (k === 'power' || isScenario()) {
-        changeSettings({ [k]: next });
-      } else {
-        const keep = base.nodes.slice(0, c.users + next);
-        c.beacons = next;
-        const additional = generate(c, site).nodes.slice(keep.length);
-        base.nodes = keep.concat(additional);
-        if (source >= base.nodes.length) setSource(friend === 0 ? 1 : 0);
-        if (friend >= base.nodes.length) {
-          friend = -1;
-          dm = false;
-        }
-        map.target = -1;
-        geo++;
-        run(true);
-      }
+      } else changeSettings({ [k]: next });
     };
   }
   $('shuffle').onclick = () => {
@@ -2783,7 +2755,7 @@ function wire() {
     c.beaconSeed = ((c.beaconSeed ?? c.seed) % 9999999) + 1;
     base.nodes = base.nodes.slice(0, c.users).concat(generate(c, site).nodes.slice(c.users));
     geo++;
-    run(!isScenario(), false, before);
+    run(!isScenario() && source >= c.users, false, before);
     if (!isScenario()) dismiss();
   };
 }
