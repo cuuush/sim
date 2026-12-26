@@ -1,9 +1,12 @@
 // Marching squares over *cell centers* of the same 12 m field used to
 // color the map. Keep islands and holes. Never extrapolate beyond samples.
-export function crossings(grid, level, segment) {
+export function crossings(grid, level, segment, sweeping = false) {
   const size = Math.sqrt(grid.length);
   if (!Number.isInteger(size)) throw new Error('Expected a square signal grid');
-  const cross = (a, b) => a / (a - b);
+  // Only the preview uses NaN for cells the sweep has yet to show.
+  // Stop a temporary edge at the side of the visible pixel. As soon as
+  // both samples are available interpolate the real threshold crossing.
+  const cross = (a, b) => Number.isNaN(a + b) ? 0.5 : a / (a - b);
   for (let j = 0; j < size - 1; j++) {
     for (let i = 0; i < size - 1; i++) {
       const k = j * size + i;
@@ -11,9 +14,13 @@ export function crossings(grid, level, segment) {
         b = grid[k + 1] - level;
       const c = grid[k + size + 1] - level,
         d = grid[k + size] - level;
-      if (!Number.isFinite(a + b + c + d)) continue;
       const mask = (a >= 0) | ((b >= 0) << 1) | ((c >= 0) << 2) | ((d >= 0) << 3);
       if (!mask || mask === 15) continue;
+      const pending = !Number.isFinite(a + b + c + d);
+      // Inaccessible locations have -Infinity in the RF field. They
+      // stay gaps even where the moving front meets them.
+      if (pending && (!sweeping || Math.abs(a) === Infinity || Math.abs(b) === Infinity ||
+          Math.abs(c) === Infinity || Math.abs(d) === Infinity)) continue;
       const x = i + 0.5,
         y = j + 0.5;
       const top = [x + cross(a, b), y],
@@ -48,10 +55,11 @@ export function crossings(grid, level, segment) {
           break;
         // Asymptotic decider for the two ambiguous saddle cases.
         default:
-          if (a * c > b * d) {
+          // Don't connect diagonal islands through an unrevealed corner.
+          if (pending ? mask === 10 : a * c > b * d) {
             line(top, right);
             line(bottom, left);
-          } else if (a * c < b * d) {
+          } else if (pending || a * c < b * d) {
             line(left, top);
             line(right, bottom);
           } else {
@@ -63,12 +71,12 @@ export function crossings(grid, level, segment) {
   }
 }
 
-export function boundary(grid, threshold) {
+export function boundary(grid, threshold, sweeping = false) {
   const curve = new Path2D();
   crossings(grid, threshold, (x, y, u, v) => {
     curve.moveTo(x, y);
     curve.lineTo(u, v);
-  });
+  }, sweeping);
   return curve;
 }
 

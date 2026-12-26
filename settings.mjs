@@ -27,7 +27,7 @@ export const ranges = {
   campIdle: [12, 500, 0.5],
   beaconInterval: [30, 86400],
   packetSize: [24, 240],
-  traffic: [0, 30, 0.5],
+  traffic: [0, 30, 0.25],
   squadShare: [0, 100],
   privatePositionShare: [0, 100],
   positionSeconds: [60, 86400],

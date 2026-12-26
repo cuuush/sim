@@ -224,7 +224,11 @@ export function sweepTimes(tile, x, y, coverage, reach) {
 // overlapping raster cannot erase a simultaneous relay. The crest is a
 // direction cue only. It never adds coverage or determines reception.
 const turn = 2 * Math.PI,
-  sectors = 180;
+  sectors = 180,
+  edgeOpacity = 0.35,
+  sectorAngle = turn / sectors,
+  sectorX = Float32Array.from({ length: sectors }, (_, i) => Math.cos((i + 0.5) * sectorAngle)),
+  sectorY = Float32Array.from({ length: sectors }, (_, i) => Math.sin((i + 0.5) * sectorAngle));
 export function waveTile(tile, x, y) {
   tile.x = x;
   tile.y = y;
@@ -274,26 +278,35 @@ function crest(ctx, tile, phase, color, x, y, zoom, width, height, emphasis) {
   if (dx * dx + dy * dy > (r + 4) ** 2 || farX * farX + farY * farY < (r - 4) ** 2) return;
   ctx.beginPath();
   supportedArcs(ctx, tile, cx, cy, at, zoom, 0, turn, sectors);
-  ctx.globalAlpha = Math.min(1, phase * 6) * (1 - phase * phase) * emphasis;
+  const strength = Math.min(1, phase * 6) * emphasis;
+  const glow = 1 - phase * phase;
+  ctx.globalAlpha = strength * glow;
   ctx.strokeStyle = color + '38';
   ctx.lineWidth = 6;
   ctx.stroke();
-  ctx.strokeStyle = color + 'e8';
+  // Fade the traveling highlight into the same hairline left behind
+  // it. Fading all the way to zero makes the last arc flash back on.
+  ctx.globalAlpha = strength * (edgeOpacity + (0.91 - edgeOpacity) * glow);
+  ctx.strokeStyle = color;
   ctx.lineWidth = 1.65;
   ctx.stroke();
 }
 
 // Leave the last supported arc in each direction. Never bridge a gap
 // where an obstacle or a lack of samples kept the crest from reaching.
-function traceEdge(ctx, tile, phase, color, x, y, zoom) {
+function traceEdge(ctx, tile, phase, color, x, y, zoom, width, height) {
   const cx = x + (tile.x - LOW) * zoom;
   const cy = y + (tile.y - LOW) * zoom;
-  const angle = turn / sectors;
   ctx.beginPath();
   for (let j = 0; j < sectors; j++) {
-    const d = tile.reach[j];
-    if (d * zoom < 5 || (phase < 1 && d > phase * tile.radius)) continue;
-    supportedArcs(ctx, tile, cx, cy, d, zoom, j * angle, angle, 1);
+    const d = tile.reach[j], r = d * zoom;
+    if (r < 5 || (phase < 1 && d > phase * tile.radius)) continue;
+    // Half the arc length bounds its distance from the midpoint. At
+    // street zoom most settled edges are entirely beyond the viewport.
+    const pad = r * sectorAngle / 2 + 2;
+    const mx = cx + r * sectorX[j], my = cy + r * sectorY[j];
+    if (mx < -pad || mx > width + pad || my < -pad || my > height + pad) continue;
+    supportedArcs(ctx, tile, cx, cy, d, zoom, j * sectorAngle, sectorAngle, 1);
   }
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.5;
@@ -452,11 +465,12 @@ export class PulseLayer {
     ctx.save();
     ctx.setLineDash([]);
     const zoom = extent / (HIGH - LOW);
-    for (const { tile, phase, hex, trail, selected, emphasis } of fronts)
-      if (trail || phase > 0.8) {
-        ctx.globalAlpha = selected ? 0.85 : emphasis * 0.35 * (trail ? trail.level : (phase - 0.8) * 5);
-        traceEdge(ctx, tile, phase, hex, x, y, zoom);
-      }
+    for (const { tile, phase, hex, trail, selected, emphasis } of fronts) {
+      // Each sector settles as soon as the sweep reaches its last usable
+      // sample, including short paths obstructed early in a transmission.
+      ctx.globalAlpha = selected ? 0.85 : emphasis * edgeOpacity * (trail ? trail.level : Math.min(1, phase * 6));
+      traceEdge(ctx, tile, phase, hex, x, y, zoom, width, height);
+    }
     ctx.globalAlpha = 1;
     for (const { tile, phase, hex, trail, selected, emphasis } of fronts)
       if (!trail && !selected) crest(ctx, tile, phase, hex, x, y, zoom, width, height, emphasis);

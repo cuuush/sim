@@ -39,13 +39,18 @@ const sizes = Object.fromEntries(
   Object.entries(examples).map(([kind, list]) => [kind, list.map((text) => textFrame(text, kind === 'dm'))]),
 );
 
+// Expected new user texts per hour. No retries, surges, GPS or relays.
+// A single sender is either active in their squad (1) or inactive (0).
+// The UI uses the configured probability before groups are sampled.
+export const hourlyTexts = activeShare => 0.4 + 0.4 * activeShare;
+
 // Retain the offer rates from efsim/firmware.py. The first 0.15 per
 // hour goes to a peer, 0.25 to shared channels, and a squad-active
 // sender offers an additional 0.4 to the private channel. These are
 // planning assumptions. Keep the same time, sender and destination draws
 // when changing a modem or switching to a controlled audience.
 export function routineMessage(c, squad, draw, sizeDraw) {
-  const rate = squad ? 0.8 : 0.4;
+  const rate = hourlyTexts(Number(squad));
   const dm = draw < 0.15 / rate;
   if (!c.mixedTraffic) return { kind: dm ? 'dm' : 'text', size: c.packetSize + (dm ? 12 : 0) };
   const kind = dm ? 'dm' : squad && draw >= 0.4 / rate ? 'group' : 'public';

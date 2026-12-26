@@ -339,10 +339,13 @@ export class MapView {
   }
   setHeat(values) {
     if (values) {
-      this.coverage = null;
       const threshold = sensitivities(this.c).reference;
       this.heat = signalSurface(values, threshold);
       this.boundary = boundary(values, threshold);
+      // The worker can deliver the final patch and completed field in the
+      // same frame. Let the last visible band finish its normal sweep.
+      if (!this.showCoverage() || this.coverage.completed !== this.coverage.total ||
+          !this.coverage.recent.length) this.coverage = null;
     }
     this.redraw();
   }
@@ -619,7 +622,7 @@ export class MapView {
     }
     if (!festival || view === 'terrain')
       this.foreground(ctx, { sx, sy, z, w, h }, view === 'terrain' ? 0.9 : 0.46);
-    if (view === 'signal' && !dynamic && !inbound && this.signalVisible && this.heat && !this.drag?.preview) {
+    if (view === 'signal' && !dynamic && !inbound && this.signalVisible && this.heat && !this.coverage && !this.drag?.preview) {
       tile(this.heat);
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
@@ -986,9 +989,13 @@ export class MapView {
       this.coverageDrawn = !!this.showCoverage();
       if (!this.coverageDrawn) return;
       const extent = (HIGH - LOW) * z;
-      ctx.drawImage(this.coverage.image(now ?? performance.now()),
-        (LOW - this.cx) * z + this.w / 2, (LOW - this.cy) * z + this.h / 2, extent, extent);
+      this.coverage.draw(ctx, (LOW - this.cx) * z + this.w / 2,
+        (LOW - this.cy) * z + this.h / 2, extent, now ?? performance.now());
       if (this.coverage.recent.length) this.requestEffects();
+      else if (this.heat) {
+        this.coverage = null;
+        this.redraw();
+      }
     }
   }
   drawHopRoute(ctx, nodes, preview, incoming) {
