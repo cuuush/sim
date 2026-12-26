@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { People, facing, figureSize } from '../web/people.mjs';
+import { People, facing, figureOpacity, figureSize } from '../web/people.mjs';
+import { CrowdRaster } from '../web/crowd-raster.mjs';
 import { looks } from '../web/attendee-art.mjs';
 import { interactiveDefaults as config } from '../web/scene.mjs';
 
@@ -14,7 +15,6 @@ function render() {
   const figures = new People();
   const draws = [];
   figures.wardrobe = {
-    prepare() {},
     paint(ctx, code, x, y, size) { draws.push({ code, x, y, size }); },
   };
   function frame(ids, zoom, selected) {
@@ -102,5 +102,69 @@ test('a bounded stage image reuses the same world anchors and invalidates after 
   } finally {
     if (original === undefined) delete globalThis.document;
     else globalThis.document = original;
+  }
+});
+
+test('the crowd fades continuously between overview and individual symbols', () => {
+  assert.equal(figureOpacity(0.3), 0);
+  assert.equal(figureOpacity(6.5), 0.5);
+  assert.equal(figureOpacity(32), 1);
+  for (let z = 1; z < 10; z += 0.05) {
+    const change = figureOpacity(z) - figureOpacity(z - 0.05);
+    assert.ok(change >= 0 && change < 0.02);
+  }
+});
+
+test('the compact layer crops at every screen edge and respects direction, pose and transparent pixels', () => {
+  const raster = Object.create(CrowdRaster.prototype);
+  const cell = 8, stride = cell * looks;
+  const pixels = new Uint32Array(stride * 6 * cell);
+  raster.levels = { [cell]: pixels };
+  raster.data = { width: 6, height: 6 };
+  raster.buffer = new Uint32Array(36);
+  const layer = [...raster.buffer];
+  // The fifth costume facing left in two different poses.
+  const code = 4 + 3 * looks, start = 3 * cell * stride + 4 * cell;
+  for (let row = 0; row < cell; row++) pixels.fill(1, start + row * stride, start + row * stride + cell);
+  pixels[start + 4 * stride + 4] = 0;
+  for (const [x, y] of [[0, 0], [6, 6], [0, 6], [6, 0]]) {
+    raster.paint(null, code + (x ? 12 * looks : 0), x, y, cell);
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++)
+      if (i >= x - 4 && i < x + 4 && j >= y - 4 && j < y + 4 && (i !== x || j !== y)) layer[6 * j + i] = 1;
+    assert.deepEqual([...raster.buffer], layer);
+  }
+  raster.paint(null, 0, 3, 3, cell);
+  assert.deepEqual([...raster.buffer], layer);
+  assert.equal(raster.start(2000, 1000), false);
+  assert.equal(raster.buffer, null);
+});
+
+test('one load across releases, compact artwork still works when the close-up image fails', async () => {
+  const original = globalThis.Image;
+  const requests = [], draws = [];
+  try {
+    globalThis.Image = class {
+      set src(url) {
+        requests.push(url);
+        if (url.endsWith('/crowd.webp')) {
+          this.naturalWidth = looks * 20;
+          this.naturalHeight = 120;
+          this.onload();
+        } else this.onerror();
+      }
+    };
+    const people = new People();
+    let paints = 0;
+    const redraw = () => paints++;
+    await Promise.all([people.load(redraw), people.load(redraw)]);
+    people.release();
+    await people.load(redraw);
+    assert.equal(paints, 1);
+    assert.equal(requests.length, 2);
+    people.wardrobe.paint({ drawImage: (...args) => draws.push(args) }, looks * 15 + 2, 80, 65, 100);
+    assert.deepEqual(draws[0].slice(1), [40, 60, 20, 20, 30, 15, 100, 100]);
+  } finally {
+    if (original === undefined) delete globalThis.Image;
+    else globalThis.Image = original;
   }
 });

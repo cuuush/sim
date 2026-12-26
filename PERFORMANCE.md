@@ -2,6 +2,36 @@
 
 [Open Forest Mesh](https://cuuush.github.io/sim/) · [Read the raw timings](out/festival-mobile.csv) · [See the radio study](FESTIVAL.md)
 
+## Pinch zoom at Ranch Arena
+
+<img src="charts/crowd-stage.png" width="285" alt="Ranch Arena crowd with radio 001 selected on a 20 ft scale"> <img src="charts/crowd-close.png" width="285" alt="The same radio with its wearer on the 5 ft scale">
+
+The map used to draw each new outfit in the middle of a zoom, resize the artwork at several thresholds, then draw vector shapes for each person at close range. The new renderer downloads two static WebP sheets after the first map paint. The overview fades into small figures. In dense areas the renderer copies the visible figures into one image per frame. It reuses a padded image for stationary crowds. Walkers still move between the same simulated positions. Close-ups use the detailed sheet with walking and dancing poses. The 50,000 attendees, positions, propagation loss and packet schedule are unchanged.
+
+[Per-frame measurements](out/festival-zoom.csv) · [Run the comparison](scripts/profile_zoom.py) · [Baseline](https://github.com/cuuush/sim/tree/c865671)
+
+| Camera test | Earlier | Updated |
+|---|---:|---:|
+| Full zoom in and out, total for 84 redraws | 8,981 ms | 3,861 ms |
+| Slowest redraw on that sweep | 1,115 ms | 122 ms |
+| Reversing across detail thresholds, total for 32 redraws | 3,500 ms | 1,394 ms |
+| Slowest redraw during reversals | 882 ms | 66 ms |
+| Walking crowd, 60 overlay redraws at six scales | 4,202 ms | 744 ms |
+
+Each row is the median of three paired trials in headless Chromium 156 at 393 × 852 and device pixel ratio 2. The trials alternate the order of the two builds. Both render the same peak-night layout at the front of Ranch Arena with 500 handhelds and five camp radios. The walking test interpolates two snapshots and excludes packet effects. Each draw forces canvas rasterization by reading one pixel. Timings exclude downloading and preparing the sheets, app startup, RF calculations and display latency. They measure work on this host. Actual phone frame rates and memory pressure can differ.
+
+**Tradeoffs.** The two downloads total 739,374 bytes, about 9.2 MiB decoded to RGBA. Pre-scaled small figures use another 2.9 MiB. The temporary dense-crowd buffer is limited to one megapixel plus a canvas of the same size. The mobile map keeps the 1,260 px crowd and 840 px parking overviews between zooms, about 8.75 MiB together. At extreme magnification the 64 px artwork softens. Dense crowds use simplified shapes, with positions rounded to the nearest display pixel before scaling. If both images fail, small marks still show each visible person. Layers can be switched off without losing the simulation.
+
+Run from the repository root with Chromium and Python Playwright. Regenerate the committed sheets with `python3 scripts/build_people.py` only after changing the original [artwork](web/attendee-art.mjs).
+
+```sh
+mkdir -p out/raw/zoom-base
+git archive c865671 web | tar -x -C out/raw/zoom-base
+python3 scripts/profile_zoom.py --reference out/raw/zoom-base/web --runs 3 --raw
+```
+
+The measurements below describe earlier revisions.
+
 ## Live map and Traffic audit
 
 The reference for this pass is [f9c360e](https://github.com/cuuush/sim/tree/f9c360e). The site stays in JavaScript and a Web Worker. The [WebAssembly SIMD experiment](scripts/wasm/README.md) matched all 342,720 tested path losses before rounding. It produced about 1.13× combined throughput on this x64 host, slowed daytime pair tracing slightly and added 19.9 MB of linear memory. That tradeoff did not justify shipping the sampler on phones.

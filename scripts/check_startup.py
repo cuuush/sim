@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from check_ui import TIMEOUT, check_width, ready
+from check_ui import TIMEOUT, check_width, check_zoom, ready
 
 
 def map_drawn(page):
@@ -34,7 +34,7 @@ def interactive(page):
 def check(browser, url, case, broken=None):
     page = browser.new_page(viewport={"width": 320, "height": 640}, is_mobile=True, has_touch=True)
     page.set_default_timeout(TIMEOUT)
-    modules, errors, held = set(), [], []
+    modules, errors, held, artwork = set(), [], [], []
     injecting = True
     target = urlsplit(url)
     if broken and not target.query:
@@ -48,6 +48,10 @@ def check(browser, url, case, broken=None):
         name = request.path.rsplit("/", 1)[-1]
         if name.endswith((".js", ".mjs")):
             modules.add(name)
+        if name in ("attendees.webp", "crowd.webp"):
+            artwork.append(name)
+            if case == "missing artwork":
+                return route.abort()
         # An old raw module must not be on either bundle's startup path.
         if name == "map.mjs":
             return route.abort()
@@ -96,6 +100,9 @@ def check(browser, url, case, broken=None):
             assert page.url == original, (original, page.url)
         if case == "cold":
             assert modules == {"app.mjs", "engine.mjs"}, sorted(modules)
+        if case in ("cold", "missing artwork"):
+            check_zoom(page)
+            assert sorted(artwork) == ["attendees.webp", "crowd.webp"], artwork
         assert not errors, errors
         print(f"Passed {case}", flush=True)
     except Exception:
@@ -114,6 +121,7 @@ if __name__ == "__main__":
         chromium = shutil.which("chromium") or shutil.which("chromium-browser")
         browser = playwright.chromium.launch(executable_path=chromium, args=["--disable-dev-shm-usage"])
         check(browser, args.url, "cold")
+        check(browser, args.url, "missing artwork")
         check(browser, args.url, "legacy APIs")
         check(browser, args.url, "delayed paths")
         for asset in ("site.bin.gz", "app.mjs", "engine.mjs"):

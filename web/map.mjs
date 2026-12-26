@@ -8,7 +8,7 @@ import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
-import { People, figureSize } from './people.mjs';
+import { People, figureOpacity, figureSize } from './people.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
 import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
 
@@ -221,6 +221,7 @@ export class MapView {
   }
   async prepareLayers(site) {
     if (site !== this.site) return;
+    this.figures.load(() => this.redraw());
     try {
       this.lines = surface(site, 'lines');
       const canopy = await canopyLayer(site);
@@ -268,7 +269,7 @@ export class MapView {
     const middle = first + 2 * groups[4],
       end = middle + 2 * groups[5];
     // Reusing the same crowd while changing mast height or fleet size
-    // should not allocate another 2520 × 2520 overview canvas (~25 MB).
+    // should reuse the same color-coded overview canvas.
     const colorKey = [first, middle, end].join(',');
     // A moved wearer edits the base typed array in place. Compare the
     // coordinates themselves so that a drag cannot leave a stale dot.
@@ -283,6 +284,7 @@ export class MapView {
     if (this.people) this.people.width = 0;
     this.people = null;
     this.peopleTiles = null;
+    this.figures.dropTile();
     this.cloud = null;
   }
   indexPeople(scene) {
@@ -595,14 +597,13 @@ export class MapView {
       }
       for (const line of roads) path(ctx, line.map(pt), '#f8e6b455', clamp(2.5 * z, 1, 5));
     }
-    // At phone overview scale the site occupies about 850 device pixels.
-    // Keep only one backing per layer. Before closer inspection switch to
-    // the original full-resolution map, then individual cars and people.
-    const overview = this.mobile && z * this.ratio <= 0.6;
+    // Keep one small parking overview on phones. Rebuilding the full lot
+    // during a zoom competes with the crowd layer. At street zoom the
+    // actual vehicles are drawn directly at their full resolution.
     if (this.layers.cars) {
       const parking = this.site.parking;
       if (z < 1.4) {
-        const width = overview ? W : 2 * W;
+        const width = this.mobile ? W : 2 * W;
         if (this.parking !== parking || this.mini?.width !== width) {
           this.parking = parking;
           if (this.mini) this.mini.width = 0;
@@ -621,31 +622,31 @@ export class MapView {
       }
       parking.draw(ctx, { sx, sy, z, w, h });
     }
-    if (this.mini && (z >= 1.4 || !this.layers.cars)) {
+    if (this.mini && (!this.layers.cars || (z >= 1.4 && !this.mobile))) {
       this.mini.width = 0;
       this.mini = null;
     }
     const walking = this.live?.people?.length > 1;
-    if (!this.layers.people || (walking ? z <= 2 : z < 2.7)) this.figures.release();
-    else if (walking) this.figures.dropTile();
-    if (this.people && (walking || z >= 2.7 || !this.layers.people)) {
-      this.people.width = 0;
+    if (!this.layers.people) {
+      this.figures.release();
+      if (this.people) this.people.width = 0;
       this.people = null;
-    }
-    // Stationary load sessions can keep the full crowd on the base canvas.
-    // Only walkers need repainting with the simulation clock.
-    if (this.layers.people && (!this.live || this.live.people?.length === 1)) {
-      if (z < 2.7) {
-        const width = overview ? 1260 : 2520;
-        if (this.people?.width !== width) {
-          if (this.people) this.people.width = 0;
-          this.people = population(this.scene.people, this.peopleColor, width);
-        }
-        tile(this.people, view === 'crowd' ? 1 : 0.7);
-      } else {
-        if (!this.peopleTiles) this.indexPeople(this.scene);
-        this.figures.stationary(this);
+    } else if (walking) {
+      this.figures.dropTile();
+    } else if (!this.live || this.live.people?.length === 1) {
+      // One overview per layout. Crossing back and forth while pinching
+      // must never reallocate the raster or redraw all 50,000 points.
+      const detail = figureOpacity(z);
+      if (detail < 1) {
+        this.people ??= population(this.scene.people, this.peopleColor, this.mobile ? 1260 : 1680);
+        tile(this.people, (view === 'crowd' ? 1 : 0.7) * (1 - detail));
       }
+      if (detail > 0) {
+        if (!this.peopleTiles) this.indexPeople(this.scene);
+        ctx.globalAlpha = detail;
+        this.figures.stationary(this);
+        ctx.globalAlpha = 1;
+      } else if (z < 3) this.figures.release();
     }
     // Until the packet model returns, the selected endpoints are just
     // markers. A line must identify an actual simulated reception.
