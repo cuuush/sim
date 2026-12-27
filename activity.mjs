@@ -3,7 +3,7 @@ import { observerReport } from './local-observer.mjs';
 import { trafficLegend } from './traffic-layer.mjs';
 import { streamView } from './stream-view.mjs';
 import { createLive } from './live.mjs';
-import { mixReport } from './live-charts.mjs';
+import { channelGate, mixReport } from './live-charts.mjs';
 import { stress } from './stress.mjs';
 import { heatLegend } from './health-map.mjs';
 import { meanQueue, queueValue, recentDrops, queueReport, airtimeReport } from './queue-view.mjs';
@@ -79,17 +79,21 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
       ${total('opaque')} came from radios without the key, including ${total('kept')} sent after hearing another copy while waiting.
       Radios canceled ${total('cancelled')} queued relays after hearing readable duplicates.</p>
       <p>Send uses ${sender()}. The simulator can see who received each copy. A real group sender cannot.</p>`,
-      false, `<p><b>Channel use</b> estimates the packet time one listener logs in six rotating ten-second buckets. The meter can drop in steps as old buckets expire. A busy channel alone doesn’t prove a message was lost.</p>
-      <p><b>Local airtime</b> splits that meter by message type. <b>Mesh</b> counts every transmission start in the last five seconds anywhere on the network. Each relay counts separately.</p>
+      false, `<p><b>Channel use</b> estimates the packet time one listener logs in six rotating ten-second buckets. Tap any map percentage to follow that listener. The meter can drop in steps as old buckets expire. A busy channel alone doesn’t prove a message was lost.</p>
+      <p><b>Mix → Mesh sends</b> counts transmissions per second across all radios. Each retry and relay counts separately. The key totals the latest five seconds. <b>Local airtime</b> splits the selected meter by type.</p>
       <p><b>Stop</b> turns off new routine texts. Queued packets, retries, scheduled surges and automatic reports can still go out.</p>
       ${wikiLinks('meter', 'traffic', 'demand')}`);
   }
   function ready({ load }, motion) {
     if (player) return;
+    // The 2026 venue uses the former Carousel Club site for Center Stage.
+    for (const point of load.monitors) {
+      if (c.structures && point.name === 'Carousel Club') point.name = 'Center Stage';
+    }
     stream = streamView(load, pull, sender);
     const snaps = [base, ...motion];
     data = { frames: snaps.map(s => s.nodes), people: snaps.map(s => s.people), load,
-      heatmap: heat(view), motionAt: stream.motionAt };
+      heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i) };
     $('liveWait').hidden = true;
     $('live').hidden = $('stations').hidden = false;
     $('stations').innerHTML = '<h3></h3><p></p>' +
@@ -121,7 +125,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
         fill.style.width = Math.min(100, 100 * value / max) + '%';
         const q = load.health.areas[i].at(-1);
         button.dataset.load = heat(view) ? ((view === 'loss' ? value : q.full) ? 'high' : q.pending ? 'medium' : 'low')
-          : value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
+          : ({ 40: 'high', 25: 'medium', 0: 'low' })[channelGate(value)];
       });
     }
     compact.onchange = updateStations;

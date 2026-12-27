@@ -5,6 +5,7 @@ import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, camps, distribution } from './scene.mjs';
 import { drawStructures } from './structures.mjs';
+import { createAreaLabels } from './area-labels.mjs';
 import { Festival, drawFootways, drawNames } from './festival.mjs';
 import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
@@ -594,6 +595,7 @@ export class MapView {
     if (!this.scene || !this.w || !this.cx) return;
     const ratio = this.gesturing ? 1 : this.displayRatio;
     if (ratio && ratio !== this.ratio) this.resizeBuffers(ratio);
+    this.readings?.layout();
     const dynamic = this.animation || this.live;
     const view = this.live ? 'traffic' : this.view;
     const preview =
@@ -734,13 +736,14 @@ export class MapView {
     // Until the packet model returns, the selected endpoints are just
     // markers. A line must identify an actual simulated reception.
     if (festival && this.layers.labels && this.layers.camps && z <= 8)
-      drawNames(ctx, { sx, sy, z, w, h });
+      drawNames(ctx, { sx, sy, z, w, h, skip: this.readings?.names });
     if (!festival && this.layers.labels) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       for (const [x, y, text] of areaLabels) {
         if (
+          this.readings?.names.has(text) ||
           (text === 'GOOD LIFE' && z < 0.7) ||
           !visible(sx(x), sy(y)) ||
           (z < 0.36 && !['GA CAMPING', 'GOOD LIFE', 'LUCKY LAKE'].includes(text))
@@ -878,7 +881,7 @@ export class MapView {
       if (!preview && this.target >= 0 && nodes[this.target])
         dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
     }
-    if (this.layers.labels) {
+    if (this.layers.labels && !this.live) {
       const small = z < 0.45;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1129,7 +1132,7 @@ export class MapView {
       }
     }
   }
-  traffic(data, seconds) {
+  traffic(data, seconds, selected) {
     if (!this.live) {
       if (this.animation) this.stop();
       const { cx, cy, zoom, minZoom, w, h } = this;
@@ -1140,9 +1143,12 @@ export class MapView {
     if (this.live?.load !== data.load || this.live?.frames !== data.frames) {
       this.live?.dispose();
       this.live = new TrafficLayer(data);
+      this.readings?.destroy();
+      this.readings = createAreaLabels(this, data.load, data.select);
       this.live.grids = this.waveWindow;
       this.fit();
     }
+    this.readings.update(selected);
     this.live.time = seconds;
     this.live.walk = data.motionAt?.(seconds) ?? seconds;
     this.waveWindow?.seek(seconds, data.load.transmissions);
@@ -1152,7 +1158,8 @@ export class MapView {
     if (!this.live) return;
     this.waveWindow?.stop();
     this.live.dispose();
-    this.live = null;
+    this.readings.destroy();
+    this.live = this.readings = null;
     this.drag = null;
     const { cx, cy, zoom, minZoom, w, h } = this.beforeTraffic;
     if (w === this.w && h === this.h) Object.assign(this, { cx, cy, zoom, minZoom });
@@ -1815,7 +1822,7 @@ export class MapView {
       { passive: false },
     );
     el.ondblclick = (e) => this.zoomAt(2.8, ...pos(e));
-    el.onpointerdown = (e) => {
+    el.onpointerdown = (e, tap) => {
       if (!this.scene || this.actions.dismiss()) return;
       el.setPointerCapture(e.pointerId);
       const [x, y] = pos(e);
@@ -1839,6 +1846,7 @@ export class MapView {
           px,
           py,
           touch,
+          tap,
           moved: false,
           // A first gesture on a camp radio pans. Selection must precede
           // the drag even with a mouse. Explicit placement also selects it.
@@ -1899,6 +1907,7 @@ export class MapView {
     };
     el.onpointerup = (e) => {
       const g = this.drag;
+      if (this.live && g && !g.moved && this.pointers.size === 1) g.tap?.();
       if (!this.live && g && this.pointers.size === 1) {
         if (g.moved && g.id >= 0 && g.allowed) {
           const [x, y] = pos(e);
