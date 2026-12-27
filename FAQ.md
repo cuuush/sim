@@ -62,9 +62,21 @@ Very long simulated waits depend on the traffic and queue assumptions. They have
 
 ### What does 40% channel use mean?
 
-At the selected location, **Radio est.** counts the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
+At the selected location, **Channel use** estimates the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
 
-The **25%** and **40%** lines mark when some routine reports can be held back. A 40% reading does **not** mean 40% of messages failed. Check delivery, queue growth and drops together. [Read the channel meter](CHANNEL-USE.md#read-the-chart)
+At **25%** and **40%** the firmware can hold back some routine reports. The reading alone cannot tell you how many messages failed. Check delivery, queue growth and drops together. [Read the channel meter](CHANNEL-USE.md#read-the-chart)
+
+### How can I tell what is using the channel?
+
+Choose **Mix** on a phone, or look beside the chart on a wide screen. **Local airtime** divides all logged packet time at the selected listener by type. **Mesh · 5 s** counts actual transmissions anywhere in the last five simulated seconds. Every retry and relay counts separately. **Edit mix** changes the expected proportions of future text requests.
+
+Tap **Channel use** to see seconds by type. **No key** is part of **Relayed**. These radios could forward the encrypted frame without reading the message. The simulator can identify the original type even when the receiving radio cannot.
+
+### Why does traffic continue after I tap Stop?
+
+**Stop** sets routine texts to zero. Existing queues, retries, position updates, other automatic packets and any scheduled surge keep running. The blue bars count new text requests per second across the mesh. The channel meter remembers roughly the last minute, so it can stay high after a burst.
+
+Use **Walk** to start a stage change or **Hold walk** to freeze it. The radios keep running in both cases. Campers stay in place. Movement can trigger position reports when GPS sharing is enabled.
 
 ### Why does a real radio report a different number?
 
@@ -82,9 +94,9 @@ Keep the layout and text rate fixed. In **Advanced**, vary **Share precise GPS**
 
 ### Do map sends use the traffic I see in Live?
 
-Use **Network load → Live → Send** to inject a message into the running queues. A map test uses your Live settings in a separate, repeatable simulation. Scenarios can add their own movement or traffic. They show the chosen exchange while unrelated traffic competes in the background.
+Use **Network load → Send** to inject a message into the running queues. A map test uses your Live settings in a separate, repeatable simulation. Scenarios can add their own movement or traffic. They show the chosen exchange while unrelated traffic competes in the background.
 
-**Timed** runs a separate test. Choose **Use for map and Live** to copy its settings. Its clock and queues stay separate. [How the simulation handles traffic](SIMULATION.md#traffic-and-delivery)
+Rate and mix changes persist. The walk button controls this run only. Changing the modem, fleet or other advanced settings starts a new simulation. [How the simulation handles traffic](SIMULATION.md#traffic-and-delivery)
 
 ### Does a queue drop mean someone missed a text?
 

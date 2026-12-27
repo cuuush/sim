@@ -41,7 +41,9 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 **[Can we trust that 47-minute result?](QUEUE-PRESSURE.md)** See the [timeline](charts/gate-timeline.svg), [90 controlled runs](out/receivers/group-pressure.csv) and the replay of 251,625 queue offers through EF27's C++ code. Continuing background traffic prolonged relay waits well beyond delivery. The radio timing and private traffic assumptions still need measurements on the intended cards.
 
-**[How much are people texting?](OCCUPANCY.md#short-check-ins-and-hop-limits)** In **Network load → Settings**, slide **Messages per hour** or enter an exact total for the festival. Adjust **Public**, **Group** and **DM** to change who gets those messages. The percentages stay at 100%. The numbers beside each slider show expected requests per hour. Live settings carry over to map sends and scenarios. Timed tests stay separate until you choose **Use for map and Live**.
+**[How much are people texting?](OCCUPANCY.md#short-check-ins-and-hop-limits)** In **Network load**, slide **texts/h** or type a total for the whole mesh. **Edit mix** adjusts public, group and direct texts. These percentages describe *new requests*. **Mix** on a phone shows what actually went on air. Larger frames, relays, retries and interference change the result.
+
+Find these starting values in **Crowd & radios → Advanced**.
 
 - **Baseline** scales with handhelds and group activity. At 500 radios it expects 330 texts per hour, about one per person every 91 minutes.
 - **Check-ins** tries 150 short texts per hour with 15 public, 90 group and 45 DMs. Set the total back to 330 to test short private conversations at the original volume. Both traffic patterns are assumptions.
@@ -49,7 +51,7 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 The [camp role comparison](BEACONS.md#router-late-at-camp) tests Router Late on stock firmware. The interactive simulator follows EF Mesh's recommendation to use Client.
 
-**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. That study averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
+**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. That study averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load**, tap **Channel use** and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
 To repeat these checks, run the following from the repository root with Node 24.
 
@@ -182,21 +184,22 @@ Select a gold diamond **before** dragging it, or select **Move beacon** and tap 
 
 A fresh map starts in **Afternoon**. Saved settings still restore your last crowd. Choose **Peak night** for the concentrated stage crowds used by the published stress tests.
 
-**Network load → Live** runs continuously. On phones, tap the radio count for presets, audience and camp controls. Tap the local reading above the chart to collapse or restore it. Select a radio and audience on the map, then tap **Send** in Live to join the running queues.
+**Network load** runs until you pause it or leave. Select a listening area. **Channel use** estimates how much packet time one radio would log there. The line shows the last minute. The blue bars count new text requests per second across the festival. Each has its own scale.
 
-**Live edits** carry over to the map, scenarios and future visits in this browser. Shared example links leave local preferences alone. Switching modes or changing settings starts a fresh simulation. **Timed** keeps a separate draft during a visit. To keep it, choose **Settings → Use for map and Live**.
+Try a burst without resetting the simulation.
+
+1. Set **Edit mix → Group** to 100%. Slide **texts/h** to the right for a few seconds, then tap **Stop**. Dotted marks show when edits took effect. Queued copies, retries, automatic reports and separately scheduled surges can continue.
+2. On a phone, open **Mix**. On desktop the breakdown sits beside the chart. **Mesh · 5 s** counts transmissions by type across all radios. **Local airtime** shows the share of logged packet time by type, including relays. Tap **Channel use** for seconds relayed by radios without the key.
+3. Compare **Queues** and **Drops** near a stage and camp. An individual dropped copy can coexist with successful delivery. The [channel meter guide](CHANNEL-USE.md#read-the-chart) explains why the graph falls in steps.
+4. **Walk** starts a stage change. **Hold walk** keeps walkers in place while the radio clock runs. Campers and manually placed radios stay put. Movement stops at the final modeled waypoint. Playback ranges from ¼× to 24×.
+
+**Send** inserts the map’s selected message into the running network. Rate and mix changes apply to future requests and carry over to the map and later visits in this browser. Live walk progress, queues and clocks belong to this run. Shared example links leave local preferences alone. Changing the radio, fleet or starting conditions under **Traffic settings** starts a fresh simulation.
 
 Map broadcasts, groups, DMs and single-send scenarios run a fresh packet simulation with your load settings. They place a request at 2:10, ten seconds after the start of a configured surge. The scripted Ranch exit instead starts its rush at 0:00 and requests the DM at 0:10. Scenarios set their own crowd layouts. The walk scenarios also force motion. Queues, clocks and observed airtime belong to one run. **Propagation only** and the reverse reach survey deliberately omit unrelated traffic.
 
-**Still** keeps everyone in place. **Gradual** spreads departures through a set. About 13% of stagegoers start walking in ten minutes. **Sets end** starts all stage crowds walking together. Campers and manually placed radios stay put. Live continues with the final positions. The [comparison with efmesh/sim](REVIEW.md#what-we-brought-into-the-web-simulator) explains the assumptions and shows a matched delivery test.
+To compare synchronized surges, set **2:00 surge** and **Surge spread** under **Traffic settings**. To start with some stagegoers leaving at different times, enable **Start with a walk** and **Stagger departures**. The [comparison with efmesh/sim](REVIEW.md#what-we-brought-into-the-web-simulator) explains the assumptions.
 
-The three texting presets also start all stage crowds walking. **25% text in 1 min** spreads requests across a minute starting at 2:00. **25% text at once** and **All text at once** request simultaneous sends. Each radio still contends for the channel.
-
-Wave colors show public texts, group texts, DMs, positions, ACKs and other traffic. A double arrow marks a relay in the original message color. Tap the area status to see how many copies radios canceled and how many they transmitted after hearing a duplicate. Expand **Sender radio** in Live for its meter, successful and failed frames, first copies, repeats, relays, queue and drops.
-
-Use **Timed test** for a scrubber, a gray preview of the remaining run and comparable results. It measures ten minutes for Gradual and Sets end and four for the other presets. **Results** separates audience delivery and DM confirmations. **Delivery by area** groups recipients by starting location. Results keeps the last 12 completed runs in this session.
-
-The blue line tracks network packet requests per second as a percentage of the visible window’s peak. Compare actual requests per second across runs. TX counts starts on air, including retries and relays. **Airtime** plots **Radio est.** in both timed and live tests. It approximates the counter at a passive listener using six rotating ten-second buckets. **Detectable** includes undecodable signal time in the last minute, counting overlap once. Green is below 25%, yellow starts at 25% and red at 40%. These are automatic traffic thresholds. A yellow reading alone cannot diagnose a failed message. **Queue map** shows the mean queue within 150 m. **Drops** counts local queue rejections and evictions over the last minute. Tap the area status to compare busy time, the sum of all detectable transmissions, the relay share of that sum and queue losses. A sum above 100% means signals overlapped. A lost relay copy can still arrive by another route. Changing modem or profile resets playback. See the [airtime audit](OCCUPANCY.md) for why heavy forwarding can keep occupancy high.
+Wave colors show public texts, group texts, DMs, positions, ACKs and other traffic. A double arrow marks a relay in the original message color. Tap **Channel use** to see how many copies radios canceled and how many they transmitted after hearing a duplicate. Expand **Sender radio** for its own meter, successful and failed frames, repeats, relays, queue and drops.
 
 **Crowd & radios** puts modem, hop limit and handheld TX first. Use **Advanced** for model assumptions including parking. Open the network and battery report for fleet statistics. Use **Saved presets → Download scenario and results** to export the current setup and available results as JSON.
 

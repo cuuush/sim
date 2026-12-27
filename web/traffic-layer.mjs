@@ -194,7 +194,7 @@ export class TrafficLayer extends PulseLayer {
   }
 
   crowd(ctx, sx, sy, z, w, h, map) {
-    const [a, b, f] = interpolate(this.people, this.time);
+    const [a, b, f] = interpolate(this.people, this.walk ?? this.time);
     // Fade the three-metre density raster into the same pre-rendered
     // figures used in stationary views, at the same camera scale.
     const detail = figureOpacity(z);
@@ -247,7 +247,7 @@ export class TrafficLayer extends PulseLayer {
       this.grid = canvas.getContext('2d');
       this.im = this.grid.createImageData(size, size);
     }
-    const tick = this.people.length > 1 ? Math.floor(this.time * 4) : 0;
+    const tick = this.people.length > 1 ? Math.floor((this.walk ?? this.time) * 4) : 0;
     if (tick !== this.tick) {
       this.tick = tick;
       const data = this.im.data;
@@ -276,7 +276,7 @@ export class TrafficLayer extends PulseLayer {
       // first animation frame that happened to land in this second.
       const xy =
         this.frames.length > 1
-          ? radioPositions(this.frames, sample.second, (this.queueXY ??= new Float32Array(this.xy.length)))
+          ? radioPositions(this.frames, this.load.walk ?? sample.second, (this.queueXY ??= new Float32Array(this.xy.length)))
           : this.xy;
       queueGlow(this.image.data, xy, sample.depth, this.scratch);
       this.glow.putImageData(this.image, 0, 0);
@@ -304,7 +304,7 @@ export class TrafficLayer extends PulseLayer {
     const sample = health && this.sample;
     const sx = (x) => (x - cx) * z + w / 2,
       sy = (y) => (y - cy) * z + h / 2;
-    const xy = this.frames.length > 1 ? radioPositions(this.frames, t, this.xy) : this.xy;
+    const xy = this.frames.length > 1 ? radioPositions(this.frames, this.walk ?? t, this.xy) : this.xy;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#050b1a52';

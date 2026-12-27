@@ -5,21 +5,25 @@ The browser exercises the real worker. The listener observes only compact
 summaries of its requests and results and never supplies synthetic responses.
 """
 import json
+import re
 import shutil
 from playwright.sync_api import expect, sync_playwright
 
-from check_ui import TIMEOUT, check_width, choose_scenario, exercise, open_load_setup, ready, replay_ready
+from check_ui import TIMEOUT, check_width, choose_scenario, exercise, ready, replay_ready
 
 
 # Record only final map and scenario calculations. Private replies, map
 # rendering requests and intermediate worker status updates are excluded.
 OBSERVE = """
 window.packetRuns = [];
+window.loads = [];
+window.samples = [];
 window.Worker = class extends Worker {
   constructor(...args) {
     super(...args);
     const jobs = new Map();
     this.observe = m => {
+      if (m.live) loads.push(m.id);
       if (m.live === false && !m.timing && m.c) {
         const { users, preset, power, messagesPerHour, burst, burstWindow, packetSize, hops, mixedTraffic } = m.c;
         jobs.set(m.id, { dm: m.dm, move: m.c.move, turnover: m.c.turnover, users, preset, power, messagesPerHour, burst, burstWindow,
@@ -27,6 +31,9 @@ window.Worker = class extends Worker {
       }
     };
     this.addEventListener('message', ({ data }) => {
+      for (const {t, row, walk} of data.samples ?? [])
+        window.samples.push({ id: data.id, t, walk, rate: row.rate, edits: row.edits,
+          requests: row.requests, tx: row.tx, relays: row.relays });
       const job = jobs.get(data.id);
       if (!job || !data.direct) return;
       const result = data.quiet ?? data.result;
@@ -56,33 +63,35 @@ window.Worker = class extends Worker {
 def check_load_layout(page):
     el = page.locator
     original = page.viewport_size
-    for width, height in [(320, 640), (844, 390), (393, 852)]:
+    for width, height in [(320, 568), (844, 390), (393, 852)]:
         page.set_viewport_size({"width": width, "height": height})
-        expect(el("#loadSetup")).to_be_hidden()
         expect(el(".live-graph")).to_be_visible()
-        expect(el(".live-counts")).to_be_visible()
-        expect(el(".live-average")).to_be_hidden()
+        expect(el(".live-unit")).to_have_text("Channel use")
         check_width(page)
-        # Leave a working area for the map even on the smallest phone.
-        toolbar = el("#legend" if el("#legend").is_visible() else "#trafficLab").bounding_box()
-        visible = el(".live-bar").bounding_box()["y"] - toolbar["y"] - toolbar["height"]
-        assert visible > height * .25, (width, height, visible)
+        el(".live-tune").tap()
+        # Track stays draggable and a large area is available for panning.
+        assert el('[data-share="group"]').bounding_box()["width"] >= 80
+        panel = el(".live-bar").bounding_box()
+        if width > height:
+            assert panel["x"] > width * .45
+        else:
+            legend = el("#legend").bounding_box()
+            assert panel["y"] - legend["y"] - legend["height"] > height * .4
+        assert el(".live-unit").bounding_box()["x"] + el(".live-unit").bounding_box()["width"] < el(".live-busy").bounding_box()["x"]
+        check_width(page)
+        el(".live-tune").tap()
         el(".live-fold").tap()
         expect(el(".live-graph")).to_be_hidden()
         expect(el(".live-time")).to_be_visible()
         expect(el(".live-burst")).to_be_visible()
-        expect(el(".live-unit")).to_have_text("Radio est.")
-        check_width(page)
         el(".live-fold").tap()
-        expect(el(".live-graph")).to_be_visible()
-        open_load_setup(page)
-        el("#campToggle").tap()
-        expect(el("#liveMast")).to_be_visible()
-        check_width(page)
-        el("#heightDone").tap()
-        expect(el("#loadSetup")).to_be_hidden()
+        el(".live-mix").tap()
+        expect(el(".live-distribution")).to_be_visible()
+        el(".live-mesh").tap()
+        expect(el(".live-sum")).to_contain_text("TX")
+        el(".live-here").tap()
         el(".live-queues").tap()
-        expect(el(".live-average")).to_be_visible()
+        expect(el(".live-pending")).to_be_visible()
         el(".live-loss").tap()
         expect(el(".live-lost")).to_be_visible()
         el(".live-airtime").tap()
@@ -128,6 +137,41 @@ def run(page):
     el("#loadTest").tap()
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     check_load_layout(page)
+    expect(el(".live-exact")).to_have_value("52.8")
+    for rate in ["0.25", "0.5", "4"]:
+        el(".live-speed").select_option(rate)
+        expect(el(".live-speed")).to_have_value(rate)
+    el(".live-play").tap()
+    clock = el(".live-time").text_content()
+    el(".live-tune").tap()
+    el('[data-share="group"]').fill("100")
+    el(".live-volume").fill("2000")
+    expect(el(".live-state")).to_have_text("On play")
+    expect(el(".live-exact")).to_have_value("24000")
+    expect(el(".live-time")).to_have_text(clock)
+    el(".live-play").tap()
+    page.wait_for_function("samples.filter(s => s.rate === 24000 && s.requests.group > 0).length > 2")
+    el(".live-stop").tap()
+    el(".live-move").tap()
+    page.wait_for_function("samples.at(-1).walk > 3 && samples.at(-1).rate === 0")
+    el(".live-move").tap()
+    page.wait_for_function("samples.some(s => s.edits?.walking === false)")
+    page.wait_for_function("samples.at(-1).t > samples.find(s => s.edits?.walking === false).t + 3")
+    live = page.evaluate("({ loads, samples })")
+    rows = live["samples"]
+    assert len(live["loads"]) == 1 and all(r["id"] == live["loads"][0] for r in rows)
+    assert [r["t"] for r in rows] == list(range(1, len(rows) + 1))
+    assert all(not r["requests"]["dm"] and not r["requests"]["text"] for r in rows if r["rate"] == 24000)
+    assert all(not sum(r["requests"].values()) for r in rows if not r["rate"])
+    assert any(r["relays"] for r in rows if not r["rate"])
+    assert rows[-1]["walk"] == rows[-4]["walk"] > 0
+    expect(el(".live-changes")).to_have_attribute("d", re.compile("M.*"))
+    el(".live-stop").tap()
+    expect(el(".live-exact")).to_have_value("24000")
+    el(".live-exact").fill("60")
+    expect(el(".live-volume")).to_have_attribute("aria-valuetext", "60 new texts per hour across the mesh")
+    el(".live-stop").tap()
+    print("PASS live rate, split, pause, move and hold share one worker history", flush=True)
     el(".live-settings").tap(timeout=TIMEOUT)
     expect(el("#stress-preset")).to_have_value("MediumTurbo")
     with page.expect_download() as export:
@@ -138,20 +182,10 @@ def run(page):
     el("#dialogHelp").tap()
     expect(el("#guideText a[href$='faq.html#network-load']")).to_be_visible()
     el("#guideBack").tap()
-    expect(el("#hourlyTotal")).to_have_value("52.8")
-    el("#stress-traffic").fill("60")
-    expect(el("#stress-traffic")).to_have_attribute("aria-valuetext", "60 messages per hour across 80 radios")
-    expect(el("#messageCadence")).to_contain_text("1 per radio every 80 min")
-    for key, value in [("hops", 1), ("power", 19), ("traffic", 0), ("burst", 25),
-                       ("burstWindow", 0), ("packetSize", 81)]:
+    for key, value in [("hops", 1), ("power", 19), ("burst", 25), ("burstWindow", 0), ("packetSize", 81)]:
         el("#stress-" + key).fill(str(value))
-    el("#watchTraffic").tap()
-    expect(el("#loadSetup")).to_be_hidden()
-    open_load_setup(page)
     el("#trafficChannel").select_option("0")
-    page.keyboard.press("Escape")
-    expect(el("#loadSetup")).to_be_hidden()
-    expect(el("#loadSetupToggle")).to_be_focused()
+    el("#watchTraffic").tap()
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     el("#loadTest").tap()
     verify("return from Live", 79)
@@ -162,23 +196,14 @@ def run(page):
     verify("manual broadcast", 79)
     el(".replay-close").tap()
 
-    # Change Timed, then leave directly without switching back to Live.
     el("#loadTest").tap()
+    expect(el(".live-exact")).to_have_value("0", timeout=TIMEOUT)
+    el(".live-settings").tap(timeout=TIMEOUT)
     expect(el("#trafficChannel")).to_have_value("0")
-    el(".live-settings").tap(timeout=TIMEOUT)
     expect(el("#stress-burst")).to_have_value("25")
-    expect(el("#stress-traffic")).to_have_value("0")
     el("#watchTraffic").tap()
-    el("#loadModes button").last.tap()
-    el(".live-settings").tap(timeout=TIMEOUT)
-    el("#stress-traffic").fill("7")
-    el("#stress-burst").fill("0")
-    el("#watchTraffic").tap()
-    expect(el(".live-seek")).to_be_visible(timeout=TIMEOUT)
     el("#loadTest").tap()
-    verify("leave Timed", 79)
-    page.reload()
-    verify("reload after Timed", 79)
+    verify("reopen and leave live", 79)
 
     for key, targets in [("day", 79), ("gate", 4), ("stages", 1)]:
         choose_scenario(page, key)
@@ -197,23 +222,24 @@ def run(page):
     verify("manual DM", 1)
     el(".replay-close").tap()
 
-    # Explicitly applying a timed run should update both the selected DM
-    # and the next Live setup, including movement before the probe.
+    # Initial movement is a persistent setup option. Walk in the live
+    # controls only starts the current simulation's stage departure.
     el("#loadTest").tap()
-    el("#loadModes button").last.tap()
     el(".live-settings").tap(timeout=TIMEOUT)
     el("#stress-burst").fill("10")
     el("#stress-move").check()
-    el("#applyTimed").tap()
+    el("#watchTraffic").tap()
+    expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
+    el("#loadTest").tap()
     expect(el("#modeName")).to_have_text("Direct")
-    verify("apply Timed to map", 1, burst=10, move=True)
+    verify("apply walk to map", 1, burst=10, move=True)
     el("#loadTest").tap()
     el(".live-settings").tap(timeout=TIMEOUT)
     expect(el("#applyTimed")).to_have_count(0)
     expect(el("#stress-move")).to_be_checked()
     expect(el("#stress-burst")).to_have_value("10")
     page.reload()
-    verify("reload with applied Timed settings", 79, burst=10, move=True)
+    verify("reload with initial movement", 79, burst=10, move=True)
 
     # Changes made in Live should persist even when reloading in place.
     el("#loadTest").tap()
@@ -229,39 +255,28 @@ def run(page):
     assert quiet["isolated"] and quiet["surge"] == 0 and quiet["busy"] is None, quiet
     print("PASS explicit propagation-only comparison carries no background packets", flush=True)
 
-    # A committed Gradual run overrides the scripted Ranch-only departure.
-    # The timed draft keeps an independent walk even though both last 10 min.
+    # Replace the scenario walk with a staggered departure.
     choose_scenario(page, "exit")
     replay_ready(page)
     assert page.evaluate("packetRuns.at(-1).at") == 10
     el("#loadTest").tap()
-
-    def profile(key):
-        open_load_setup(page)
-        option = el(f'[data-profile="{key}"]')
-        option.tap()
-        expect(option).to_have_attribute("aria-pressed", "true")
-        if el("#loadSetup").is_visible():
-            page.keyboard.press("Escape")
-        expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
+    el(".live-settings").tap(timeout=TIMEOUT)
+    el("#stress-turnover").check()
+    el("#stress-burst").fill("0")
+    el("#watchTraffic").tap()
+    expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
 
     def breakdown():
         el(".live-health").tap()
         expect(el("#body")).to_contain_text("All signals added up")
         expect(el("#body")).to_contain_text("Relay share of signal time")
-        expect(el("#body")).to_contain_text("Radio estimate · chart")
+        expect(el("#body")).to_contain_text("Channel use · local listener")
         el("#body summary").filter(has_text="What used this meter?").tap()
         expect(el("#body details[open]")).to_contain_text("failed payload checks")
         assert all(k not in el("#body").inner_text() for k in ["NaN", "Infinity", "undefined"])
         check_width(page)
         el("#close").tap()
 
-    profile("gradual")
-    breakdown()
-    el("#loadModes button").last.tap()
-    profile("walk")
-    expect(el(".live-seek")).to_have_attribute("max", "600")
-    el(".live-seek").fill("590")
     breakdown()
     el("#loadTest").tap()
     ready(page)
@@ -270,7 +285,7 @@ def run(page):
     page.reload()
     ready(page)
     assert page.evaluate("packetRuns.at(-1).turnover")
-    print("PASS Gradual replaces Ranch timing, survives a separate timed test and reload, and both views show local airtime", flush=True)
+    print("PASS Staggered departures override Ranch timing and persist on reload", flush=True)
 
 
 if __name__ == "__main__":

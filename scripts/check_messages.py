@@ -17,8 +17,10 @@ def check(page):
     def screenshot(name):
         page.screenshot(path=Path(__file__).parents[1] / "out/raw" / ("messages-" + name + ".png"))
 
-    el("#loadTest").tap()
-    el(".live-settings").tap(timeout=TIMEOUT)
+    if el("#sheet").get_attribute("aria-expanded") == "false":
+        el("#sheet").tap()
+    el("#advanced").tap()
+    el("#messageSettings summary").tap()
     expect(el("#hourlyTotal")).to_have_value("330")
     expect(el("#messageCadence")).to_contain_text("91 min")
     assert mix() == [38, 39, 23]
@@ -29,9 +31,6 @@ def check(page):
     expect(el("#shortTexts")).to_be_checked()
     expect(el("#hourlyTotal")).to_have_value("150")
     assert el(".message-split small").all_text_contents() == ["15/h", "90/h", "45/h"]
-    assert saved()["messagesPerHour"] == 150
-    expect(el("#stress-radio")).to_contain_text("Group example · 32 B")
-    expect(el("#stress-radio")).to_contain_text("DM example · 44 B")
     for width in (320, 393, 768):
         page.set_viewport_size({"width": width, "height": 780})
         check_width(page)
@@ -44,24 +43,35 @@ def check(page):
     expect(el("#stress-traffic")).to_have_attribute("max", "2000")
     el("#share-public").fill("20")
     el("#share-dm").fill("55")
-    assert mix() == [20, 25, 55] and saved()["messagesPerHour"] == 200
+    assert mix() == [20, 25, 55]
+    el("#tuning .accent").tap()
+    ready(page)
+    assert saved()["messagesPerHour"] == 200
     assert saved()["textMix"] == {"public": 20, "group": 25, "dm": 55}
-    el("#watchTraffic").tap()
-    el("#loadModes button").last.tap()
+    el("#loadTest").tap()
     el(".live-settings").tap(timeout=TIMEOUT)
-    el("#share-dm").fill("100")
-    assert mix() == [0, 0, 100]
-    expect(el("#stress-summary")).to_contain_text("DM delivery", timeout=TIMEOUT)
+    expect(el("#stress-radio")).to_contain_text("Group example · 32 B")
+    expect(el("#stress-radio")).to_contain_text("DM example · 44 B")
     el("#watchTraffic").tap()
-    el("#runHistory").tap(timeout=TIMEOUT)
-    expect(el("#body")).to_contain_text("Direct messages")
-    expect(el("#body")).to_contain_text("100% DM")
+    el(".live-mix").tap()
+    el(".live-mesh").tap()
+    el(".live-tune").tap()
+    expect(el(".live-exact")).to_have_value("200")
+    expect(el('[data-share="dm"]')).to_have_value("55")
+    el('[data-share="dm"]').fill("100")
+    el(".live-exact").fill("24000")
+    el(".live-speed").select_option("4")
+    expect(el(".live-state")).to_have_text("Live", timeout=TIMEOUT)
+    expect(el('[data-type="dm"]')).not_to_have_text("0", timeout=TIMEOUT)
+    assert saved()["textMix"] == {"public": 0, "group": 0, "dm": 100}
+    assert saved()["messagesPerHour"] == 24000
     check_width(page)
-    el("#close").tap()
+    el(".live-stop").tap()
     el("#loadTest").tap()
     ready(page)
-    assert saved()["textMix"] == {"public": 20, "group": 25, "dm": 55}
-    print("PASS baseline, check-ins, custom rate and split, 100% DM results, Live and Timed isolation")
+    assert saved()["messagesPerHour"] == 0
+    assert saved()["textMix"] == {"public": 0, "group": 0, "dm": 100}
+    print("PASS baseline, check-ins, live custom rate and split, DM-only traffic and persistence")
 
 
 if __name__ == "__main__":

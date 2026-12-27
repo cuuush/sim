@@ -1,14 +1,9 @@
 import { ackFrame, positionFrame, textFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
-import { timeline } from './timeline.mjs';
-import { messageControls } from './message-controls.mjs';
 import { buildOf, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
-import { loadMinutes, measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
+import { loadMinutes, relayLabel, mixedAssumptions, audienceValue, audiencePatch } from './load-controls.mjs';
 
 const count = (n) => n.toLocaleString('en-US');
-const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
-const wait = (s) => (s == null ? '—' : s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(2) + ' s');
-const level = (value) => (value >= 40 ? 'high' : value >= 25 ? 'warn' : '');
 const readout = (name, value, tone = '') => `<div><span>${name}</span><b class="${tone}">${value}</b></div>`;
 
 const sliders = [
@@ -27,6 +22,10 @@ const sliders = [
             ? 'Default'
             : 'Relays per path',
   },
+  { key: 'users', label: 'Handhelds', min: 10, max: 1000, unit: '', hint: () => 'Resizes the fleet' },
+  { key: 'beacons', label: 'Camp beacons', min: 0, max: 20, unit: '', hint: () => 'Campground only' },
+  { key: 'mast', label: 'Beacon height', min: 1, max: 10, step: 0.1, unit: ' m',
+    hint: n => Math.round(n / 0.3048) + ' ft · replaces individual heights' },
   {
     key: 'power',
     label: 'Card TX',
@@ -101,7 +100,7 @@ function radioInfo(c) {
       <p class="stress-help">${quick ? 'Examples use “where u at”. ' : ''}Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
-export function stress({ c, open, track, apply, applyTimed, download, result, continuous = false }) {
+export function stress({ c, open, track, apply, download }) {
   const options = Object.keys(presets)
     .map((name) => `<option ${name === c.preset ? 'selected' : ''}>${name}</option>`)
     .join('');
@@ -118,31 +117,25 @@ export function stress({ c, open, track, apply, applyTimed, download, result, co
   open(
     'Traffic settings',
     `<div id="stressContainer">
-    <div class="stress-line">
-      <span><b id="stressMinutes">${loadMinutes(c)}</b> min · ${count(c.users)} handhelds · ${count(c.beacons)} beacon${c.beacons === 1 ? '' : 's'}</span>
-      <span id="stress-state" role="status"></span>
-    </div>
-    <div id="stress-summary" class="stress-result"></div>
-    <section class="message-controls" aria-label="Routine messages"></section>
-    <div class="stress-split">
-      <div class="stress-chart">
-        <div id="stress-local" class="stress-result"></div>
-        <p class="stress-help">Each location shows one passive radio’s estimated utilization in six rotating ten-second buckets. Handheld busy time measures all detectable signals. Overlaps count once.</p>
-        <div id="stress-burst-report" class="stress-result"></div>
-      </div>
+    <p class="stress-help">These settings restart the simulation. Use the map controls to tune traffic live.</p>
       <div class="stress-options">
         <div class="stress-range firmware-choice">
           <label for="stress-firmware">Firmware<select id="stress-firmware" name="firmware">${firmwareOptions(c)}</select></label>
           <small id="stress-sharing"></small>
         </div>
         <select name="preset" id="stress-preset" aria-label="Modem preset">${options}</select>
+        <div class="stress-range firmware-choice">
+          <label for="trafficChannel">Text channels<select id="trafficChannel"></select></label>
+          <small>Public and group tests keep a share of direct messages. Edit mix on the map sets all three shares.</small>
+        </div>
         <select name="positionProfile" id="stress-positionProfile" aria-label="GPS position frame">
         <option value="full" ${c.positionProfile === 'full' ? 'selected' : ''}>GPS 59 B · Full</option>
         <option value="flagsOff" ${c.positionProfile === 'flagsOff' ? 'selected' : ''}>GPS 42 B · No flags</option>
         <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
         <div class="stress-range">
-          <label for="stress-move">Walk between stages<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp" ${c.move ? 'checked' : ''}></label>
+          <label for="stress-move">Start with a walk<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp" ${c.move ? 'checked' : ''}></label>
           <small id="stressWalkHelp"></small>
+          <label for="stress-turnover">Stagger departures<input type="checkbox" name="turnover" id="stress-turnover" ${c.turnover ? 'checked' : ''}></label>
         </div>
         <div class="stress-range">
           <label for="stress-smart">Smart position checks<input type="checkbox" id="stress-smart" name="smartEnabled" aria-describedby="smartHelp" ${c.smartEnabled !== false ? 'checked' : ''}></label>
@@ -162,30 +155,15 @@ export function stress({ c, open, track, apply, applyTimed, download, result, co
           <small id="stress-coarse-note"></small>
         </div>
       </div>
-    </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
-    ${!continuous && applyTimed ? '<button class="outline" id="applyTimed">Use for map and Live</button>' : ''}
     <p class="stress-help" id="stress-mix"></p>
-    <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
-    <div id="stress-detail" class="stress-result"></div>
     <button id="downloadLoad" class="outline">Download scenario and results</button>
   </div>`,
     true,
   );
   const root = document.getElementById('stressContainer');
-  if (continuous) {
-    root.dataset.continuous = 'true';
-    root.querySelector('#stressMinutes').parentElement.textContent = 'Live · Changes restart the simulation';
-    for (const el of root.querySelectorAll('#stress-summary,.stress-chart,#stress-detail,#fleetTrend')) el.hidden = true;
-    root.querySelector('.stress-split').style.gridTemplateColumns = '1fr';
-  }
   root.querySelector('#downloadLoad').onclick = download;
-  const use = root.querySelector('#applyTimed');
-  if (use) use.onclick = () => {
-    root.closest('dialog').close();
-    applyTimed();
-  };
   root.querySelector('#watchTraffic').onclick = () => root.closest('dialog').close('watch');
   const optionsPanel = root.querySelector('.stress-options');
   const preview = () => {
@@ -227,7 +205,7 @@ export function stress({ c, open, track, apply, applyTimed, download, result, co
     root.querySelector('#stress-sharing').textContent = sharingSummary(c);
     root.querySelector('#stress-privatePositionShare').disabled = stock && c.forestPositions;
     const mix = root.querySelector('#stress-mix');
-    mix.textContent = c.mixedTraffic ? mixedAssumptions(c) : 'Single-channel tests use the selected frame size. Edit any percentage to return to mixed traffic.';
+    mix.textContent = c.mixedTraffic ? mixedAssumptions(c) : 'Single-channel tests use the selected frame size. Use Edit mix on the map to return to mixed traffic.';
     for (const key of ['smartDistance', 'smartTime', 'privatePositionShare', 'hops']) {
       const field = root.querySelector('#stress-' + key);
       field.value = c[key];
@@ -235,23 +213,37 @@ export function stress({ c, open, track, apply, applyTimed, download, result, co
     }
   }
   firmwareControls();
-  messageControls(root.querySelector('.message-controls'), c, track, patch => {
+  const audience = root.querySelector('#trafficChannel');
+  function channelOptions() {
+    const sizes = [...new Set([0, 2, 3, 4, 5, 8, 10, 15, 20, 30, 50, 100, 200, 500, c.users, c.chatSize || 0])];
+    audience.replaceChildren(new Option(c.textMix ? 'Custom mix' : 'Mixed', 'mixed'),
+      ...sizes.filter(x => x <= c.users).sort((a, b) => a - b)
+        .map(x => new Option(x ? 'Group · ' + x : 'Public', x)));
+    audience.value = audienceValue(c);
+    root.querySelector('#stress-turnover').disabled = !c.move;
+  }
+  channelOptions();
+  function refreshMessages(patch) {
     apply(patch);
     root.querySelector('label[for="stress-packetSize"] span').textContent = c.mixedTraffic ? 'Surge frame' : 'Text frame';
     root.querySelector('#stress-packetSize').oninput();
     firmwareControls();
-  });
+    channelOptions();
+    preview();
+  }
   optionsPanel.onchange = ({ target: el }) => {
+    if (el === audience) return refreshMessages(audiencePatch(audience.value));
     const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? el.valueAsNumber : el.value;
     if (el.name === 'preset' || el.name === 'positionProfile') preview();
     if (c[el.name] === value) return;
     apply(el.name === 'firmware' ? firmwarePatch(c, value) : { [el.name]: value });
-    if (['firmware', 'forestPositions', 'privatePositionShare'].includes(el.name)) firmwareControls();
+    if (['users', 'move', 'turnover'].includes(el.name)) channelOptions();
+    if (['firmware', 'forestPositions', 'privatePositionShare', 'users'].includes(el.name)) firmwareControls();
   };
-  updateStress(c, result);
+  updateStress(c);
 }
 
-// Live Results and the map count queue events inside the observation window.
+// Finite studies count queue events inside the observation window.
 // Without a queue trace we only have drops of requests born in that window,
 // including drops during the extra minute. Preserve that distinction.
 export function queueRows(r) {
@@ -268,92 +260,13 @@ export function queueRows(r) {
 
 // Only replace results. The active slider, dialog scroll and other controls
 // stay in place while the worker runs a new scenario.
-export function updateStress(c, r) {
+export function updateStress(c) {
   const root = document.getElementById('stressContainer');
   if (!root?.closest('dialog')?.open) return;
   const minutes = loadMinutes(c);
-  if (!root.dataset.continuous) root.querySelector('#stressMinutes').textContent = minutes;
   root.querySelector('#stressWalkHelp').textContent =
     !c.move ? 'People and radios stay in place.'
       : c.departureShare ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
       : c.turnover ? `About ${minutes === 10 ? 13 : 5}% of stagegoers start walking over ${minutes} min. Campers stay put.`
       : `Stage crowds walk toward other sets for ${minutes} min. Campers stay put.`;
-  if (root.dataset.continuous) return;
-  const load = r?.load;
-  const chart = root.querySelector('#timeline');
-  root.classList.toggle('pending', !load);
-  chart.inert = !load;
-  const state = root.querySelector('#stress-state');
-  state.textContent = load ? count(r.attempts) + ' TX' : 'Simulating…';
-  const summary = root.querySelector('#stress-summary');
-  const scored = load ? measureLoad(c, r) : null;
-  summary.innerHTML =
-    readout('Busy median', pct(r?.busy), level(r?.busy)) +
-    readout('Busy P95', pct(r?.busy95), level(r?.busy95)) +
-    readout(
-      scored?.dmOnly ? 'DM delivery' : !c.mixedTraffic && c.chatSize
-        ? 'Member delivery'
-        : scored?.burst
-          ? 'Surge reach'
-          : c.mixedTraffic
-            ? 'Copy delivery'
-            : 'Text reach',
-      pct(scored?.reach),
-      scored?.reach === 100 ? 'good' : '',
-    ) +
-    readout('Wait P95', wait(scored?.p95));
-  // Keep the dialog's scroll position, but don't leave old values or a
-  // running playback visible under a newly selected modem.
-  const fleet = root.querySelector('#fleetTrend');
-  for (const part of root.querySelectorAll('#stress-local,#stress-detail,#stress-burst-report'))
-    part.style.visibility = load ? '' : 'hidden';
-  if (!load) {
-    fleet.ontoggle = null;
-    timeline(chart, null);
-    return;
-  }
-  const monitors = load.monitors
-    .map(({ name, meter, busy }) => {
-      const trace = meter ?? busy;
-      const peak = Math.max(...trace);
-      const t = trace.indexOf(peak) + 1;
-      return `<div><span>${name}</span><b class="${level(peak)}">${pct(peak)}</b><span>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span><span>${trace.filter((v) => v >= 25).length} s</span></div>`;
-    })
-    .join('');
-  root.querySelector('#stress-local').innerHTML =
-    '<div><strong>Location</strong><span>Peak</span><span>When</span><span>≥25%</span></div>' + monitors;
-  const surge = load.messages.filter((p) => p.burst);
-  const surgeGroup = scored.chatSize;
-  const started = surge.filter((m) => m.start != null);
-  const early = started.filter((m) => m.start - m.born < 5);
-  root.querySelector('#stress-burst-report').innerHTML = surge.length
-    ? `<h3>2:00 texting surge · ${surgeGroup ? 'groups of ' + surgeGroup : 'public'}</h3><p>${early.length} of ${surge.length} sent within 5 s of requesting. ${started.length} sent by ${minutes + 1}:00, including a minute to drain the queues. <b>${pct(scored.reach)}</b> of the intended ${surgeGroup ? 'group' : 'public'} deliveries succeeded. ${scored.allReceived} texts reached every addressee.</p>`
-    : '';
-  const plot = () => {
-    if (fleet.open) timeline(chart, load.series);
-  };
-  fleet.ontoggle = plot;
-  plot();
-  const row = (label, value) => `<div class="data">${label}<b>${value}</b></div>`;
-  const data = [
-    [`Position starts by ${minutes}:00 / due`, count(r.positionStartsInWindow) + ' / ' + count(r.offeredPos)],
-    [`Position starts by ${minutes + 1}:00`, count(r.onAirPos)],
-    [`Positions held at ${minutes}:00`, count(r.gated)],
-    ...queueRows(r).map(([label, value]) => [label, count(value)]),
-    ['Median wait to send', wait(load.wait50)],
-    ['All broadcast reach', pct(r.text)],
-    ['All requests P95 wait', wait(load.wait95)],
-    ['Broadcast requests', count(r.counts.text ?? 0)],
-    ['DM ACKs / requests', count(r.ack) + ' / ' + count(r.dm)],
-    ['Median busy time', ((r.busy * load.series.length) / 100).toFixed(1) + ' s'],
-    ['Total TX airtime', load.radioSeconds.toFixed(1) + ' s'],
-  ];
-  root.querySelector('#stress-detail').innerHTML = `
-    <div class="stress-line"><strong>Median detectable airtime</strong>
-      <span><b class="warn">≥25% · ${load.over25} s</b> &nbsp; <b class="high">≥40% · ${load.over40} s</b></span>
-    </div>
-    <p class="stress-help">Each radio tracks local airtime in six 10-second buckets. At 25% busy it ${c.positionGate === false ? 'still permits scheduled positions but skips telemetry' : 'holds scheduled positions and skips telemetry'}. At 40% it also skips node info. The durations here use the median detectable airtime over each trailing minute. A receiver can log less when signals interfere.</p>
-    <div class="stress-grid">${data.map((pair) => row(...pair)).join('')}</div>
-    <p class="stress-help">Busy time counts overlapping signals once per handheld. Total TX airtime sums all radios, including simultaneous sends and relays. Wait covers original requests that started sending by ${minutes + 1}:00, including a minute to drain the queues. Originals still queued or dropped have no wait sample.</p>
-    <p class="stress-help">Queue drops include relays. Origin counts include retries. ${load.health ? 'Drops count events during the visible run.' : 'Drops include the extra minute for requests made during the visible run.'} The ${minutes + 1}:00 backlog counts locally generated packets during the run.</p>`;
 }

@@ -58,18 +58,15 @@ def phone(page):
     expect(el("#stress-smartDistance")).to_have_value("200")
     check_width(page)
     el("#watchTraffic").tap()
-    el("#loadModes button").last.tap()
     el(".live-settings").tap(timeout=TIMEOUT)
-    expect(el("#stress-firmware")).to_have_value("stock")
-    expect(el("#stress-coarse")).not_to_be_checked()
-    el("#stress-firmware").select_option("ef27")
+    expect(el("#stress-firmware")).to_have_value("ef27")
     expect(el("#stress-sharing")).to_contain_text("Forest-chat")
     el("#watchTraffic").tap()
     el("#loadTest").tap()
     ready(page)
     expect(el("#firmware")).to_have_value("ef27")
     expect(el("#firmwareHint")).to_contain_text("100%")
-    print("PASS firmware selection, save, reload, Live carryover and Timed isolation", flush=True)
+    print("PASS firmware selection, save, reload, Live carryover and advanced radio settings", flush=True)
 
     # Compare against the same source, four recipients and trace in Node.
     # Refresh with node scripts/firmware_compare.mjs --current > out/receivers/firmware-current.csv

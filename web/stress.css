@@ -122,11 +122,6 @@
   .message-presets { gap: 5px; }
   .message-presets button { padding-inline: 7px; }
 }
-#stress-state {
-  color: var(--blue);
-  font-weight: 800;
-}
-#stress-summary,
 .stress-air {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -134,12 +129,10 @@
   color: #b1bec5;
   font-size: 12px;
 }
-#stress-summary > div + div,
 .stress-air > div + div {
   border-left: 1px solid var(--edge);
   padding-left: 15px;
 }
-#stress-summary b,
 .stress-air b {
   display: block;
   font-size: 21px;
@@ -150,35 +143,6 @@
 .stress-air b {
   font-size: 15px;
   letter-spacing: -0.2px;
-}
-.stress-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 235px;
-  align-items: start;
-  gap: 20px;
-}
-.stress-chart {
-  position: relative;
-  min-width: 0;
-}
-.stress-chart:has(#timeline:empty) {
-  min-height: 270px;
-}
-.pending .stress-result,
-.pending #timeline {
-  opacity: 0.35;
-}
-.pending .stress-chart::after {
-  content: 'Simulating…';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 9px 15px;
-  color: var(--lime);
-  background: #0e191e;
-  border: 1px solid var(--edge);
-  border-radius: 10px;
 }
 .stress-options {
   display: grid;
@@ -195,6 +159,7 @@
 .stress-options .firmware-choice {
   grid-column: 1 / -1;
 }
+#body #trafficChannel,
 #body #stress-firmware {
   width: min(70%, 190px);
   min-width: 0;
@@ -229,24 +194,15 @@
 .stress-range:has(#stress-burst) output {
   color: var(--gold);
 }
-#stress-radio,
-#stress-detail {
+#stress-radio {
   border-top: 1px solid var(--edge);
   margin-top: 16px;
   padding-top: 14px;
 }
-.stress-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 24px;
-}
-.stress-grid .data {
-  font-size: 12px;
-}
 #body #stressContainer .stress-help {
   color: #b4c2cb;
   font-size: 12px;
-  margin: 9px 0 0;
+  margin: 9px 0;
 }
 @media (min-width: 700px) {
   .stress-options {
@@ -259,34 +215,14 @@
   #body .stress-options label[for='stress-move'] {
     min-height: 28px;
   }
-  .stress-chart .tl-chart canvas {
-    height: 164px;
-  }
 }
 @media (max-width: 699px) {
-  .stress-split {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .stress-options {
-    column-gap: 20px;
-  }
-  #stress-summary {
-    margin: 10px 0 12px;
-    font-size: 11px;
-  }
-  #stress-summary b {
-    font-size: 18px;
-  }
-  #stress-summary > div + div,
+  .stress-options { column-gap: 20px; }
   .stress-air > div + div {
     padding-left: 9px;
   }
 }
 @media (max-width: 529px) {
-  .stress-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .stress-air {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 10px;
@@ -315,52 +251,7 @@
   .stress-options .stress-range:has(input[type='checkbox']) {
     grid-column: 1 / -1;
   }
-  #stress-summary {
-    font-size: 10px;
-  }
-  #stress-summary b {
-    font-size: 16px;
-  }
-  #stress-summary > div + div {
-    padding-left: 5px;
-  }
 }
-#stress-local > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 48px 52px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--edge);
-  font-size: 12px;
-  color: #daebf4;
-  font-variant-numeric: tabular-nums;
-}
-#stress-local > div :not(:first-child) {
-  text-align: right;
-}
-#stress-local > div:first-child {
-  color: var(--muted);
-}
-#stress-burst-report {
-  font-size: 13px;
-}
-#stress-burst-report h3 {
-  margin: 16px 0 6px;
-}
-#stress-burst-report b {
-  color: var(--lime);
-}
-#stressContainer .stress-chart:has(#timeline:empty) {
-  min-height: 0;
-}
-#fleetTrend {
-  margin-top: 7px;
-}
-@media (max-width: 699px) {
-  .stress-options {
-    grid-row: 1;
-  }
-}
-
 #stress-positionProfile {
   font-size: 12px;
   padding-inline: 5px;

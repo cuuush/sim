@@ -14,7 +14,7 @@ The [movement model](web/scene.mjs) assigns decisions to people before selecting
 
 ### Does moving less fix congestion?
 
-Five paired Peak night tests used the original EF27 model, 500 handhelds, five camp clients, MediumFast, three hops and a fleet rate of 330 short texts per hour. We held the 50,000-person layout fixed and varied radio assignments and traffic between seeds. Within each seed every movement variant received the same requests, senders and recipients. We allowed a minute of warm-up, ten minutes of traffic even for Still, then a minute for late copies. Timed Still in the browser ordinarily runs for four minutes.
+Five paired Peak night tests used the original EF27 model, 500 handhelds, five camp clients, MediumFast, three hops and a fleet rate of 330 short texts per hour. We held the 50,000-person layout fixed and varied radio assignments and traffic between seeds. Within each seed every movement variant received the same requests, senders and recipients. We allowed a minute of warm-up, ten minutes of traffic even for Still, then a minute for late copies. The live browser simulation continues beyond this measurement window.
 
 | Movement | Handhelds that left a stage | GPS starts | Radio meter | Detectable busy | Copies waiting at 10 min | Group recipients within 30 s |
 |---|---:|---:|---:|---:|---:|---:|
@@ -60,7 +60,7 @@ node scripts/turnover_study.mjs --ef27 > out/turnover-ef27.csv
 
 Upstream adds modeled airtime around grid cells in 15-minute bins. The browser can now add up the lengths of **detectable transmissions that actually started in the simulation** at one listener in the trailing 60 seconds. It counts the portion of each frame inside the window, including warm-up. Waiting jobs contribute zero. Relay share is the percentage of that sum spent forwarding. Origin retries remain origin traffic.
 
-If three radios transmit together for one second, the listener detects one busy second and three signal-seconds. The two extra seconds quantify overlap. They cannot identify lost packets. **Channel busy** counts each instant once. **Radio est.** uses the simulated receiver’s completed packet accounting, which can miss overlapping signals. Compare each measure only with data collected the same way. The [airtime audit](OCCUPANCY.md) covers the field comparison.
+If three radios transmit together for one second, the listener detects one busy second and three signal-seconds. The two extra seconds quantify overlap. They cannot identify lost packets. **Channel busy** counts each instant once. **Channel use** uses the simulated receiver’s completed packet accounting, which can miss overlapping signals. Compare each measure only with data collected the same way. The [airtime audit](OCCUPANCY.md) covers the field comparison.
 
 ## High priority
 

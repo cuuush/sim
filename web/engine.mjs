@@ -83,13 +83,75 @@ function advance(job) {
   }
 }
 
+function displayMargins(c, { nodes, loss }, thresholds) {
+  const n = nodes.length;
+  const levels = new Int8Array(loss.length);
+  for (let i = 0; i < n; i++) {
+    const power = txPower(c, nodes[i]);
+    for (let j = 0; j < n; j++) levels[i * n + j] = marginCode(power - loss[i * n + j] - thresholds[j]);
+  }
+  return levels;
+}
+
+// A stationary session may start walking at any time. Defer each minute's
+// crowd, link matrix and display payload until it is actually needed. Keep
+// the stationary geometry cache intact for subsequent map probes.
+function liveRoute(c, base, start) {
+  const route = [{ ...start, movementBase: base }];
+  const config = { ...c, move: true, turnover: false };
+  for (let i = 1; i <= 10; i++) {
+    let pose, terrain, matrix;
+    const at = () => (pose ??= movement(base, config, i * 60));
+    const frame = {
+      get nodes() { return at().nodes; },
+      get people() { return at().people; },
+      get terrain() { return terrain ??= { ...site, density: densityOf(at().people) }; },
+      prefetch(bytes) {
+        if (!matrix) frame.bundle = unpackPaths(bytes);
+      },
+      get loss() {
+        if (!matrix) {
+          matrix = snapshot(frame.terrain, config, frame.nodes, null, frame.bundle ?? walk[i - 1]).loss;
+          frame.bundle = null;
+        }
+        return matrix;
+      },
+    };
+    route.push(frame);
+  }
+  return route;
+}
+
 let stream;
 self.onmessage = ({ data }) => {
   try {
     const { c, source, friend, dm, base, id, key } = data;
+    if (data.livePath) {
+      if (stream?.id === id) stream.route[data.index]?.prefetch?.(data.livePath);
+      return;
+    }
     if (data.pull) {
-      if (stream?.id === id)
-        self.postMessage({ id, samples: stream.session.advance(data.pull, data.inject) });
+      if (stream?.id === id) {
+        const samples = stream.session.advance(data.pull, data.inject, data.edits);
+        const transfer = [];
+        for (const sample of samples) {
+          const next = Math.ceil(sample.walk / 60);
+          if (next > stream.sent) {
+            const { nodes, people } = stream.route[next];
+            sample.waypoint = { nodes, people, index: next };
+            stream.sent = next;
+          }
+          // Walking sprites need the next pose immediately. RF only
+          // switches at the midpoint, giving the path cache time to load.
+          const rf = Math.round(sample.walk / 60);
+          if (rf > stream.rf) {
+            sample.margins = displayMargins(stream.c, stream.route[rf], stream.levels);
+            transfer.push(sample.margins.buffer);
+            stream.rf = rf;
+          }
+        }
+        self.postMessage({ id, samples }, transfer);
+      }
       return;
     }
     if (data.waveRequests) {
@@ -104,7 +166,7 @@ self.onmessage = ({ data }) => {
           else frame.terrain ??= { ...terrain, density: densityOf(frame.people) };
         }
         sampleFields(frames, c, id, data.waveRequests);
-      } else if (key === geometryKey && scans) sampleFields(scans, c, id, data.waveRequests);
+      } else if (key === geometryKey && scans) sampleFields(stream?.id === id ? stream.route : scans, c, id, data.waveRequests);
       return;
     }
     if (data.quietComparison) {
@@ -237,11 +299,13 @@ self.onmessage = ({ data }) => {
       : null;
     if (data.live && !traffic) {
       if (data.continuous) {
-        const session = openNetwork(liveOptions, scans, source, friend, dm);
-        stream = { id, session };
+        const route = !c.move && base ? liveRoute(c, base, scans[0]) : scans;
+        const session = openNetwork(liveOptions, route, source, friend, dm);
+        stream = { id, session, c, route, sent: steps, rf: steps, levels: receivers(c, n).levels };
         traffic = {
           load: {
             stream: true,
+            routeEnd: (route.length - 1) * 60,
             initialSample: session.initial,
             radius: session.radius,
             monitors: session.points.map(({ name, x, y }) => ({ name, x, y, busy: [] })),
@@ -255,17 +319,7 @@ self.onmessage = ({ data }) => {
       }
       // Compact dB display samples, separate from the full-precision receiver tests.
       const { levels: thresholds } = receivers(c, n);
-      traffic.load.margins = scans.map(({ nodes, loss }) => {
-        const levels = new Int8Array(loss.length);
-        for (let i = 0; i < n; i++) {
-          const power = txPower(c, nodes[i]);
-          for (let j = 0; j < n; j++) {
-            const k = i * n + j;
-            levels[k] = marginCode(power - loss[k] - thresholds[j]);
-          }
-        }
-        return levels;
-      });
+      traffic.load.margins = scans.map(frame => displayMargins(c, frame, thresholds));
       // Airborne warm-up frames remain visible until their actual end.
       if (!data.continuous) traffic.load.transmissions.unshift(...traffic.load.entering);
       for (const event of traffic.load.transmissions)

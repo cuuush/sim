@@ -12,7 +12,6 @@
     <link rel="preload" as="fetch" href="./data/2026/afternoon.bin.gz" crossorigin fetchpriority="low" />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./timeline.css" />
     <link rel="stylesheet" href="./stress.css" />
     <link rel="stylesheet" href="./transmit.css" />
     <link rel="stylesheet" href="./replay.css" />
@@ -54,49 +53,6 @@
       ></canvas>
       <canvas id="waves" aria-hidden="true"></canvas>
       <div class="map-ui">
-        <section id="trafficLab" class="glass" aria-label="Traffic scenarios" hidden>
-          <div class="load-banner">
-            <div id="loadModes" class="segments" role="group" aria-label="Simulation clock">
-              <button>Live</button><button>Timed<span id="loadDuration"> test</span></button>
-            </div>
-            <button id="loadSetupToggle" aria-controls="loadSetup" aria-expanded="false" title="Change traffic preset, radios and audience">
-              <i data-icon="adjust"></i><span><span id="loadSetupLabel"></span><small id="loadSetupPreset"></small></span><i data-icon="down"></i>
-            </button>
-            <button id="runHistory">Results</button>
-          </div>
-          <div id="loadSetup">
-            <div id="trafficProfiles" class="segments" role="group" aria-label="Traffic presets" hidden>
-              <button data-profile="normal" title="Stationary crowd with routine traffic">Still</button>
-              <button data-profile="gradual" title="Some people leave each stage at different times">Gradual</button>
-              <button data-profile="walk" title="Stage crowds leave together with smart GPS updates">Sets end</button>
-              <button data-profile="chat" title="Walk between stages with 25% texting over a minute">25% text<br>in 1 min</button>
-              <button data-profile="rush" title="Walk between stages with 25% texting simultaneously">25% text<br>at once</button>
-              <button data-profile="all" title="Every handheld requests a text at the same time">All text<br>at once</button>
-            </div>
-            <div class="growth-line">
-              <label for="networkSize"><output id="networkCount">500</output> radios</label>
-              <input id="networkSize" aria-label="Handheld radios" type="range" min="10" max="1000" step="10" />
-              <button id="campToggle" aria-controls="campHeight" aria-expanded="false" title="Adjust beacons and antenna height">10 camp · 10 ft</button>
-            </div>
-            <div class="growth-line growth-note"><select id="trafficChannel" aria-label="Text audience" title="Mix public and private traffic or test one channel audience"></select><span id="profileNote"></span></div>
-            <div id="campHeight" hidden>
-              <div class="growth-line">
-                <b>Handhelds</b><button data-fleet="500">500</button><button data-fleet="800">800</button><button data-fleet="1000">1,000</button>
-              </div>
-              <label for="liveBeacons">Camp beacons <output id="campCount"></output></label>
-              <input id="liveBeacons" type="range" min="0" max="20" />
-              <label for="liveMast">Height above ground <output id="antennaHeight"></output></label>
-              <input id="liveMast" type="range" min="1" max="10" step="0.1" />
-              <div class="growth-line">
-                <button data-mast="2.4">Canopy · 8 ft</button>
-                <button data-mast="3">10 ft</button>
-                <button data-mast="5">Pole · 16 ft</button>
-              </div>
-              <p>Sets every beacon to this height above local ground, replacing individual heights.</p>
-              <button id="heightDone" class="accent">Watch traffic</button>
-            </div>
-          </div>
-        </section>
         <div class="map-top">
           <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers" aria-controls="layerbox" aria-expanded="false">
             <i data-icon="layers"></i>
@@ -145,7 +101,6 @@
         <div class="map-info">
           <div class="legend glass" id="legend"></div>
           <button id="reachCard" class="glass" aria-label="Reach by area" hidden></button>
-          <div id="surgeNote" class="glass" hidden></div>
           <div id="scale"></div>
         </div>
         <div class="feedback" id="feedback">

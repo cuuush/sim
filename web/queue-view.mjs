@@ -127,7 +127,7 @@ export function airtimeReport(load, index, second) {
   const meter = i < 0 ? load.initial.meter?.[index] : load.monitors[index].meter?.[i];
   const percent = (n) => n == null ? '—' : n.toFixed(1) + '%';
   return `<h3>Local airtime</h3>
-    ${metric('Radio estimate · chart', percent(meter))}
+    ${metric('Channel use · local listener', percent(meter))}
     ${mix ? '<details><summary>What used this meter?</summary>' + breakdown(mix) + '</details>' : ''}
     ${metric('Detectable · last 60 s', percent(busy))}
     ${metric('All signals added up', percent(total))}
@@ -143,11 +143,14 @@ export function queueReport(health, index, second, queues = false) {
   const time = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   const recent = recentDrops(health.areas[index], second);
   const description = queues === 'drops'
-    ? 'Orange counts all nearby queue drops over the past 60 seconds, starting at 0:00. See below for original packets and relay copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
+    ? 'Drops counts all nearby queue drops over the past 60 seconds, starting at 0:00. See below for original packets and relay copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
     : queues
-    ? 'Green tracks the average number of packets waiting per radio here. The scale covers the visible window. A gap means no radios were nearby.'
-    : 'The 25% and 40% lines are guides. Radios use their own meters to defer scheduled positions and telemetry at 25% and skip node information at 40%. The chart estimates one passive listener. Actual radios have their own local signals and transmission histories. Check queue growth and drops for actual congestion.';
-  return `<p>${description}</p><p>Blue shows new packet requests across the network in the last complete second. 100% means the busiest visible second. Requests include automatic traffic and acknowledgments. Retries and relays count toward TX instead. ${health.stream ? 'The graph scrolls through the most recent minute.' : 'Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.'}</p>
+    ? 'Queues tracks the average number of packets waiting per radio here. The scale covers the visible window. A gap means no radios were nearby.'
+    : '25% and 40% are firmware guides. Radios use their own meters to defer scheduled positions and telemetry at 25% and skip node information at 40%. The chart estimates one passive listener. Actual radios have their own local signals and transmission histories. Check queue growth and drops for actual congestion.';
+  const guide = health.stream
+    ? 'Blue bars count new text requests per second across the mesh, before channel access. The tallest bar marks the peak in the last minute. Vertical marks show when edits took effect. Automatic packets, retries and relays still use airtime.'
+    : 'Blue shows new packet requests across the network in the last complete second. 100% means the busiest visible second. Requests include automatic traffic and acknowledgments. Retries and relays count toward TX instead. Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.';
+  return `<p>${description}</p><p>${guide}</p>
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>
     ${metric('Waiting packets', s.pending)}

@@ -18,7 +18,6 @@ import {
   redistribute,
 } from './scenarios.mjs';
 import { WaveWindow } from './wave-window.mjs';
-import { trafficHistory } from './traffic-results.mjs';
 import { messageControls } from './message-controls.mjs';
 import { rateLabel } from './traffic-mix.mjs';
 import { scenarioBlob } from './export.mjs';
@@ -312,7 +311,7 @@ const map = new MapView({
   },
 });
 map.waveWindow = new WaveWindow((waveRequests) => {
-  if (worker && (worker.geo === geo || worker.displayVersion === version))
+  if (worker?.geo === geo)
     worker.postMessage({ id: version, key: geo, c, waveRequests });
 });
 function reachLabel(p, id) {
@@ -572,7 +571,7 @@ function optionalPath(name) {
     );
   return downloads.get(name);
 }
-let paths, pathRequest, onTiming;
+let paths, pathRequest;
 function startWorker() {
   const instance = new Worker('./engine.mjs', { type: 'module' });
   worker = instance;
@@ -581,11 +580,6 @@ function startWorker() {
     worker.terminate();
     worker = null;
     if (quickComparison?.version === version) dialog.close();
-    if (onTiming) {
-      onTiming(null);
-      onTiming = null;
-      return;
-    }
     loadFailure('The radio simulator couldn’t start.', error);
   };
   instance.onmessage = (event) => {
@@ -594,65 +588,38 @@ function startWorker() {
     // A saturated channel can keep a message queued for a long time.
     // Superseding the experiment must also cancel its remaining events.
     if (d.following && instance.next?.id === version) {
-      const { timing } = instance.next;
       instance.terminate();
       worker = null;
-      dispatch(timing);
+      dispatch();
       return;
     }
-    if (instance.busy === d.id && (d.direct || d.timing || d.error)) {
+    if (instance.busy === d.id && (d.direct || d.error)) {
       instance.busy = null;
       const next = instance.next;
       instance.next = null;
-      if (next?.id === version) return dispatch(next.timing);
+      if (next?.id === version) return dispatch();
     }
     receive(event);
   };
 }
-const previousTraffic = trafficHistory();
-function dispatch(timing = false) {
+function dispatch() {
   const id = version;
-  calculate(id, timing).catch((error) => {
+  calculate(id).catch((error) => {
     if (id === version) loadFailure('Couldn’t start the radio calculation.', error);
   });
 }
-async function calculate(id, timing) {
+async function calculate(id) {
   // An optional download accelerates the RF matrix. Never block the map
   // behind it or post a job from an earlier edit after the await.
   if (pathRequest) {
     await pathRequest;
     if (id !== version) return;
   }
-  if (live && !timing && !live.continuous) {
-    const prior = previousTraffic.get(packetConfig(), base, source, frame);
-    if (prior) {
-      // Stop an outstanding job on a different geometry. A later edit
-      // must never inherit the wrong worker path cache.
-      if (worker?.busy != null && worker.geo !== geo) {
-        worker?.terminate();
-        worker = null;
-      }
-      // Restore just the poses for the display worker. The full packet
-      // simulation and link matrices may still belong to a different run.
-      // Do not change worker.geo or transfer ownership of the cached crowd.
-      if (!worker) {
-        startWorker();
-        worker.postMessage({ id, prepare: true, buffer, fine, paths, c });
-      }
-      if (worker.geo !== geo || worker.motionLength !== prior.motion.length) {
-        worker.displayVersion = id;
-        const displayFrames = [{ nodes: base.nodes, people: base.people }, ...prior.motion];
-        worker.postMessage({ id, key: geo, c, displayFrames });
-      }
-      queueMicrotask(() => receive({ data: prior, versionId: id, cached: true }));
-      return;
-    }
-  }
   // One in-flight simulation and at most one pending edit. Keep expensive
   // geometry when presets change rapidly and skip superseded simulations.
   // The new run still starts at t=0 with a new event queue.
   if (worker?.busy != null && worker.geo === geo && worker.busy !== id) {
-    worker.next = { id, timing };
+    worker.next = { id };
     return;
   }
   if (!site) return;
@@ -712,15 +679,14 @@ async function calculate(id, timing) {
       dm,
       frame,
       key: geo,
-      base: worker.geo === geo ? null : base,
+      base: worker.geo === geo && !live ? null : base,
       isolated,
       live: !!live,
-      continuous: !!live?.continuous,
+      continuous: !!live,
       extraKey,
       extraCache,
       walkCache,
       extensions,
-      timing,
     },
     transfer,
   );
@@ -809,7 +775,6 @@ function run(reset = false, play = false, compare = null, restoring = false) {
   map.waveWindow.reset();
   version++;
   previousCase = compare;
-  onTiming = null;
   intent = '';
   mapPicker = null;
   latest = null;
@@ -818,7 +783,7 @@ function run(reset = false, play = false, compare = null, restoring = false) {
   if (!live) saved.remember(c, base);
   autoplay = play;
   live?.wait();
-  updateStress(c, null);
+  updateStress(c);
   updateMap(reset);
   editorState();
   $('metrics').disabled = true;
@@ -997,8 +962,8 @@ function campReport(beacon) {
     },
   });
 }
-function receive({ data: d, versionId, cached }) {
-  if ((versionId ?? d.id) !== version) return;
+function receive({ data: d }) {
+  if (d.id !== version) return;
   if (d.quietComparison || d.comparisonError) {
     const label = $('quietResult');
     if (label && dialog.open) {
@@ -1018,16 +983,23 @@ function receive({ data: d, versionId, cached }) {
   }
   if (d.samples) {
     live?.accept(d.samples);
+    // One optional waypoint ahead. Missing or mismatched assets always
+    // fall back to the same full-precision link calculation in the worker.
+    if (c.users === defaults.users && c.seed === defaults.seed && ['day', 'night'].includes(c.scene)) {
+      for (const { waypoint } of d.samples) if (waypoint) {
+        const { index } = waypoint;
+        const name = pathsDirectory() + (c.scene === 'day' ? 'daywalk-' : 'walk-') + index;
+        optionalPath(name).then(livePath => {
+          if (livePath && d.id === version && worker)
+            worker.postMessage({ id: version, index, livePath }, [livePath]);
+        });
+      }
+    }
     return;
   }
   if (d.grid) {
     map.waveWindow.save(d);
     map.refreshField(d);
-    return;
-  }
-  if (d.timing || (d.error && onTiming)) {
-    onTiming?.(d.timing ?? null);
-    onTiming = null;
     return;
   }
   if (d.networkReport) {
@@ -1105,7 +1077,7 @@ function receive({ data: d, versionId, cached }) {
   // present a simultaneous stage exit as Gradual or invent listener totals.
   const load = d.traffic?.load;
   if ((d.direct && c.move && c.turnover && base.departingStage == null && !d.gradual) ||
-      (load && !(load.initialSample ?? load.initial)?.airSum)) {
+      (load && !load.initialSample?.row?.byType)) {
     const message = 'Simulator update in progress. Reload the page for the latest radio model.';
     if (live) live.progress(message);
     else loadFailure(message);
@@ -1117,10 +1089,8 @@ function receive({ data: d, versionId, cached }) {
   $('placeCamp').disabled = c.beacons >= 20;
   map.setResult(d);
   if (live && d.traffic) {
-    if (!cached && !live.continuous) previousTraffic.save(packetConfig(), base, source, frame, d);
     live.ready(d.traffic, d.motion);
   }
-  updateStress(c, d.traffic ?? d.result);
   $('metrics').disabled = false;
   document.dispatchEvent(new Event('forest-ready'));
   editorState();
@@ -2415,13 +2385,12 @@ const loadSelection = () => ({ source, friend, dm, group, frame });
 function exitTraffic() {
   if (!live) return;
   live.destroy();
-  previousTraffic.clear();
   live = null;
   const original = loadVisit.restore();
   loadVisit = null;
   ({ base, source, friend, dm, group, frame, trial, hasMessage, manualSendAt } = original);
   map.target = original.changed ? -1 : original.target;
-  // Invalidate any in-flight work, including a paused timed result.
+  // Invalidate any in-flight samples and field requests.
   geo++;
   if (original.changed) {
     // A committed profile can replace a scripted departure. Drop the old
@@ -2483,25 +2452,16 @@ function wire() {
       c,
       base,
       download: downloadScenario,
-      applyTimed() {
-        loadVisit.commit(loadSelection());
-        saved.remember(c, base);
-        exitTraffic();
-      },
-      switchMode(continuous) {
-        ({ source, friend, dm, group, frame } = loadVisit.select(continuous, loadSelection()));
-        geo++;
-        run();
-      },
       track,
       open,
       exit: exitTraffic,
-      pull: (pull, inject) => worker.postMessage({ id: version, pull, inject }),
-      sender: () => radioName(source) + ' → ' + (dm ? radioName(friend) : group.length ? 'Group' : 'Everyone'),
-      checkTiming(complete) {
-        onTiming = complete;
-        dispatch(true);
+      pull: (pull, inject, edits) => worker.postMessage({ id: version, pull, inject, edits }),
+      tune(patch) {
+        Object.assign(c, patch);
+        loadVisit.commit(loadSelection());
+        saved.remember(c, base);
       },
+      sender: () => radioName(source) + ' → ' + (dm ? radioName(friend) : group.length ? 'Group' : 'Everyone'),
       apply: (patch) => {
         if (patch.users != null || patch.beacons != null)
           resizeRadios({ ...c, ...patch });
@@ -2509,7 +2469,7 @@ function wire() {
           clearHeights();
           geo++;
         }
-        if (patch.move !== undefined) leaveRanchMode();
+        if (patch.move !== undefined || patch.turnover !== undefined) leaveRanchMode();
         if ((patch.move !== undefined && c.move !== patch.move) ||
             (patch.turnover !== undefined && c.turnover !== patch.turnover)) {
           geo++;
@@ -2519,10 +2479,8 @@ function wire() {
         Object.assign(c, patch);
         frame = c.move ? Math.min(frame, loadMinutes(c)) : 0;
         c.chatSize = Math.min(c.chatSize, c.users);
-        if (live.continuous) {
-          loadVisit.commit(loadSelection());
-          saved.remember(c, base);
-        }
+        loadVisit.commit(loadSelection());
+        saved.remember(c, base);
         run();
       },
     });

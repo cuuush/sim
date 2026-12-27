@@ -44,8 +44,8 @@ function changes(reference, density, nodes, base) {
 // only the last intermediate crowd grid in memory. Received-path losses
 // survive a preset change but are invalidated by new motion geometry.
 export const monitorSeconds = 15;
-export function listeners(c, scans, threshold) {
-  if (scans.some((scan) => !scan.terrain)) return null;
+export function listeners(c, scans, threshold, routeTime = t => t) {
+  if (scans.some((scan) => !('terrain' in scan))) return null;
   // Use one independent shadow draw per transmitter and listener. Matching
   // the matrix model, keep each pair's draw fixed across all waypoints.
   // Parking is fixed for the simulation. Keep the listener at a walkable
@@ -133,7 +133,7 @@ export function listeners(c, scans, threshold) {
     c.crowdCap,
   ]);
   function reading(scan, from, time = scan * 60) {
-    if (base) scan = Math.max(0, Math.min(cache.length - 1, Math.round(time / monitorSeconds)));
+    if (base) scan = Math.max(0, Math.min(cache.length - 1, Math.round(routeTime(time) / monitorSeconds)));
     if (!cache[scan][from]) {
       const sender = scans[0].nodes[from],
         power = txPower(c, sender);

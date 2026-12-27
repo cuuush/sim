@@ -17,7 +17,7 @@ These unusually long simulated waits are visible in full. The last queue exit ca
 
 **Both builds can leave encrypted copies waiting after all four friends receive their text.** The upstream report describes a real mechanism. It does not establish that a particular queue delay will happen at Electric Forest.
 
-Use **Crowd & radios → Firmware** to change the whole fleet. In a single-send scenario, **Review → Details → Try** reruns the same request on the other build. Review compares delivery time, transmission count and the time of the last transmission. **Replay** keeps every copy and queue removal. **Network load → Live** edits also apply to the map and scenarios. Timed edits stay separate unless you select **Settings → Use for map and Live**. Switching builds starts fresh packet queues.
+Use **Crowd & radios → Firmware** to change the whole fleet. In a single-send scenario, **Review → Details → Try** reruns the same request on the other build. Review compares delivery time, transmission count and the time of the last transmission. **Replay** keeps every copy and queue removal. **Network load** edits to the traffic rate and mix also apply to the map and scenarios. Switching builds starts fresh packet queues.
 
 <a href="https://cuuush.github.io/sim/?scenario=gate&firmware=ef27&preset=MediumFast"><img src="charts/firmware-mobile.png" width="290" alt="Phone review comparing 811 EF27 transmissions and 595 stock transmissions for the same group send"></a>
 

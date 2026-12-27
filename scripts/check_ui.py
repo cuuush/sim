@@ -5,7 +5,6 @@ Install Playwright with 'python3 -m pip install playwright'. A system chromium
 or the browser installed by 'python3 -m playwright install chromium' works.
 Run 'python3 scripts/check_ui.py'. No remote services or screenshots are used.
 """
-from decimal import Decimal, ROUND_HALF_UP
 import csv
 import json
 import os
@@ -32,7 +31,7 @@ def check_width(page):
     problems = page.evaluate("""() => {
         const width = document.documentElement.clientWidth;
         const elements = document.querySelectorAll(
-          'header button, header a, #trafficLab button, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
+          'header button, header a, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
         const bad = [];
         if (document.documentElement.scrollWidth > width) bad.push('page');
         const modal = document.querySelector('dialog[open]');
@@ -345,200 +344,61 @@ def check_preview(page):
     print("Broadcast preview matched the completed flood and direct transmission opened", flush=True)
 
 
-def shown_pct(row):
-    rate = Decimal(row['delivery_pct']).quantize(Decimal('0.1'),rounding=ROUND_HALF_UP)
-    return f"{rate}%"
-
-
-def chat_row(users):
-    with (Path(__file__).parents[1] / 'out/interactive-reference.csv').open() as data:
-        return next(row for row in csv.DictReader(data)
-                    if row['profile'] == 'chat' and row['seed'] == '42' and row['scenario'] == 'spread'
-                    and row['preset'] == 'MediumFast' and row['users'] == str(users)
-                    and row['camps'] == '10' and row['independent'] == 'true'
-                    and row['hops'] == '3' and row['chat_size'] == '5')
-
-
-def open_load_setup(page):
-    toggle = page.locator("#loadSetupToggle")
-    if toggle.is_visible() and toggle.get_attribute("aria-expanded") == "false":
-        toggle.tap()
-    expect(page.locator("#trafficProfiles")).to_be_visible()
-    check_width(page)
-
-
 def check_load(page):
-    small, large = chat_row(500), chat_row(800)
-    page.locator("#loadTest").tap()
-    expect(page.locator(".live-play")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#legend span")).to_have_text(["Public", "Group", "DM", "Position", "ACK", "Other", "» Relay"])
-    expect(page.locator(".live-speed")).to_have_value("1")
-    expect(page.locator(".live-monitor option")).to_have_count(9)
-    expect(page.locator("#trafficChannel")).to_have_value("mixed")
-    expect(page.locator(".live-seek")).to_have_count(0)
-    expect(page.locator(".live-unit")).to_have_text("Radio est.")
-    expect(page.locator(".live-event")).to_contain_text(re.compile(r"Detectable \d+(?:\.\d+)?%"))
-    page.locator(".live-burst").tap()
-    expect(page.locator(".live-probe")).not_to_contain_text("Ready to send")
-    expect(page.locator(".live-probe")).not_to_contain_text("Submitting…", timeout=TIMEOUT)
-    page.locator(".live-health").tap()
-    page.locator("#body summary").filter(has_text="Sender radio").tap()
-    expect(page.locator("details[open] .meter-mix")).to_contain_text("relay copies")
-    expect(page.locator("#body")).to_contain_text("Routine hop limit")
+    el = page.locator
+    el("#loadTest").tap()
+    expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
+    expect(el("#legend span")).to_have_text(["Public", "Group", "DM", "Position", "ACK", "Other", "» Relay"])
+    expect(el(".live-speed")).to_have_value("1")
+    expect(el(".live-monitor option")).to_have_count(9)
+    expect(el(".live-seek, #loadModes, #trafficProfiles")).to_have_count(0)
+    expect(el(".live-unit")).to_have_text("Channel use")
+    el(".live-burst").tap()
+    expect(el(".live-probe")).not_to_contain_text("Submitting…", timeout=TIMEOUT)
+    el(".live-health").tap()
+    el("#body summary").filter(has_text="Sender radio").tap()
+    expect(el("details[open] .meter-mix")).to_contain_text("relay copies")
+    expect(el("#body")).to_contain_text("No key")
     check_width(page)
-    page.locator("#close").tap()
+    el("#close").tap()
+    el(".live-mix").tap()
+    expect(el(".live-keys b")).to_have_count(6)
+    el(".live-mesh").tap()
+    expect(el(".live-sum")).to_contain_text("TX")
+    el(".live-here").tap()
+    el(".live-tune").tap()
+    el(".live-volume").fill("2000")
+    expect(el(".live-exact")).to_have_value("24000")
+    el('[data-share="dm"]').fill("100")
+    expect(el('[data-share="public"]')).to_have_value("0")
+    el(".live-speed").select_option("4")
+    expect(el(".live-state")).to_have_text("Live", timeout=TIMEOUT)
+    el(".live-stop").tap()
+    expect(el(".live-exact")).to_have_value("0")
+    el(".live-move").tap()
+    expect(el(".live-move")).to_have_attribute("aria-pressed", "true")
+    el(".live-airtime").tap()
+    expect(el(".live-state")).to_have_text("Live", timeout=TIMEOUT)
+    expect(el(".live-changes")).to_have_attribute("d", re.compile("M.*"))
+    el(".live-queues").tap()
+    expect(el(".live-pending")).to_be_visible()
+    el(".live-loss").tap()
+    expect(el(".live-total")).to_be_visible()
+    el(".live-monitor").select_option("3")
     check_width(page)
-    page.locator("#loadModes button").last.tap()
-    expect(page.locator(".live-seek")).to_be_visible(timeout=TIMEOUT)
-    page.locator("#runHistory").tap()
-    expect(page.locator("#messageMix tbody tr")).to_have_count(3)
-    check_width(page)
-    page.locator("#close").tap()
-    check_width(page)
-    page.locator(".live-loss").tap()
-    expect(page.locator(".live-total")).to_be_visible()
-    expect(page.locator(".live-lost")).to_be_visible()
-    page.locator(".live-health").tap()
-    expect(page.locator("#body")).to_contain_text("Queue drops in the past 60 seconds")
-    page.locator("#close").tap()
-    page.locator(".live-queues").tap()
-    expect(page.locator(".live-average")).to_have_text(re.compile(r"\d+\.\d+"))
-    page.locator(".live-health").tap()
-    expect(page.locator("#body")).to_contain_text("Average per radio")
-    page.locator("#close").tap()
-    page.locator(".live-airtime").tap()
-    # The published fixed-frame comparison used single-attempt broadcasts.
-    page.locator(".live-settings").tap()
-    expect(page.locator("#stress-retry")).to_be_checked()
-    page.locator("#stress-retry").uncheck()
+    el(".live-settings").tap()
+    el("#stress-users").fill("800")
+    el("#stress-beacons").fill("5")
+    el("#stress-mast").fill("2.4")
+    el("#watchTraffic").tap()
+    expect(el(".live-monitor")).to_have_value("3", timeout=TIMEOUT)
+    expect(el(".live-exact")).to_have_value("0")
+    expect(el(".live-speed")).to_have_value("4")
+    el(".live-close").tap()
+    el("#reset").tap()
+    el("#confirmReset").tap()
     ready(page)
-    page.locator("#watchTraffic").tap()
-    open_load_setup(page)
-    page.locator('[data-profile="chat"]').tap()
-    results = page.locator("#runHistory")
-    expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
-    page.locator("#campToggle").tap()
-    page.locator('[data-fleet="800"]').tap()
-    page.locator("#heightDone").tap()
-    expect(results).to_contain_text(shown_pct(large), timeout=TIMEOUT)
-    expect(page.locator("#profileNote")).to_contain_text("200 texts")
-    results.tap()
-    expect(page.locator("#body")).to_contain_text("800 handhelds")
-    expect(page.locator("#body")).to_contain_text(f"{float(large['wait95_s']):.1f} s")
-    expect(page.locator("#body")).to_contain_text("500 · 10 camp")
-    expect(page.locator("#body")).to_contain_text("Member delivery")
-    page.locator("#areaTraffic summary").tap()
-    totals = page.locator("#areaTraffic tbody tr").evaluate_all("""rows => rows.map(row =>
-        Array.from(row.cells).slice(1,3).map(cell => Number(cell.textContent.replaceAll(",", ""))))""")
-    assert sum(x for x, _ in totals) == int(large['delivered'])
-    assert sum(x + y for x, y in totals) == int(large['targets'])
-    check_width(page)
-    peak = page.locator("#seekPeak")
-    clock, area = peak.inner_text().removeprefix("View peak at ").split(" · ")
-    peak.tap()
-    expect(page.locator(".live-time")).to_have_text(clock)
-    expect(page.locator(".live-monitor option:checked")).to_have_text(area)
-    open_load_setup(page)
-    page.locator("#campToggle").tap()
-    page.locator('[data-mast="2.4"]').tap()
-    expect(page.locator("#antennaHeight")).to_contain_text("8 ft")
-    expect(results).to_be_enabled(timeout=TIMEOUT)
-    expect(results).to_contain_text(re.compile(r"[0-9.]+%"))
-    check_width(page)
-    page.locator('[data-mast="3"]').tap()
-    page.locator('[data-fleet="500"]').tap()
-    page.locator("#heightDone").tap()
-    expect(results).to_contain_text(shown_pct(small), timeout=TIMEOUT)
-    print("500 and 800 radio chat, canopy height and history matched the study", flush=True)
-    # A cached return may leave the worker on a different fleet. The paired
-    # timing test must reconstruct this exact layout without changing playback.
-    results.tap()
-    page.locator("#timingCheck summary").tap()
-    page.locator("#checkTiming").tap()
-    timing = page.locator("#timingResult tbody tr")
-    expect(timing).to_have_count(2, timeout=TIMEOUT)
-    expect(timing.nth(0)).to_contain_text(shown_pct(small))
-    with (Path(__file__).parents[1] / 'out/interactive-reference.csv').open() as data:
-        timer = next(row for row in csv.DictReader(data) if row['profile'] == 'no_resets')
-    expect(timing.nth(1)).to_contain_text(shown_pct(timer))
-    expect(timing.nth(1)).to_contain_text(f"{float(timer['median_busy_pct']):.1f}%")
-    expect(page.locator("#timingResult")).to_contain_text("timer resets")
-    check_width(page)
-    page.locator("#close").tap()
-    expect(results).to_contain_text(shown_pct(small))
-    print("Paired receive-timer test preserved the current run", flush=True)
-    open_load_setup(page)
-    page.locator('[data-profile="rush"]').tap()
-    expect(page.locator(".live-burst")).to_have_text("2:00 surge", timeout=TIMEOUT)
-    # A fresh traffic profile starts at zero, even after viewing a peak.
-    expect(page.locator(".live-time")).to_have_text(re.compile(r"^0:0[0-9]$"))
-    page.locator(".live-burst").tap()
-    expect(page.locator(".live-time")).to_have_text("2:00")
-    page.locator(".live-monitor").select_option("2")
-    page.locator(".live-seek").fill("121")
-    expect(page.locator(".live-texts")).to_have_text(re.compile(r"[1-9][0-9]*"))
-    page.locator(".live-seek").fill("240")
-    expect(page.locator(".live-play")).to_have_text("Replay")
-    page.locator(".live-settings").tap()
-    expect(page.locator("#stress-burst")).to_have_value("25")
-    expect(page.locator("#stress-burstWindow")).to_have_value("0")
-    expect(page.locator("#stress-burst-report")).to_contain_text("of 125")
-    expect(page.locator("#stress-local")).to_contain_text("GA camping")
-    page.locator("#watchTraffic").tap()
-    expect(page.locator("#trafficChannel")).to_have_value("5")
-    open_load_setup(page)
-    page.locator("#trafficChannel").select_option("0")
-    expect(results).to_be_enabled(timeout=TIMEOUT)
-    expect(page.locator(".live-time")).to_have_text(re.compile(r"^0:0[0-9]$"))
-    page.locator('[data-profile="normal"]').tap()
-    expect(page.locator(".live-burst")).to_have_text("2:00", timeout=TIMEOUT)
-    page.locator(".live-settings").tap()
-    expect(page.locator("#stress-radio")).to_contain_text("201.216 ms")
-    expect(page.locator("#stress-state")).to_contain_text("TX")
-    for key in ["smart", "gate"]:
-        switch = page.locator("#stress-" + key)
-        expect(switch).to_be_checked()
-        switch.uncheck()
-        ready(page)
-        expect(switch).not_to_be_checked()
-        switch.check()
-        ready(page)
-    check_width(page)
-    for key, value in (("traffic", 5), ("burst", 65)):
-        page.locator("#stress-" + key).evaluate("""(el, value) => {
-            el.value = value;
-            for (const kind of ['input', 'change'])
-                el.dispatchEvent(new Event(kind, {bubbles: true}));
-        }""", value)
-        ready(page)
-    for label in ("Positions held at 4:00", "Queue drops by 4:00", "Origin drops by 4:00", "Origin packets waiting at 5:00"):
-        expect(page.locator("#stress-detail")).to_contain_text(label)
-    expect(page.locator("#stressContainer")).to_contain_text("325 in 5 seconds")
-    expect(page.locator("#stress-hops")).to_have_value("3")
-    page.locator(".live-seek").evaluate("""el => {
-        el.value = 152;
-        el.dispatchEvent(new Event("input", {bubbles:true}));
-    }""")
-    expect(page.locator(".live-time")).to_have_text("2:32")
-    page.locator("#stress-preset").select_option("ShortFast")
-    ready(page)
-    expect(page.locator(".live-time")).to_have_text("0:00")
-    expect(page.locator("#stress-radio")).to_contain_text("60.544 ms")
-    expect(page.locator("#stress-state")).to_contain_text("TX")
-    page.locator("#fleetTrend summary").tap()
-    page.locator(".tl-play").tap()
-    page.locator(".tl-tabs button").last.tap()
-    expect(page.locator(".tl-note")).to_contain_text("relays")
-    page.locator(".tl-controls input").fill("120")
-    expect(page.locator(".tl-controls time")).to_have_text("2:01")
-    expect(page.locator(".tl-stats b").first).not_to_have_text("0")
-    check_width(page)
-    page.locator("#close").tap()
-    page.locator(".live-close").tap()
-    page.locator("#reset").tap()
-    page.locator("#confirmReset").tap()
-    ready(page)
-    print("Mobile traffic sliders, airtime, surge and chart replay passed", flush=True)
+    print("Mobile load, local measurements, live tuning and fleet changes passed", flush=True)
 
 
 def drag_camp(page):

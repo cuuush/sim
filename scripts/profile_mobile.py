@@ -9,7 +9,6 @@ from time import perf_counter
 
 from playwright.sync_api import sync_playwright
 
-from check_ui import open_load_setup
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -29,10 +28,11 @@ def measure(browser, url, scale, stress=False, stationary_only=False):
         new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)))
           .observe({type:"longtask",buffered:true});""")
     if stress:
-        page.add_init_script("""window.jobs = [];
+        page.add_init_script("""window.jobs = []; window.updates = [];
             const send = Worker.prototype.postMessage;
             Worker.prototype.postMessage = function(data, ...args) {
-                if (data.live && !data.timing) jobs.push([data.id, data.c.burst]);
+                if (data.live) jobs.push([data.id, data.c.users]);
+                if (data.edits) updates.push([data.id, data.edits.messagesPerHour]);
                 return send.call(this, data, ...args);
             };""")
     start = perf_counter()
@@ -74,50 +74,51 @@ def measure(browser, url, scale, stress=False, stationary_only=False):
     page.select_option("#nodeChoice","215")
     action("#use", "#metrics:enabled", "select_500")
     action("#loadTest", ".live-play", "live_500")
-    action("#loadModes button:last-child", "#runHistory:enabled", "stationary_500")
+    frames("stationary_frame")
     if stationary_only:
         assert not errors, errors
         page.close()
         return readings
-    open_load_setup(page)
-    action('[data-profile="chat"]', "#runHistory:enabled", "chat_500")
-    readings["score500"] = page.locator("#runHistory").text_content()
-    frames('traffic_frame')
-    page.locator('#campToggle').tap()
-    action('[data-fleet="800"]', "#runHistory:enabled", "chat_800")
-    readings["score800"] = page.locator("#runHistory").text_content()
+    def resize(n, key):
+        page.locator(".live-settings").tap()
+        start = perf_counter()
+        page.locator("#stress-users").fill(str(n))
+        page.locator("#watchTraffic").tap()
+        page.wait_for_selector(".live-play")
+        readings[key + "_ms"] = round(1000 * (perf_counter() - start))
+
+    page.locator(".live-tune").tap()
+    page.locator('[data-share="group"]').fill("100")
+    page.locator(".live-exact").fill("1250")
+    page.wait_for_function("document.querySelector('.live-state').innerText === 'Live'")
+    frames("traffic_frame")
+    resize(800, "chat_800")
     if stress:
         # CDP describes the page isolate, excluding worker, native and GPU allocations.
         def sample():
             cdp.send("HeapProfiler.collectGarbage")
             return cdp.send("Runtime.getHeapUsage")
         readings["page800"] = sample()
-        action('[data-fleet="1000"]', "#runHistory:enabled", "chat_1000")
-        readings["score1000"] = page.locator("#runHistory").text_content()
+        resize(1000, "chat_1000")
         readings["page1000"] = sample()
-        page.locator("#heightDone").tap()
-        # All four changes happen before a response is possible. At most the
-        # active request and last edit should be sent to the worker.
+        # Four edits in one JS task must be coalesced before the next pull.
         page.evaluate("""() => {
-            jobs.length = 0;
-            for (const name of ['rush','walk','rush','all'])
-                document.querySelector('[data-profile="'+name+'"]').click();
+            updates.length = 0;
+            const el = document.querySelector('.live-exact');
+            for (const rate of [250, 0, 500, 24000]) {
+                el.value = rate;
+                el.dispatchEvent(new Event('input'));
+            }
         }""")
-        page.wait_for_selector("#runHistory:enabled", state="attached")
-        readings["rapid_edits"] = page.evaluate("jobs")
-        assert [edit[1] for edit in readings["rapid_edits"]] == [25, 100], readings
-        assert page.locator('[data-profile="all"]').get_attribute('aria-pressed') == 'true'
-        readings["all1000"] = page.locator("#runHistory").text_content()
+        page.wait_for_function("updates.length > 0")
+        readings["rapid_edits"] = page.evaluate("updates")
+        assert readings["rapid_edits"] == [[page.evaluate("jobs.at(-1)[0]"), 24000]], readings
+        assert page.evaluate("jobs.map(j => j[1])") == [500, 800, 1000]
+        page.locator(".live-burst").tap()
+        frames("burst_frame")
         readings["page_all1000"] = sample()
-        page.locator('.live-burst').tap()
-        frames('burst_frame')
-        open_load_setup(page)
-        page.locator('[data-profile="chat"]').tap()
-        page.wait_for_selector("#runHistory:enabled", state="attached")
-        assert readings["score1000"] == page.locator("#runHistory").text_content()
-        page.locator("#campToggle").tap()
-    action('[data-fleet="500"]', "#runHistory:enabled", "back_500")
-    assert readings["score500"] == page.locator("#runHistory").text_content()
+        page.locator(".live-stop").tap()
+    resize(500, "back_500")
     readings["main_longest_ms"] = round(page.evaluate("Math.max(0,...window.longTasks)"))
     readings["main_long_count"] = page.evaluate("window.longTasks.length")
     assert not errors, errors

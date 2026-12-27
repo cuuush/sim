@@ -6,17 +6,21 @@ These are [synthetic EF27 trials](DEMAND-VALIDATION.md), with 400 handhelds, fiv
 
 ## Read the chart
 
-Open [Forest Mesh](https://cuuush.github.io/sim/) and choose **Network load → Airtime**. Select an area and tap the area status. Expand **What used this meter?** to see the time credited to private GPS, coarse GPS, public and group texts, DMs, acknowledgments and other traffic. The percentages for relays and failed payload checks overlap. An encrypted or damaged packet can still cost receiver time. Only the simulation knows the type of every frame.
+Open [Forest Mesh](https://cuuush.github.io/sim/) and choose **Network load → Airtime**. Select an area. The line shows local packet time and the blue bars show new festival-wide text requests each second. Dotted vertical marks record when a live edit took effect. Requests can remain in a queue before they occupy the channel.
+
+On phones open **Mix**. Wider screens show this breakdown beside the chart. **Local airtime** divides the listener’s logged time by type. For example, 40% channel use with a 50% group share means group frames contributed 20 percentage points, or 12 seconds. **Mesh · 5 s** counts every actual transmission start across the mesh in the last five seconds, including retries and relays. The two views cover different areas and time windows.
+
+Tap **Channel use** to see the seconds for each type, including private and coarse GPS, telemetry and camp announcements. **Relayed** is a subset of **All**. **No key** counts relay time from radios unable to read the payload. Failed payload checks and relays can overlap. The simulator knows the original type of every frame.
 
 | Reading | What goes into it | What to compare it with |
 |---|---|---|
-| Radio est. | One passive decoder. Completed receptions including estimated payload failures after a valid header, in whole milliseconds. | The receive side of a local radio counter. A passive listener never transmits. |
+| Channel use | One passive decoder. Completed receptions including estimated payload failures after a valid header, in whole milliseconds. | The receive side of a local radio counter. A passive listener never transmits. |
 | Sender radio | One participating radio in Live. Includes its own transmissions, successful reads, repeat reads and bad payloads. | A local serial log or locally sampled device metrics at a comparable location and height. |
 | Detectable | Total time with one or more modeled signals above sensitivity over the last 60 seconds. Overlaps count once. | A suitably thresholded local occupancy trace in the same channel bandwidth. |
 | All signals added up | Each audible transmission counts independently, including simultaneous copies. | Offered radio time at that listener. It can exceed 100%. |
 | Remote telemetry | A report sampled on a different radio, if it sent one and the observer received it. | A second simulated receiver collecting reports under the same reporting rules. |
 
-The Live and timed graphs now use the same radio estimate at the playhead. The earlier graph colored detectable time using the firmware thresholds. The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic.
+The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic.
 
 **25% and 40% are guides to load controls.** In the pinned EF27 client, scheduled position and device telemetry checks can be held at 25%, and node information at 40%. A fresh smart position can follow a different code path. A green meter can coexist with a missed receiver or a full queue. Compare delivery, confirmation time, queue growth and drops before choosing a setting.
 

@@ -4,11 +4,16 @@
 // All measurements are passive. None affect forwarding or traffic.
 import { listenerAirtime } from './load.mjs';
 import { deviceMeters, uptimeOffsets } from './radio-time.mjs';
+import { trafficKind, trafficLegend } from './message-type.mjs';
 import { meterMix } from './local-observer.mjs';
 import { decoder, radioReadout } from './reception.mjs';
 
 const blank = () => ({
   tx: 0,
+  // Counts of actual starts anywhere on the mesh. Independent of which
+  // frames passed the header check at a particular passive listener.
+  byType: Object.fromEntries(Object.keys(trafficLegend).map(k => [k, 0])),
+  requests: { text: 0, group: 0, dm: 0 },
   relays: 0,
   opaque: 0,
   kept: 0,
@@ -33,9 +38,9 @@ export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed) {
         );
   const meters = deviceMeters(offsets, false);
   const mixes = Array.from(offsets, meterMix);
-  function start(t, end, from, scan, heard, kind, wave, audience) {
+  function start(t, end, from, scan, heard, kind, wave, audience, opaque) {
     // Passive listeners are outside the transmitting ID space.
-    const frame = { t, end, kind, wave, audience, from: from + n, audible: [], levels: stations.levels(scan, from, t) };
+    const frame = { t, end, kind, wave, audience, opaque, from: from + n, audible: [], levels: stations.levels(scan, from, t) };
     for (let i = 0; i < n; i++) {
       if (!heard[i]) continue;
       frame.audible.push(i);
@@ -51,7 +56,7 @@ export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed) {
       if (radioReadout(frame, i)) {
         const ms = Math.floor((frame.end - frame.t) * 1000 + 1e-7);
         meters.credit(i, frame.end, ms);
-        mixes[i].credit(frame.kind, frame.audience, frame.wave, frame.end, ms, frame.rx?.failed[i]);
+        mixes[i].credit(frame.kind, frame.audience, frame.wave, frame.end, ms, frame.rx?.failed[i], frame.opaque);
       }
     }
     rx.release(frame);
@@ -74,7 +79,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
   function start(t, end, wave, born, from, kind, scan, opaque, audience) {
     const heard = stations.heard(scan, from, t);
     copies.record(heard, t, end, wave);
-    const frame = receiver.start(t, end, from, scan, heard, kind, wave, audience);
+    const frame = receiver.start(t, end, from, scan, heard, kind, wave, audience, opaque);
     for (const i of frame.audible) {
       if (end <= tails[i]) continue;
       const list = spans[i];
@@ -89,6 +94,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     }
     if (t >= 0) {
       row.tx++;
+      row.byType[trafficKind({ kind, audience })]++;
       if (wave) {
         row.relays++;
         if (opaque) row.opaque++;
@@ -114,8 +120,9 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     start,
     complete: receiver.complete,
     read,
-    offered() {
+    offered(t, kind, air, audience) {
       row.demand++;
+      if (audience) row.requests[audience]++;
     },
     kept() {
       row.kept++;
