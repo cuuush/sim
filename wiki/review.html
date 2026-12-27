@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python simulator review · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html" aria-current="page">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-we-brought-into-the-web-simulator">What we brought into the web simulator</a><a href="#high-priority">High priority</a><a href="#additional-corrections-in-the-fork">Additional corrections in the fork</a><a href="#recheck-the-saturday-case">Recheck the Saturday case</a></div></aside>
+      <article><div class="meta"><a href="./">Map and methods</a><a href="https://github.com/cuuush/sim/blob/main/REVIEW.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="review-of-the-python-festival-simulator">Review of the Python festival simulator</h1>
+<p>Reviewed <a href="https://github.com/efmesh/sim/tree/eddd302d2421116821b6be3673c7b1b5576fc779">efmesh/sim at eddd302</a> against its <a href="report.html">published report</a>. The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/radio.py#L37-L43">airtime calculation</a> is a useful baseline. A 48-byte MediumFast position takes 170.496 ms and a 60-byte text takes 201.216 ms. Replaying the original Saturday EF27 run reproduced all 118,669 original packets and every recorded metric. Only the run name and wall time differed.</p>
+<p>Use the Python model for offered airtime and ingest experiments. For a particular sender, recipient or beacon placement, use the <a href="field.html">site model</a> and verify the links on the ground. Both models generate synthetic traffic.</p>
+<h2 id="what-we-brought-into-the-web-simulator">What we brought into the web simulator</h2>
+<p><strong>Use Gradual for a set in progress and Sets end for a coordinated departure.</strong> Both use the same packet engine. In the <a href="https://cuuush.github.io/sim/">live simulator</a>, open <strong>Network load</strong>. On a phone, tap the radio count to see the presets. Tap the area status next to <strong>Drops</strong> to see what occupied the channel.</p>
+<p>The upstream <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/crowd.py#L137-L178">crowd model</a> gives people staggered decisions every 15 minutes. During a regular set 80% stay, or 92% for a headliner. Others can still choose their original stage. <strong>Gradual</strong> tests a busy interpretation. Each stagegoer has a 20% chance to start toward another stage at a uniformly chosen time during one 15-minute window. About 13% leave by minute ten. Peak night changes concentration and keeps this same departure rule. These probabilities are assumptions. We have no festival count of people leaving mid-set.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/scene.mjs">movement model</a> assigns decisions to people before selecting radio owners. People without radios move too, so bodies, terrain, paths to receivers and GPS triggers all matter. The model holds camps, pre-existing path crowds and manually placed radios still. Walking follows approximate corridors. Routes can cross estimated structure footprints. The map and GPS interpolate between minute snapshots, radio links use the nearest minute and area listeners update every 15 seconds. Live holds the final layout after the modeled walk.</p>
+<h3 id="does-moving-less-fix-congestion">Does moving less fix congestion?</h3>
+<p>Five paired Peak night tests used the original EF27 model, 500 handhelds, five camp clients, MediumFast, three hops and a fleet rate of 330 short texts per hour. We held the 50,000-person layout fixed and varied radio assignments and traffic between seeds. Within each seed every movement variant received the same requests, senders and recipients. We allowed a minute of warm-up, ten minutes of traffic even for Still, then a minute for late copies. Timed Still in the browser ordinarily runs for four minutes.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Movement</th>
+<th align="right">Handhelds that left a stage</th>
+<th align="right">GPS starts</th>
+<th align="right">Radio meter</th>
+<th align="right">Detectable busy</th>
+<th align="right">Copies waiting at 10 min</th>
+<th align="right">Group recipients within 30 s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Still</td>
+<td align="right">0</td>
+<td align="right">17.4</td>
+<td align="right">41.50%</td>
+<td align="right">52.13%</td>
+<td align="right">6,773</td>
+<td align="right">353/684 (51.6%)</td>
+</tr>
+<tr>
+<td>Gradual</td>
+<td align="right">58.4</td>
+<td align="right">18.8</td>
+<td align="right">42.15%</td>
+<td align="right">53.37%</td>
+<td align="right">7,013</td>
+<td align="right">349/684 (51.0%)</td>
+</tr>
+<tr>
+<td>Sets end</td>
+<td align="right">450</td>
+<td align="right">29.6</td>
+<td align="right">44.91%</td>
+<td align="right">60.22%</td>
+<td align="right">7,423</td>
+<td align="right">363/684 (53.1%)</td>
+</tr>
+</tbody></table>
+</div><p>All 283 text requests started at least once in each variant. The first five numeric columns are means of five runs. The meter takes the median sampled reading per handheld, then the fleet median. Busy uses each handset’s fraction of the ten minutes covered by detectable signals or its own transmissions and reports the lower median. The last column pools 171 private texts with four intended recipients each. All four received the message in time on 27, 21 and 27 occasions respectively.</p>
+<p><strong>Staggering departures reduced busy time and queue depth relative to Sets end in all five runs.</strong> It beat Sets end on timely group delivery in only two. Even in Still the fleet started over 10,000 relays per run on average. The model’s high occupancy persists without a walking surge. Check relay behavior and delivery before attributing a high reading to moving GPS units. These five runs cannot establish field rates.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/turnover.csv">Matched results</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/turnover_study.mjs">Study script</a> · <a href="ef27-trial.html">EF27 firmware experiments</a>. Reproduce with Node 24 from the repository root.</p>
+<pre><code class="language-sh">node scripts/turnover_study.mjs &gt; out/turnover.csv
+</code></pre>
+<h3 id="what-if-ef27-changes-while-the-same-people-walk">What if EF27 changes while the same people walk?</h3>
+<p>We repeated Gradual with the two <a href="ef27-trial.html#the-two-decisions">experimental policies</a> enabled together on every handheld. Camp clients stayed on the reference model. Each pair starts fresh, with identical movement, per-minute path losses, user text requests and text recipients. Each control matched every shared column of the earlier Gradual runs.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Five gradual runs</th>
+<th align="right">Current EF27 model</th>
+<th align="right">Both changes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Group recipients by 30 s</td>
+<td align="right">349/684 (51.0%)</td>
+<td align="right">628/684 (91.8%)</td>
+</tr>
+<tr>
+<td>Messages reaching all four by 30 s</td>
+<td align="right">21/171 (12.3%)</td>
+<td align="right">137/171 (80.1%)</td>
+</tr>
+<tr>
+<td>DMs delivered by 30 s</td>
+<td align="right">72/77</td>
+<td align="right">77/77</td>
+</tr>
+<tr>
+<td>DMs acknowledged by observation end</td>
+<td align="right">50/77</td>
+<td align="right">52/77</td>
+</tr>
+<tr>
+<td>Radio meter</td>
+<td align="right">42.15%</td>
+<td align="right">33.01%</td>
+</tr>
+<tr>
+<td>Detectable busy</td>
+<td align="right">53.37%</td>
+<td align="right">40.79%</td>
+</tr>
+<tr>
+<td>Relay transmissions per run</td>
+<td align="right">10,735</td>
+<td align="right">7,138</td>
+</tr>
+<tr>
+<td>Original GPS transmissions per run</td>
+<td align="right">18.8</td>
+<td align="right">80.6</td>
+</tr>
+<tr>
+<td>Waiting copies at minute ten</td>
+<td align="right">7,013</td>
+<td align="right">307</td>
+</tr>
+</tbody></table>
+</div><p>Timely group delivery improved in every pair. More position packets made it onto the air despite the new GPS check. The network had fewer queued relays competing for transmission. The ACK count went down in two layouts and up in two. A separate <a href="ef27-trial.html#where-it-fails">sparse test</a> lost its only path when a needed relay stood down. This combined test uses a one-job minimum and full handheld adoption. It cannot tell us the impact of either policy by itself, or whether a real deployment would improve. Both changes are offline experiments. The web presets still model the reference firmware.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/out/turnover-ef27.csv">paired results</a> also report distinct sender and recipient pairs with at least one private position delivered within 30 seconds (<code>fixPairs30</code>). That count does not measure how fresh a friend&#39;s last known position is.</p>
+<pre><code class="language-sh">node scripts/turnover_study.mjs --ef27 &gt; out/turnover-ef27.csv
+</code></pre>
+<h3 id="how-to-compare-airtime">How to compare airtime</h3>
+<p>Upstream adds modeled airtime around grid cells in 15-minute bins. The browser can now add up the lengths of <strong>detectable transmissions that actually started in the simulation</strong> at one listener in the trailing 60 seconds. It counts the portion of each frame inside the window, including warm-up. Waiting jobs contribute zero. Relay share is the percentage of that sum spent forwarding. Origin retries remain origin traffic.</p>
+<p>If three radios transmit together for one second, the listener detects one busy second and three signal-seconds. The two extra seconds quantify overlap. They cannot identify lost packets. <strong>Channel busy</strong> counts each instant once. <strong>Radio est.</strong> uses the simulated receiver’s completed packet accounting, which can miss overlapping signals. Compare each measure only with data collected the same way. The <a href="occupancy.html">airtime audit</a> covers the field comparison.</p>
+<h2 id="high-priority">High priority</h2>
+<h3 id="1-the-grid-can-reverse-which-links-work">1. The grid can reverse which links work</h3>
+<p><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/radio.py#L74-L96">Relay selection</a> follows occupied squares sharing an edge. With only two radios and the default 500 m grid, points (499, 499) and (501, 501) are <strong>2.8 m apart</strong> but cannot relay to each other. Moving them to (1, 1) and (999, 499) puts them <strong>1,115 m apart</strong> and the code grants a relay. Terrain, trees, crowd density and radio sensitivity never enter this decision.</p>
+<p><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/sim.py#L238-L275">Gateway reception</a> uses zone centres and the previous 15-minute load. It assigns RSSI after deciding delivery, using distance from the original sender even for a relayed packet. The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/REPORT.md#L85-L92">report</a> reverses the probability label. The code uses <code>1 − (1 − exp(−2U))^k</code> for <strong>success</strong>. At zero load with at least one candidate, it always delivers.</p>
+<p>The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/radio.py#L111-L128">airtime accumulator</a> adds overlapping transmissions. <strong>A 208% peak means 2.08 seconds of demand per second.</strong> It cannot establish the fraction of packets lost. The fork preserves this grid for comparison and uses separate per-link reception and interference calculations in the browser.</p>
+<h3 id="2-a-saturday-start-resets-the-festival">2. A Saturday start resets the festival</h3>
+<p>The original <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/sim.py#L130-L141">run loop</a> jumps to Saturday with <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/crowd.py#L90-L108">fresh batteries and everyone placed in camp</a>. The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/crowd.py#L186-L206">battery model</a> spends one hour of capacity per powered hour regardless of transmission time, so it cannot rank presets by battery life. The same 1,200-radio EF27 configuration and seed give markedly different Saturday results.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th align="right">Mean powered radios at stages</th>
+<th align="right">S1 mean demand</th>
+<th align="right">S1 peak demand</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/air_ef27_19.json">Original Saturday start</a></td>
+<td align="right">656.4</td>
+<td align="right">53.0%</td>
+<td align="right">208.2%</td>
+</tr>
+<tr>
+<td>Fork with crowd replay</td>
+<td align="right">442.0</td>
+<td align="right">43.5%</td>
+<td align="right">149.3%</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/air4d_ef27_19.json">Continuous from Thursday</a></td>
+<td align="right">442.0</td>
+<td align="right">43.6%</td>
+<td align="right">96.2%</td>
+</tr>
+</tbody></table>
+</div><p>Counts average the six stages combined over 24 five-minute samples from 10:01 to 11:56 PM Saturday. Demand covers the same 96 quarter-hour bins from Saturday noon to Sunday noon EDT in all three runs.</p>
+<p>The fork now <a href="https://github.com/cuuush/sim/blob/main/efsim/crowd.py#L157-L162">replays crowd and battery history</a> by default. The patched run produced 91,588 original packets and matched the continuous run’s stage counts at every sampled time. Firmware timers and channel history still start at the requested time. For comparisons sensitive to these, take matching slices from continuous runs. <code>--cold-start</code> retains the historical crowd reset.</p>
+<h3 id="3-retry-counts-and-acknowledgments-can-mislead">3. Retry counts and acknowledgments can mislead</h3>
+<ul>
+<li>The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/firmware.py#L199-L208">position gate</a> counts each blocked tick. One due fix held for ten minutes can add ten skips. The <a href="https://github.com/cuuush/sim/blob/main/out/efcell18.json">180,902 skips</a> cannot support the <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/REPORT.md#L193-L194">claim that one in three fixes was held</a>. Track unique updates, delay and successful reception separately.</li>
+<li>The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/firmware.py#L240-L249">message generator</a> creates squad traffic even for nonmembers. It schedules an ACK from the sender at an independent time for every DM. All 8,775 DMs in that same run generated ACKs regardless of reception. The <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">browser packet engine</a> restricts squad demand to members and requires delivery before the recipient can reply.</li>
+<li><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/sim.py#L190-L215">Congestion scaling</a> counts all powered radios site-wide before applying each database cap. An isolated camper can therefore throttle just like someone at a stage. The browser estimates direct neighbours. Neither reconstructs the actual two-hour peer history.</li>
+</ul>
+<h2 id="additional-corrections-in-the-fork">Additional corrections in the fork</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Upstream issue</th>
+<th>Change in <a href="https://github.com/cuuush/sim/commit/05b72a26bb245978b003f6826d34f2a9c9b1afdf">05b72a2</a></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/sim.py#L292-L316">Later arrivals published early</a></td>
+<td>Queue copies that cross a tick boundary and process them in arrival order.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/sim.py#L106-L127">Stage lookup used an obsolete column</a></td>
+<td>Match synthetic devices to rotating pseudonyms in memory and reuse the stage assignment function from <a href="https://github.com/efmesh/ingest/tree/3995fa0eac86b6f5790997865507354628756476">public ingest</a>.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/run_sim.py#L48-L67">Firmware flags changed global state</a></td>
+<td>Save per-run firmware settings, propagate the initial hop limit and clear state when radios turn off.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/sim.py#L333-L342">Silent bins disappeared</a></td>
+<td>Preserve silent bins, normalize partial intervals and support fully idle scenarios.</td>
+</tr>
+</tbody></table>
+</div><h2 id="recheck-the-saturday-case">Recheck the Saturday case</h2>
+<p>Run from the repository root with the Python dependencies installed. The pipeline test also requires the ingest checkout on <code>PYTHONPATH</code>.</p>
+<pre><code class="language-sh">python3 -m pytest -q simtests
+python3 run_sim.py --name saturday_review --no-pipeline --start-h 48 --days 1 \
+  --fw efcell --bits 19 --sec-own --sec-keepalive 1800 \
+  --smart-min-s 300 --smart-min-m 200 --hop-limit 3
+</code></pre>
+<p>The second command saves <code>out/saturday_review.json</code>. The archived files above remain unchanged.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/REVIEW.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

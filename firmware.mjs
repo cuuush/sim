@@ -74,7 +74,7 @@ export function sharingSummary(c) {
   const privateOn = share && c.squadShare !== 0;
   if (!privateOn && !coarse) return 'GPS sharing off';
   if (!privateOn) return 'Forest-chat GPS only · 19 bits';
-  return (coarse ? 'Forest-chat + ' : '') + 'Group GPS · ' + share + '% of active users';
+  return (coarse ? 'Forest-chat + ' : '') + 'Group GPS · ' + share + '% of squad users';
 }
 
 export function firmwareGuide(c) {
@@ -82,7 +82,7 @@ export function firmwareGuide(c) {
   return `<p><b>${buildOf(c).label}</b> · ${sharingSummary(c)}</p>
   <p>Changing firmware starts a fresh simulation for every radio. It keeps the map, text demand, power and modem. Each build remembers its position settings and report intervals.</p>
   <h3>EF Mesh · EF27 draft</h3>
-  <p>Revision ${link(builds.ef27)} uses event mode, Medium Fast and up to three relay hops. The festival setup assumes active groups have a private key and opt into precise GPS. Forest-chat can get a coarse copy. Set precise sharing to zero in Advanced to model groups without private GPS.</p>
+  <p>Revision ${link(builds.ef27)} uses event mode, Medium Fast and up to three relay hops. The sample squad starts with location sharing off. The simulation assumes active groups replace that placeholder with a private key and opt into precise GPS. This can drive most of the load. Forest-chat can get a coarse copy. Set precise sharing to zero in Advanced to model groups without private GPS.</p>
   <p>We model freshly provisioned clients. An EF27 upgrade can preserve previous settings. To test inherited stock GPS timing, set the base position interval to 3,600 s and movement threshold to 100 m in Advanced.</p>
   <h3>Meshtastic · 2.8.4 Alpha</h3>
   <p>Release ${link(builds.stock)} supports up to seven hops. GPS sharing starts off. If enabled, it uses the first eligible channel only. The public primary takes precedence. Choose Long Fast to try the upstream US modem default.</p>

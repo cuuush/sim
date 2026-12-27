@@ -4,7 +4,7 @@ const modes = [
   {
     keys: ['busy', 'p95'],
     labels: ['Median', 'P95'],
-    note: 'Trailing 60 s busy time · 25% and 40% gate levels',
+    note: 'Detectable airtime · trailing 60 s · 25% and 40% guides',
     description: 'Trailing 60-second busy time, median and 95th percentile across handheld radios',
   },
   {

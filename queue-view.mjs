@@ -1,3 +1,4 @@
+import { breakdown } from './local-observer.mjs';
 import { queueCapacity } from './health.mjs';
 
 // Queue observations describe radios physically present in the selected
@@ -121,13 +122,18 @@ export function localAirtime(load, index, second) {
 
 export function airtimeReport(load, index, second) {
   const { busy, total, extraSeconds, relayShare } = localAirtime(load, index, second);
+  const i = Math.min(Math.floor(second), load.series.length) - 1;
+  const mix = i < 0 ? load.initial.mix?.[index] : load.monitors[index].mix?.[i];
+  const meter = i < 0 ? load.initial.meter?.[index] : load.monitors[index].meter?.[i];
   const percent = (n) => n == null ? '—' : n.toFixed(1) + '%';
-  return `<h3>Local airtime · last 60 seconds</h3>
-    ${metric('Channel busy', percent(busy))}
+  return `<h3>Local airtime</h3>
+    ${metric('Radio estimate · chart', percent(meter))}
+    ${mix ? '<details><summary>What used this meter?</summary>' + breakdown(mix) + '</details>' : ''}
+    ${metric('Detectable · last 60 s', percent(busy))}
     ${metric('All signals added up', percent(total))}
     ${metric('Extra transmission time from overlap', extraSeconds.toFixed(1) + ' s')}
     ${metric('Relay share of signal time', percent(relayShare))}
-    <p class="sub">Busy counts each moment once. Adding every detectable signal can exceed 100%. Three radios transmitting together for one second add two extra seconds. Only transmissions that went on air count. Overlap alone does not tell us which messages arrived.</p>`;
+    <p class="sub">The chart counts completed packets in six rotating ten-second buckets, including payload errors after a valid header. Detectable counts each moment above sensitivity once, even when the listener never locked on. Adding every detectable signal can exceed 100%. Three radios transmitting together for one second add two extra seconds. Only transmissions that went on air count. Overlap alone does not tell us which messages arrived.</p>`;
 }
 
 export function queueReport(health, index, second, queues = false) {
@@ -140,7 +146,7 @@ export function queueReport(health, index, second, queues = false) {
     ? 'Orange counts all nearby queue drops over the past 60 seconds, starting at 0:00. See below for original packets and relay copies. The map still shows queue depth. Queue drops exclude radio collisions and weak signals.'
     : queues
     ? 'Green tracks the average number of packets waiting per radio here. The scale covers the visible window. A gap means no radios were nearby.'
-    : 'The 25% and 40% lines are guides. Radios use their own meters to defer scheduled positions and telemetry at 25% and skip node information at 40%. The airtime curve counts all detectable signals. At 90%, this listener detected signals for 54 of the past 60 seconds. Check queue growth and drops for actual congestion.';
+    : 'The 25% and 40% lines are guides. Radios use their own meters to defer scheduled positions and telemetry at 25% and skip node information at 40%. The chart estimates one passive listener. Actual radios have their own local signals and transmission histories. Check queue growth and drops for actual congestion.';
   return `<p>${description}</p><p>Blue shows new packet requests across the network in the last complete second. 100% means the busiest visible second. Requests include automatic traffic and acknowledgments. Retries and relays count toward TX instead. ${health.stream ? 'The graph scrolls through the most recent minute.' : 'Gray shows the rest of the simulated run. Drag the white cursor to review earlier readings.'}</p>
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the model works · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html" aria-current="page">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#reading-a-route">Reading a route</a><a href="#ground-trees-and-camps">Ground, trees and camps</a><a href="#people-and-movement">People and movement</a><a href="#traffic-and-delivery">Traffic and delivery</a><a href="#hardware-and-battery">Hardware and battery</a></div></aside>
+      <article><div class="meta"><a href="./">Radio planning</a><a href="https://github.com/cuuush/sim/blob/main/SIMULATION.md">Markdown →</a></div>
+
+      <h1 id="how-forest-mesh-simulates-a-festival">How Forest Mesh simulates a festival</h1>
+<p>The browser and Node study share a <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">packet engine</a> simulating one LoRa channel with synthetic traffic. It runs locally without firmware, live radios or a broker. See <a href="field.html">FIELD.md</a> for propagation, results and field checks.</p>
+<h2 id="reading-a-route">Reading a route</h2>
+<p><strong>Direct</strong> addresses one radio. A DM can still use relays. The map shows the path taken by the first copy that actually decoded in the selected simulation. No radio needs to know the whole route in advance.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>How to check it</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A line before shading finishes</td>
+<td>The <a href="https://github.com/cuuush/sim/blob/main/web/engine.mjs">worker</a> evaluates radio pairs and runs the packet simulation first. The <a href="https://github.com/cuuush/sim/blob/main/web/forwarding.mjs">trace</a> walks backward from the destination through the exact copies each relay forwarded.</td>
+<td>A straight segment represents one successful radio link. It cannot locate a reflected ray.</td>
+</tr>
+<tr>
+<td>Link details → Packet trace</td>
+<td>Each hop gives elapsed time since the send request and simulated received power in dBm. The return ACK has its own route. A miss shows the failure reason when known.</td>
+<td>A lost ACK can leave a delivered DM unconfirmed. A radio ACK says nothing about whether a person read it.</td>
+</tr>
+<tr>
+<td>Shading and the blue edge</td>
+<td>The <a href="https://github.com/cuuush/sim/blob/main/web/rf.mjs">field</a> samples 210 × 210 locations, 12 m apart, for a typical wearable. A radio has its own antenna height, shadowing and packet overlaps.</td>
+<td>This is median direct coverage. A relay can reach a radio outside it. A radio inside can miss.</td>
+</tr>
+<tr>
+<td>Network load</td>
+<td>Live updates continuously. Timed test counts drops through 10:00 for Walking and 4:00 otherwise, then checks pending origins after a minute of draining.</td>
+<td>A queue drop can affect a relay or a retry. Other copies may still arrive.</td>
+</tr>
+</tbody></table>
+</div><p><strong>Reproduce the check.</strong> Choose a Direct receiver and open Packet trace. Compare the test number, first delivery path and ACK with Transmit. Replay repeats that send. Returning to the editor previews the next test. Reversing the pair or changing the modem starts a new experiment. The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_audience.py">browser test</a> withholds the coverage layer and exercises delivery with and without a returning ACK.</p>
+<p><strong>Firmware assumptions.</strong> <a href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27 5741a58</a> is a draft profile. A radio starts with no neighbors. Successful, readable packets supply the origin ID and hop count. A direct observation records a neighbor. A later relayed observation of that origin removes its direct status. An unreadable relay never teaches an identity. <a href="https://github.com/cuuush/sim/blob/main/web/next-hop.mjs">Next-hop selection</a> checks for a single recently heard neighbor with the saved relay byte, following <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L4523-L4577">NodeDB</a>. It has no access to the path-loss matrix. The direct observation must be less than two hours old. A corroborated traceroute can leave a hint that the sender cannot yet use. A direct ACK can teach a destination. A relayed ACK alone cannot identify a new relay. Route health is bounded to 32 destinations with 30-minute expiry and a three-failure limit. These experiments are short, so the starting history matters. They omit saved NodeDB records, favorite routers and cache pressure in the neighbor list.</p>
+<p>A private group shares a key in place of the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L20-L26">public squad placeholder</a>. Selecting a group creates one broadcast, with no directed route and no per-recipient ACK. Group members that decode the packet can read it. The simulator scores those first deliveries even if the sender could never learn the outcome. Other eligible clients can forward a copy they cannot read. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1966-L1999">Router</a> passes that copy to <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L108">relayOpaquePacket</a>, bypassing normal cancellation. Each radio remembers 32 eligible encrypted packets. A repeated origin transmission can be relayed again. The hop limit bounds path length, so even three hops can involve hundreds of different transmitters. This depends on the installed firmware, roles and channel keys.</p>
+<p>Routine texts use seeded exponential interarrival times. The <a href="https://github.com/cuuush/sim/blob/main/web/poisson.mjs">arrival sampler</a> evaluates the same logarithm in the browser and in Node. A difference in the last bit of a timestamp can swap the order of two scheduled events and change subsequent backoff draws. We use a fixed arithmetic order to keep the offered requests reproducible on both platforms. Radio and traffic parameters still determine whether anyone receives each packet.</p>
+<p>Manual sends start with competing traffic. An ordinary loaded map test injects a single request at 130 seconds, or near the selected minute on a walking map. In Mixed, handheld group members also share their private channel for squad chat and position reports. The remaining members of affected squads are regrouped deterministically. The simulator assumes users have configured their radios and shared keys offline. It does not model key distribution.</p>
+<p><strong>RF assumptions.</strong> Propagation uses 915 MHz. The <a href="https://github.com/cuuush/sim/blob/main/web/receivers.mjs">receiver profiles</a> use typical boosted sub-GHz sensitivities. The <a href="https://wiki.seeedstudio.com/t1000_e_intro/">T1000-E</a> uses an LR1110. <a href="https://www.hy-line-group.com/products/hcp/datasheet/semtech/lr1110_datasheet.pdf#page=20">Semtech LR1110</a> gives SF7 and SF12 endpoints, so the model interpolates in dB within each bandwidth. The <a href="https://wiki.seeedstudio.com/meshtracker_x1_intro/">X1</a> uses an LR2021. <a href="https://mesh101.com/LR2021-V1-datasheet.pdf#page=55">LR2021 table 3-17</a> lists each spreading factor. Coding rate 4/8 uses the same thresholds as 4/5 here. A 50% X1 mix assigns 250 of 500 handhelds using the same seeded order as NodeInfo and battery estimates. Device identity is fixed across snapshots in a run. Changing fleet size or seed can reassign types. Additional noise raises all thresholds. Camp radios retain a generic 6 dB noise figure and assumed minimum SNR. The map contour and passive listeners reference a T1000-E unless the whole fleet uses X1s. Link and ACK decisions use the individual receiver.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th align="right">T1000-E</th>
+<th align="right">X1</th>
+<th align="right">Camp estimate</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast</td>
+<td align="right">−129.6 dBm</td>
+<td align="right">−130.0 dBm</td>
+<td align="right">−126.5 dBm</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">−126.2 dBm</td>
+<td align="right">−127.5 dBm</td>
+<td align="right">−123.5 dBm</td>
+</tr>
+</tbody></table>
+</div><p>The <a href="https://github.com/cuuush/sim/blob/main/web/reception.mjs">decoder</a> evaluates intervals bounded by starts and ends on the shared channel. It sums all concurrent competing powers in milliwatts at each listener, including packets below individual sensitivity. It checks a 6 dB capture margin against their sum and checks sensitivity separately. Two simultaneous −87 dBm frames sum to approximately −84 dBm and can disrupt a −80 dBm frame. Non-overlapping competitors never add together. A transmitter cannot receive while sending.</p>
+<p>A receiver needs five consecutive intact symbols of the 16-symbol preamble, a simplification informed by <a href="https://www.link-labs.com/hubfs/DOCS.linklabs.com/2017/01/lora-scalability_r254.pdf#page=6">Bor et al., LoRaSim</a>. It may reacquire early in the preamble. If overlap ruins the header after synchronization, the current web model releases the receiver at the estimated <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.h#L410-L420">explicit header boundary</a> after 16 + 4.25 + 8 symbols. No full read is credited. A valid header followed by a damaged payload holds the receiver to the end and contributes a CRC error. This conservative approximation omits chirp-level demodulation, error correction of brief interference and mid-frame resynchronization. Board-level sensitivity, CAD, capture and acquisition behavior need instrumented tests with actual cards. Other spreading factors, adjacent channels, intermittent external sources and Bluetooth delays remain outside this simulation.</p>
+<h2 id="ground-trees-and-camps">Ground, trees and camps</h2>
+<p>The <a href="https://edmidentity.com/wp-content/uploads/2025/06/full-map-final.jpg">2025 festival map</a> guided the hand alignment of roads, lakes, stage fronts and camp interiors to <a href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">National Map aerial imagery</a>. The aerial’s northwest corner is 549,500 m east, 4,820,200 m north in NAD83 / UTM zone 16N (EPSG 26916). Each map unit extends 1.5 m east or south. The 2,520 m square simulation area starts 90 m inside the image. Five-foot zoom helps select individual radios. Venue boundaries remain approximate.</p>
+<p>The <a href="structures.html">2026 estimated structures</a> add vendor and food rows, service trucks, stages, shelters and permanent roofs using the venue and camp guides and aerial imagery. The same footprints affect handheld pairs, passive listeners, link profiles and wave fields. They are enabled in the interactive defaults. Geometry tags prevent reusing a path cache built without them. Hiding drawings leaves the RF model unchanged.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/scripts/build_site.py">Site preparation</a> transforms 16 tiles of <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> Oceana County lidar (2016 project, acquired April 8, 2017) from Michigan South (EPSG 6499). It averages ground and water returns in 3 m cells, fills gaps from the nearest valid cell, smooths the surface and stores NAVD88 elevations in tenths of a metre. Ground elevations span 207.9–242.6 m.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/vegetation.py">canopy classifier</a> combines elevated returns at least 4 m above ground with colour, near-infrared contrast and texture from September 2022 NAIP imagery. It allows crown edges to shift up to 4.5 m. The bundled 1.5 m grid estimates 31.1% cover and a median crown height of 13 m. Shadows, roofs, newer trees and clearing since the surveys introduce errors. The JPEG bands provide relative contrast only. The <a href="trees.html">canopy audit</a> checks source timestamps and reproduces the grid. Shading uses local crown cover and height. Gaps already reduce the sampled woodland distance, so the display density adds no second loss term.</p>
+<p>To rebuild the bundled data from the repository root, run</p>
+<pre><code class="language-sh">python3 -m pip install numpy scipy pillow pyproj &#39;laspy[lazrs]&#39;
+python3 scripts/build_site.py ../ef-site-cache
+node scripts/build_paths.mjs
+</code></pre>
+<p>The script downloads and caches the source tiles and overwrites derived map files. Keep the cache to reproduce the same imagery as the public mosaic changes.</p>
+<p>To shorten first load, the <a href="https://github.com/cuuush/sim/blob/main/web/paths.mjs">path cache</a> stores handheld link losses and a median power map for each of five waypoints. The starting file contains minute zero for the 500-radio night layout. Additional files load on demand for the afternoon and Back 40 layouts, four all-stage walking snapshots, four Ranch exit snapshots or five snapshots of the 800-radio expansion. It checks the terrain, roof heights, canopy, density, handset coordinates and radio parameters before use. A mismatch or missing file triggers fresh calculation. The cached field also requires the matching transmitter ID and power. Changing only the beacons keeps the handheld paths. Packet events and all links involving camp radios are computed at run time.</p>
+<p>An <a href="https://aegwebprod.blob.core.windows.net/content/electric-forest/2025/photo-carousels/ga-amenities/1.jpg">Electric Forest aerial photo</a> shows cars lining lanes with shelters behind them. The <a href="https://github.com/cuuush/sim/blob/main/web/vehicles.mjs">parking model</a> applies <a href="https://electricforest.com/passes/">2027 GA dimensions</a> of approximately 12 × 35 ft to the 2025 layout. It assumes 5.5 m aisles, cross lanes and larger RV spaces. It excludes walk-in areas and mixed Lucky Lake.</p>
+<p>Each district fills from its entrance outward, leaving vacancies at the perimeter. At 85% occupancy, 8,284 of 9,746 modelled spaces are full, including all 140 RV spaces. Kilowatt and Camp Bass fill completely. Camp AC remains empty of vehicles. A 0.75 m grid records synthetic roof heights and footprints.</p>
+<h2 id="people-and-movement">People and movement</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/scene.mjs">crowd generator</a> samples 500 distinct radio carriers from 50,000 people. All contribute to smoothed density. Each link removes the 5 × 5 kernel contributions of its own radio carriers. A passerby still affects all other links. The interactive layout samples elliptical audience areas with a modest bias toward the stage front. The main stages favor clearings. At the forest stages people can stand under the tree canopy. A starting separation of 0.40 m between attendees approximates room for a torso. The retry cap keeps extreme user-defined concentrations finite, so some custom layouts can violate that spacing. Five additional camp radios sample <a href="https://github.com/cuuush/sim/blob/main/web/camping.mjs">camp interiors</a> uniformly by area, avoiding parked vehicles.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th align="right">Stages</th>
+<th align="right">Camp</th>
+<th align="right">Paths and gates</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td align="right">42% across seven stages</td>
+<td align="right">33%</td>
+<td align="right">25%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">90% across seven stages</td>
+<td align="right">6%</td>
+<td align="right">4%</td>
+</tr>
+</tbody></table>
+</div><p>The <a href="https://plursky.com/past/electric-forest-2025/">2025 schedule archive</a> lists simultaneous late sets at The Observatory and Honeycomb. We infer the following weights for the stage audience. They are assumptions, with no individual stage counts from the festival.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th align="right">Afternoon share</th>
+<th align="right">Night share</th>
+<th align="right">People at peak</th>
+<th align="right">Radios at peak</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ranch Arena</td>
+<td align="right">25%</td>
+<td align="right">32%</td>
+<td align="right">14,400</td>
+<td align="right">144</td>
+</tr>
+<tr>
+<td>Sherwood Court</td>
+<td align="right">20%</td>
+<td align="right">26%</td>
+<td align="right">11,700</td>
+<td align="right">117</td>
+</tr>
+<tr>
+<td>Tripolee</td>
+<td align="right">19%</td>
+<td align="right">24%</td>
+<td align="right">10,800</td>
+<td align="right">108</td>
+</tr>
+<tr>
+<td>Carousel Club</td>
+<td align="right">9%</td>
+<td align="right">4%</td>
+<td align="right">1,800</td>
+<td align="right">18</td>
+</tr>
+<tr>
+<td>The Observatory</td>
+<td align="right">11%</td>
+<td align="right">6%</td>
+<td align="right">2,700</td>
+<td align="right">27</td>
+</tr>
+<tr>
+<td>Honeycomb</td>
+<td align="right">10%</td>
+<td align="right">6%</td>
+<td align="right">2,700</td>
+<td align="right">27</td>
+</tr>
+<tr>
+<td>Grand Artique</td>
+<td align="right">6%</td>
+<td align="right">2%</td>
+<td align="right">900</td>
+<td align="right">9</td>
+</tr>
+</tbody></table>
+</div><p>The default night assigns the remaining 50 handhelds to camp, paths and gates. Lone camper keeps the night crowd and puts 499 handhelds at one stage and one at Camp AC. The older three-headliner studies keep their previous generator and 43/30/27 weights for comparison.</p>
+<p>The new <a href="https://github.com/cuuush/sim/blob/main/web/journeys.mjs">scenarios</a> choose people by location before computing signal. For example, Meet at the gate addresses four friends at Tripolee, Honeycomb, the Observatory and Kilowatt. If a small fleet has no one nearby, a radio is reassigned to an existing attendee. This keeps the population and radio counts fixed. The jacket cases reverse the two endpoints on identical terrain. Find the car selects campers by location, so individual seeds can have a clear line. Lane and Rows provide fixed controls.</p>
+<p>Ranch lets out moves just the Ranch audience. One fifth of its other unpinned radio carriers request a broadcast over the first minute. This is an assumed meetup load in addition to the selected background traffic. The separately configured network-wide surge can still occur at 2:00. Other stage changes start the groups together. Walking antennas follow the current route segment and face the destination stage on arrival.</p>
+<p>During stage change, groups follow approximate routes. The <a href="https://www.mdpi.com/2226-4310/7/12/182">Weidmann speed–density curve, equation 4</a> slows departures based on initial density in 12 m squares. Speeds recover toward 1–1.5 m/s with an assumed 120 s time constant. Disabling slowdown creates a sharper surge. Manually placed radios stay put. Links use the nearest of five one-minute snapshots. Network load interpolates walking dots between snapshots. Its transmitter marker, wave and receiving positions all use the snapshot at the start of that packet. At walking speed the marker and dot can be tens of metres apart. The position scheduler <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L573">polls every 5 s as in EF27</a>. A separate GPS clock samples the interpolated path every 120 seconds by default. People do not queue or steer around one another.</p>
+<h2 id="traffic-and-delivery">Traffic and delivery</h2>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41">draft EF27 profile</a> supplies MediumFast, three relay hops, a 900 s position interval and 300 s / 200 m smart updates. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L119-L158">Congestion scaling</a> uses initially audible peers capped at <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/mesh-pb-constants.h#L98-L125">120 entries on both nRF52840 cards</a> as a proxy for recent neighbours. It stretches periodic positions and 1,800 s telemetry.</p>
+<p><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.h#L141-L149">Event mode</a> imposes at least 300 s between smart updates. Each device starts with a randomized time since its previous send, so it may become eligible during a four-minute stage change. The <a href="https://github.com/cuuush/sim/blob/main/web/position.mjs">position model</a> converts the local UTM map grid to latitude and longitude in ten-millionths of a degree. It preserves the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/PositionPrecision.cpp#L70-L82">19 high bits</a> of each signed coordinate for coarse forest-chat fixes. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L774-L820">Smart distance</a> uses the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/gps/GeoCoord.cpp#L440-L475">firmware approximation</a> with cell centers for those radios and full precision for squads. This approximates the last active precision. The model holds the last valid GPS fix between samples and omits jitter. A fresh fix can also trigger firmware processing outside the periodic traffic gate. The simulation does not execute the firmware.</p>
+<p>In <strong>Mixed</strong>, each handheld belongs to a group. By default about 65% actively use private groups, and all active users allow precise private fixes. <strong>Advanced</strong> separates these two shares and controls whether forest-chat also receives coarse fixes and which channel comes first. Provisioning and channel order can affect both the distance test and the stationary interval. Their coarse forest-chat copy requires a changed 66 × 91 m cell or 1,800 s keepalive, with 900 s minimum spacing. Other handhelds apply a 6 h 6 min stationary floor within a cell. The draft blocks GPS on the default public channel. Precise positions require actual squad provisioning. Routine messages use Poisson arrivals. <a href="https://github.com/cuuush/sim/blob/main/web/traffic-mix.mjs">Assumed rates</a> are 0.25 public texts and 0.15 DMs per person-hour, plus 0.4 group texts per active member-hour. The live browser starts with Mixed and phone retries. Legacy script defaults retain a controlled audience, fixed frame lengths and a single broadcast origin attempt.</p>
+<p>Traffic starts with a one-minute warm-up. <strong>Network load → Live</strong> keeps a single event heap, radio queues, channel timers, duplicate histories and learned routes between updates. It retains a rolling minute of graph data and only a short lookahead for animation. If the worker falls behind, the clock waits. Pausing or hiding the page pauses playback. Movement and a scheduled surge happen once. Routine traffic continues after the last waypoint. Live Send inserts the selected sender and audience at the next unsimulated instant. The readout tracks the latest request and counts earlier sends still in progress, complete, partial, missed or unsent. Changing settings starts a fresh experiment. Live and Timed test borrow the map settings but maintain separate editable copies. Switching restarts the clock, queues and eligibility state. Closing Network load restores the map, including its sender, audience and configuration. A map transmission runs its own background experiment. To send into the actual running queues use Live Send.</p>
+<p><strong>Timed test</strong> scores ten minutes for Walking and four otherwise. The map starts a separate repeatable experiment with the same packet engine. A <a href="https://github.com/cuuush/sim/blob/main/web/scenarios.mjs">scenario</a> normally adds one request at 130 seconds, or 10 seconds during the Ranch exit. Background traffic competes for airtime without animating unrelated messages. New single-send scenarios clear the stress burst and use routine mixed traffic. The Ranch exit adds meetup traffic. An unsent request has no waves.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/hops.mjs">hop view</a> separates distinct transmitting radios at each depth from first physical receptions. Heard includes beacons and radios that can decode only the encrypted frame. Delivery counts only intended recipients. The marker on a transmitting relay shows its hop number. A radio can forward a different copy from the one it first decoded.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/web/steps.mjs">Steps</a> groups all recorded transmissions of the selected message. Direct includes the sender’s attempts. The next pages show a single simultaneous sweep for all senders at each relay depth, including copies reaching no new radios. A final ACK page groups any replies and receipts. The step slider controls an illustration. The actual sends can overlap other hops or happen many seconds apart. At most nine pages cover Direct, seven relay hops and ACK.</p>
+<p><strong>Timeline</strong> measures time since the request and cues the first send at ½×. Drag back to zero to inspect the initial wait. It continues through every recorded transmission and the last queue removal, even if the entire request stayed off air. The upper ticks mark sends. Lower ticks show rejected, evicted or cancelled copies. Queued counts waiting copies of this request and its replies. <strong>Last delivery</strong> seeks to the last observed first decode among intended recipients. <strong>Last TX</strong> reports the final transmission end and seeks to its start. <strong>Queue clear</strong> appears when a removal outlasts every send. A timed cutoff keeps the observation boundary and marks unresolved work.</p>
+<p><strong>•••</strong> opens individual transmissions. <strong>Delivery → Copies removed or refused</strong> lists each removal. <a href="https://github.com/cuuush/sim/blob/main/web/relay-wait.mjs">The queue explanation</a> follows the actual chain to the last recipient. Select 1× for simulated real time. Auto explicitly compresses the recording and can advance several packets per screen refresh. Review is available throughout and opens automatically at completion. <a href="queue-audit.html">The queue audit</a> separates verified firmware behavior from timing assumptions.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/pulse.mjs">wave display</a> stretches the outward sweep over packet airtime. A signal actually travels 1 km in about 3.34 microseconds. The worker samples the signal field around transmitters as playback advances. During a burst, receiver samples can appear before the wider shading is ready. The packet engine evaluates each link independently of the animation. See <a href="broadcast.html#what-moves-on-screen">timing and display details</a>. Map waves, transmission ticks and relay markers use the transmitting hop, starting at Direct. A reply starts its own sequence. Network load instead keys waves by message type, retaining the type on every hop and marking relays with chevrons.</p>
+<p><strong>Play changes</strong> compares first decodes by completed hop in Steps or at the same time since each request on Timeline. Each bar measures the share of the receiving handheld fleet, excluding the sender and fixed beacons. The brighter fill tracks progress. The dim fill and <strong>Full run</strong> column include all observed copies through the end of each recording. A queued earlier send may still show zero at the time the new send finishes. Peach and mint rings identify radios reached exclusively in the earlier or current run. Only people retained across both runs get rings. Neither a packet decode nor an acknowledgment proves a person read a message.</p>
+<p><strong>Test eight send times</strong> adds eight requests 30 seconds apart starting at 10 seconds. <strong>Network load</strong> adds no diagnostic packets automatically. <strong>25% text at once</strong> samples 125 distinct handhelds out of 500 and requests one broadcast from each at exactly 120 seconds. <strong>25% text in 1 min</strong> offers those messages over the next minute in private groups. <strong>All text at once</strong> requests one per handheld simultaneously. With Mixed selected, surge senders use groups of five. <a href="growth.html">Growth trials</a> compare 500 and 800 radios. Queueing and channel access still determine actual transmit times.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/monitors.mjs">passive receivers</a> sit at the seven stage centers, the entrance and a GA camping aisle. Each uses the handheld link model, average body orientation and a fixed independent shadowing draw per transmitter. Each receiver hears frames above its sensitivity threshold. The measured busy interval is the union of their on-air intervals, including collisions. No passive receiver occupies a radio slot or affects forwarding. The live graph uses complete one-second bins, counts a full 60-second warm-up at time zero and advances on an elapsed-time clock. Zooming and scrubbing cannot change the outcome. The live and timed <a href="https://github.com/cuuush/sim/blob/main/web/stream-meter.mjs">radio estimate</a> simulates one passive decoder per listener. It accumulates completed receptions and estimated CRC errors after a valid header. A passive listener has no own TX. The <a href="occupancy.html">400-radio audit</a> instead reads the scheduling meters of the participating handhelds, including their own TX.</p>
+<p>Scheduled positions and telemetry require less than 25% local busy time, node information less than 40%. The <a href="https://github.com/cuuush/sim/blob/main/web/radio-time.mjs">scheduler</a> ages six ten-second buckets on each device’s own simulated clock before processing requests on a boundary. Each device has a seeded uptime phase. Own transmit duty uses 60 one-minute buckets. A blocked periodic telemetry report rechecks once a minute, without creating additional retry loops. It credits own TX, successful RX and estimated bad reads after a valid header in whole milliseconds at frame completion. A collision that prevented lock can keep the energy graph high without a corresponding radio read. The chart uses the passive receiver’s six buckets in both modes. The separate Detectable value uses exact trailing 60-second intervals. Open the local status and select <strong>What used this meter?</strong> to see the credited breakdown by type, relay share and failed payload checks. Held positions can retry. A new primary replaces an older unsent primary from that radio. A <a href="live-audit.html">fresh fix</a> can trigger the movement check outside the periodic smart switch and congestion gate. <strong>Hold GPS on busy channels</strong> is a simulator sensitivity test.</p>
+<h3 id="encoded-size-and-guide-settings">Encoded size and guide settings</h3>
+<p>The single-send examples use their actual <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">UTF-8 lengths and protobuf overhead</a>. In Mixed, routine texts draw from 24 synthetic examples. The text size slider adjusts the surge and generic test frames. A shared-channel success ACK with an eight-byte EF27 proof takes 39 bytes in this example. The assumed packet header takes 16 bytes. Encryption for PKI DMs adds 12 bytes. We assume previously exchanged public keys, no optional signatures or reply thread, and <a href="receiver.html#phone-client-retries">model retries separately</a>.</p>
+<p><strong>Network load → Settings</strong> offers a 59-byte full fix, a 48-byte compact fix and a 42-byte example with optional position flags off. These are specific field and value combinations. An unavailable fix or a different varint size changes airtime. The <a href="https://efmesh.com/docs/recommended-settings.html">public community guide</a> lists a one-hour mobile broadcast interval, 30 s and 100 m smart thresholds, GPS every 30 s and optional flags off. The simulation’s default scheduling follows the separate draft EF27 policy above. Selecting a different encoded size does not change the scheduling rules.</p>
+<p><strong>Delivery → Test height &amp; assumptions</strong> uses the same placement, seeds and shadow realization across eight sends for each change. The worker recomputes paths incident on lifted radios. Other comparisons reuse the path integrals, then rerun the packet engine with updated losses. Removing roofs keeps people in place. Queueing, local traffic gates and relay selection respond to changes. Eight attempts share geometry and are correlated.</p>
+<h3 id="coverage-forwarding-and-acknowledgments">Coverage, forwarding and acknowledgments</h3>
+<p><strong>Propagation only</strong> is off by default. Enabling it removes automatic background traffic. Each isolated probe has its own queues and contention state, so a long flood cannot delay a later probe. Radios in the same flood can still interfere. With background enabled, repeated sends share the channel. A group of five includes the sender. Only members count toward group delivery, though eligible nonmembers can forward the single broadcast. A group reply runs a new test on the same layout. A DM records the separate return path of its acknowledgment.</p>
+<p><strong>Direct</strong> selects a receiver with one map tap and requests an ACK. <strong>Track one radio</strong> keeps a public broadcast and restricts scoring to that receiver. For either choice the map highlights the first delivery route when available. <strong>Link details</strong> profiles the direct radio path between the endpoints, so the link can fall below sensitivity even when a relay delivered the message. The two arrows reverse a selected pair.</p>
+<p>With <strong>Everyone</strong> or <strong>Group</strong>, the arrows run an <a href="https://github.com/cuuush/sim/blob/main/web/inbound.mjs">incoming DM study</a>. The selected radio stays fixed as the destination. Everyone tests each other handheld, while Group tests only the other members. The worker reuses the same crowd snapshot and RF links. Each sender gets a separate <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">isolated exchange</a> with fresh queues, collision history, routing state and backoff. The selected routing policy, retries, relay contention and return ACKs still apply. These DMs impose no load on one another.</p>
+<p>The incoming view groups results by sender location. Direct and relayed classify the first successful arrival. Confirmation requires an ACK to reach the sender. Unfinished tests stay separate from misses. <strong>Open DM</strong> starts a new experiment for a chosen pair. Turn off <strong>Propagation only</strong> to measure that pair under background load.</p>
+<p>The preview uses the next transmission for the selected sender, audience, background and snapshot. The chart scores the selected recipients only. A repeatable single test uses one request. Eight-send studies advance within the displayed snapshot. Replay returns to the last send. The delivery report records the first completed decode, its parent and time, plus any actual relay transmission. For a miss it inspects the strongest completed copy. The explanation distinguishes weak signals, overlap without capture, half-duplex conflict, and queue loss. These are simulated mechanisms. The timing model omits microsecond flight delays. The <a href="field.html#how-the-radio-budget-works">display model</a> explains the signal contours and the physical limits of this approximation.</p>
+<p>The <a href="traffic-audit.html">hop slider</a> covers zero through seven. Zero disables forwarding for an experimental direct-only test. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L557-L562">EF27 uses the configured limit</a> for a phone packet requesting an ACK with zero hops. The draft EF27 profile limits outgoing and forwarded packets to three regardless of modem. Four through seven represent a fleet with different firmware. <a href="https://github.com/cuuush/sim/blob/main/web/adaptive-hops.mjs">Automatic traffic</a> can go lower. After an hour of operation the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/HopScalingModule.cpp#L180-L293">firmware</a> can limit routine origins based on its recent sender sample and smoothed utilization. User messages and ACKs retain their own budgets. See <a href="occupancy.html#what-happens-after-an-hour">the two-hour study</a>. The <a href="https://github.com/cuuush/sim/blob/main/web/planning.mjs">comparison</a> holds the crowd, existing pair shadows and message requests fixed within a layout. It recomputes channel access and forwarding after a modem, hop or placement change. Individual camp heights override the fleet setting until the global height changes. Each proposed site adds one client and traces both directions to all existing radios. The table sums packet airtime across transmitters per request, counting overlaps separately. Local busy time counts overlaps once. The <a href="back40.html">Back 40 trial</a> provides a worked example.</p>
+<p>Each device has a 16-slot <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L13-L89">priority queue</a>. The <a href="https://github.com/cuuush/sim/blob/main/web/forwarding.mjs">priority model</a> puts receipts above readable messages. Opaque relays use the outer header. Routine local updates have background priority. Routine forwarded packets have default priority. Relays may move ahead within a priority. Only a strictly higher priority can evict a queued packet. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L612-L708">EF27 driver</a> checks for ongoing reception and channel activity. The web model draws another wait at a busy check. Completed receives during backoff can redraw the queued timer, including payload CRC errors. We assume one interrupt per completed read.</p>
+<p>A locked payload can finish during the time reserved for the final scan. In that case the radio was already receiving at the pre-scan check. It draws another backoff and must complete a fresh scan. Packets starting partway into a scan can still collide. Earlier <a href="receiver.html">receiver studies</a> used a different timing rule that ignored resets during the final scan. See the <a href="rf-validation.html">RF validation checks</a>. The timed comparison can turn off receive resets while retaining the same header and busy-check rules. A clear channel still requires a 4.5-symbol scan. Both card drivers keep their oscillators running in standby. See <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.cpp#L230-L237">LR11x0Interface</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp#L194-L199">LR20x0Interface</a>. We assume warm radios and omit extra board and software latency. There is no enforced delay before queuing a reply. A loaded message test continues with the same background workload until all selected requests, relay copies, replies and possible retries have finished or been dropped. Pending timers that can only expire do not prolong the run. The final TX time may extend well beyond delivery. The occupancy and battery comparison stays on its original window. Fixed-window studies can still censor incomplete packets explicitly with the offline timedStudy option.</p>
+<p><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L872-L945">Backoff</a> favours weaker received signals for earlier relay. <a href="https://github.com/cuuush/sim/blob/main/web/forwarding.mjs">Duplicate handling</a> distinguishes readable and opaque packets. Radios cannot receive while transmitting. The receiver model above tests capture against combined interference. <a href="festival.html#discovery-and-retries">DM routing</a> uses limited route history, next-hop selection, retries and a separate return ACK. Broadcasts can request up to three origin attempts until the sender hears a relay. Delivery counts intended recipients, independent of which other radios demodulated or forwarded the frame. See the <a href="live-audit.html">live audit</a> for limitations.</p>
+<h2 id="hardware-and-battery">Hardware and battery</h2>
+<p><a href="https://efmesh.com/docs/recommended-hardware.html">EF Mesh</a> recommends card radios. We assume an even mix, 20 dBm transmit power and −2 dBi net gain. Fans generally face performers. Each festival attendee has a reproducible carry assignment. The reference clip height is 1.22 m and reference body loss is 5.5 dB. We assume 40% clipped to a pack (reference), 40% inside (17 cm lower, 1.25× loss), 15% in front pockets (37 cm lower, 1.5×) and 5% in side pockets (32 cm lower, 1.35×). Front pockets reverse the direction of maximum shielding. These are hypotheses. No separate bag material loss is applied.</p>
+<p>Ranch, Sherwood Court and Tripolee use equal depth thirds along the stage axis. Relative draw weights of 1, 0.26 and 0.09 concentrate people near the stage before clearance and spacing checks. Smoothing over nearby cells and a 24 dB crowd loss ceiling remain approximations. Turnover uses walking paths without a crowd collision solver. The reference map receiver still represents a clipped radio. See <a href="occupancy.html#three-zone-crowds-and-carrying-positions">the airtime comparison</a>. <a href="https://efmesh.com/docs/camp-nodes.html">Camp clients</a> use <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401">RAK’s US configuration ceiling</a> of about 24.5 dBm, with assumed 3 m mounts above local ground and +2 dBi net gain. The 30 dBm case is hypothetical. See <a href="beacons.html">camp hardware, power and outage trials</a>. They relay opportunistically and offer NodeInfo every three hours. Simulated intervals omit <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L34-L37">EF27’s hourly minimum</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/NodeInfoModule.cpp#L160-L174">congestion floor</a>.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Seeed device and US915 measurements</th>
+<th align="right">Capacity</th>
+<th align="right">Listening</th>
+<th align="right">Transmitting</th>
+<th align="right">GPS per fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://files.seeedstudio.com/wiki/SenseCAP/Meshtastic/T1000-E%20for%20Meshtastic%20Consumption%20Test%20and%20Battery%20Life%20Calculation.xlsx">T1000-E, magnetic cable</a></td>
+<td align="right">700 mAh</td>
+<td align="right">12.05 mA</td>
+<td align="right">148.53 mA</td>
+<td align="right">53.26 mA × 5 s</td>
+</tr>
+<tr>
+<td><a href="https://files.seeedstudio.com/wiki/SenseCAP/MeshTrackerX1/X1_for_Meshtastic_Consumption_Test_and_Battery_Life_Calculation.xlsx">MeshTracker X1, USB-C</a></td>
+<td align="right">1,100 mAh</td>
+<td align="right">8.55 mA</td>
+<td align="right">123 mA</td>
+<td align="right">15.796 mA × 15 s</td>
+</tr>
+</tbody></table>
+</div><p><a href="https://github.com/cuuush/sim/blob/main/web/energy.mjs">Runtime</a> divides 85% of capacity by each handheld’s time-weighted current plus GPS draw averaged over 120 s per fix. Zero disables GPS draw. P10 describes the shorter-lived end of the fleet. The handheld projection excludes camp power, assumes unchanged traffic and uses fixed currents even when transmit power changes. Check actual boards under load before planning charging.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/SIMULATION.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

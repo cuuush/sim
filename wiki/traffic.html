@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>125 simultaneous requests · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html" aria-current="page">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-happened-on-the-opening-layout">What happened on the opening layout</a><a href="#seven-stage-comparison">Seven-stage comparison</a><a href="#three-headliner-stress-case">Three-headliner stress case</a><a href="#reproduce-the-90-runs">Reproduce the 90 runs</a></div></aside>
+      <article><div class="meta"><a href="./">Utilization and delivery</a><a href="https://github.com/cuuush/sim/blob/main/TRAFFIC.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="when-125-people-press-send">When 125 people press Send</h1>
+<p><strong>Try MediumTurbo alongside MediumFast in a coordinated field test.</strong> During the seven-stage texting surge, MediumTurbo cut the average 95th-percentile wait from 69.1 s to 31.0 s. Its messages reached 54.8% of intended recipients on average, compared with 64.5% on MediumFast. ShortFast also merits a trial where range allows. Keep the <a href="https://efmesh.com/docs/recommended-settings.html">official EF Mesh settings</a> on the public channel. Changing modem presets requires coordination.</p>
+<p><a href="https://cuuush.github.io/sim/">Open the simulator</a> and select <strong>Traffic → 25% rush</strong>. Select a listening point and tap <strong>2:00 surge</strong>. Open <strong>Settings</strong> to change the modem and compare the saved <strong>Results</strong>. Switching modem or traffic profile restarts the clock at 0:00. See the <a href="traffic-audit.html">live traffic audit</a> for the distinction between peak local occupancy and the fleet median.</p>
+<p>See the <a href="growth.html">500 and 800 radio comparison</a> for the slower group chat, worst-case demand and different numbers and heights of camp clients.</p>
+<h2 id="what-happened-on-the-opening-layout">What happened on the opening layout</h2>
+<p>In the default seven-stage layout with MediumFast, three relay hops and seed 42, 125 different people requested a 60-byte broadcast at exactly 2:00. <strong>13 radios started sending in the first second, 113 within a minute and all 125 by the end of the run.</strong> Queues, random backoff and channel sensing spread out the starts. Those broadcasts reached an average of 62.4% of the other 499 handhelds. This is a deliberately synchronized stress test. There are no local measurements establishing how frequently that happens.</p>
+<p>Each entry below is the busiest trailing minute recorded by a passive, backpack-height receiver. The receivers neither transmit nor appear on the map. Overlapping detectable signals count once at each location, including collisions.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Location</th>
+<th align="right">Stationary</th>
+<th align="right">Walking</th>
+<th align="right">Walking and sending</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ranch Arena</td>
+<td align="right">28.7%</td>
+<td align="right">57.7%</td>
+<td align="right">89.3%</td>
+</tr>
+<tr>
+<td>Sherwood Court</td>
+<td align="right">38.1%</td>
+<td align="right">58.5%</td>
+<td align="right">88.5%</td>
+</tr>
+<tr>
+<td>Tripolee</td>
+<td align="right">31.2%</td>
+<td align="right">52.6%</td>
+<td align="right">84.4%</td>
+</tr>
+<tr>
+<td>The Observatory</td>
+<td align="right">41.2%</td>
+<td align="right">74.5%</td>
+<td align="right">97.0%</td>
+</tr>
+<tr>
+<td>Honeycomb</td>
+<td align="right">27.3%</td>
+<td align="right">54.2%</td>
+<td align="right">78.6%</td>
+</tr>
+<tr>
+<td>Carousel Club</td>
+<td align="right">37.2%</td>
+<td align="right">57.5%</td>
+<td align="right">83.0%</td>
+</tr>
+<tr>
+<td>Grand Artique</td>
+<td align="right">41.9%</td>
+<td align="right">72.4%</td>
+<td align="right">94.9%</td>
+</tr>
+<tr>
+<td>Entrance</td>
+<td align="right">39.7%</td>
+<td align="right">58.1%</td>
+<td align="right">84.0%</td>
+</tr>
+<tr>
+<td>GA camping</td>
+<td align="right">28.7%</td>
+<td align="right">43.7%</td>
+<td align="right">60.9%</td>
+</tr>
+</tbody></table>
+</div><p>The median handheld was busy for 28.0% of the four minutes when stationary, 43.3% when walking, and 54.1% when walking and texting. Under the surge, local load gates held 560 of 620 position updates. A quiet corner of camp can coexist with a saturated stage.</p>
+<h2 id="seven-stage-comparison">Seven-stage comparison</h2>
+<p>Each preset faced 375 extra broadcasts across seeds 42–44. Within a seed, the same people sent messages at the same requested times. The opening layout uses 500 handhelds, 50,000 attendees, five 3 m camp clients at 24.5 dBm, 59-byte GPS frames, 39-byte proof ACKs, three relay hops and 20 dBm on handhelds. Each run has one minute of warm-up followed by four scored minutes. An additional minute allows the queues to drain. No diagnostic probes enter this measurement.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th align="right">Started in 60 s</th>
+<th align="right">Started by cutoff</th>
+<th align="right">Mean P95 wait</th>
+<th align="right">Surge reach</th>
+<th align="right">Positions held</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ShortFast</td>
+<td align="right">375</td>
+<td align="right">375</td>
+<td align="right">16.7 s</td>
+<td align="right">56.6%</td>
+<td align="right">30.9%</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">374</td>
+<td align="right">375</td>
+<td align="right">31.0 s</td>
+<td align="right">54.8%</td>
+<td align="right">55.3%</td>
+</tr>
+<tr>
+<td>MediumFast</td>
+<td align="right">340</td>
+<td align="right">375</td>
+<td align="right">69.1 s</td>
+<td align="right">64.5%</td>
+<td align="right">85.8%</td>
+</tr>
+<tr>
+<td>LongTurbo</td>
+<td align="right">226</td>
+<td align="right">342</td>
+<td align="right">151.6 s</td>
+<td align="right">58.7%</td>
+<td align="right">95.4%</td>
+</tr>
+<tr>
+<td>LongFast</td>
+<td align="right">170</td>
+<td align="right">281</td>
+<td align="right">161.1 s</td>
+<td align="right">43.4%</td>
+<td align="right">98.6%</td>
+</tr>
+</tbody></table>
+</div><p>Reach counts successful decodes across 375 × 499 intended handheld recipients, including zero deliveries for requests that never started. Wait averages the three run-level 95th percentiles of queue time to first transmission among surge requests that started. Position holds cover all updates due in the four scored minutes. Shorter airtime generally reduces delay. MediumTurbo sacrifices about 3 dB of modelled sensitivity relative to MediumFast, so test the farthest campground routes in both directions. Three layouts give little certainty about small differences.</p>
+<h2 id="three-headliner-stress-case">Three-headliner stress case</h2>
+<p>For comparison, the earlier layout concentrates all stagegoers at Ranch Arena, Sherwood Court and Tripolee in a 43/30/27 split. It retains the earlier spatial sampler and five listening points. Both studies use the same corrected queue timing. Differences reflect both the layout and the position of individual radios.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th align="right">Started in 60 s</th>
+<th align="right">Started by cutoff</th>
+<th align="right">Mean P95 wait</th>
+<th align="right">Surge reach</th>
+<th align="right">Positions held</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ShortFast</td>
+<td align="right">375</td>
+<td align="right">375</td>
+<td align="right">17.4 s</td>
+<td align="right">59.3%</td>
+<td align="right">37.0%</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">375</td>
+<td align="right">375</td>
+<td align="right">27.6 s</td>
+<td align="right">59.1%</td>
+<td align="right">57.0%</td>
+</tr>
+<tr>
+<td>MediumFast</td>
+<td align="right">345</td>
+<td align="right">375</td>
+<td align="right">70.5 s</td>
+<td align="right">63.7%</td>
+<td align="right">85.8%</td>
+</tr>
+<tr>
+<td>LongTurbo</td>
+<td align="right">230</td>
+<td align="right">322</td>
+<td align="right">143.9 s</td>
+<td align="right">53.4%</td>
+<td align="right">92.6%</td>
+</tr>
+<tr>
+<td>LongFast</td>
+<td align="right">180</td>
+<td align="right">279</td>
+<td align="right">150.8 s</td>
+<td align="right">44.2%</td>
+<td align="right">97.0%</td>
+</tr>
+</tbody></table>
+</div><h2 id="reproduce-the-90-runs">Reproduce the 90 runs</h2>
+<p>Run these commands from the repository root with Node 20 or later.</p>
+<pre><code class="language-sh">node scripts/local_study.mjs --festival &gt; out/venues.csv
+node scripts/local_study.mjs &gt; out/local.csv
+</code></pre>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/out/venues.csv">seven-stage data</a> and <a href="https://github.com/cuuush/sim/blob/main/out/local.csv">three-headliner data</a> include peak times, text delivery, position holds, waits and estimated battery hours. The <code>text_*</code> columns cover all public broadcasts. The <code>surge_*</code> columns cover the simultaneous requests alone. Crowd movement, attenuation and device scheduling use <a href="simulation.html">model assumptions</a>. The 1× rate assumes an average of 0.66 messages per person per hour. Adjust that rate in Traffic settings. A four-minute stress test cannot establish weekend battery life.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/TRAFFIC.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

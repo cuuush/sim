@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where airtime goes · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html" aria-current="page">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-generates-the-load-at-500-handhelds">What generates the load at 500 handhelds?</a><a href="#short-check-ins-and-hop-limits">Short check-ins and hop limits</a><a href="#matched-400-radio-experiment">Matched 400-radio experiment</a><a href="#firmware-decisions-that-affect-the-result">Firmware decisions that affect the result</a><a href="#why-a-remote-report-can-look-quieter">Why a remote report can look quieter</a><a href="#how-much-does-it-matter-to-a-sender">How much does it matter to a sender?</a><a href="#earlier-occupancy-studies">Earlier occupancy studies</a></div></aside>
+      <article><div class="meta"><a href="./">Utilization and delivery</a><a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="why-can-airtime-reach-80">Why can airtime reach 80%?</h1>
+<p><strong><a href="configuration.html">Configuration trials and field test plan</a></strong> compare group delivery within 30 seconds, position freshness, modem presets and queues after two hours. They also test how much depends on having elevated camp radios.</p>
+<p><strong>Read the two meters separately.</strong> A local <strong>Detectable</strong> reading of 80% means detectable signals occupied 48 of the last 60 seconds. Overlaps count once, including collisions. The current <strong>Airtime</strong> chart shows <strong>Radio est.</strong> It approximates the receiver&#39;s utilization counter. It credits completed packets, including payload CRC failures, and ages six ten-second buckets. The thresholds at 25% and 40% are guides to automatic traffic controls. They do not predict whether a particular message will arrive.</p>
+<p><strong>Local readings in this experiment were nearly twice as high as the values in remote reports.</strong> In a ten-minute telemetry experiment, the typical handheld meter read 41.35%. The typical receiver saw 21.05% in reports from other radios. <a href="#why-a-remote-report-can-look-quieter">Busy senders often skipped reporting</a>.</p>
+<p>In <strong>Network load → Live</strong>, tap the area status and open <strong>Sender radio</strong>. That radio has its own transmissions, queue and forwarding decisions. The stage and camp listeners on the graph are passive. A single observer samples only its location and time. The following studies contain synthetic traffic only.</p>
+<h2 id="what-generates-the-load-at-500-handhelds">What generates the load at 500 handhelds?</h2>
+<p><strong>Forwarded copies dominate the simulated meter.</strong> At the Baseline setting, the model expects 5.5 new texts per minute across 500 handhelds. The five runs averaged 5.86. They also started 2.02 original position transmissions and 1,147 relay transmissions of all types per minute across the site. Many can overlap or be out of range of a given receiver. Dividing fleet-wide transmissions by elapsed time cannot tell you the airtime at a stage.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/load_sources.mjs">experiment</a> holds 50,000 people still in Afternoon, with five camp Clients, MediumFast and three hops. Each row averages the same five seeds, 42–46, with one minute of warm-up and ten measured minutes per run. Within a seed, cases at the same text rate use identical text requests. No test packet, surge, stage movement or device telemetry is added. These are simulated values. The <a href="https://github.com/cuuush/sim/blob/main/out/load-sources.csv">individual runs</a> include the Ranch listener, packet types, relay activity and cancellations.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setup</th>
+<th align="right">New texts/min</th>
+<th align="right">Position starts/min</th>
+<th align="right">Detectable airtime</th>
+<th align="right">Radio meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27 default</td>
+<td align="right">5.86</td>
+<td align="right">2.02</td>
+<td align="right">59.66%</td>
+<td align="right">44.09%</td>
+</tr>
+<tr>
+<td>Half rate (165/h)</td>
+<td align="right">3.10</td>
+<td align="right">2.86</td>
+<td align="right">57.08%</td>
+<td align="right">43.27%</td>
+</tr>
+<tr>
+<td>Quarter rate (82.5/h)</td>
+<td align="right">1.86</td>
+<td align="right">3.38</td>
+<td align="right">54.58%</td>
+<td align="right">42.11%</td>
+</tr>
+<tr>
+<td>No texts</td>
+<td align="right">0</td>
+<td align="right">5.42</td>
+<td align="right">50.33%</td>
+<td align="right">38.96%</td>
+</tr>
+<tr>
+<td>Private GPS off</td>
+<td align="right">5.86</td>
+<td align="right">0.22</td>
+<td align="right">55.95%</td>
+<td align="right">42.01%</td>
+</tr>
+<tr>
+<td>All GPS sharing off</td>
+<td align="right">5.86</td>
+<td align="right">0</td>
+<td align="right">55.61%</td>
+<td align="right">42.06%</td>
+</tr>
+<tr>
+<td>Quarter rate (82.5/h), all GPS sharing off</td>
+<td align="right">1.86</td>
+<td align="right">0</td>
+<td align="right">33.89%</td>
+<td align="right">27.65%</td>
+</tr>
+<tr>
+<td>No texts or GPS sharing</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">4.57%</td>
+<td align="right">2.90%</td>
+</tr>
+<tr>
+<td>Stock with community GPS settings</td>
+<td align="right">5.86</td>
+<td align="right">0.48</td>
+<td align="right">56.42%</td>
+<td align="right">42.18%</td>
+</tr>
+<tr>
+<td>Stock with those settings, quarter rate (82.5/h)</td>
+<td align="right">1.86</td>
+<td align="right">1.00</td>
+<td align="right">49.57%</td>
+<td align="right">38.45%</td>
+</tr>
+</tbody></table>
+</div><p>The first two columns are totals across the site. Texts count requests once, including DMs. Positions count transmissions started by the original sender. Detectable airtime is the median handheld&#39;s fraction of time with at least one detectable transmission. The meter is the median across handhelds of their median once-per-second firmware estimates. The meter counts packet airtime when the radio finishes a send or a qualifying receive.</p>
+<p><strong>What the meter counted.</strong> In the default runs, private group texts accounted for 52.1% of credited milliseconds, precise positions 22.0%, DMs 17.9%, public texts 4.3%, and everything else 3.7%. Counting the same milliseconds by forwarding status, 91.6% came from relays that could not read the payload. These percentages describe the packet mix. Switching one source off can free capacity for another. With fewer texts, more radios fell below the 25% gate and sent due positions. With private GPS off, more private messages and their copies occupied the channel. Node announcements remain even with texts and GPS off.</p>
+<p><strong>Which GPS settings?</strong> The <a href="https://efmesh.com/docs/recommended-settings.html">2026 community guide</a> turns off position sharing on the primary channel. It recommends precise squad sharing, a one-hour base interval and smart updates after 100 m and at least 30 seconds. The stock rows use these settings, a 30-second GPS poll, no optional flags and no optional public position sharing. These are stationary tests, so the movement thresholds have no effect here.</p>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41">EF27 draft</a> blocks positions on the event channel. It has a 900-second base interval, a 200 m and 300-second smart threshold, and a separate coarse forest-chat option. The sample squad key cannot share positions. Both test setups assume that the 65% of users active in squads have configured their own keys and enabled precise sharing. That fraction, the private text rate and the fraction of radios able to hear one another need field measurements.</p>
+<p>In <strong>Network load → Still</strong>, try entering <strong>82.5</strong> in <strong>Messages per hour</strong>. This gives the same expected volume as the historical quarter-rate experiment. The individual request times will differ. Check <strong>Sender radio</strong>. Repeat with <strong>Private GPS</strong> at 0% and <strong>Forest-chat GPS</strong> off. Compare reach, wait times and drops at the same locations. The 25% and 40% firmware checks apply to each radio&#39;s own counter. A reading of 20% leaves some headroom for scheduled traffic. A sustained 50% can delay it, but neither number implies a specific delivery rate.</p>
+<p>Run <code>node scripts/load_sources.mjs 42 43 44 45 46 &gt; out/load-sources.csv</code> to reproduce the table.</p>
+<h2 id="short-check-ins-and-hop-limits">Short check-ins and hop limits</h2>
+<p><strong>How often does one person text?</strong> Baseline assumes each person sends 0.25 public texts and 0.15 DMs per hour. An active squad member sends an additional 0.4 group texts per hour. At 65% active membership, 500 handhelds average 125 public, 130 group and 75 direct messages per hour. That comes to one text every 91 minutes per handheld on average. A single receiver cannot establish how often attendees send private messages across the festival.</p>
+<p><strong>How to use the controls.</strong> The default scales with headcount. Entering or sliding to a total fixes the expected number of new messages across all handhelds, even when the population changes. Select <strong>Baseline</strong> to restore scaling. The ratio sliders adjust probabilities, so a short run can differ from the expected split. After you change one percentage, adjusting another holds the first steady as far as possible. Automatic packets, retries, relays, scheduled surges and manually triggered tests sit outside this budget.</p>
+<p><strong>What the simulator sends.</strong> A fixed total uses random arrivals at equal rates per handheld. Group requests go to active squad senders when available. If nobody is active, an explicit group mix draws from assigned members. Active members DM groupmates and others pick a peer. Each group text uses one encrypted channel broadcast. Each DM targets one radio and can trigger replies and retries. A short “where u at” is 32 bytes in the group and 44 bytes in a DM, including modeled headers and overhead. On MediumFast one transmission takes about 140 ms or 160 ms respectively. Channel access, forwarding and retries take additional time.</p>
+<p><strong>The <a href="https://github.com/cuuush/sim/blob/main/out/check-ins.csv">50 runs</a></strong> use the same stationary EF27 setup, seeds and time windows as above. Baseline retains its original per-member arrival rates. Fixed rates reuse the same arrival times across mix, length and hop changes. The private-heavy mix is 10% public, 60% group and 30% DM. <strong>Check-ins</strong> combines this mix with short texts at 150 per hour. The sliders and these examples are planning assumptions. No observed utilization was used as a target.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Expected messages/h</th>
+<th>Mix and length</th>
+<th align="right">Hops</th>
+<th align="right">Detectable airtime</th>
+<th align="right">Radio meter</th>
+<th align="right">Group recipients reached</th>
+<th align="right">DMs delivered</th>
+<th align="right">DM ACKs returned</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Baseline (330)</td>
+<td>Baseline, varied</td>
+<td align="right">3</td>
+<td align="right">59.66%</td>
+<td align="right">44.09%</td>
+<td align="right">359/420</td>
+<td align="right">56/57</td>
+<td align="right">37/57</td>
+</tr>
+<tr>
+<td>330</td>
+<td>Baseline, varied</td>
+<td align="right">3</td>
+<td align="right">60.07%</td>
+<td align="right">44.51%</td>
+<td align="right">348/388</td>
+<td align="right">65/66</td>
+<td align="right">44/66</td>
+</tr>
+<tr>
+<td>330</td>
+<td>Private-heavy, varied</td>
+<td align="right">3</td>
+<td align="right">61.81%</td>
+<td align="right">45.13%</td>
+<td align="right">521/680</td>
+<td align="right">72/76</td>
+<td align="right">47/76</td>
+</tr>
+<tr>
+<td>330</td>
+<td>Private-heavy, short</td>
+<td align="right">3</td>
+<td align="right">56.22%</td>
+<td align="right">42.02%</td>
+<td align="right">560/680</td>
+<td align="right">73/76</td>
+<td align="right">49/76</td>
+</tr>
+<tr>
+<td>150</td>
+<td>Baseline, varied</td>
+<td align="right">3</td>
+<td align="right">57.08%</td>
+<td align="right">43.17%</td>
+<td align="right">206/208</td>
+<td align="right">40/40</td>
+<td align="right">27/40</td>
+</tr>
+<tr>
+<td>150</td>
+<td>Private-heavy, varied</td>
+<td align="right">3</td>
+<td align="right">58.60%</td>
+<td align="right">43.68%</td>
+<td align="right">355/380</td>
+<td align="right">42/42</td>
+<td align="right">27/42</td>
+</tr>
+<tr>
+<td>150</td>
+<td>Check-ins</td>
+<td align="right">3</td>
+<td align="right">54.46%</td>
+<td align="right">41.42%</td>
+<td align="right">365/380</td>
+<td align="right">41/42</td>
+<td align="right">29/42</td>
+</tr>
+<tr>
+<td>150</td>
+<td>Check-ins</td>
+<td align="right">2</td>
+<td align="right">49.41%</td>
+<td align="right">38.37%</td>
+<td align="right">344/380</td>
+<td align="right">40/42</td>
+<td align="right">19/42</td>
+</tr>
+<tr>
+<td>150</td>
+<td>Check-ins</td>
+<td align="right">1</td>
+<td align="right">34.26%</td>
+<td align="right">27.96%</td>
+<td align="right">246/380</td>
+<td align="right">28/42</td>
+<td align="right">10/42</td>
+</tr>
+<tr>
+<td>150</td>
+<td>Check-ins, GPS sharing off</td>
+<td align="right">3</td>
+<td align="right">44.75%</td>
+<td align="right">35.67%</td>
+<td align="right">379/380</td>
+<td align="right">42/42</td>
+<td align="right">31/42</td>
+</tr>
+</tbody></table>
+</div><p>Airtime and meter values average the five runs. Delivery counts pool requests from the five ten-minute windows and allow one extra minute for outstanding packets. Each group request targets four other people. The 150/h Check-ins runs actually generated 11 public, 95 group and 42 direct requests over the 50 minutes. An undelivered ACK can leave the sender uncertain even when the friend received the DM.</p>
+<p><strong>Why is the meter still high?</strong> In the three-hop Check-ins runs, 94% of credited radio time came from relays forwarding packets they could not read. That includes positions. Shorter messages lowered the meter from 43.68% to 41.42% at the same demand, while allowing more relays to transmit. One hop reduced the meter further but group delivery fell from 96% to 65%. Disabling GPS also lowered the meter and improved delivery here, at the cost of automatic location sharing. Movement, stage crowds and real sender behavior could change the tradeoff. These small stationary samples cannot predict festival-wide delivery.</p>
+<p>Run <code>node scripts/load_sources.mjs --check-ins 42 43 44 45 46 &gt; out/check-ins.csv</code> to reproduce this comparison.</p>
+<h2 id="matched-400-radio-experiment">Matched 400-radio experiment</h2>
+<p>Five afternoon layouts (seeds 42–46) each have 50,000 attendees, 400 handhelds and five camp clients. Each run uses MediumFast with three relay hops, a minute of warm-up and four minutes of observation. All radios can forward. Each handheld has a 65% chance of actively using its private group and sharing precise fixes there. Coarse forest-chat updates are enabled.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/observer_check.mjs">test script</a> keeps text requests fixed across forwarding and timing comparisons. Automatic traffic responds to each radio&#39;s local conditions. Every row uses the <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">current simulator</a>, including the rule that a readable retry from the original sender can replace a queued copy with fewer hops left. The first row restores earlier timing and receiver assumptions for comparison.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Model or single change</th>
+<th align="right">Detectable airtime</th>
+<th align="right">Radio meter</th>
+<th align="right">Good frames/min</th>
+<th align="right">Bad frames/min</th>
+<th align="right">Relayed/min</th>
+<th align="right">Canceled/min</th>
+<th align="right">Canceled share</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Earlier timer and receiver, no structures</td>
+<td align="right">69.04%</td>
+<td align="right">52.15%</td>
+<td align="right">140.43</td>
+<td align="right">28.81</td>
+<td align="right">3.08</td>
+<td align="right">1.22</td>
+<td align="right">28.44%</td>
+</tr>
+<tr>
+<td><strong>Current web defaults</strong></td>
+<td align="right"><strong>54.40%</strong></td>
+<td align="right"><strong>41.07%</strong></td>
+<td align="right"><strong>116.89</strong></td>
+<td align="right"><strong>17.88</strong></td>
+<td align="right"><strong>2.39</strong></td>
+<td align="right"><strong>1.60</strong></td>
+<td align="right"><strong>39.91%</strong></td>
+</tr>
+<tr>
+<td>Current without 2026 structures</td>
+<td align="right">56.04%</td>
+<td align="right">42.28%</td>
+<td align="right">121.48</td>
+<td align="right">18.63</td>
+<td align="right">2.44</td>
+<td align="right">1.55</td>
+<td align="right">38.70%</td>
+</tr>
+<tr>
+<td>Keep the queued timer after reception</td>
+<td align="right">66.95%</td>
+<td align="right">48.82%</td>
+<td align="right">141.75</td>
+<td align="right">16.61</td>
+<td align="right">3.07</td>
+<td align="right">1.34</td>
+<td align="right">30.29%</td>
+</tr>
+<tr>
+<td>No precise private fixes</td>
+<td align="right">48.32%</td>
+<td align="right">36.17%</td>
+<td align="right">109.59</td>
+<td align="right">14.99</td>
+<td align="right">2.14</td>
+<td align="right">1.65</td>
+<td align="right">43.51%</td>
+</tr>
+<tr>
+<td>Check forest-chat before the private channel</td>
+<td align="right">49.70%</td>
+<td align="right">37.79%</td>
+<td align="right">112.93</td>
+<td align="right">14.87</td>
+<td align="right">2.18</td>
+<td align="right">2.58</td>
+<td align="right">53.44%</td>
+</tr>
+<tr>
+<td>Half the routine text rate</td>
+<td align="right">49.35%</td>
+<td align="right">38.53%</td>
+<td align="right">108.66</td>
+<td align="right">14.94</td>
+<td align="right">2.08</td>
+<td align="right">1.61</td>
+<td align="right">43.49%</td>
+</tr>
+<tr>
+<td>No routine texts</td>
+<td align="right">46.84%</td>
+<td align="right">36.80%</td>
+<td align="right">98.24</td>
+<td align="right">12.80</td>
+<td align="right">1.78</td>
+<td align="right">1.73</td>
+<td align="right">49.00%</td>
+</tr>
+<tr>
+<td>Also cancel queued unreadable relays on duplicates, experimental</td>
+<td align="right">24.87%</td>
+<td align="right">19.71%</td>
+<td align="right">53.69</td>
+<td align="right">5.92</td>
+<td align="right">1.01</td>
+<td align="right">11.33</td>
+<td align="right">91.76%</td>
+</tr>
+</tbody></table>
+</div><p>Each entry averages five run summaries. Detectable airtime uses the lower of the two middle per-radio fractions over the whole window. The meter uses the median of each handheld&#39;s once-per-second readings, then the median across handhelds. Rates average the 400 handhelds, including zero counts. Canceled share is cancellations divided by sent relays plus cancellations in each run. These counts include relay cancellations triggered by duplicates. They exclude queue drops, ACK removals and replacements by copies with more hops left. The window can include work from warm-up and exclude work still waiting at the end. See <a href="https://github.com/cuuush/sim/blob/main/out/observer-400.csv">all cases and seeds</a>.</p>
+<p><strong>Repeated traffic dominates.</strong> Of the 116.89 good frames per minute per handheld, 6.39 were first copies, 103.64 were repeats of packets that radio could not read and 6.86 were readable repeats. Figures are rounded. Removing routine texts still leaves position traffic and other automatic packets. The five short windows offered 33 public, 43 group and 19 DM requests in total, roughly 0.079 text requests/s across the fleet. These rates are assumptions about human behavior.</p>
+<p>Across the five windows, 17,656 of 19,270 relay transmissions carried a packet unreadable to that relay. In 15,971 of those cases the relay had already heard another forwarded copy while waiting. These counts cover transmission starts across all 405 radios. They include forwarded positions and DMs as well as private group texts. See the <a href="https://github.com/cuuush/sim/blob/main/out/observer-400.csv">per-run counts</a> under <code>opaqueCopies</code> and <code>keptAfterDupe</code>.</p>
+<h3 id="which-packets-fill-the-radio-meter">Which packets fill the radio meter?</h3>
+<p>The simulation can trace each credited millisecond back to a transmission. <strong>98.97% came from a relay copy. In 91.16% of all credited milliseconds the forwarding radio lacked the key to that packet.</strong> This measures the cost of forwarding, including first receptions via a relay. Seeing a forwarded copy does not imply the listener had already heard it.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Original message</th>
+<th align="right">Share of credited time</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Private group text</td>
+<td align="right">44.64%</td>
+</tr>
+<tr>
+<td>Precise private position</td>
+<td align="right">30.88%</td>
+</tr>
+<tr>
+<td>Direct message, outbound</td>
+<td align="right">16.18%</td>
+</tr>
+<tr>
+<td>Public text</td>
+<td align="right">3.22%</td>
+</tr>
+<tr>
+<td>Node identity</td>
+<td align="right">2.34%</td>
+</tr>
+<tr>
+<td>Coarse position</td>
+<td align="right">1.56%</td>
+</tr>
+<tr>
+<td>ACK and receipt</td>
+<td align="right">1.15%</td>
+</tr>
+<tr>
+<td>Camp announcement</td>
+<td align="right">0.02%</td>
+</tr>
+</tbody></table>
+</div><p>These shares pool completed sends, reads and estimated payload errors from the 400 handhelds across the five observation windows. A packet received by 200 radios contributes to 200 meters. The shares differ from a median rolling meter or the fraction of time one transmitter is on air. A field receiver cannot generally classify an unreadable packet this way. Turning off private fixes also frees transmission opportunities for other traffic, so subtracting 30.88% from a utilization reading will give the wrong answer.</p>
+<p><strong>Location matters.</strong> The mean of the five handheld medians was 35.65% in camp, 42.02% at stages and 43.25% on paths. The five fleet medians ranged from 36.46% to 43.18%. The average 10th and 90th percentiles within a run were 30.94% and 46.24%. A fixed listener by the stage can have a different view from a participant in camp.</p>
+<h3 id="which-assumptions-move-the-result">Which assumptions move the result?</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from the 41.07% reference</th>
+<th align="right">Radio meter</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>All T1000-E / all MeshTracker X1</td>
+<td align="right">41.10% / 40.81%</td>
+<td>Changing the receiver mix alone explains little here.</td>
+</tr>
+<tr>
+<td>Handhelds at 22 dBm instead of 20 dBm</td>
+<td align="right">41.69%</td>
+<td>Output power is an assumption. Antenna efficiency and body orientation also affect a link.</td>
+</tr>
+<tr>
+<td>Capture at 3 / 10 dB instead of 6 dB</td>
+<td align="right">41.62% / 39.07%</td>
+<td>Interference changes which radios can decode and forward.</td>
+</tr>
+<tr>
+<td>Add 6 dB to the noise floor</td>
+<td align="right">39.24%</td>
+<td>A sensitivity check, with no measured spectrum at the site.</td>
+</tr>
+<tr>
+<td>Align all radio meter windows</td>
+<td align="right">41.34%</td>
+<td>The experiment normally gives each device a reproducible uptime phase.</td>
+</tr>
+<tr>
+<td>0% / 30% / 100% active in private groups</td>
+<td align="right">16.18% / 37.99% / 44.10%</td>
+<td>Changes private traffic demand and position eligibility together. Actual participation is unknown.</td>
+</tr>
+<tr>
+<td>Scheduled device telemetry enabled for all</td>
+<td align="right">40.86%</td>
+<td>Busy radios often defer it.</td>
+</tr>
+<tr>
+<td>70% / 0% of handhelds eligible to forward</td>
+<td align="right">37.67% / 10.35%</td>
+<td>Camp clients still participate. Delivery also changes.</td>
+</tr>
+<tr>
+<td>Give every relay the private channel keys</td>
+<td align="right">25.84%</td>
+<td>Artificial test of duplicate filtering, including private fixes.</td>
+</tr>
+<tr>
+<td>Two hops / one hop</td>
+<td align="right">37.40% / 26.06%</td>
+<td>One hop produced only 1.18 relays per handheld per minute. Test coverage before reducing hops.</td>
+</tr>
+<tr>
+<td>MediumTurbo at three hops</td>
+<td align="right">32.56%</td>
+<td>Shorter frames allowed more successful reads and 3.82 relays per minute. The receiver loses sensitivity.</td>
+</tr>
+</tbody></table>
+</div><p>Use the <strong>same</strong> sender, destination, placement and workload to compare delivery and time to receipt as well as utilization. A low meter can mean the path is worse. The absolute rates depend strongly on group membership, GPS permissions, which channels people monitor and the firmware mix. Those are more valuable to measure next than refining a nominal chip sensitivity by a fraction of a dB. Five layouts test sensitivity to the simulator&#39;s randomness. They cannot give field confidence intervals.</p>
+<h2 id="firmware-decisions-that-affect-the-result">Firmware decisions that affect the result</h2>
+<p>The <a href="https://efmesh.com/docs/recommended-settings.html">community settings</a>, <a href="https://meshtastic.org/docs/overview/mesh-algo/">Meshtastic routing overview</a> and <a href="https://meshtastic.org/docs/overview/radio-settings/">radio settings</a> describe interoperability and general behavior. The model follows the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/BUILD.md">EF27 build</a> where it differs. It approximates that source revision in software. Actual devices may run other builds.</p>
+<ul>
+<li><strong>Who gets a turn?</strong> Each radio has one <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp">16-slot queue</a> and a timer. A higher-priority entry can displace a lower one. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L872-L952">Relay waits</a> depend on received SNR and random slots. Weaker decodable copies generally get earlier turns. Independent radios can pick the same slot or fail to hear each other.</li>
+<li><strong>What restarts a wait?</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L612-L708">driver</a> schedules another delay after a busy check. In the current model, a completed reception during backoff can restart the wait, even for a payload CRC error. Losing synchronization before a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L919-L941">valid header</a> does not credit a whole packet. We approximate one interrupt per completed read and omit coalescing and resets during the final channel scan.</li>
+<li><strong>Does hearing another relay cancel mine?</strong> Often for a readable public packet. For an unreadable packet <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1981-L1997">EF27 dispatches to a separate relay path</a>. Its <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L99">32-entry list</a> can reject an extra enqueue while leaving an earlier copy queued. Repeated origins and evictions complicate this. The <a href="https://github.com/meshtastic/firmware/blob/104df5f/src/mesh/Router.cpp#L874-L882">older routing order</a> differed. The experimental cancellation row in the 400-radio table changes just that rule. It does not reproduce that entire older firmware.</li>
+<li><strong>What affects reception?</strong> <a href="simulation.html#reading-a-route">The RF model</a> computes a separate link budget and timelines of overlapping signals. The <a href="structures.html">2026 estimated buildings, vending rows and service trucks</a> make a small aggregate difference here. A particular obstructed path can change considerably more. Terrain, body and antenna position, canopy, car roofs, interference and radio timing still matter.</li>
+</ul>
+<h3 id="airtime-math-and-hardware">Airtime math and hardware</h3>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/simtests/device-airtime.test.mjs">duration test</a> compares the simulator with an independent implementation of the pinned RadioLib <a href="https://github.com/jgromes/RadioLib/blob/5878f990bdb4c95c75494a21562c0c5a49659c6f/src/modules/LR11x0/LR_common.cpp#L90-L119">LR series</a> and <a href="https://github.com/jgromes/RadioLib/blob/5878f990bdb4c95c75494a21562c0c5a49659c6f/src/modules/SX126x/SX126x.cpp#L739-L769">SX126x</a> equations. All 2,400 combinations of 16–255 total bytes and ten presets matched. A 60-byte frame including its mesh header takes 201.216 ms on MediumFast or 100.608 ms on MediumTurbo. Its meter credit is 201 or 100 whole ms. Radio waiting time adds latency without increasing the frame&#39;s airtime. Actual encoded size matters. For example, modeling the <a href="beacons.html">camp client</a> as a RAK3401 reduces its assumed identity frame from 103 to 102 bytes, crossing a MediumFast coding boundary from 303.616 to 293.376 ms.</p>
+<p>The <a href="simulation.html#reading-a-route">hardware and link model</a> assumes equal shares of T1000-E and X1 cards. The carrier approximation is 915 MHz. The channel scan and capture model cannot reproduce chip-specific preamble detection, interrupt coalescing, actual antenna patterns, moving bodies or activity in neighboring channels. The manufacturer’s peak detector settings are register values, distinct from dB thresholds. Reception and traffic generation remain less certain than frame duration.</p>
+<h3 id="what-happens-after-an-hour">What happens after an hour?</h3>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/long-airtime.csv">Continuous sessions</a> use the same five afternoon layouts for two hours each with no injected tests. Each row covers one simulated minute. The local radio is Node 001 at Ranch. The Ranch and GA listeners have no transmit queue. The table averages seconds for meters, minute-end snapshots for queues and full minutes for drops.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th align="right">First hour</th>
+<th align="right">Second hour</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Node 001 meter</td>
+<td align="right">43.99%</td>
+<td align="right">44.11%</td>
+</tr>
+<tr>
+<td>Ranch passive meter</td>
+<td align="right">45.29%</td>
+<td align="right">45.31%</td>
+</tr>
+<tr>
+<td>GA camping passive meter</td>
+<td align="right">43.32%</td>
+<td align="right">43.11%</td>
+</tr>
+<tr>
+<td>Copies waiting across 405 radios</td>
+<td align="right">2,503</td>
+<td align="right">3,702</td>
+</tr>
+<tr>
+<td>Waiting per radio</td>
+<td align="right">6.18</td>
+<td align="right">9.14</td>
+</tr>
+<tr>
+<td>Queue drops per minute across all radios</td>
+<td align="right">357</td>
+<td align="right">605</td>
+</tr>
+</tbody></table>
+</div><p><strong>A steady meter can hide a growing queue.</strong> Across ten simulated hours there were 2,600 text requests, 654,264 transmission starts of all types and 649,014 relay starts. Of 288,420 queue drops, 51 were locally originated copies, including automatic packets and retries. Losing a relay copy does not establish that an intended recipient missed a message. The oldest queued copy observed at any minute boundary had waited 107.8 minutes (seed 45, minute 108). Its eventual fate is unknown from that snapshot. These extreme waits require field validation.</p>
+<ul>
+<li><a href="https://github.com/cuuush/sim/blob/main/web/radio-time.mjs">Radio clocks</a> follow <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L35-L149">EF27 airtime accounting</a>. Six rotating buckets cover 50–60 seconds of history divided by 60 seconds. The smoothed meter samples the full window before rollover. A blocked <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp#L26-L51">telemetry check</a> retries once per minute without spawning a second schedule.</li>
+<li><a href="https://github.com/cuuush/sim/blob/main/web/adaptive-hops.mjs">Adaptive hops</a> use the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/HopScalingModule.cpp#L180-L293">hourly sender histogram</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L631-L650">originating packet rules</a>. Three five-minute checks at or above 20% smoothed utilization engage congestion control. Three at or below 12% release it. The hourly update can reduce automatic traffic to zero relay hops. The sender&#39;s routine limit was 3 at minute 1, 1 or 2 at minute 61 and 0 or 1 at minute 120. Texts, DMs and ACKs retain their separate budgets.</li>
+<li>Each live session starts with synthetic device IDs and empty routing and sender histories. The direct count for repeat scaling starts at zero. The position interval still estimates network size from initial usable links. The model omits restored state, node database admission delays and device restarts. The short timed experiments do not measure the hourly adaptation.</li>
+</ul>
+<h2 id="why-a-remote-report-can-look-quieter">Why a remote report can look quieter</h2>
+<p>In a separate <a href="https://github.com/cuuush/sim/blob/main/out/reporting-current.csv">ten-minute study</a> every handheld enabled scheduled telemetry. Across five runs, 170 handhelds became due to report. They checked whether they could transmit 780 times, including rechecks. Local conditions blocked 743 checks. At least one other radio heard each of the 37 reports that were generated. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp">firmware checks local utilization</a> before routine transmissions. Busy periods can be missing from the sample before reception losses even occur.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Statistic, averaged over five runs</th>
+<th align="right">Utilization</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Median handheld&#39;s local meter over time</td>
+<td align="right">41.35%</td>
+</tr>
+<tr>
+<td>Median of the remote values seen by a typical receiving radio</td>
+<td align="right">21.05%</td>
+</tr>
+<tr>
+<td>Median of remote packets heard anywhere, each counted once</td>
+<td align="right">20.89%</td>
+</tr>
+</tbody></table>
+</div><p>The receiving-radio statistic takes the median within each listener and then across listeners with at least one report. Of the 2,000 simulated listeners across all five runs, 1,811 received at least one report and 189 heard none. These small samples demonstrate selection bias. They cannot recover the true event-wide load.</p>
+<h2 id="how-much-does-it-matter-to-a-sender">How much does it matter to a sender?</h2>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/paired-broadcast.csv">35 matched afternoon pairs</a> use one predetermined sender per stage in each layout. Among 499 intended handhelds the median direct count fell from 117 to 75 with routine traffic. The median final count fell from 497 to 339. Under load, final reach ranged from 186 to 496. In seed 42 a Tripolee sender with 73.30% detectable airtime in the minute before sending reached 492 of 499, 109 directly.</p>
+<p>Routine traffic reduced reach in 34 pairs. The exception was Grand Artique in seed 43, where 496 received under load and 493 on a quiet channel. Competing transmissions change relay timing and which copies survive. A meter reading cannot diagnose a specific dead zone. Compare that sender on a quiet channel and inspect the first failed link.</p>
+<p>Run the following with Node 24. Older results are preserved below for comparison.</p>
+<pre><code class="language-sh">node scripts/observer_check.mjs 42 43 44 45 46 &gt; out/observer-400.csv
+node scripts/reporting_bias.mjs --current &gt; out/reporting-current.csv
+node scripts/long_airtime.mjs 42 43 44 45 46 &gt; out/long-airtime.csv
+node scripts/paired_broadcast.mjs 42 43 44 45 46 &gt; out/paired-broadcast.csv
+</code></pre>
+<h2 id="earlier-occupancy-studies">Earlier occupancy studies</h2>
+<p>The remainder describes earlier releases and receiver assumptions. The 80% result used a different fleet size and model.</p>
+<h3 id="three-zone-crowds-and-carrying-positions">Three-zone crowds and carrying positions</h3>
+<p>The earlier five-seed study below used revision 73d3452. For a matched spot check run <code>node scripts/airtime_check.mjs 42</code> against each version of the model. Use the same script in the older checkout. This test holds settings fixed, including 100% handheld relay eligibility. Changes in crowd placement also change which paths packets take.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stationary test</th>
+<th align="right">Earlier occupancy</th>
+<th align="right">Updated occupancy</th>
+<th align="right">Detectable</th>
+<th align="right">Acquired estimate</th>
+<th align="right">Clean only</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td align="right">86.20%</td>
+<td align="right">80.06%</td>
+<td align="right">79.21%</td>
+<td align="right">62.36%</td>
+<td align="right">50.44%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">88.00%</td>
+<td align="right">85.40%</td>
+<td align="right">85.55%</td>
+<td align="right">72.39%</td>
+<td align="right">67.91%</td>
+</tr>
+</tbody></table>
+</div><p>The first two columns use four-minute median handheld occupancy. The last three replay the updated transmission log over minutes 2–4. Detectable counts overlapping signals once. Acquired counts TX, successful RF receptions and frames lost after modeled preamble lock. Clean excludes those failed frames. None reproduces a physical device counter exactly. Changing the observer leaves the simulated traffic and automatic traffic gates unchanged. Missing packets before the start of the replay and partial frames near the endpoints are sources of uncertainty.</p>
+<h3 id="what-drove-the-load">What drove the load</h3>
+<p>Five stationary afternoon simulations produced 26,746 transmission starts. Of those, 26,578 were relay copies, including 25,324 that the forwarding radio could not decrypt. These are counts, not shares of time on air. Transmissions have different durations and can overlap. The visible interval includes traffic still queued from warm-up.</p>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1981-L1991">draft EF27 router</a> handles unreadable packets separately. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L96">Its forwarding code</a> checks eligibility and remaining hops and remembers recent packets. A duplicate can prevent another enqueue without canceling an already queued relay. Many radios outside a small group can therefore forward the same encrypted message. Only group members can read it.</p>
+<p>The model assumes about 65% of handhelds actively use private squads, including precise position updates. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L11-L35">draft configuration</a> requires actual provisioning for that use. Squad adoption, relay eligibility, traffic rates and radio timing are major field uncertainties.</p>
+<h3 id="sensitivity-tests">Sensitivity tests</h3>
+<p>Each row averages five runs. The handheld column uses each run’s median of four-minute per-radio occupancy. Ranch uses the fixed Ranch Arena listener over the same four minutes. The dashboard shows a moving minute, so its readings can be higher or lower.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from baseline</th>
+<th align="right">Handheld</th>
+<th align="right">Ranch</th>
+<th align="right">Mean relay starts</th>
+<th align="right">Mean queue drops</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast, three relay hops</td>
+<td align="right">77.30%</td>
+<td align="right">74.48%</td>
+<td align="right">5,316</td>
+<td align="right">1.4</td>
+</tr>
+<tr>
+<td>No forwarding</td>
+<td align="right">3.04%</td>
+<td align="right">2.51%</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>No routine texts</td>
+<td align="right">54.07%</td>
+<td align="right">50.68%</td>
+<td align="right">3,251</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>GPS off</td>
+<td align="right">71.62%</td>
+<td align="right">68.35%</td>
+<td align="right">4,865</td>
+<td align="right">0.6</td>
+</tr>
+<tr>
+<td>Channel retries off</td>
+<td align="right">77.05%</td>
+<td align="right">73.40%</td>
+<td align="right">5,249</td>
+<td align="right">0.2</td>
+</tr>
+<tr>
+<td>Restart waiting timer after clean reception</td>
+<td align="right">67.53%</td>
+<td align="right">61.31%</td>
+<td align="right">4,241</td>
+<td align="right">4.4</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">59.66%</td>
+<td align="right">55.15%</td>
+<td align="right">8,037</td>
+<td align="right">0</td>
+</tr>
+</tbody></table>
+</div><p>Disabling forwarding diagnoses how strongly relay traffic affects the result. It also changes reach, retry behavior and how often automatic traffic is held. MediumTurbo reduced modeled airtime even as more transmissions started. Check delivery and queue delay with the same senders before choosing a preset. Lower occupancy alone cannot establish better delivery.</p>
+<h3 id="reproduce-and-check">Reproduce and check</h3>
+<p>Run <code>node scripts/occupancy_audit.mjs 42 43 44 45 46 &gt; out/occupancy.csv</code> from the repository root. See <a href="https://github.com/cuuush/sim/blob/main/out/occupancy.csv">results by seed</a> and <a href="https://github.com/cuuush/sim/blob/main/scripts/occupancy_audit.mjs">audit code</a>. The baseline uses 50,000 attendees, 500 handhelds, five camp beacons, Mixed traffic at 1×, phone broadcast retries, 60 seconds of warm-up and 240 seconds of observation without probe messages. Each seed fixes the layout across its seven runs. Traffic responds to congestion.</p>
+<p>The audit recomputed the handheld median from the transmission intervals and independently integrated the union of signal intervals at nine listeners. Across 35 runs and 57,015 complete one-minute listener windows the largest difference from the chart was under 0.000004 percentage points. These checks use the same modeled sensitivity and path losses. They verify accounting only.</p>
+<p>Real radios <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L952-L1064">log transmit and receive events</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp">aggregate utilization in buckets</a>. Their counters can differ from the simulated union of all detectable signals. To calibrate this estimate, record channel use, packet IDs, transmission starts and queue drops at the same locations during matched public and private sends.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/OCCUPANCY.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 vendors and structures · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html" aria-current="page">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-the-map-shows">What the map shows</a><a href="#what-the-trucks-represent">What the trucks represent</a><a href="#sources">Sources</a><a href="#registration">Registration</a><a href="#venue-trails">Venue trails</a><a href="#checks-and-limitations">Checks and limitations</a></div></aside>
+      <article><div class="meta"><a href="./">Map and methods</a><a href="https://github.com/cuuush/sim/blob/main/STRUCTURES.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="electric-forest-2026-structure-estimates">Electric Forest 2026 structure estimates</h1>
+<p>The map and radio model share <strong>247 estimated footprints</strong> covering 16,414 m². The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use <strong>Advanced → 2026 buildings and vendors</strong> to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.</p>
+<h2 id="what-the-map-shows">What the map shows</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Fill</th>
+<th>Registry kind</th>
+<th align="right">Count</th>
+<th align="right">Combined footprint</th>
+<th align="right">Model height</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Blue-gray</td>
+<td><code>building</code></td>
+<td align="right">21</td>
+<td align="right">5,171 m²</td>
+<td align="right">4–7 m</td>
+</tr>
+<tr>
+<td>Red</td>
+<td><code>stage</code></td>
+<td align="right">8</td>
+<td align="right">2,982 m²</td>
+<td align="right">5–11 m</td>
+</tr>
+<tr>
+<td>Amber, teal awnings</td>
+<td><code>vendor</code></td>
+<td align="right">88</td>
+<td align="right">2,736 m²</td>
+<td align="right">3–4 m</td>
+</tr>
+<tr>
+<td>Orange, red awnings</td>
+<td><code>food</code></td>
+<td align="right">75</td>
+<td align="right">1,915 m²</td>
+<td align="right">3.4–4 m</td>
+</tr>
+<tr>
+<td>White</td>
+<td><code>truck</code></td>
+<td align="right">17</td>
+<td align="right">323 m²</td>
+<td align="right">3.6 m</td>
+</tr>
+<tr>
+<td>Cream</td>
+<td><code>tent</code></td>
+<td align="right">38</td>
+<td align="right">3,286 m²</td>
+<td align="right">3–5 m</td>
+</tr>
+</tbody></table>
+</div><p><a href="https://github.com/cuuush/sim/blob/main/web/structures.mjs">The registry and drawing code</a> use one center, width, depth, orientation and height per object. The vendor category includes retail booths, bars, lockers and stores. Food rows include kitchen equipment and steel prep counters. Tents include lighter covers, service points and four apparently open horse arena stands. Personal camping tents are outside this inventory.</p>
+<p>Zoom in on <strong>Main Street</strong> to see food on the north side and market stalls to the south. The aisle stays open. Each vendor or food symbol on the guides anchors one row of eight adjoining booths. The venue guide has five retail and six food symbols. The campground guide has three of each. This gives 64 retail and 72 food booths, each with its own RF footprint. The other 24 vendor and three food footprints are separate facilities. The registry records the source pixel of each icon on the 960 × 1,200 venue and 1,638 × 2,048 campground guides. We assume 10 × 20 ft retail and 12 × 20 ft food booths. Neither the count per symbol nor the dimensions are surveyed. Individual burners, tables, seams, shadows and truck details have no separate radio effect.</p>
+<h2 id="what-the-trucks-represent">What the trucks represent</h2>
+<p>For this scenario, ten food locations and seven other vendors have a parked metal box truck behind them. Each truck measures 7.6 × 2.5 m and leaves a 2.4 m service gap behind the row. Its long side runs parallel to the booths. The loading side, setback, dimensions and number of trucks are assumptions. The guides give no verified vehicle locations.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th align="right">Food locations</th>
+<th align="right">Trucks</th>
+<th>Placement in the model</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Main Street</td>
+<td align="right">2</td>
+<td align="right">4</td>
+<td>Behind two northern food rows and two southern market rows</td>
+</tr>
+<tr>
+<td>Tripolee and Ranch</td>
+<td align="right">2</td>
+<td align="right">5</td>
+<td>Behind both food rows, two markets and Ranch merchandise</td>
+</tr>
+<tr>
+<td>Forest and Wander Whirled</td>
+<td align="right">3</td>
+<td align="right">1</td>
+<td>Behind Wander Whirled food. No truck assumed at Gingerbread Haus or the south forest clearing</td>
+</tr>
+<tr>
+<td>Sherwood Court</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td>Behind the southern and eastern food rows</td>
+</tr>
+<tr>
+<td>Good Life</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td>Behind village food and Woodland Kitchen &amp; Bar</td>
+</tr>
+<tr>
+<td>Other camp hubs</td>
+<td align="right">1</td>
+<td align="right">3</td>
+<td>Behind the Barn Concessions and the Higher Love and Golden Road stores</td>
+</tr>
+</tbody></table>
+</div><p>The <a href="https://github.com/cuuush/sim/blob/main/web/rf.mjs">radio model</a> samples each footprint on a <a href="https://github.com/cuuush/sim/blob/main/web/structure-loss.mjs">1.5 m grid</a>. It compares the roof height above local ground to the sloping radio path. Each footprint contributes its highest diffraction estimate. Of the additional losses above terrain and parked cars, only the strongest contributes to the link budget. The model assumes a larger screened fraction for a truck (97%) or food row (80%) than for retail (50%) or a light cover (15%). These values describe how much power encounters the obstruction. Actual attenuation depends on clearance. A path through the service gap can still graze a roof because of raster resolution.</p>
+<p>For each object, let <code>D</code> be its positive excess diffraction in dB and <code>f</code> the screened power fraction. The estimated added loss in dB is <code>−10 log10((1 − f) + f × 10^(−D/10))</code>. Buildings use 95% and stages 85%. This approximation combines power through the gaps with diffracted power. It avoids charging the same obstruction at every grid point. The strongest excess along a path can understate the combined effect of several separated obstacles.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/">Electric Forest 2026 maps and food guides, June 22</a> includes the <a href="https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Venue-Map.jpg">venue map</a> and <a href="https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Camping-Map.jpg">campground map</a>. These guides show which side of a path or stage contains a cluster. Their icon sizes and spacing vary for legibility.</li>
+<li>The <a href="https://edmidentity.com/wp-content/uploads/2026/06/EForest-Food.jpeg">food roster</a>, <a href="https://edmidentity.com/wp-content/uploads/2026/06/EForest-Immersive-Food.jpeg">immersive food and drink roster</a> and <a href="https://www.electricforest.com/forest-prep-guide/">festival prep guide</a> support food and beverage activity in the venue and campgrounds. The roster lists names alphabetically. It supplies neither stall locations nor dimensions. Named sites such as Gingerbread Haus use map symbols.</li>
+<li>The <a href="https://github.com/cuuush/sim/blob/main/web/data/aerial.jpg">September 2022 USDA NAIP aerial</a> supplies positions and approximate extents for likely permanent roofs. The <a href="https://github.com/cuuush/sim/blob/main/scripts/build_site.py">terrain builder</a> records the National Map export bounds. <a href="trees.html">USGS 3DEP returns from April 2017</a> provide an older, independent height check. Both surveys predate the festival layout.</li>
+</ul>
+<h2 id="registration">Registration</h2>
+<p>East increases x and south increases y. In NAD83 / UTM zone 16N, easting is <code>549500 + 1.5 × x</code> m and northing is <code>4820200 − 1.5 × y</code> m. The 3,600 × 3,600 aerial covers <strong>0 to 1,800</strong> on both axes. Divide native pixel coordinates by two. The 3 m terrain grid covers <strong>60 to 1,740</strong> after trimming 90 m from each edge. Using that trimmed extent on the original photograph would misplace roofs. Width, depth and height are meters. Angle is clockwise from east along the width.</p>
+<p>Temporary features were aligned locally against <a href="https://github.com/cuuush/sim/blob/main/web/scene.mjs">stage fronts, paths and roads</a>, <a href="https://github.com/cuuush/sim/blob/main/web/footways.mjs">gates</a> and <a href="https://github.com/cuuush/sim/blob/main/web/camping.mjs">camp interiors</a>. A single scale for the entire poster would distort distances between camping, the forest and the stages. The coordinates below are map units.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Landmark</th>
+<th>Reference</th>
+<th>Estimated center</th>
+<th>Size in meters</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ranch Arena</td>
+<td>Front (1248, 776)</td>
+<td>(1255, 775)</td>
+<td>38 × 20</td>
+</tr>
+<tr>
+<td>Sherwood Court</td>
+<td>Front (1240, 318)</td>
+<td>(1243, 312)</td>
+<td>36 × 19</td>
+</tr>
+<tr>
+<td>Tripolee</td>
+<td>Front (1042, 1015)</td>
+<td>(1048, 1018)</td>
+<td>38 × 19</td>
+</tr>
+<tr>
+<td>Center Stage in Wander Whirled</td>
+<td>West stage area (1123, 314)</td>
+<td>(1123, 309)</td>
+<td>20 × 13</td>
+</tr>
+<tr>
+<td>The Observatory</td>
+<td>Front (1253, 549)</td>
+<td>(1253, 545)</td>
+<td>15 × 10</td>
+</tr>
+<tr>
+<td>Honeycomb</td>
+<td>Front (1304, 597)</td>
+<td>(1305, 594)</td>
+<td>12 × 8</td>
+</tr>
+<tr>
+<td>Grand Artique Trading Post</td>
+<td>Front (1170, 565)</td>
+<td>(1170, 562)</td>
+<td>14 × 8</td>
+</tr>
+<tr>
+<td>Good Life Stage</td>
+<td>Village edge south of gate (1355, 623)</td>
+<td>(1350, 706)</td>
+<td>18 × 11</td>
+</tr>
+<tr>
+<td>Main Street north food west</td>
+<td>Path near (722, 998)</td>
+<td>(722, 982)</td>
+<td>29.26 × 6.10</td>
+</tr>
+<tr>
+<td>Main Street southwest booths</td>
+<td>Path near (710, 998)</td>
+<td>(710, 1021)</td>
+<td>24.38 × 6.10</td>
+</tr>
+<tr>
+<td>Back 40 main roof</td>
+<td>Aerial pixel (2880, 2338)</td>
+<td>(1440, 1169)</td>
+<td>38 × 24</td>
+</tr>
+</tbody></table>
+</div><p>The first seven rectangles sit behind the existing audience fronts. The west stage uses the older Carousel Club area as an approximate anchor for the 2026 Center Stage. Good Life Stage is located from the village boundary and eastern entrances. These two positions are particularly uncertain. Stage dimensions cover the production core. Open truss wings, speaker towers and dance floors are outside the footprint. The height represents equipment or canopy that may obstruct a path. It excludes tall, mostly open rigging.</p>
+<p>The campground map places sponsor clusters 1–3 along Main Street. The venue guide places 4–8 near Tripolee, 9–13 south of Ranch, 14 north of Ranch and 15 near Sherwood Court. Short blocks with openings represent these locations. Food, bars, lockers, medical tents, stores and camp service pods follow the same local alignment. A pod gets one compact service block. Off-site shuttle destinations, satellite parking, the Ferris wheel, water taps and hammock icons add no walls.</p>
+<h2 id="venue-trails">Venue trails</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/footways.mjs">2026 trails</a> follow the concourse from Main Street through Tripolee to the southern Ranch market. Narrower paths pass the forest stages, continue around the edges of Sherwood Court and reach three Good Life entrances. The illustrated guide obscures some junctions with trees and icons, so the exact curves, gate positions and widths are estimates. Both map styles use the same geometry. The <a href="https://github.com/cuuush/sim/blob/main/simtests/footways.test.mjs">trail test</a> checks that the drawn aisles clear the structure footprints.</p>
+<p>The crowd sampler still spreads visitors around the broader <a href="https://github.com/cuuush/sim/blob/main/web/scene.mjs">walking corridors</a>. The trails are a visual guide. They do not move simulated people, remove canopy or change radio paths. The clearance measurements below refer to the crowd model’s centerlines.</p>
+<h2 id="checks-and-limitations">Checks and limitations</h2>
+<ul>
+<li>All 247 rectangles have nonoverlapping interiors and are represented on the radio grid. Their rotated edges clear the road and footpath centerlines, center routes for stage changes and the camping interiors used for beacon placement. The narrowest footpath gaps are about 2.8 m at the horse arena gatehouse and Grand Artique. A decorative access lane ends at the Sherwood Court stage.</li>
+<li>The 218 booths, tents and trucks clear the seven audience ellipses. Their nearest edges are at least 5.49 m from a modeled footpath centerline. The trucks alone clear those lines by at least 11.23 m. The model spreads walkers around centerlines, so some people may still overlap an estimated footprint.</li>
+<li>To repeat a roof check, sample the final byte grid in <code>web/data/site.bin.gz</code> on a 3 m lattice centered on the rectangle and rotated along its axes. Include offsets up to half each side. Use column <code>floor((x − 60) / 2)</code> and row <code>floor((y − 60) / 2)</code>. The Back 40 main roof had 116 positive samples out of 117 with a median height of 5 m. The pool wing had 41 of 45 with a median of 5 m. The Clay Road long roof had 47 of 55 with a median of 6 m. Nearby trees can raise these values. The grid filters out returns below 4 m. For some bright roofs, including both northeast and south roofs by the horse arena, the older grid supplies no positive height evidence. Low-confidence estimates generally use 4 m.</li>
+<li>The photographs cannot establish which sidewalls were open, which vehicles served food, or which material blocked a signal. Canopy classification may include roof edges. Small location errors matter most for a path grazing a corner or passing through a narrow gap. Crowd placement and walking routes are approximate.</li>
+<li>A missed delivery alone cannot identify a blocking wall. Check competing traffic, elevation and tree cover. For a critical link, measure signal level and delivery on both sides of the suspected obstruction at the intended radio heights. A current site plan, field observations of materials and matched link readings would improve these estimates.</li>
+</ul>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/STRUCTURES.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

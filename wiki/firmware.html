@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EF27 and Meshtastic · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html" aria-current="page">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#current-ten-camp-example">Current ten-camp example</a><a href="#earlier-five-camp-comparison">Earlier five-camp comparison</a><a href="#which-software-is-modeled">Which software is modeled?</a><a href="#matched-group-experiment">Matched group experiment</a><a href="#load-experiment-without-a-selected-send">Load experiment without a selected send</a><a href="#firmware-evidence">Firmware evidence</a><a href="#validation-and-limits">Validation and limits</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Firmware</a><a href="https://github.com/cuuush/sim/blob/main/FIRMWARE.md">Markdown →</a></div>
+
+      <h1 id="ef27-and-stock-meshtastic-at-electric-forest">EF27 and stock Meshtastic at Electric Forest</h1>
+<p><a href="https://cuuush.github.io/sim/?scenario=gate&firmware=ef27">EF27 group send</a> · <a href="https://cuuush.github.io/sim/?scenario=gate&firmware=stock">Stock group send</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/firmware-current.csv">Current comparison</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/firmware-comparison.csv">Earlier data</a></p>
+<h2 id="current-ten-camp-example">Current ten-camp example</h2>
+<p>The gate links above use 500 handhelds, ten camp clients and an independent random wait for each radio. One group request in the current default scene gave the following times after the request. Changing the firmware selector also changes the default GPS setup. This is a comparison of two complete configurations.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Build</th>
+<th align="right">Final friend received</th>
+<th align="right">All transmissions</th>
+<th align="right">Final TX ended</th>
+<th align="right">Final queue exit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27</td>
+<td align="right">101.24 s</td>
+<td align="right">723</td>
+<td align="right">4,259.10 s</td>
+<td align="right">5,948.66 s</td>
+</tr>
+<tr>
+<td>Meshtastic 2.8.4 alpha</td>
+<td align="right">33.56 s</td>
+<td align="right">729</td>
+<td align="right">3,582.24 s</td>
+<td align="right">6,055.35 s</td>
+</tr>
+</tbody></table>
+</div><p>These unusually long simulated waits are visible in full. The last queue exit can represent an eviction. They have not been verified on radios. Run <code>node scripts/firmware_compare.mjs --current</code> to repeat this example. For a different question, the <a href="channel-use.html">channel utilization audit</a> isolates one earlier duplicate-cancellation behavior under the same traffic.</p>
+<h2 id="earlier-five-camp-comparison">Earlier five-camp comparison</h2>
+<p><strong>Both builds can leave encrypted copies waiting after all four friends receive their text.</strong> The upstream report describes a real mechanism. It does not establish that a particular queue delay will happen at Electric Forest.</p>
+<p>Use <strong>Crowd &amp; radios → Firmware</strong> to change the whole fleet. In a single-send scenario, <strong>Review → Details → Try</strong> reruns the same request on the other build. Review compares delivery time, transmission count and the time of the last transmission. <strong>Replay</strong> keeps every copy and queue removal. <strong>Network load → Live</strong> edits also apply to the map and scenarios. Timed edits stay separate unless you select <strong>Settings → Use for map and Live</strong>. Switching builds starts fresh packet queues.</p>
+<p><a href="https://cuuush.github.io/sim/?scenario=gate&firmware=ef27"><img src="charts/firmware-mobile.png" width="290" alt="Phone review comparing 811 EF27 transmissions and 595 stock transmissions for the same group send"></a></p>
+<h2 id="which-software-is-modeled">Which software is modeled?</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th></th>
+<th>EF Mesh</th>
+<th>Meshtastic</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Source</td>
+<td><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/BUILD.md">EF27 draft at 5741a58</a></td>
+<td><a href="https://github.com/meshtastic/firmware/releases/tag/v2.8.4.24904d0">2.8.4.24904d0 Alpha</a></td>
+</tr>
+<tr>
+<td>Revision</td>
+<td>December 23, 2026</td>
+<td>Published December 24, 2026</td>
+</tr>
+<tr>
+<td>Modem</td>
+<td>Medium Fast in the event settings</td>
+<td>Long Fast is the US fallback after selecting the region</td>
+</tr>
+<tr>
+<td>Relay limit</td>
+<td>Three. The first relay leaves at most two</td>
+<td>Three by default, configurable through seven</td>
+</tr>
+<tr>
+<td>GPS acquisition</td>
+<td>Every 120 s</td>
+<td>Every 120 s</td>
+</tr>
+<tr>
+<td>GPS sharing</td>
+<td>19-bit forest-chat. A provisioned private group can also share precise fixes</td>
+<td>Off initially. The first enabled position channel wins</td>
+</tr>
+<tr>
+<td>Smart movement defaults</td>
+<td>200 m and 300 s</td>
+<td>100 m and 300 s</td>
+</tr>
+<tr>
+<td>Base position interval</td>
+<td>900 s</td>
+<td>3,600 s</td>
+</tr>
+<tr>
+<td>Device telemetry</td>
+<td>Off in this experiment. Configured interval 1,800 s</td>
+<td>Off. If enabled with the normal default interval, 3,600 s</td>
+</tr>
+<tr>
+<td>Delay scaling above 40 online nodes</td>
+<td>Event mode multiplies the extra interval by four</td>
+<td>Standard scaling</td>
+</tr>
+</tbody></table>
+</div><p>We selected the newest published upstream release as of December 26, including prereleases. The latest non-prerelease entry was <a href="https://github.com/meshtastic/firmware/releases/tag/v2.7.26.54e0d8d">2.7.26 Beta</a>. Both simulated versions are pinned. A new GitHub release cannot silently change a comparison.</p>
+<p><strong>What the switch holds fixed.</strong> Both fleets use US settings, compatible channels and the same map, modem, power, participants, group membership, message and demand settings. The app starts on EF27 with Medium Fast. Select Long Fast separately to try the upstream US fallback. Private groups have working keys in both models. The switch changes the firmware rules and recalls that build&#39;s GPS and report settings. It preserves the selected hop limit through three and lowers four through seven to three on entry to EF27. Moving the EF27 slider above three explicitly tests a hypothetical build. Zero is a direct-only experiment.</p>
+<p><strong>Provisioning matters.</strong> These are already-running clients with fresh settings and independently phased clocks. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/PositionPrecision.cpp#L25-L68">EF27 sample squad</a> has no precise sharing. The festival experiment assumes active groups replace the placeholder with a private key and enable precise sharing. To test private texting without precise fixes, set <strong>Advanced → Share precise GPS</strong> to zero. To suppress all GPS broadcasts, also turn off the coarse channel. This keeps GPS acquisition and its battery cost separate.</p>
+<p><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L2945-L2963">Installing EF27 over a saved configuration</a> can preserve non-LoRa preferences. To test inherited stock GPS timing in EF27, use 3,600 s for the base position interval and 100 m for movement. A simultaneous power-on can produce extra <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshService.cpp#L89-L114">NodeInfo exchanges</a>. Resetting the simulation does not model that boot surge.</p>
+<h2 id="matched-group-experiment">Matched group experiment</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/gate_fixture.mjs">gate fixture</a> uses a fixed afternoon map with 50,000 people, 500 handhelds, five elevated camp clients, Medium Fast and three relay hops. The card mix is nominally half T1000-E and half MeshTracker X1. Both use 20 dBm and the same modeled carry distribution. Camp clients use 24.5 dBm and 3 m antenna height. Everyone is a CLIENT with ALL forwarding. The sender at the entrance addresses the same four friends. The request occurs at 130 s after a 60 s warm-up before the clock starts. New background traffic continues while the selected packet has copies outstanding.</p>
+<p>Medians across <strong>five network seeds, 42–46, on one layout</strong> follow. Every send reached all four friends. Columns are independent medians. The last two events can occur on different radios.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th align="right">Last friend received</th>
+<th align="right">Transmissions of this message</th>
+<th align="right">Last TX ended</th>
+<th align="right">Last copy resolved</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27, provisioned groups</td>
+<td align="right">27.96 s</td>
+<td align="right">726</td>
+<td align="right">59.3 min</td>
+<td align="right">82.8 min</td>
+</tr>
+<tr>
+<td>EF27, GPS sharing off</td>
+<td align="right">9.76 s</td>
+<td align="right">523</td>
+<td align="right">44.6 min</td>
+<td align="right">72.9 min</td>
+</tr>
+<tr>
+<td>2.8.4 Alpha, GPS sharing off by default</td>
+<td align="right">33.53 s</td>
+<td align="right">567</td>
+<td align="right">40.5 min</td>
+<td align="right">64.5 min</td>
+</tr>
+</tbody></table>
+</div><p><strong>The result depends on the seed.</strong> With seed 42, EF27 reached the last friend at 63.39 s and finished transmitting at 2,830.28 s. Stock reached the last friend at 33.53 s and finished transmitting at 4,589.38 s. Stock delivered earlier and kept sending longer. With seed 46, the last friend received the EF27 text at 16.72 s and the stock text at 119.70 s. These five sends give no reliable ranking for a festival deployment.</p>
+<p>The last copy resolves when every copy of <strong>this message</strong> has transmitted or been removed, including evictions. Other messages can still be waiting. A firmware echo is insufficient evidence that every group member received the text. The simulator can see each receiver&#39;s first successful decode.</p>
+<h2 id="load-experiment-without-a-selected-send">Load experiment without a selected send</h2>
+<p>Each independent four-minute window uses a 60 s warm-up. The comparison checks matching message times, byte counts, senders and recipients. Across five windows each setup offered <strong>37 public texts, 51 group texts and 21 DMs</strong>. The assumed average rates per hour are 0.25 public texts and 0.15 DMs per handheld, plus 0.4 group texts for about 65% of handhelds. Precise GPS participation applies to those active group users. Telemetry, forced surges and walking are off.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th align="right">Local radio meter</th>
+<th align="right">All TX starts</th>
+<th align="right">Relay starts</th>
+<th align="right">GPS originals</th>
+<th align="right">Queue rejections</th>
+<th align="right">Queue evictions</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27, provisioned groups</td>
+<td align="right">43.99%</td>
+<td align="right">23,479</td>
+<td align="right">23,272</td>
+<td align="right">33</td>
+<td align="right">22</td>
+<td align="right">11</td>
+</tr>
+<tr>
+<td>EF27, GPS sharing off</td>
+<td align="right">41.28%</td>
+<td align="right">21,260</td>
+<td align="right">21,103</td>
+<td align="right">0</td>
+<td align="right">3</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>Stock</td>
+<td align="right">40.68%</td>
+<td align="right">21,157</td>
+<td align="right">20,999</td>
+<td align="right">0</td>
+<td align="right">3</td>
+<td align="right">0</td>
+</tr>
+</tbody></table>
+</div><p>Counts cover the five windows combined and include relays of traffic from warm-up. A rejected copy is a failed queue insertion. An eviction removes an already queued copy. Neither establishes that a friend missed a text. The <a href="https://github.com/cuuush/sim/blob/main/out/receivers/firmware-comparison.csv">CSV</a> separates first readable arrivals by audience. Dividing arrivals by the number of new requests would mix different time windows and recipient counts.</p>
+<p>The meter is the median of each handheld&#39;s 240 one-second meter samples, then the median across handhelds and across runs. It approximates the radio&#39;s six ten-second buckets. The map&#39;s area listeners measure detectable airtime, including overlapping and undecodable signals. <a href="occupancy.html">These metrics differ</a>. The 500-radio experiment cannot be compared directly to a single field observer on a different build with uncertain placement and traffic.</p>
+<p><strong>Why do the GPS-off rows still differ?</strong> With telemetry disabled, the event multiplier still affects the minimum spacing between NodeInfo announcements. A diagnostic run matched this timer by disabling event scaling on the GPS-off EF27 case at three hops. All reported metrics then matched stock for all five seeds. This checks the implementation under those inputs. It does not predict that the builds are interchangeable.</p>
+<h2 id="firmware-evidence">Firmware evidence</h2>
+<ul>
+<li><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">Encrypted relay handling in EF27</a> and <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.cpp#L30-L100">stock</a> is identical here. A radio without the key checks a separate 32-entry sender and packet ID history. A repeated relay can suppress a new insertion while leaving a queued copy untouched. A fresh origin attempt is exempt. After 32 other insertions the old ID can be eligible again. The <a href="https://github.com/meshtastic/firmware/pull/11522">upstream PR</a> describes excessive rebroadcasts <strong>before</strong> this protection and the risk of turnover under load. The simulator includes the fix.</li>
+<li>Both builds use a <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/MeshPacketQueue.cpp">priority queue</a> with 16 transmit slots on these boards. Readable traffic follows <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/modules/RepeatScalingModule.cpp">ordinary duplicate handling</a>. DMs can learn routes. Opaque relays cannot use the unreadable payload for route learning. See the <a href="queue-pressure.html">queue pressure audit</a>.</li>
+<li><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41">EF27 event settings</a> activate conditional code in otherwise identical source. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1771-L1804">event filter</a> blocks coordinates on the everyone channel and restricts readable port types. The traffic generator uses supported ports. EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L377-L466">chooses the most precise channel</a> and can send a coarse copy after a cell change with a 900 s minimum or a 1,800 s keepalive. Channel order matters for the stationary check.</li>
+<li>Stock starts with <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Channels.cpp#L178-L180">sharing disabled</a>. <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/modules/PositionModule.cpp#L363-L378">First eligible channel</a> means the 15-bit public primary overrides a private channel when both are enabled. The public primary imposes <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NodeDB.cpp#L741-L757">minimum intervals</a>. The <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/modules/TrafficManagementModule.cpp#L1308-L1386">receiver filter</a> suppresses unchanged public fixes over 60 six-minute ticks. Each receiver tracks its own last admitted cell. A suppressed frame still consumes airtime. Private groups and named forest-chat bypass this filter.</li>
+<li>Both models sample movement at the GPS interval. A fresh fix may trigger a smart update outside the scheduled 25% meter gate. A readable position can change the precision used for the next movement check. Unchanged coarse cells have a stationary floor of 21,960 s. See <a href="https://github.com/cuuush/sim/blob/main/web/position.mjs">position timing</a> and <a href="https://github.com/cuuush/sim/blob/main/web/position-history.mjs">receiver history</a>.</li>
+<li>The <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Default.h#L119-L156">online-count multiplier</a> is 1 through 40 online nodes. Above that it adds <code>(online − 40) × 2^SF / (bandwidth_kHz × divisor)</code>. The divisor is 25 for EF27 event mode and 100 for stock. At 120 online nodes on Medium Fast the factors are 7.5536 and 2.6384. Handhelds poll NodeInfo every three hours, subject to a scaled 30-minute minimum since the last accepted send and the 40% channel gate. The configurable camp interval is an explicit demand assumption.</li>
+</ul>
+<h2 id="validation-and-limits">Validation and limits</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/firmware_diff.py">source audit</a> compares 37 selected files by Git object ID and checks 18 EF27 overrides. It found 29 matching files and eight changed files. The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef27_queue.py">host harness</a> compiles selected functions from the pinned Git objects. For <strong>each</strong> build it checked 36 readable duplicate cases, 50 scaling inputs, 800 retry timers and 2,400 airtimes covering 16–255 bytes across ten presets. RadioLib&#39;s LR11x0/LR2021 arithmetic matched at microsecond resolution. The host test also verified both hop caps, the 32-entry history and the origin exception.</p>
+<p>The seed 42 replay checked 251,625 queue offers for EF27 and 320,826 for stock across all 505 radios. These totals include unrelated messages over <strong>different elapsed durations</strong>. The C++ queue agreed on admission, eviction and service order given the simulator&#39;s inputs. The simulator supplies reception, cancellation requests and the opportunities to transmit. A matching replay cannot validate those inputs.</p>
+<p>The browser runs a packet model. It does not boot a firmware binary. Online count uses viable incoming links at the initial snapshot, capped at the nRF52840 hot table&#39;s 120 entries. Position history approximates eviction from a shared 250-entry table. Radio interrupt timing, GPS noise, carry loss, crowd blockage, interference and background demand remain uncertain. Upstream&#39;s <a href="https://github.com/meshtastic/firmware/commit/24904d026546b3cab49344010a1948474e725d2f">short RX FIFO guard</a> addresses a driver fault without a measured rate here. We inject no synthetic driver errors. Phone MQTT transport, server downlinks, simultaneous startup and mixed-version fleets are outside these runs.</p>
+<p>The best field check is to log simultaneous sends on both card models and a camp client. Record the firmware revision, modem, hop limit, channel roles and GPS settings together with timestamped queue admission, cancellations, radio starts and first readable deliveries. Compare per-radio forwarding and local meters before tuning propagation or backoff. No field records or channel secrets are needed to reproduce the synthetic runs.</p>
+<h2 id="reproduce">Reproduce</h2>
+<p>Use Node 24, Python 3, Git and a C++17 compiler. Supply local Git repositories containing the commits above. The optional RadioLib file is pinned and its digest is checked. The comparison keeps background traffic running until the selected message has no outstanding copies. It can take several minutes. The <a href="https://github.com/cuuush/sim/tree/c8656714e4cfe7ea71da0a2973c7022f487a477e">older five-seed results</a> use the simulator at that revision. The following commands check the current gate example.</p>
+<pre><code class="language-sh">npm test
+python3 scripts/firmware_diff.py /path/to/stock /path/to/ef27
+curl -fsSL https://raw.githubusercontent.com/jgromes/RadioLib/5878f990bdb4c95c75494a21562c0c5a49659c6f/src/modules/LR11x0/LR_common.cpp -o /tmp/LR_common.cpp
+python3 scripts/check_ef27_queue.py /path/to/ef27 --stock /path/to/stock --radiolib /tmp/LR_common.cpp --gate
+node scripts/firmware_compare.mjs --current &gt; /tmp/comparison.csv
+diff -u out/receivers/firmware-current.csv /tmp/comparison.csv
+</code></pre>
+<p>For the phone test, follow the <a href="readme.html#publishing-updates-to-github-pages">local Pages build instructions</a> and run <code>FOREST_MESH_URL=http://localhost:3002/ python3 scripts/check_firmware.py</code>. The test checks both builds against the CSV and follows playback through its final timestamp.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/FIRMWARE.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Misses at Ranch Arena · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html" aria-current="page">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-happened-at-one-radio">What happened at one radio</a><a href="#compare-nearby-and-distant-senders">Compare nearby and distant senders</a><a href="#how-to-use-this-when-planning">How to use this when planning</a><a href="#reproduce-and-interpret-the-evidence">Reproduce and interpret the evidence</a></div></aside>
+      <article><div class="meta"><a href="./">Radio planning</a><a href="https://github.com/cuuush/sim/blob/main/RANCH.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="why-a-broadcast-can-split-the-crowd-at-ranch-arena">Why a broadcast can split the crowd at Ranch Arena</h1>
+<p><a href="https://cuuush.github.io/sim/?source=145&inspect=9">Open the peak-night example</a> · <a href="https://github.com/cuuush/sim/blob/main/out/ranch-reception.csv">Receiver records</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/ranch_audit.mjs">Reproduction script</a></p>
+<p><strong>Node 145 at Sherwood Court reached 92 of the 144 handhelds at Ranch.</strong> All 92 first heard a relay. Of the other 52, 23 were already receiving DMs when their strongest copy arrived, 22 never heard a copy above sensitivity, and seven lost their strongest copy to interference. None of the 52 was transmitting during its strongest copy.</p>
+<p>This is a modeled broadcast with the default peak-night layout. An individual send depends on its origin, the layout, the time and the traffic. These examples do not establish reception rates at the festival.</p>
+<h2 id="what-happened-at-one-radio">What happened at one radio</h2>
+<p>Open the example above, select <strong>Link details</strong> for Node 009 and expand <strong>Packet trace</strong>. Times are relative to the message request. The clock can show a delay before the original sender gets on air.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Receiver event</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>+4.014 s</td>
+<td>Node 133 began sending a DM.</td>
+</tr>
+<tr>
+<td>+4.025 s</td>
+<td>Node 009 acquired that packet. A radio can follow one packet at a time, even when it cannot read the payload.</td>
+</tr>
+<tr>
+<td>+4.078 s</td>
+<td>A copy of the broadcast arrived from Node 494 at −129.5 dBm. That cleared the modeled X1 threshold of −130.0 dBm by 0.5 dB.</td>
+</tr>
+<tr>
+<td>+4.165 s</td>
+<td>The DM ended after overlapping the broadcast for 86.0 ms. The broadcast preamble had passed, so the radio could no longer synchronize with that copy.</td>
+</tr>
+<tr>
+<td>+4.280 s</td>
+<td>Node 494 finished sending. All 22 other copies in this trial were below Node 009&#39;s sensitivity.</td>
+</tr>
+</tbody></table>
+</div><p>An afternoon example is less marginal. For Node 211 in Camp AC, Node 001 at Ranch had one copy at −117.6 dBm, 12.4 dB above its threshold. Node 001 had already acquired a DM from Node 187, and the remaining 20 copies were too weak.</p>
+<h2 id="compare-nearby-and-distant-senders">Compare nearby and distant senders</h2>
+<p>Each row is one public broadcast paired with an isolated broadcast. Both use the same terrain, radios, hardware, positions, seed and request time. The sender is excluded from the Ranch audience. Direct and relay count the <strong>first successful decode</strong>. The four failure columns classify each missed recipient once using the <strong>strongest completed copy</strong>. A person can miss weaker copies for other reasons. The CSV includes all failed-copy counts for each miss.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scene</th>
+<th>Sender</th>
+<th align="right">Direct</th>
+<th align="right">Via relay</th>
+<th align="right">Already receiving</th>
+<th align="right">Weak</th>
+<th align="right">Interference</th>
+<th align="right">Sending</th>
+<th align="right">Total received</th>
+<th align="right">Quiet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td>001 · Ranch</td>
+<td align="right">51</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">51/51</td>
+<td align="right">51/51</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td>053 · Sherwood Court</td>
+<td align="right">0</td>
+<td align="right">52</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">52/52</td>
+<td align="right">52/52</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td>275 · Camp Bass</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">5</td>
+<td align="right">46</td>
+<td align="right">0</td>
+<td align="right">0/52</td>
+<td align="right">52/52</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td>211 · Camp AC</td>
+<td align="right">0</td>
+<td align="right">9</td>
+<td align="right">21</td>
+<td align="right">18</td>
+<td align="right">4</td>
+<td align="right">0</td>
+<td align="right">9/52</td>
+<td align="right">52/52</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td>Beacon 1 · Good Life</td>
+<td align="right">0</td>
+<td align="right">52</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">52/52</td>
+<td align="right">52/52</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>001 · Ranch</td>
+<td align="right">142</td>
+<td align="right">1</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">143/143</td>
+<td align="right">143/143</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>145 · Sherwood Court</td>
+<td align="right">0</td>
+<td align="right">92</td>
+<td align="right">23</td>
+<td align="right">22</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="right">92/144</td>
+<td align="right">144/144</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>275 · Tripolee</td>
+<td align="right">0</td>
+<td align="right">144</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">144/144</td>
+<td align="right">144/144</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>451 · Terawatt</td>
+<td align="right">0</td>
+<td align="right">140</td>
+<td align="right">0</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right">0</td>
+<td align="right">140/144</td>
+<td align="right">144/144</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>Beacon 1 · Good Life</td>
+<td align="right">113</td>
+<td align="right">31</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">144/144</td>
+<td align="right">144/144</td>
+</tr>
+</tbody></table>
+</div><p><strong>Why can a weak-signal miss disappear on a quiet channel?</strong> Other traffic affects every candidate relay. A different radio can win the backoff, hear a duplicate or miss the packet entirely. Removing other traffic changes which copies reach Ranch. In the night example the loaded run had 23 transmissions and the quiet run had 34. The quiet comparison measures the result of that whole change. It cannot attribute every additional delivery to an occupied decoder.</p>
+<h2 id="how-to-use-this-when-planning">How to use this when planning</h2>
+<ul>
+<li><strong>Check the red marks after the final copy.</strong> Seeking to the beginning of a transmission shows its modeled signal area. A receiver can still be waiting for a later relay. The area report scores the whole send.</li>
+<li><strong>Open the reach pie and compare the loaded and quiet runs.</strong> If both struggle, inspect the signal margin and test a higher camp beacon or a different location. If quiet succeeds but many loaded copies overlap, compare the same sender and audience with less offered traffic, a shorter airtime preset or fewer relays. Increasing the hop limit can also add contention.</li>
+<li><strong>Repeat across senders and send times.</strong> Radios in the same crowd can lose a copy to the same competing transmission. Hundreds of receivers observing one flood are correlated observations. They cannot replace repeated field trials.</li>
+</ul>
+<h2 id="reproduce-and-interpret-the-evidence">Reproduce and interpret the evidence</h2>
+<p>Run <code>node scripts/ranch_audit.mjs &gt; out/ranch-reception.csv</code> from the repository root. The script uses EF27, MediumFast, three relay hops, 50,000 attendees, 500 handhelds, five camp clients, the default 50/50 card mix, seed 42 and crowd seed 2025. It submits one request at 130 s in each fresh run. Mixed traffic includes normal position, public, group and DM activity. Quiet preserves this message&#39;s own retries, relays and interference. The script checks that each missed radio accounts for every completed copy, that weak signals were below the device threshold and that each reported competing packet overlapped in time.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/reception.mjs">decoder</a> models preamble acquisition, one half-duplex receiver, interference, capture and header failures. A lock must have formed by the time the desired copy starts to count as already receiving. An earlier version could label capture during a preamble as a prior lock depending on unrelated event boundaries. The correction changes the diagnosis. It does not increase delivery or lower airtime. Concurrent interference can involve several signals. The CSV identifies the strongest competitor for a collision and the actual decoder owner for a lock. Blank failure counters on a successful reception mean that failures before success are not retained.</p>
+<p>The RF model approximates paths and hardware thresholds. Capture timing, body and tree losses, traffic rates and real device behavior remain uncertain. The overlay interpolates a reference receiver between samples. Individual handhelds use their own modeled paths and sensitivities. See <a href="receiver.html">receiver assumptions</a> and the <a href="occupancy.html">airtime audit</a>.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/RANCH.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

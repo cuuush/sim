@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traffic and GPS checks · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html" aria-current="page">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#check-the-assumptions-before-changing-firmware">Check the assumptions before changing firmware</a><a href="#why-channel-order-matters">Why channel order matters</a><a href="#how-many-radios-count-as-online">How many radios count as online?</a><a href="#comparing-with-a-field-radio">Comparing with a field radio</a><a href="#can-an-unheard-camp-radio-change-the-test">Can an unheard camp radio change the test?</a><a href="#matched-traffic">Matched traffic</a><a href="#what-five-more-sites-change">What five more sites change</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/DEMAND-VALIDATION.md">Markdown →</a></div>
+
+      <h1 id="what-drives-simulated-channel-use">What drives simulated channel use?</h1>
+<p><strong>Private position sharing is a major uncertainty.</strong> In a stationary 400-handheld test, changing who shares precise positions lowered the typical radio meter from 37.69% to 23.88% with the same text requests. Removing all texts while keeping position sharing left it at 37.87%. These synthetic runs measure sensitivity to assumptions. They cannot establish what festival attendees actually enabled.</p>
+<h2 id="check-the-assumptions-before-changing-firmware">Check the assumptions before changing firmware</h2>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L11-L41">EF27 draft settings</a> set position precision to zero on the event and sample squad channels and 19 bits on forest-chat. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/PositionPrecision.cpp#L25-L56">firmware</a> blocks positions on the sample squad key. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L1591">Device telemetry starts disabled</a>. The simulator assumes that 65% of handheld users actively use private groups and that all those users have provisioned their own keys and turned on precise sharing. Ask organizers how many have done both.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/demand_validation.mjs">study</a> uses 50,000 afternoon attendees, 400 handhelds, five 3 m camp clients, MediumFast, three relay hops and per-radio backoff. Each of three layouts runs for ten minutes after one minute of warm-up. Check-ins requests 150 short texts per hour with an expected mix of 10% public, 60% private group and 30% DM. The three windows actually contain eight public, 34 group and 23 DM requests. Matched runs check the time, sender, size and recipient IDs of every request. Text rate and audience experiments change the requests deliberately.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from Check-ins</th>
+<th align="right">Detectable airtime</th>
+<th align="right">Radio meter</th>
+<th align="right">Good reads/min</th>
+<th align="right">Repeats/min</th>
+<th align="right">Relays/min</th>
+<th align="right">Canceled/min</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Check-ins</td>
+<td align="right">48.44%</td>
+<td align="right">37.69%</td>
+<td align="right">116.83</td>
+<td align="right">110.53</td>
+<td align="right">2.36</td>
+<td align="right">1.68</td>
+</tr>
+<tr>
+<td>Only 25% of active group users share precise GPS</td>
+<td align="right">42.01%</td>
+<td align="right">33.42%</td>
+<td align="right">109.26</td>
+<td align="right">103.46</td>
+<td align="right">2.05</td>
+<td align="right">1.96</td>
+</tr>
+<tr>
+<td>Add the private channel after forest-chat</td>
+<td align="right">40.78%</td>
+<td align="right">32.53%</td>
+<td align="right">109.46</td>
+<td align="right">101.61</td>
+<td align="right">2.04</td>
+<td align="right">3.43</td>
+</tr>
+<tr>
+<td>Disable forest-chat GPS, keep private GPS</td>
+<td align="right">48.74%</td>
+<td align="right">37.83%</td>
+<td align="right">116.58</td>
+<td align="right">111.56</td>
+<td align="right">2.37</td>
+<td align="right">0.93</td>
+</tr>
+<tr>
+<td>Compact GPS frames (48 bytes instead of 59)</td>
+<td align="right">47.52%</td>
+<td align="right">36.93%</td>
+<td align="right">126.32</td>
+<td align="right">119.94</td>
+<td align="right">2.54</td>
+<td align="right">1.56</td>
+</tr>
+<tr>
+<td>No private GPS, keep forest-chat GPS</td>
+<td align="right">28.94%</td>
+<td align="right">23.88%</td>
+<td align="right">86.14</td>
+<td align="right">81.21</td>
+<td align="right">1.53</td>
+<td align="right">1.94</td>
+</tr>
+<tr>
+<td>All GPS sharing off</td>
+<td align="right">29.35%</td>
+<td align="right">24.00%</td>
+<td align="right">88.14</td>
+<td align="right">83.85</td>
+<td align="right">1.57</td>
+<td align="right">1.47</td>
+</tr>
+<tr>
+<td>Enable device telemetry</td>
+<td align="right">48.78%</td>
+<td align="right">37.63%</td>
+<td align="right">117.29</td>
+<td align="right">110.57</td>
+<td align="right">2.41</td>
+<td align="right">1.82</td>
+</tr>
+<tr>
+<td>Disable app-requested broadcast retries</td>
+<td align="right">48.72%</td>
+<td align="right">37.85%</td>
+<td align="right">116.28</td>
+<td align="right">109.94</td>
+<td align="right">2.37</td>
+<td align="right">1.68</td>
+</tr>
+<tr>
+<td>All T1000-E cards</td>
+<td align="right">49.16%</td>
+<td align="right">38.12%</td>
+<td align="right">116.88</td>
+<td align="right">110.90</td>
+<td align="right">2.42</td>
+<td align="right">1.43</td>
+</tr>
+<tr>
+<td>No routine texts</td>
+<td align="right">47.90%</td>
+<td align="right">37.87%</td>
+<td align="right">98.11</td>
+<td align="right">93.24</td>
+<td align="right">1.93</td>
+<td align="right">1.44</td>
+</tr>
+<tr>
+<td>No texts or GPS sharing</td>
+<td align="right">5.40%</td>
+<td align="right">3.90%</td>
+<td align="right">7.72</td>
+<td align="right">5.50</td>
+<td align="right">0.17</td>
+<td align="right">1.60</td>
+</tr>
+<tr>
+<td>Experimental cancellation with at least two queued packets</td>
+<td align="right">45.46%</td>
+<td align="right">35.43%</td>
+<td align="right">106.72</td>
+<td align="right">99.00</td>
+<td align="right">2.17</td>
+<td align="right">3.01</td>
+</tr>
+<tr>
+<td>Same experiment and no private GPS</td>
+<td align="right">25.05%</td>
+<td align="right">19.71%</td>
+<td align="right">71.64</td>
+<td align="right">66.51</td>
+<td align="right">1.32</td>
+<td align="right">2.42</td>
+</tr>
+</tbody></table>
+</div><p>Each row averages three runs. Detectable airtime is the median handheld fraction of time with one or more detectable signals. The meter takes each handheld&#39;s median of 600 one-second readings, then the median across handhelds. The rates average all handhelds. Repeats are successful physical reads of previously seen packets, including unreadable payloads. Cancellations count duplicate-triggered withdrawals. The <a href="https://github.com/cuuush/sim/blob/main/scripts/ef_airtime.mjs">two-witness experiment</a> also requests the fresh GPS gate, which has no moving devices to act on here.</p>
+<p>Across Check-ins runs, handhelds started 55 precise and 65 coarse position broadcasts. Including relays, precise GPS traffic accounted for <strong>51.72% of credited milliseconds</strong> and coarse GPS for 3.78%. Credits count the sends and reads completed during each window, including late copies from warm-up. Relays carrying unreadable packets of all kinds contributed 89.46% of the total. These categories overlap. Making room for one source can let other traffic through. With no texts, private GPS starts rose to 70. Removing private GPS also changes how forest-chat updates are scheduled because the coarse channel can become the main position channel.</p>
+<p>The three Check-ins meters ranged from 36.88% to 38.57%. Without private GPS they ranged from 21.73% to 27.17%. Small differences between rows can reverse on a different layout. For example, turning telemetry on lowered the meter on one seed and raised it on the others. Compare the <a href="https://github.com/cuuush/sim/blob/main/out/demand-validation.csv">individual runs</a> before recommending changes. These short tests do not measure hourly hop adaptation.</p>
+<p>See the <a href="channel-use.html#why-an-earlier-network-can-look-much-quieter">duplicate cancellation comparison</a> for the separate one-repeat diagnostic.</p>
+<h2 id="why-channel-order-matters">Why channel order matters</h2>
+<p>EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L377-L466">sends on the highest-precision channel</a>, but <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L575-L615">tests for movement on the first enabled position channel</a>. With a 32-bit private channel first, the firmware always treats the position as outside a coarse cell. With 19-bit forest-chat first, an unchanged cell brings the minimum periodic interval up to 6 hours 6 minutes. Even then, the private channel still gets the primary transmission. A secondary forest-chat copy has its own 15-minute minimum and 30-minute keepalive.</p>
+<p>Adding the private channel after forest-chat reduced private starts from 55 to 13 across the three runs. The private GPS share of credited time dropped from 51.72% to 18.52%. Coarse starts rose from 65 to 147. Check the actual channel order before attributing load to every private group. Walking and GPS jitter can change the coarse cell. The <a href="https://github.com/cuuush/sim/blob/main/web/position.mjs">position clocks</a> here start with a valid stationary fix and randomized prior send times, without boot traffic or GPS jitter.</p>
+<h2 id="how-many-radios-count-as-online">How many radios count as online?</h2>
+<p><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L119-L158">EF27</a> scales the periodic interval according to the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L3899-L3912">number of recent entries</a> in the radio&#39;s node database. The two-hour history can include relayed senders. The simulator estimates that count from initially viable direct links, capped at 120 on these cards. This can overestimate the count on a freshly started device or underestimate it after hours at the festival.</p>
+<p>The script prints a separate estimate of expected private updates before the channel-use gate. At MediumFast in event mode, 40 online nodes give a 900-second interval and 120 give 6,798 seconds. The direct-link estimate gives 48.32, 47.42 and 47.13 private updates per ten minutes across the three layouts. If all handhelds had 120 online entries, each layout would average 22.95. These are expectations from the clocks alone. The packet runs keep the direct-link estimate throughout. Recording the actual online count alongside utilization would test this assumption.</p>
+<h2 id="comparing-with-a-field-radio">Comparing with a field radio</h2>
+<ol>
+<li>Record the local radio&#39;s hardware, firmware, role, placement, uptime and modem. Compare local readings with the same kind of meter. For Check-ins, the mean simulated meter at the passive GA listener was 37.40% while detectable airtime was 54.51%. Remote telemetry is <a href="occupancy.html#why-a-remote-report-can-look-quieter">selectively transmitted</a>.</li>
+<li>Use intervals with monotonic uptime and counters. Compare changes in good RX, bad RX, TX, relayed and canceled counts per minute. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp#L145-L166">DeviceTelemetry</a> includes bad reads in total RX. Subtract them once to obtain good RX. The router&#39;s duplicate counter can differ from a physical repeat count, especially across <a href="queue-pressure.html">firmware revisions</a>.</li>
+<li>Separate packet duration from frequency. Across the simulated handhelds, Check-ins averaged 116.83 good reads, 15.93 bad reads and 2.38 sends per minute. At about 174 credited milliseconds per event and roughly 55 seconds of retained history, that implies about 36% utilization. The actual mean of all handheld meter samples was 36.03%. The <a href="https://github.com/cuuush/sim/blob/main/web/radio-time.mjs">six-bucket meter</a> varies with radio uptime and traffic bursts.</li>
+<li>Check several counters together before treating any percentage as a match. The two-witness experiment without private GPS has a meter near 20%, but still averages over 66 repeats per minute and only 1.32 relays. A single receiver cannot determine how often people send private messages or GPS fixes across the festival.</li>
+</ol>
+<h2 id="can-an-unheard-camp-radio-change-the-test">Can an unheard camp radio change the test?</h2>
+<p>Yes, in the old simulation. A single random sequence supplied the backoff slots for every transmitter. A beacon too far away to hear could take the next random number and change which nearby radio forwarded a message. That added noise to a paired comparison in either direction.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/simtests/demand-audit.test.mjs">regression test</a> puts ten handhelds in a chain. Each hears up to three neighbors on each side. One public message goes out at 130 seconds with one relay hop allowed. GPS and routine texts are off. <strong>All links to and between camp radios have infinite loss.</strong> At seed 0 an extra camp radio sends NodeInfo just before the test.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Backoff model</th>
+<th align="right">Five isolated beacons</th>
+<th align="right">Ten isolated beacons</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Shared sequence</td>
+<td align="right">5 of 9 received</td>
+<td align="right">6 of 9 received</td>
+</tr>
+<tr>
+<td>Per radio</td>
+<td align="right">6 of 9 received</td>
+<td align="right">6 of 9 received</td>
+</tr>
+</tbody></table>
+</div><p>With <code>independentBackoff: true</code>, <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">the packet engine</a> keys each stream by simulation seed, simulated RF channel instance and stable radio ID. The complete handheld transmission sequence now matches across the two layouts. Public, private and direct traffic on one radio still compete for its queue and timers. A radio that actually hears another transmission can still change its delay. Omit the flag to use the historical shared sequence.</p>
+<h2 id="matched-traffic">Matched traffic</h2>
+<p>The moving test uses 40 handhelds, 5,000 people, five or ten camp clients and 330 short texts per hour. It crosses the four-minute traffic generator boundary. All eight combinations of camp count, fresh GPS gate and two-witness cancellation receive the same 54 text requests, including identical timestamps, senders, recipients and sizes. This small fleet checks software behavior.</p>
+<ul>
+<li>In the first ten minutes, continuous and timed runs match on each transmission start and end, text delivery, DM acknowledgment and private position delivery. The test checks queue totals and passive radio meters in every area each second and local busy readings within 0.00001 percentage points. It also requires the fresh GPS gate to change the trace. Continuous offline studies previously ignored that flag.</li>
+<li>A separate test injects a public message, private group message and DM at 130 seconds in independent sessions. With matching settings and audience, map and Live agree on the resulting request transmissions and delivery counts. A map replay begins with fresh state. Sending in Live uses the running queues.</li>
+<li>At the time limit, stop comparing the traces. Timed stops new demand and allows one minute for outstanding work. <a href="https://github.com/cuuush/sim/blob/main/scripts/camp_audit.mjs">The camp study</a> runs ordinary traffic for 30 more seconds so even the last request gets its full 30-second delivery window under load. A timely position counts from creation of the message. The GPS sample itself can be older.</li>
+</ul>
+<h2 id="what-five-more-sites-change">What five more sites change</h2>
+<p>The five paired festival layouts retain all 50,000 attendee positions, the same 500 handhelds and the original five camp locations. All 50 sampled sites lie inside modeled camp boundaries and outside parked vehicles and structure footprints. Location still matters. Of the first 25 sites, two landed east of map x = 1300. Of the 25 added sites, five landed there, including all four Good Life sites. No site landed in Back 40. This tests random additions and cannot determine the value of a dedicated mast in either neighborhood.</p>
+<p>Walking follows broad routes without individual obstacle avoidance. At second 600 in layout 73171, 771 attendees including ten radio carriers overlap modeled structure footprints in the all-walk stress case. With gradual movement the counts are 131 and one. Some footprints are accessible tents or vendors. These counts describe the modeled geometry. Radio links use minute snapshots, passive listeners use 15-second snapshots and GPS samples interpolate along the minute waypoints.</p>
+<h2 id="reproduce">Reproduce</h2>
+<p>Run from the repository root with Node 24.</p>
+<pre><code class="language-sh">node --test --test-isolation=none simtests/demand-audit.test.mjs
+node scripts/demand_validation.mjs &gt; out/demand-validation.csv
+</code></pre>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/DEMAND-VALIDATION.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

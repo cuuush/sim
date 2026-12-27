@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why utilization looks high · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html" aria-current="page">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#read-the-chart">Read the chart</a><a href="#what-the-audit-ruled-out">What the audit ruled out</a><a href="#why-an-earlier-network-can-look-much-quieter">Why an earlier network can look much quieter</a><a href="#what-remains-uncertain">What remains uncertain</a><a href="#what-to-measure-next">What to measure next</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/CHANNEL-USE.md">Markdown →</a></div>
+
+      <h1 id="why-does-channel-utilization-look-high">Why does channel utilization look high?</h1>
+<p><strong>Check which counter you are comparing first.</strong> In a simulated afternoon at Ranch Arena, detectable signal time averaged <strong>48.85%</strong>. A passive radio at the same spot logged <strong>39.02%</strong>. The typical handheld logged <strong>37.69%</strong>. All three came from the same simulated traffic. A report received from a different device adds another source of bias.</p>
+<p>These are <a href="demand-validation.html">synthetic EF27 trials</a>, with 400 handhelds, five elevated camp clients and 150 short text requests per hour across the fleet. For planning with ten camps, see the <a href="camp-audit.html">night and daytime experiments</a>.</p>
+<h2 id="read-the-chart">Read the chart</h2>
+<p>Open <a href="https://cuuush.github.io/sim/">Forest Mesh</a> and choose <strong>Network load → Airtime</strong>. Select an area and tap the area status. Expand <strong>What used this meter?</strong> to see the time credited to private GPS, coarse GPS, public and group texts, DMs, acknowledgments and other traffic. The percentages for relays and failed payload checks overlap. An encrypted or damaged packet can still cost receiver time. Only the simulation knows the type of every frame.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>What goes into it</th>
+<th>What to compare it with</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Radio est.</td>
+<td>One passive decoder. Completed receptions including estimated payload failures after a valid header, in whole milliseconds.</td>
+<td>The receive side of a local radio counter. A passive listener never transmits.</td>
+</tr>
+<tr>
+<td>Sender radio</td>
+<td>One participating radio in Live. Includes its own transmissions, successful reads, repeat reads and bad payloads.</td>
+<td>A local serial log or locally sampled device metrics at a comparable location and height.</td>
+</tr>
+<tr>
+<td>Detectable</td>
+<td>Total time with one or more modeled signals above sensitivity over the last 60 seconds. Overlaps count once.</td>
+<td>A suitably thresholded local occupancy trace in the same channel bandwidth.</td>
+</tr>
+<tr>
+<td>All signals added up</td>
+<td>Each audible transmission counts independently, including simultaneous copies.</td>
+<td>Offered radio time at that listener. It can exceed 100%.</td>
+</tr>
+<tr>
+<td>Remote telemetry</td>
+<td>A report sampled on a different radio, if it sent one and the observer received it.</td>
+<td>A second simulated receiver collecting reports under the same reporting rules.</td>
+</tr>
+</tbody></table>
+</div><p>The Live and timed graphs now use the same radio estimate at the playhead. The earlier graph colored detectable time using the firmware thresholds. The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic.</p>
+<p><strong>25% and 40% are guides to load controls.</strong> In the pinned EF27 client, scheduled position and device telemetry checks can be held at 25%, and node information at 40%. A fresh smart position can follow a different code path. A green meter can coexist with a missed receiver or a full queue. Compare delivery, confirmation time, queue growth and drops before choosing a setting.</p>
+<h2 id="what-the-audit-ruled-out">What the audit ruled out</h2>
+<ul>
+<li><strong>The counter arithmetic passed a direct test.</strong> We replayed 61,414 simulated credits through the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp">pinned EF27 counter</a> with a controlled clock. All 16,870 readings matched to a whole millisecond. This validates the accounting for the supplied events. <a href="rf-validation.html#does-the-meter-explain-high-channel-utilization">Reproduce the check</a>.</li>
+<li><strong>LoRa symbol duration agrees with the reference.</strong> The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef27_queue.py">RadioLib checks</a> cover 2,400 size and preset combinations per pinned build. Encoded sizes, device-specific delays and whether a frame was received still need measurements. A 60-byte on-air packet occupies 201.216 ms on MediumFast and 100.608 ms on MediumTurbo.</li>
+<li><strong>Retries and hardware mix did little in this particular test.</strong> Disabling app broadcast retries moved the typical meter from 37.69% to 37.85%. Using only T1000-E cards gave 38.12%. Each test retained the same requested texts. These changes can matter in other conditions.</li>
+</ul>
+<h2 id="why-an-earlier-network-can-look-much-quieter">Why an earlier network can look much quieter</h2>
+<p>An older Meshtastic build <a href="https://github.com/meshtastic/firmware/blob/104df5f9e590119e99b289b8331e0ea59940514c/src/mesh/Router.cpp#L874-L882">checked for duplicates</a> before <a href="https://github.com/meshtastic/firmware/blob/104df5f9e590119e99b289b8331e0ea59940514c/src/mesh/Router.cpp#L726-L745">decoding the payload</a>. An eligible forwarded repeat could <a href="https://github.com/meshtastic/firmware/blob/104df5f9e590119e99b289b8331e0ea59940514c/src/mesh/NextHopRouter.cpp#L37-L83">reach the cancellation logic</a> even if the receiving radio lacked the group key. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1966-L1999">EF27 handles unreadable packets separately</a>.</p>
+<p>We tested a single change offline. Let a successfully received forwarded duplicate withdraw an unreadable queued relay, with EF27’s other radio and scheduler assumptions held fixed. This approximation is deliberately broader than the two-repeat firmware experiment. It does not emulate the full older firmware, its packet history, upgrade rules or next-hop exceptions.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>400 handhelds, five camps</th>
+<th align="right">Typical meter</th>
+<th align="right">Good RX/min</th>
+<th align="right">Failed RX/min</th>
+<th align="right">Relayed/min</th>
+<th align="right">Canceled/min</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Check-ins · EF27</td>
+<td align="right">37.69%</td>
+<td align="right">116.83</td>
+<td align="right">15.93</td>
+<td align="right">2.36</td>
+<td align="right">1.68</td>
+</tr>
+<tr>
+<td>Check-ins · earlier cancellation rule</td>
+<td align="right">18.76%</td>
+<td align="right">51.86</td>
+<td align="right">5.81</td>
+<td align="right">1.03</td>
+<td align="right">10.94</td>
+</tr>
+<tr>
+<td>Baseline mix · EF27</td>
+<td align="right">40.69%</td>
+<td align="right">112.26</td>
+<td align="right">18.70</td>
+<td align="right">2.50</td>
+<td align="right">1.69</td>
+</tr>
+<tr>
+<td>Baseline mix · earlier cancellation rule</td>
+<td align="right">21.11%</td>
+<td align="right">57.44</td>
+<td align="right">6.80</td>
+<td align="right">1.14</td>
+<td align="right">11.83</td>
+</tr>
+</tbody></table>
+</div><p>Each pair replays the same text requests across three simulated layouts. Rates average per handheld. See <a href="https://github.com/cuuush/sim/blob/main/out/demand-validation.csv">the raw rows</a> labeled <code>checks</code>, <code>dupeCheck</code>, <code>baseline</code> and <code>dupeBaseline</code>. The effect is large enough to matter when comparing different firmware years. A meter near 20% can come with very few forwards. Do not tune the model to that number alone. The <a href="https://github.com/cuuush/sim/blob/main/simtests/ef-airtime.test.mjs">hidden-receiver test</a> shows how this rule can suppress the only radio capable of reaching a friend.</p>
+<h2 id="what-remains-uncertain">What remains uncertain</h2>
+<p><strong>Most credited time came from copies.</strong> Among 16 sampled handhelds in two 500-card examples, good repeat receptions accounted for 81–85% of credited time. The EF27 radio accounts for a successful receive before routing can discard the duplicate. Hearing a repeat can cancel a pending readable relay. The unreadable forwarding path can prevent a new enqueue while an earlier copy remains pending. Removing duplicates from the meter would erase real receive time. The <a href="queue-pressure.html">queue investigation</a> and <a href="camp-audit.html">firmware experiments</a> test different parts of this sequence.</p>
+<p><strong>Who turns on precise GPS matters.</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L12-L41">EF27 profile</a> starts with position precision zero on the primary and placeholder squad, and 19 bits on forest-chat. The planning scenario assumes 65% of users are in active groups and every active member has set up precise sharing. At 500 handhelds that is about 325 radios. Actual participation, whether radios get fixes, channel order, current movement and the two-hour online-node history can all move the result.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Controlled change</th>
+<th align="right">400 afternoon, typical handheld</th>
+<th align="right">500 moving at night, Ranch listener</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>All active group users share precise GPS</td>
+<td align="right">37.69%</td>
+<td align="right">38.40%</td>
+</tr>
+<tr>
+<td>One quarter of active group users share it</td>
+<td align="right">33.42%</td>
+<td align="right">37.33%</td>
+</tr>
+<tr>
+<td>Disable private GPS, keep forest-chat</td>
+<td align="right">23.88%</td>
+<td align="right">36.64%</td>
+</tr>
+<tr>
+<td>Disable both forms of GPS sharing</td>
+<td align="right">24.00%</td>
+<td align="right">36.23%</td>
+</tr>
+</tbody></table>
+</div><p>Read down each column. The afternoon trials used five camps and 150 check-ins per hour. The night trials used ten camps and 330 per hour. Each column uses three paired layouts. They measure different receivers and different workloads. The <a href="camp-summary.csv">night trial data</a> show that disabling private fixes also changed full queues from 72.26 to 39.71 radios on average, even though the Ranch meter only fell 1.76 percentage points. In the afternoon test removing all texts while retaining private position sharing still produced 37.87%. Newly available time can fill with scheduled position updates and their relays.</p>
+<p><strong>RF reception is still a major uncertainty.</strong> Moving a radio into a bag, the direction a person faces, local noise, a vehicle row, tree clutter and whether a decoder recovers a damaged header change both successful reads and relay decisions. A quieter receiver can simply be more isolated. In the <a href="camp-audit.html">ten-camp night test</a> adding 6 dB to the noise assumption reduced both the Ranch meter and delivery to friends.</p>
+<h2 id="what-to-measure-next">What to measure next</h2>
+<ol>
+<li>Log local utilization on a carried card and a camp radio at the same times, with firmware revision, role, modem, height, movement and uptime. Keep local and received telemetry in separate tables. A radio that defers its own report during congestion can make a remote sample look quiet.</li>
+<li>Take regular snapshots of TX, good and bad RX, readable duplicate, forwarding, cancellation, drop and queue counters. Split at restarts and gaps. Compare rates over identical windows, accounting for counter definitions. A physical repeat can be unreadable to the router.</li>
+<li>Record aggregate channel participation, position permissions and order, time with a fix, position starts, message classes and frame-size distributions. A single listener misses encrypted traffic and hidden senders. Its readable texts per hour cannot establish the site-wide request rate.</li>
+<li>Use synchronized test sends to known recipients. Compare direct, relayed and confirmed outcomes at fixed deadlines. Repeat during a set change and at quiet camp sites. Hold out locations and times when adjusting the model. Require simultaneous agreement on airtime, RX rates, repeats, forwards and delivery.</li>
+</ol>
+<p>Raw observer records, identities, positions and message contents are excluded from these public studies. No private measurement was used as a target for a multiplier.</p>
+<h2 id="reproduce">Reproduce</h2>
+<p>Use Node 24 and a C++ compiler for the meter comparison. The firmware checkout must contain the <a href="https://github.com/efmesh/firmware/commit/5741a58a2dc2ce1524216333269a92b35c20f146">EF27 revision</a>.</p>
+<pre><code class="language-sh">node scripts/check_ef_meter.mjs ../firmware
+node scripts/demand_validation.mjs &gt; out/demand-validation.csv
+node --test --test-isolation=none simtests/demand-audit.test.mjs simtests/ef-queue-audit.test.mjs simtests/rf-crosscheck.test.mjs
+</code></pre>
+<p>The <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/REPORT.md#2-airtime">original EF Mesh study</a> provides a separate offered-load calculation and frame-duration reference. The <a href="simulation.html">web model</a> adds receiver lock, local scheduling, packet histories and spatially varying links. A matching packet duration alone cannot validate those extra mechanisms.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/CHANNEL-USE.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

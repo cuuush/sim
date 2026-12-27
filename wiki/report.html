@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Original EF Mesh report · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html" aria-current="page">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#headline">Headline</a><a href="#1-model">1. Model</a><a href="#2-airtime">2. Airtime</a><a href="#3-pipeline-accuracy-bot-reply-and-dashboard">3. Pipeline accuracy (bot reply and dashboard)</a><a href="#4-abuse-spoofing-public-gateway-and-floods">4. Abuse: spoofing public gateway and floods</a><a href="#5-cgnat--starlink-honest-gateways-sharing-one-public-ipv4">5. CGNAT / Starlink: honest gateways sharing one public IPv4</a><a href="#6-bugs-found-in-efmesh-ingest-not-fixed-failing-tests-in-bugstest_ingest_bugspy">6. Bugs found in efmesh-ingest (not fixed; failing tests in <code>bugs/test_ingest_bugs.py</code>)</a><a href="#7-recommendations">7. Recommendations</a><a href="#8-rerun-with-will39s-12-22-decisions-19-bits-own-30-min-timer-300-s--200-m">8. Rerun with Will&#39;s 12-22 decisions (19 bits, own 30-min timer, 300 s / 200 m)</a><a href="#appendix-files">Appendix: files</a></div></aside>
+      <article><div class="meta"><a href="./">Map and methods</a><a href="https://github.com/cuuush/sim/blob/main/REPORT.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="ef-mesh-2027-synthetic-festival-simulation">EF Mesh 2027: synthetic festival simulation</h1>
+<p>Local only. Everything is synthetic: stage areas, camps and gateway sites are FAKE (invented near
+Rothbury, MI), and every packet is generated. Nothing was sent over a network, broker or radio.
+The ingest under test is the real <code>~/code/efmesh-ingest</code> code (a0ebf34), called in-process.
+Firmware behaviour is read from <code>~/code/efmesh-firmware</code> (master 7e9e4b7 + EF patch cf1f92e) and
+PLAN v4 (F1-F17). Seeds are fixed: <code>./runs.sh</code> then <code>/usr/bin/python3 plots.py</code> reproduces every number.</p>
+<p><strong>How the results are used (Will, 12-22):</strong> stage busy levels are not on any public website. They
+go to the organiser dashboard (internal counts) and to attendees only as a DM reply from the EF
+bot (&quot;busy&quot;). Below, &quot;bot reply&quot; means the level that <code>Publisher.busy_json</code> produces (noise and
+k-anonymity applied), and &quot;dashboard&quot; means the internal present count before noise.</p>
+<h2 id="headline">Headline</h2>
+<ul>
+<li><strong>The MediumFast channel saturates at every stage and in the inner camps every evening.</strong> Offered
+load in the busiest 15 minutes (Saturday 01:30) is 1.4-2.5x the channel at the six stages and up to
+2.2x in the camps within 1 km, even after the firmware&#39;s own channel-utilisation gates; without
+the gates it would be 2.3-4.1x. Stage areas are above the 25 % &quot;polite&quot; gate in 57-68 % of all
+15-minute bins over the 4 days (essentially all of 13:00-03:00, every day) and above 40 % in 42-60 %. Only
+outer camps (&gt; 1.5 km) stay mostly usable. <strong>Relays are 95 % of the airtime</strong> (19 relay
+transmissions per original with hop limit 3); positions are 75 % of the originals. Squad smart
+position at 300 s / 200 m plus hop limit 2 halves the evening load, but does not end saturation.</li>
+<li><strong>The EF patch costs little airtime, and &quot;cell change&quot; saves almost nothing over &quot;every 15 min&quot;.</strong>
+EF builds raise stage peaks 7-13 % over stock, with the same 4-day mean. Cell-change sends 2 %
+fewer positions than 15-min (peaks within 5 %): in
+EVENT_MODE the firmware stretches the periodic position to 1.9-3.5 h, past the 2 h keepalive, so
+the cell-change filter rarely has anything to drop.</li>
+<li><strong>The busy count reads low (about half), but the trend is right.</strong> With the current 15-min window
+the bot reply matches the true level 67 % of the time, and when a stage really is Busy or Packed
+the reply says so only 32 % of the time. A 60-min window lifts Busy recall to 68 % (85 % at
+17 bits) with under 2 % false &quot;Busy&quot; (7 % at 17 bits). Lag is about 5 minutes. <strong>Best tested
+fix:</strong> send the squad forest-chat copy on its own 30-min timer as well as on primary sends. With a
+60-min window that gives 79 % exact and 75 % Busy recall, for +11 % packets and +3 % stage airtime.</li>
+<li><strong>Ingest bugs:</strong> a public gateway can blank the trusted RF cross-check and can make an empty
+stage read &quot;Busy&quot;. Duplicates also dilute the drop-ratio alert (section 6, failing tests in <code>bugs/</code>).</li>
+<li><strong>CGNAT:</strong> the per-IP limits never ban honest camps. But the 20-connection cap locks out
+everything past the 20th gateway behind one address, so 30 camp gateways on one Starlink IP
+deliver only 59-68 %. A separate trusted port with its own limits and its own ban sets fixes it
+(section 5).</li>
+</ul>
+<h2 id="1-model">1. Model</h2>
+<p><strong>Crowd</strong> (<code>efsim/crowd.py</code>, <code>schedule.py</code>, <code>geo.py</code>). 1,200 node carriers over 4 days
+(Thu 12:00 to Mon 12:00 EDT, 1-minute steps). 30 FAKE camps 0.95-1.9 km out, 6 FAKE stage areas
+from 220 x 160 m (S1) down to 50 x 40 m (S6, smaller than one 18-bit cell), a forest walk and
+vendor area. Sets run 13:00-02:00 (Thursday 17:00-01:00 on three stages) with nightly headliners:
+S1 22:30, S2 23:45, S3 sunset Fri/Sat. Every 15 minutes each person stays (80 %; 92 % at a
+headliner) or picks camp, an active stage or a wander area, weighted by set popularity, stage
+capacity, personal taste and distance; 15 % of a stage crowd stands up to 40 m outside the drawn
+area. Walking 0.9-1.4 m/s. 15 % arrive on Friday, 10 % leave Sunday night, 3 %/day lose or break
+their node; batteries 12-120 h (median 36 h), 55 % recharge at camp 09:00-15:00, 15 % switch off
+overnight. 65 % have a private squad (exact), 35 % have only forest-chat as a position channel,
+20 % run the phone MQTT proxy (online about half of each hour), 10 % have OK-to-MQTT off.
+Ground truth = people (node carriers) physically inside a stage polygon, whether or not their
+node is on.</p>
+<p><strong>Firmware</strong> (<code>efsim/firmware.py</code>), per node:</p>
+<ul>
+<li>Position goes to the most precise channel: squad (exact) or, without a squad, forest-chat at
+17/18 bits (F1, F15). position_broadcast_secs 900; smart position 100 m / 30 s, honoured
+because neither channel is a default channel (F6).</li>
+<li><strong>Congestion scaling</strong> (firmware master <code>Default::congestionScalingCoefficient</code>, not in the
+PLAN F-table): periodic position and device telemetry intervals are multiplied by
+<code>1 + (online - 40) * 2^SF / (BW_kHz * d)</code>, d = 100, or <strong>25 with USERPREFS_EVENT_MODE</strong>.
+<code>online</code> = nodes heard in 2 h, capped by the node DB (120 on nRF52/ESP32, 200 on an 8 MB
+ESP32-S3). For MediumFast at a full DB that is x2.6 / x4.3 on stock and <strong>x7.6 / x14.1 with
+EVENT_MODE</strong>: the 900 s position becomes 1.9-3.5 h and 1800 s telemetry 3.8-7 h. Smart
+(movement) sends and nodeinfo (3 h) are not scaled.</li>
+<li><strong>Channel-utilisation gates</strong>: position and telemetry are skipped while the node&#39;s
+last-minute channel utilisation is &gt;= 25 % (retried next tick); nodeinfo at &gt;= 40 %. Texts
+and relaying are never gated.</li>
+<li>2.8 (EF builds): a node whose first position channel is coarse and that is still in the same
+cell holds its position 6 h 06 m; relays drop an unchanged-cell position for 6 h (Traffic
+Management, on by default in master).</li>
+<li>Telemetry every 1800 s (before scaling), nodeinfo every 3 h on MediumFast; texts per awake
+hour: forest-chat 0.15, MediumFast 0.10, squad 0.40, DM 0.15 (+ routing ACK). Hop limit 3
+(EVENT_MODE cap; also the QR&#39;s value).</li>
+<li>Scenarios: <strong>stock</strong> (2.7.26-like: no secondary copy, no event mode, no 2.8 floor/dedup);
+<strong>EF patch, 15 min</strong> (secondary forest-chat copy every round, &gt;= 15 min apart); <strong>EF patch,
+cell change</strong> (committed ef27 cf1f92e: copy on an 18-bit cell change or a 2 h keepalive,
+evaluated only when the primary position is sent, at most one round per 15 min). Both EF
+scenarios have EVENT_MODE, the 2.8 floor and relay dedup.</li>
+</ul>
+<p><strong>Gateways.</strong> 30 trusted per-camp gateways under <code>msh/EFT</code> (24 in camps, 6 at stage edges, which
+are the stage RF cross-check gateways), elevated, hearing any transmitter within 1 km. Phone
+proxies publish under <code>msh/EF</code> (ingest labels them <code>pub:!id</code>) and hear like a node. All copies
+from trusted gateways and 3 random proxy copies per packet go into the ingest (the rest are
+identical duplicates; they are counted for volume). Arrival latency 0.2-1 s (trusted) or
+0.5-4 s (phones) plus 0.3-1.2 s per hop. A copy is lost at a gateway with pessimistic ALOHA
+probability <code>1 - (1 - e^(-2U))^k</code> (U = channel use there over the last 15 min, k = transmitters
+it hears).</p>
+<p><strong>Envelopes</strong> are built exactly like <code>tests/synth.py</code> (its <code>encrypted_packet</code>: firmware AES-CTR
+nonce, published channel keys, channel hash), with real protobuf Position / Telemetry / User /
+text payloads and Data.bitfield bit 0 set unless the node opted out.</p>
+<h2 id="2-airtime">2. Airtime</h2>
+<p><strong>Formula</strong> (Semtech SX127x/SX126x datasheet, AN1200.13), <code>efsim/radio.py</code>:</p>
+<pre><code>T_sym      = 2^SF / BW                                   = 2.048 ms  (SF 9, BW 250 kHz)
+T_preamble = (n_preamble + 4.25) * T_sym                 = 41.5 ms   (Meshtastic preamble 16)
+n_payload  = 8 + max(ceil((8 PL - 4 SF + 28 + 16 CRC - 20 IH) / (4 (SF - 2 DE))) * (CR + 4), 0)
+           = 8 + ceil((8 PL + 8) / 36) * 5               (CR 4/5 -&gt; CR=1, CRC on, explicit header, DE 0)
+T_packet   = T_preamble + n_payload * T_sym
+</code></pre>
+<p>PL = 16-byte Meshtastic header + encrypted Data (AES-CTR adds nothing; PKI DMs add 12 bytes).
+Checked against the Semtech calculator (SF7/BW125/20 B = 56.58 ms, <code>simtests</code>).</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Packet (real protobuf sizes)</th>
+<th>PL bytes</th>
+<th>Airtime</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Position (squad exact or forest-chat 18-bit)</td>
+<td>48</td>
+<td>170.5 ms</td>
+</tr>
+<tr>
+<td>Device telemetry</td>
+<td>50</td>
+<td>180.7 ms</td>
+</tr>
+<tr>
+<td>Nodeinfo (with 32-byte public key)</td>
+<td>92</td>
+<td>272.9 ms</td>
+</tr>
+<tr>
+<td>Text, 38 characters</td>
+<td>60</td>
+<td>201.2 ms</td>
+</tr>
+<tr>
+<td>DM (PKI)</td>
+<td>72</td>
+<td>231.9 ms</td>
+</tr>
+<tr>
+<td>Routing ACK (PKI)</td>
+<td>41</td>
+<td>160.3 ms</td>
+</tr>
+</tbody></table>
+</div><p><strong>Hop model.</strong> The site is cut into 500 m relay zones (R = handheld range in a crowd). A packet is
+rebroadcast once by each occupied zone it reaches, wave by wave across neighbouring zones, for up
+to 3 waves (hop limit 3). Managed flooding&#39;s &quot;cancel if I hear another relay&quot; is what keeps it to
+about one relay per zone; an empty zone cannot relay. Every transmission occupies the channel
+within R. Utilisation at a place = airtime transmitted within R of it / 15 min. This is
+<strong>offered</strong> load: above about 40 % most of it collides.</p>
+<h3 id="results-ef-patch-cell-change-18-bits-1200-nodes-4-days-chartsairtime_by_areapng-heat_peakpng">Results (EF patch, cell change, 18 bits, 1,200 nodes, 4 days; <code>charts/airtime_by_area.png</code>, <code>heat_peak.png</code>)</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Peak 15 min, gated</th>
+<th>Peak, no gate (Sat)</th>
+<th>4-day mean</th>
+<th>15-min bins &gt; 25 %</th>
+<th>&gt; 40 %</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>S1 Main</td>
+<td>237 %</td>
+<td>410 %</td>
+<td>62 %</td>
+<td>262 / 384</td>
+<td>232</td>
+</tr>
+<tr>
+<td>S2 Big Tent</td>
+<td>230 %</td>
+<td>349 %</td>
+<td>58 %</td>
+<td>262</td>
+<td>228</td>
+</tr>
+<tr>
+<td>S3 Forest</td>
+<td>149 %</td>
+<td>227 %</td>
+<td>41 %</td>
+<td>241</td>
+<td>176</td>
+</tr>
+<tr>
+<td>S4 Grove</td>
+<td>204 %</td>
+<td>293 %</td>
+<td>50 %</td>
+<td>245</td>
+<td>194</td>
+</tr>
+<tr>
+<td>S5 Clearing</td>
+<td>251 %</td>
+<td>336 %</td>
+<td>61 %</td>
+<td>250</td>
+<td>222</td>
+</tr>
+<tr>
+<td>S6 Hideaway</td>
+<td>144 %</td>
+<td>239 %</td>
+<td>37 %</td>
+<td>218</td>
+<td>162</td>
+</tr>
+<tr>
+<td>Camps, inner ring (0.95 km), worst</td>
+<td>217 %</td>
+<td>318 %</td>
+<td>median of camp means 35 %</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Camps, outer (1.9 km), best</td>
+<td>8 %</td>
+<td>16 %</td>
+<td>2-6 %</td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+</div><p>Peak for all areas is Saturday night 01:30, after the S2 headliner; the main-stage curve
+(<code>airtime_over_time.png</code>) sits at 50-280 % offered from 12:00 and is below 10 % only from 03:00 to 10:00.
+Percentages above 100 % are offered load. What actually happens there: most packets collide, the
+gates hold positions and telemetry back, and the trusted gateways lost 22 % of copies to collisions
+(1.27 M of 5.69 M). Even so, 90 % of the unique uplinkable packets reached the ingest, because
+each one is heard many times.</p>
+<p><strong>Scenarios</strong> (gated runs, peak at S1 / 4-day mean at S1; origin airtime over 4 days):</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Firmware</th>
+<th>S1 peak</th>
+<th>S1 mean</th>
+<th>Positions sent</th>
+<th>Positions held by the 25 % gate</th>
+<th>Origin airtime</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Stock 2.7-like (no secondary copy, no EVENT_MODE)</td>
+<td>221 %</td>
+<td>62 %</td>
+<td>362 k</td>
+<td>203 k</td>
+<td>88.3 ks</td>
+</tr>
+<tr>
+<td>EF patch, copy every 15 min</td>
+<td>250 %</td>
+<td>62 %</td>
+<td>379 k</td>
+<td>169 k</td>
+<td>85.5 ks</td>
+</tr>
+<tr>
+<td>EF patch, copy on 18-bit cell change / 2 h</td>
+<td>237 %</td>
+<td>62 %</td>
+<td>374 k</td>
+<td>181 k</td>
+<td>84.7 ks</td>
+</tr>
+<tr>
+<td>EF patch, 17-bit cells</td>
+<td>199 %</td>
+<td>57 %</td>
+<td>371 k</td>
+<td>181 k</td>
+<td>84.2 ks</td>
+</tr>
+</tbody></table>
+</div><p>Stock uses about as much airtime because, without EVENT_MODE, telemetry is scaled only x2.6 instead of
+x7.6 (47 k vs 16 k telemetry packets). The forest-chat secondary copies are about 40 k over 4 days
+(about 10 % of positions); &quot;cell change&quot; sends only about 3 k (2 %) fewer than &quot;every 15 min&quot;.</p>
+<p><strong>Sensitivity</strong> (Saturday 12:00 to Sunday 12:00, EF cell change, 18 bits; S1 peak 15 min / 24 h mean):</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Gate</th>
+<th>S1 peak</th>
+<th>S1 mean</th>
+<th>Positions sent</th>
+<th>Held by gate</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>baseline</td>
+<td>off</td>
+<td>410 %</td>
+<td>97 %</td>
+<td>150 k</td>
+<td></td>
+</tr>
+<tr>
+<td>baseline</td>
+<td>on</td>
+<td>287 %</td>
+<td>69 %</td>
+<td>102 k</td>
+<td>139 k</td>
+</tr>
+<tr>
+<td>stock 2.7-like</td>
+<td>off</td>
+<td>375 %</td>
+<td>99 %</td>
+<td>146 k</td>
+<td></td>
+</tr>
+<tr>
+<td>EF patch, every 15 min</td>
+<td>off</td>
+<td>408 %</td>
+<td>97 %</td>
+<td>150 k</td>
+<td></td>
+</tr>
+<tr>
+<td>no congestion scaling</td>
+<td>off</td>
+<td>449 %</td>
+<td>137 %</td>
+<td>216 k</td>
+<td></td>
+</tr>
+<tr>
+<td>EVENT_MODE off (coefficient /100 instead of /25)</td>
+<td>on</td>
+<td>389 %</td>
+<td>75 %</td>
+<td>111 k</td>
+<td>170 k</td>
+</tr>
+<tr>
+<td><strong>squad smart position 300 s / 200 m</strong> (from 30 s / 100 m)</td>
+<td>off</td>
+<td>282 %</td>
+<td>59 %</td>
+<td>77 k</td>
+<td></td>
+</tr>
+<tr>
+<td>same</td>
+<td>on</td>
+<td>248 %</td>
+<td>49 %</td>
+<td>61 k</td>
+<td>112 k</td>
+</tr>
+<tr>
+<td>hop limit 2</td>
+<td>off</td>
+<td>394 %</td>
+<td>83 %</td>
+<td>150 k</td>
+<td></td>
+</tr>
+<tr>
+<td>same</td>
+<td>on</td>
+<td>324 %</td>
+<td>65 %</td>
+<td>120 k</td>
+<td>81 k</td>
+</tr>
+<tr>
+<td><strong>hop limit 2 + smart 300 s / 200 m</strong></td>
+<td>off</td>
+<td>268 %</td>
+<td>50 %</td>
+<td>77 k</td>
+<td></td>
+</tr>
+<tr>
+<td>same</td>
+<td>on</td>
+<td>246 %</td>
+<td>43 %</td>
+<td>65 k</td>
+<td>84 k</td>
+</tr>
+<tr>
+<td>handheld range 300 m / 800 m</td>
+<td>on</td>
+<td>312 % / 396 %</td>
+<td>77 % / 95 %</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>two relays per zone (rho = 2)</td>
+<td>on</td>
+<td>269 %</td>
+<td>58 %</td>
+<td>36 k</td>
+<td>578 k</td>
+</tr>
+</tbody></table>
+</div><p>With the gate on, savings are partly turned into more positions getting through: hop limit 2
+sends 17 % more positions, so its gated peak is higher. Compare the &quot;off&quot; rows for load.</p>
+<p><strong>Verdict: yes, it saturates.</strong> On these assumptions no tested setting keeps the stage areas under
+the 25 % polite gate during set times. The biggest single lever is the squad smart-position
+interval. At 30 s / 100 m a walking crowd sends a squad position about every 2 minutes; at 300 s / 200 m
+the offered mean at S1 drops 39 %. Hop limit 2 (which <code>USERPREFS_EVENT_MODE</code> could set instead of 3)
+saves a further 14 % at the stages, because most relaying near a stage is in the first two waves.
+Together they halve the evening mean (97 % -&gt; 50 % offered). The peak
+around headliners still stays above 100 %. EVENT_MODE congestion scaling already saves about 30 % of
+mean load, and the node DB cap (120-200) sets its strength. A shorter preset (ShortFast is about
+3.2x less airtime per packet: 53 ms vs 171 ms for a position) is the remaining big lever, at the
+cost of range; it was not modelled.</p>
+<p><strong>Consequence for busy levels:</strong> the 25 % gate skips exactly the positions of people standing in
+a crowd (181 k skipped over 4 days, 1 in 3), so presence undercounts most where it matters most.</p>
+<h2 id="3-pipeline-accuracy-bot-reply-and-dashboard">3. Pipeline accuracy (bot reply and dashboard)</h2>
+<p>How the levels will be used: a <strong>bot reply</strong> (attendee DMs &quot;busy&quot; to the EF bot on the mesh: the
+level from <code>busy_json</code>, after Laplace noise and k = 5) and the <strong>organiser dashboard</strong> (internal
+present count, no noise). Ground truth = node carriers inside the polygon, whether or not their
+node is on. Evaluated at every publish tick (5 min) from 12:00 to 03:00 local, 6 stages x 4 days =
+4,320 stage-ticks. <code>charts/accuracy_friday.png</code> shows Friday; <code>accuracy_by_scenario.png</code> the scenarios.</p>
+<p><strong>Bot reply (level), EF patch cell change, 18 bits:</strong></p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Window for &quot;present&quot;</th>
+<th>Level exact</th>
+<th>Within one level</th>
+<th>When truly Busy/Packed, reply says Busy+</th>
+<th>False Busy+ when truly Quiet/Normal</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>15 min (current <code>present_nodes</code>)</td>
+<td>67 % (bot, after noise) / 63 % (before)</td>
+<td>92 %</td>
+<td>32 %</td>
+<td>&lt;1 %</td>
+</tr>
+<tr>
+<td>35 min</td>
+<td>70 %</td>
+<td>98 %</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>60 min</td>
+<td>73 %</td>
+<td>98 %</td>
+<td>68 %</td>
+<td>1.7 %</td>
+</tr>
+<tr>
+<td>120 min</td>
+<td>73 %</td>
+<td>98 %</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>60 min, 17-bit cells</td>
+<td>72 %</td>
+<td>96 %</td>
+<td><strong>85 %</strong></td>
+<td>6.6 %</td>
+</tr>
+<tr>
+<td>60 min, polygons padded +60 m</td>
+<td>70 %</td>
+<td>94 %</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Proposed: forest-chat copy also on its own 30-min timer</strong>, 15 min</td>
+<td>74 % (bot) / 72 %</td>
+<td>98 %</td>
+<td>60 %</td>
+<td>&lt;1 %</td>
+</tr>
+<tr>
+<td>same, 60 min</td>
+<td><strong>79 %</strong></td>
+<td>98 %</td>
+<td><strong>75 %</strong></td>
+<td>1.8 %</td>
+</tr>
+</tbody></table>
+</div><p>92 % of wrong 15-min replies are too low. The root cause is the primary cadence. A squad member
+standing at a stage sends a primary only every 1.9-3.5 h (congestion-scaled), or not at all while
+the 25 % gate holds it. The committed patch sends the forest-chat copy only with a primary, so most
+of the crowd is invisible to a 15- or 60-min window. The proposed 30-min timer (<code>--sec-timer 1800</code>;
+not in the committed patch; still polite-gated, still at least 15 min apart) fixes most of this.
+It costs 55 k more packets over 4 days (+11 %), +3 % mean stage airtime, and no change in peaks.
+Stock firmware (no forest-chat copy for squad members) is the worst: Busy recall 17 % (15 min) / 39 % (60 min).</p>
+<p><strong>Dashboard (count):</strong> with a 60-min window the count is 55 % of the true number of carriers (84 %
+of the nodes that are switched on and share position; the rest is opt-out, flat batteries and people
+whose last position was outside). MAE is 32 people per stage-tick. The ratio is stable enough to
+calibrate. Fit
+one factor on Thursday-Friday and test it on Saturday-Sunday, and level agreement rises from 62 %
+to 71 % (60 min) and from 53 % to 73 % (15 min). Stock calibrates to 81-83 %, because its
+count is a steady sample of non-squad nodes. Correlation with truth is 0.84-0.91 (60 min) at every
+stage, so the dashboard&#39;s <em>shape</em> is right and its absolute number is low.</p>
+<p><strong>Lag:</strong> best cross-correlation lag 0-5 minutes at every stage. When the truth crosses 60 (Busy), the
+60-min estimate follows in a median of 5-10 minutes at S1/S2 (15-min: 17-70 min). At S3 both
+windows mostly miss Busy (median &quot;lag&quot; 170-180 min means missed). The longer window adds no real lag on the way up.
+It does hold &quot;Busy&quot; for up to about an hour after a set ends (<code>accuracy_friday.png</code>, S1 after 24:00).</p>
+<p><strong>k-anonymity:</strong> 2,272 of 4,320 stage-ticks (53 %) were suppressed (noisy count &lt; 5). In 480 of them
+the truth was &gt;= 5 and in 144 it was &gt;= 15. <strong>Suppression never changes a bot reply</strong>: k = 5 is
+below the Quiet bound (15), and <code>busy_json</code> shows a suppressed stage as Quiet, which is what the
+unsuppressed level would say anyway. So k protects nothing beyond what the level bands already
+hide. It only matters for the dashboard if the dashboard shows counts.</p>
+<p><strong>RF cross-check (<code>rf_counts</code>):</strong> a stage-edge trusted gateway hears about 1 km, which covers most
+of the site, so <code>rf_counts</code> counts the whole area, not the stage (level exact 43-46 %). Use it only as a
+&quot;stage gateway is alive and hearing people&quot; signal, not as a count.</p>
+<p><strong>17 vs 18 bits:</strong> at the large stages, 18 bits is slightly closer before calibration (S1 54 % vs 51 %
+exact) and after calibration (71 % vs 68 %). 17 bits needs no calibration (ratio 1.0, because
+neighbouring cells add the people standing just outside) and catches Busy far more often (85 % vs
+68 %), but gives 7 % false Busy at the small stages. 17 bits is also 4x the area per cell (364 x 265 m),
+which is better for privacy.</p>
+<p><strong>Polygon size:</strong> S5 (70 x 50 m) and S6 (50 x 40 m) are smaller than one 18-bit cell (182 x 132 m).
+Their levels are right 84-95 % of the time only because they are almost always Quiet. Padding all
+polygons by 60 m raises the count (ratio 1.1) but lowers level agreement after calibration (65 % vs
+71 %), because it pulls in people passing by.</p>
+<h2 id="4-abuse-spoofing-public-gateway-and-floods">4. Abuse: spoofing public gateway and floods</h2>
+<p>Friday 17:00-24:00, 1,200 nodes, full EF pipeline, all attacks at once (<code>run_abuse.py</code>, <code>out/abuse.json</code>,
+<code>charts/abuse_s1.png</code>). Clean run vs attacked run, same seed:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Attack</th>
+<th>Volume</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A1 spoofing public gateway <code>!ef000100</code> (= the S1 trusted gateway id) on <code>msh/EF</code>, replaying every S1 trusted envelope 0.5 s early</td>
+<td>9.9 k</td>
+<td>trusted <code>rf</code> table <strong>identical</strong> (210 rows; spoof rows only under <code>pub:!ef000100</code>); but S1&#39;s <code>rf_counts</code> falls to 0 within 10 minutes and stays there, and every other stage loses 7-25 on average (bug 1)</td>
+</tr>
+<tr>
+<td>A2 60 invented nodes posting forest-chat positions at S1 every 5 min</td>
+<td>3.6 k</td>
+<td>S1 present +39 on average; S1 bot level changed in 27 of 84 ticks (bug 2)</td>
+</tr>
+<tr>
+<td>A3 forged positions at S6 for 50 real node ids every 10 min</td>
+<td>1.5 k</td>
+<td>S6 present +32; empty S6 reads Normal/Busy in <strong>59 of 84 ticks</strong> (bug 2)</td>
+</tr>
+<tr>
+<td>F1 one gateway, 300 junk envelopes/s for 10 min</td>
+<td>180 k</td>
+<td>168 k dropped by the per-gateway bucket (<code>rate_limited</code>), rest <code>decrypt_failed</code>; no effect on stats</td>
+</tr>
+<tr>
+<td>F2 400 gateway ids x 0.28/s for 2 h (under the per-gateway bucket)</td>
+<td>792 k</td>
+<td>all <code>decrypt_failed</code>; no effect on stats</td>
+</tr>
+</tbody></table>
+</div><p><strong>Trusted statistics:</strong> the trusted <code>rf</code> and <code>hops</code> tables are byte-identical with and without the
+attacks, so trusted-root isolation holds for storage. The busy <em>index</em> is not isolated
+(bugs 1 and 2).</p>
+<p><strong>Alerts:</strong> clean run, 0 alerts (no false positives at real traffic). Attacked run, 4 alerts in 3 hours,
+each condition <strong>at most once per hour</strong>: hour of F1, <code>drop ratio 189741/281794</code> and
+<code>rate_limited=167801</code>; each F2 hour, <code>drop ratio ~400k/455k</code>. A2 and A3 raise no alert, because a
+spoofer that sends valid traffic is invisible to drop and rate alerts. F2-style floods from one
+connection get past both the per-IP nftables limits (110 pkt/s, 23 KB/s) and the per-gateway bucket,
+because the gateway id in the topic is chosen by the publisher. See recommendation 9.</p>
+<h2 id="5-cgnat--starlink-honest-gateways-sharing-one-public-ipv4">5. CGNAT / Starlink: honest gateways sharing one public IPv4</h2>
+<p>Model (<code>efsim/cgnat.py</code>, <code>run_cgnat.py</code>, <code>out/cgnat.json</code>; tests in <code>simtests/test_cgnat.py</code>):
+a per-second copy of the broker&#39;s per-IP rules in <code>deploy/nftables-efmesh.nft</code> (read only; nothing edited):
+over 20 concurrent connections, the SYN is dropped (no ban); over 10 new connections/min with burst
+30, a 1 h ban; over 51,200 B/s (burst 204,800) or 200 pkt/s (burst 400), throttle; over 30 throttled
+packets/min (burst 100), a 1 h ban. The concurrency cap is checked before the rate rule, as in the file. Traffic
+per gateway is taken from the sim at Saturday 22:00-23:00. A trusted gateway averages 0.5
+envelopes/s (max 0.71), with 10-s bursts up to 9/s. Each envelope is about 210 B on the wire and
+one TCP segment (worst case). Phone proxies reconnect after flaps and app backgrounding. A dropped
+SYN retries at 1/3/7/15/31 s, then backs off. A session that died without FIN keeps its conntrack
+entry until the broker times it out (1.5 x keepalive).</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Case (one public IPv4)</th>
+<th>Current limits: delivered</th>
+<th>Why</th>
+<th>Bans</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A 30 camp gateways, steady</td>
+<td>68 %</td>
+<td>10 gateways never get a connection (cap 20)</td>
+<td>none</td>
+</tr>
+<tr>
+<td>B same, 2-min Starlink outage</td>
+<td>59 %</td>
+<td>cap; reconnect storm</td>
+<td>none</td>
+</tr>
+<tr>
+<td>C 30 phone proxies, flap every ~10 min</td>
+<td>58 %</td>
+<td>cap + stale conntrack</td>
+<td>none</td>
+</tr>
+<tr>
+<td>D 30 phones, flap every ~3 min</td>
+<td>38 %</td>
+<td>cap + stale conntrack</td>
+<td>none</td>
+</tr>
+<tr>
+<td>E 10 camps + 20 phones, outage</td>
+<td>53 %</td>
+<td>cap</td>
+<td>none</td>
+</tr>
+<tr>
+<td>F 15 camp gateways, steady</td>
+<td>99.8 %</td>
+<td>fits</td>
+<td>none</td>
+</tr>
+<tr>
+<td>G 18 phones, flap every ~90 s</td>
+<td>42 %</td>
+<td>stale entries fill the cap</td>
+<td>none</td>
+</tr>
+<tr>
+<td>H 18 camps, 30-s outage</td>
+<td>91 %</td>
+<td>stale entries + reconnects over 20 for ~45 s</td>
+<td>none</td>
+</tr>
+<tr>
+<td>I 18 camps, 30-s outage every 10 min</td>
+<td>89 %</td>
+<td>as H, repeated</td>
+<td>none</td>
+</tr>
+</tbody></table>
+</div><ul>
+<li><strong>Bans:</strong> none in any realistic case. Because the concurrency cap is checked first, surplus SYNs
+are dropped before they reach the rate meter. A connection-rate ban needs more than 10 successful
+new connections a minute while <em>under</em> the cap. In the model that takes about 18 phones each
+flapping every 30 s (unit test). Byte and packet limits are never reached: 30 gateways together
+peak at 245 pkt/s and 52 KB/s for one second, inside the bursts, and average 15 envelopes/s (3 KB/s).</li>
+<li><strong>The binding limit is 20 concurrent per IP.</strong> Honest camps are <em>capped</em>, not banned. The 21st
+gateway behind a shared address gets no connection at all, and phones flapping on a busy cell keep
+stale entries that eat the cap.</li>
+<li><strong>The real CGNAT risk is the shared ban.</strong> A Starlink or carrier CGNAT address is shared with
+strangers. One abusive client behind it, or one misconfigured phone, earns a 1 h ban for every
+EF camp on that address. The <code>trusted4</code> allowlist cannot help, because CGNAT addresses are shared
+and change.</li>
+</ul>
+<p><strong>Option evaluated: trusted per-camp logins on a separate TLS port (8884), public stays on 8883.</strong>
+Recommended. With 8884 limits of 64 concurrent, 60 new/min (burst 128), 500 KB/s, 2,000 pkt/s and a
+600/min excess allowance, every case above delivers 87-100 % with no drops at the cap. The residual
+loss in B and E is the outage itself. Conditions:</p>
+<ol>
+<li>8884 must have <strong>its own meters and its own ban sets</strong>, so a public-port ban on a shared address
+does not cut off the trusted camps. Better still, no ban on 8884 at all: throttle only, and rely
+on per-camp credentials (mTLS or per-camp username) plus the ingest&#39;s per-gateway token bucket.</li>
+<li>Broker ACL: each camp login may publish only under <code>msh/EFT/...</code> with its own gateway id
+(Mosquitto <code>pattern write</code> with <code>%u</code> or <code>%c</code>), so a stolen camp login cannot pose as other gateways.</li>
+<li>Prefer IPv6 where the uplink has it (Starlink gives each dish its own prefix). The rules
+already limit per /64, so each camp then has its own limits.</li>
+<li>Public 8883 can stay strict but sized for one carrier CGNAT address of phones: 48 concurrent,
+30 new/min (burst 60), 256 KB/s, 1,000 pkt/s, 120/min excess (burst 400). Case D then delivers
+96 % with 174 SYNs dropped at the cap and no bans. Keep the order &quot;cap, then rate&quot;: it is what
+stops honest reconnect storms turning into bans.</li>
+<li>Broker keepalive of 60 s or less, so stale sessions from flaps free their conntrack slot within 90 s.
+Cost: a second listener and certificate, and a second firewall rule. Some guest or carrier networks block
+unusual ports (8883 is already one), so test from a Starlink dish and two US carriers before the event.</li>
+</ol>
+<h2 id="6-bugs-found-in-efmesh-ingest-not-fixed-failing-tests-in-bugstest_ingest_bugspy">6. Bugs found in efmesh-ingest (not fixed; failing tests in <code>bugs/test_ingest_bugs.py</code>)</h2>
+<p>All four tests FAIL against efmesh-ingest a0ebf34 (<code>./sim.sh -m pytest -q bugs</code>: 4 failed).</p>
+<ol>
+<li><strong>Trusted RF cross-check is not isolated from public gateways</strong> (<code>test_bug1_*</code>). <code>nodes.last_gateway</code>
+records the gateway of the <em>first</em> copy of the node&#39;s newest packet. If a public-root copy
+(<code>pub:!id</code>) arrives first, which is normal for a phone proxy near the sender and trivial for a
+spoofer replaying what it hears 0.5 s early, <code>busy.rf_counts()</code> loses the node even though the
+trusted stage gateway heard it. A forged new packet id for a real node (channel keys are
+published) does the same. Fix idea: keep a separate <code>last_trusted_heard</code> / <code>last_trusted_gateway</code>
+per node, updated from trusted copies including duplicates, and base <code>rf_counts</code> on that.</li>
+<li><strong>Busy levels accept positions from any gateway</strong> (<code>test_bug2_*</code>). 60 invented node ids with
+forest-chat positions inside a stage, all from one public gateway, turn an empty stage &quot;Busy&quot;.
+PLAN section 6 says spoofed ids can&#39;t pollute stage stats; that holds for RF stats, not for the
+position-based level. Fix ideas: count a node only if a trusted gateway or at least two
+distinct gateways heard it in the window; cap new node ids per public gateway per hour; flag
+stages whose count is carried by one gateway.</li>
+<li><strong>Drop-ratio alert counts duplicates as kept</strong> (<code>test_bug3_*</code>). <code>MqttIngest._count()</code> adds <code>dup</code>
+to <code>_kept</code>. With every node a gateway, each packet arrives ~25 times, so junk must outnumber
+all duplicate copies before the 50 % alert fires: 600 real packets x 30 copies plus 5,000 junk
+envelopes (89 % of unique traffic) raises no alert. Fix: count <code>new</code> only, or compute the ratio
+on unique packets.</li>
+<li>Smaller, no test: the hour-rollover check only runs when the next envelope arrives, so the last
+hour before a shutdown (<code>run()</code>&#39;s <code>finally</code>) is never checked; a public gateway id is a shared
+rate bucket, so anyone claiming a real phone proxy&#39;s <code>!id</code> can starve that proxy (bucket key
+<code>pub:!id</code>); the 20/s, burst 200 per-gateway cap also drops some honest bursts (about 1,600
+honest envelopes over 4 days in the sim); and with k = 5 below the Quiet bound of 15,
+k-anonymity suppression never changes a reply (a hidden stage reads Quiet, which it would anyway).</li>
+</ol>
+<h2 id="7-recommendations">7. Recommendations</h2>
+<ol>
+<li><strong>Squad smart position 300 s / 200 m (from 30 s / 100 m), and hop limit 2 in EVENT_MODE.</strong> The
+smart interval is the biggest lever (-39 % mean at S1) and hop 2 adds -14 %. Together they halve evening
+stage airtime (offered mean 97 % -&gt; 50 %). Peaks still exceed the channel around headliners, so
+also bench ShortFast before the event.</li>
+<li><strong>Keepalive: change it from &quot;2 h, checked only when the primary is sent&quot; to &quot;30 min on its own timer&quot;</strong>
+(polite-gated, still at least 15 min apart, still also on a cell change). At current settings the 2 h
+keepalive does nothing, because EVENT_MODE stretches the primary to 1.9-3.5 h. The timer is the
+best accuracy fix tested: bot exact 67 % -&gt; 74 % (15-min window) or 79 % (60-min), Busy recall 32 % -&gt; 60-75 %.
+It costs +11 % packets and +3 % stage airtime.</li>
+<li><strong>Precision: 17 bits for the forest-chat copy.</strong> Accuracy is about the same as 18 bits, and Busy is
+caught much more often without calibration (85 % vs 68 % with a 60-min window). Cells are 4x larger
+for privacy. If 18 bits stays, apply a calibration factor (about 1.5x on the 60-min count, fitted in a pilot).</li>
+<li><strong>Presence window 60 min</strong> for both the bot and the dashboard, instead of 15. Exact level goes from
+63-67 % to 72-73 % (79 % with the 30-min timer), and Busy recall doubles. Lag stays about 5 min on
+the way up; levels linger up to an hour after a set.</li>
+<li><strong>Thresholds:</strong> keep 15 / 60 / 150 on the <em>calibrated</em> count, or the equivalent on the raw
+60-min count at 18 bits: 10 / 40 / 100. Better still, scale per stage to the stage&#39;s own capacity.
+150 is out of reach for S3-S6 even when they are full. The bot should say &quot;about&quot; and the time of the count.</li>
+<li><strong>Stage polygons:</strong> at least one cell in each dimension (&gt;= 180 x 130 m at 18 bits; &gt;= 365 x 265 m at
+17). Do not pad. Merge or drop stages smaller than a cell (S5, S6 here): the bot cannot tell them apart.</li>
+<li><strong>k:</strong> k = 5 below a Quiet bound of 15 changes no reply. Either raise k to 15 (the bot&#39;s answer
+is unchanged and the semantics become honest), or drop k and keep only the level bands plus noise.</li>
+<li><strong>Fix ingest bugs 1-3 before relying on the cross-check or the alert.</strong> Count a stage only from nodes
+heard by a trusted gateway, or by two distinct gateways in the window. Keep a trusted-only &quot;last
+heard&quot; per node. Compute the drop ratio over unique packets.</li>
+<li><strong>Bind gateway id to the connection</strong> on both ports (broker ACL: the topic&#39;s gateway segment must equal
+the client id or username), so per-gateway buckets become per-connection and F2-style floods hit
+the per-IP limits. Verify what client id the phone app uses before enforcing this on 8883.</li>
+<li><strong>CGNAT:</strong> trusted camps on 8884 with their own meters and ban sets, looser limits (section 5),
+IPv6 where possible. Public 8883 at 48 concurrent / 30 new per min.</li>
+</ol>
+<h2 id="8-rerun-with-will39s-12-22-decisions-19-bits-own-30-min-timer-300-s--200-m">8. Rerun with Will&#39;s 12-22 decisions (19 bits, own 30-min timer, 300 s / 200 m)</h2>
+<p>Settings: forest-chat <strong>19 bits</strong> (about 91 x 66 m here); EF firmware sends the forest-chat copy from
+the position module&#39;s <strong>own tick</strong> (<code>--sec-own</code>: polite-gated, on a 19-bit cell change or a <strong>30-min</strong>
+keepalive, at most one round per 15 min, position packets only); squad smart position <strong>300 s / 200 m</strong>;
+<strong>hop limit 3</strong>; presence window <strong>15 min</strong>; k = 5 unchanged. Ingest is efmesh-ingest with the 19-bit
+cap. Runs: <code>air_ef27_19*</code>, <code>air4d_ef27_19</code>, <code>small_ef27_19</code> and, for comparison, <code>small_ef27_18</code>
+(same settings at 18 bits); see the end of <code>runs.sh</code>.</p>
+<p><strong>Small-stage scenario.</strong> Two FAKE stages added (<code>--small-stages</code>), no stage gateway of their own:
+S7 &quot;Honeycomb-size&quot; 45 x 35 m and S8 &quot;Grand Artique-size&quot; 35 x 25 m, centres 130 m apart (80 m
+gap), 100-180 m from S1. <code>--xstage</code> records, for every node the bot counts at a stage, where that
+person really stood at the tick. Adding them shifts some crowd, so S1-S6 here are close to, not
+identical with, sections 2-3.</p>
+<p><strong>Bot reply per stage</strong> (level after noise and k, 15-min window, 12:00-03:00, 720 ticks per stage):</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Exact, 19 bits</th>
+<th>Busy recall, 19 bits</th>
+<th>False Busy, 19 bits</th>
+<th>Exact, 18 bits</th>
+<th>Busy recall, 18 bits</th>
+<th>False Busy, 18 bits</th>
+<th>Truly Busy+ ticks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>S1 Main</td>
+<td>59 %</td>
+<td>85 %</td>
+<td>6.8 %</td>
+<td>56 %</td>
+<td>83 %</td>
+<td>5.8 %</td>
+<td>411</td>
+</tr>
+<tr>
+<td>S2 Big Tent</td>
+<td>58 %</td>
+<td>45 %</td>
+<td>1.8 %</td>
+<td>64 %</td>
+<td>54 %</td>
+<td>3.7 %</td>
+<td>263</td>
+</tr>
+<tr>
+<td>S3 Forest</td>
+<td>68 %</td>
+<td>45 %</td>
+<td>0.5 %</td>
+<td>71 %</td>
+<td>50 %</td>
+<td>0.7 %</td>
+<td>140</td>
+</tr>
+<tr>
+<td>S4 Grove</td>
+<td>81 %</td>
+<td>0 %</td>
+<td>0 %</td>
+<td>83 %</td>
+<td>0 %</td>
+<td>0 %</td>
+<td>18</td>
+</tr>
+<tr>
+<td>S5 Clearing</td>
+<td>81 %</td>
+<td>0 %</td>
+<td>0 %</td>
+<td>89 %</td>
+<td>0 %</td>
+<td>0 %</td>
+<td>17</td>
+</tr>
+<tr>
+<td>S6 Hideaway</td>
+<td>93 %</td>
+<td>n/a</td>
+<td>0 %</td>
+<td>93 %</td>
+<td>n/a</td>
+<td>0 %</td>
+<td>0</td>
+</tr>
+<tr>
+<td><strong>S7 Honeycomb-size</strong></td>
+<td><strong>81 %</strong></td>
+<td><strong>22 %</strong> (13 of 60)</td>
+<td><strong>0 %</strong></td>
+<td>84 %</td>
+<td>50 %</td>
+<td>1.5 %</td>
+<td>60</td>
+</tr>
+<tr>
+<td><strong>S8 Grand Artique-size</strong></td>
+<td><strong>90 %</strong></td>
+<td>n/a (never Busy)</td>
+<td><strong>0 %</strong></td>
+<td>76 %</td>
+<td>n/a</td>
+<td>1.0 %</td>
+<td>0</td>
+</tr>
+<tr>
+<td>All 8</td>
+<td>76 %</td>
+<td>60 %</td>
+<td>0.7 %</td>
+<td>77 %</td>
+<td>64 %</td>
+<td>1.2 %</td>
+<td>909</td>
+</tr>
+</tbody></table>
+</div><p>Six large stages only: 73 % exact / 63 % Busy recall at 19 bits (76 % / 65 % at 18). Section 3&#39;s
+committed-patch baseline was 63 % / 32 %, and its proposed 30-min timer was 72 % / 60 % (same metric,
+<code>analysis.bot_busy</code>, which reproduces the 32 % and 60 % of section 3).</p>
+<p><strong>Do the small stages separate?</strong> Yes, better than at 18 bits, but small-stage counts are mostly
+people who are not at the stage:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th></th>
+<th>19 bits</th>
+<th>18 bits</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>People truly at S7 counted at S7 / at S8</td>
+<td>84 % / 4.4 %</td>
+<td>80 % / 10.1 %</td>
+</tr>
+<tr>
+<td>People truly at S8 counted at S8 / at S7</td>
+<td>82 % / 3.8 %</td>
+<td>80 % / 7.7 %</td>
+</tr>
+<tr>
+<td>Counted at S7: truly at S7 / at S8 / elsewhere</td>
+<td>37 % / 0.7 % / 62 %</td>
+<td>25 % / 0.9 % / 74 %</td>
+</tr>
+<tr>
+<td>Counted at S8: truly at S8 / at S7 / elsewhere</td>
+<td>19 % / 2.5 % / 78 %</td>
+<td>12 % / 4.0 % / 84 %</td>
+</tr>
+<tr>
+<td>Mean count / mean truth at S7, S8</td>
+<td>9.9 / 15.0, 7.8 / 5.5</td>
+<td>17.3 / 15.0, 13.5 / 5.5</td>
+</tr>
+</tbody></table>
+</div><p>At 19 bits the two stages rarely swap people (2-4 %, half the 18-bit rate) and the false &quot;Busy&quot; at
+the small stages goes to zero. &quot;Elsewhere&quot; is people passing between S1, the forest walk and the
+stages, plus fixes up to 15 min old from people who have since left (a 19-bit cell is still twice
+the size of S7 and seven times S8). At 18 bits S7&#39;s higher recall is the wrong kind: its count includes
+the neighbourhood (S8 reads 2.5x its truth). With these crowds S7 is truly Busy only 60 ticks and S8
+never, so small-stage recall rests on few samples: 19 bits under-reads S7 (ratio 0.6), the same
+undercount as the big stages. Small stages read best as &quot;is anyone there&quot; (exact 81-90 %), not as Busy.</p>
+<p><strong>Airtime</strong> (offered load; Saturday 12:00 to Sunday 12:00, six-stage layout, comparable with section 2):</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Gate</th>
+<th>S1 peak</th>
+<th>S1 mean</th>
+<th>Stage mean (avg)</th>
+<th>Positions sent</th>
+<th>forest-chat copies</th>
+<th>Origin airtime</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Section 2 baseline (18 bits, 30 s / 100 m, copy only with primary)</td>
+<td>off</td>
+<td>410 %</td>
+<td>97 %</td>
+<td>83 %</td>
+<td>150 k</td>
+<td>63 k</td>
+<td>32.8 ks</td>
+</tr>
+<tr>
+<td>same</td>
+<td>on</td>
+<td>287 %</td>
+<td>69 %</td>
+<td>59 %</td>
+<td>102 k</td>
+<td>47 k</td>
+<td>24.6 ks</td>
+</tr>
+<tr>
+<td>Section 2 smart 300 s / 200 m only</td>
+<td>off</td>
+<td>282 %</td>
+<td>59 %</td>
+<td>50 %</td>
+<td>77 k</td>
+<td>38 k</td>
+<td>20.4 ks</td>
+</tr>
+<tr>
+<td>Section 3 proposed 30-min timer (30 s / 100 m)</td>
+<td>off</td>
+<td>409 %</td>
+<td>100 %</td>
+<td>85 %</td>
+<td>170 k</td>
+<td>83 k</td>
+<td>36.2 ks</td>
+</tr>
+<tr>
+<td><strong>12-22 decisions</strong></td>
+<td>off</td>
+<td><strong>282 %</strong></td>
+<td><strong>68 %</strong></td>
+<td><strong>59 %</strong></td>
+<td>111 k</td>
+<td>72 k</td>
+<td>26.2 ks</td>
+</tr>
+<tr>
+<td>same</td>
+<td>on</td>
+<td><strong>208 %</strong></td>
+<td><strong>53 %</strong></td>
+<td><strong>47 %</strong></td>
+<td>85 k</td>
+<td>58 k</td>
+<td>21.8 ks</td>
+</tr>
+</tbody></table>
+</div><p>Against the earlier baseline the 12-22 settings cut S1 offered load by about 30 % (peak 410 -&gt; 282 %,
+mean 97 -&gt; 68 % ungated; 287 -&gt; 208 % / 69 -&gt; 53 % gated) and origin airtime by 20 %. The own 30-min
+timer costs back about 16 % mean stage load over smart 300 s / 200 m alone (forest-chat copies 38 k -&gt;
+72 k per day). Over 4 days (<code>air4d_ef27_19</code> vs <code>efcell18</code>, gated): S1 peak 237 -&gt; 122 %, mean 62 -&gt; 45 %,
+packets 471 k -&gt; 386 k, origin airtime 84.7 -&gt; 70.2 ks. forest-chat text is unchanged (3.0 k per day,
+all from people): the firmware copies are position packets only. <strong>It still saturates</strong>: stages are over
+the 25 % gate in about the same share of 15-min bins (392 vs 397 on Saturday), so the polite gate still
+holds back a third of positions in crowds and keeps counts low.</p>
+<h2 id="appendix-files">Appendix: files</h2>
+<ul>
+<li><code>out/summary.json</code> all metrics; <code>out/&lt;run&gt;.json</code> raw series; <code>out/abuse.json</code>; <code>out/cgnat.json</code></li>
+<li><code>charts/*.png</code>: layout, airtime_by_area, airtime_over_time, heat_peak, accuracy_friday,
+accuracy_by_scenario, abuse_s1</li>
+<li>Assumptions to bench: congestion scaling in 2.7.26 (only master was read; the stock scenario
+assumes the same formula without EVENT_MODE); handheld range 500 m in a crowd (sensitivity
+300/800 m below); one relay per occupied zone (sensitivity rho = 2); phone proxy behaviour.</li>
+</ul>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/REPORT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

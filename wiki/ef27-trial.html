@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First firmware trials · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html" aria-current="page">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#the-two-decisions">The two decisions</a><a href="#what-changed-during-a-stage-change">What changed during a stage change?</a><a href="#why-run-for-two-hours">Why run for two hours?</a><a href="#where-it-fails">Where it fails</a><a href="#what-to-ask-the-ef-mesh-maintainers">What to ask the EF Mesh maintainers</a><a href="#how-to-read-the-evidence">How to read the evidence</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Firmware</a><a href="https://github.com/cuuush/sim/blob/main/EF27-TRIAL.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="can-ef27-ease-congestion-without-cutting-off-a-friend">Can EF27 ease congestion without cutting off a friend?</h1>
+<p><strong>Test two changes together on a small, instrumented mesh. Keep the festival build unchanged for now.</strong> When 450 of 500 simulated handhelds changed stages, the share of intended group recipients reached in 30 seconds rose from <strong>52.8% to 92.4%</strong>. The benefit held in all ten layouts. In a one-minute rush, only <strong>6.4% of group messages</strong> reached all four friends that quickly, even with both changes. A relay that sounds redundant can also be the only way across a coverage gap.</p>
+<p><a href="patches.html">Review the two source patches</a> · <a href="configuration.html">Compare settings alone</a> · <a href="https://github.com/cuuush/sim/blob/main/out/ef27-summary.csv">Timed results</a> · <a href="https://github.com/cuuush/sim/blob/main/out/ef27-long-summary.csv">Continuous results</a></p>
+<p><strong>Does this depend on everyone walking at once?</strong> A <a href="review.html#what-if-ef27-changes-while-the-same-people-walk">follow-up with staggered departures</a> used five of the ten layouts. Timely group delivery rose from 349/684 to 628/684 recipients. Delivery to all four friends rose from 21/171 to 137/171 messages. DM acknowledgments changed little.</p>
+<h2 id="the-two-decisions">The two decisions</h2>
+<ol>
+<li><strong>Back off automatic GPS during congestion.</strong> <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L741">EF27&#39;s regular position poll</a> waits for local channel use below 25% on clients. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/gps/GPS.cpp#L1717-L1731">fresh fix</a> can <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L837-L876">send through another path</a> that checks distance and time but skips that gate. The proposed callback honors the same busy limit and Smart setting. A skipped fix leaves the next regular check free to evaluate the latest position. An older packet already queued may still leave. Manual responses stay unchanged. All study runs have Smart on. <a href="https://github.com/meshtastic/firmware/pull/7932#issuecomment-3270741812">Upstream discussed making it always on</a>, so the switch behavior is a separate policy decision for maintainers.</li>
+<li><strong>Let a waiting relay stand down after two other forwards.</strong> <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L99">EF27&#39;s opaque relay path</a> applies to a frame the radio can receive but cannot read. Its 32-entry history usually blocks a new enqueue of the same packet. The original queued job survives. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/FloodingRouter.cpp#L132-L170">Readable flooding has its own cancellation logic</a>. The trial lets a CLIENT / ALL handheld withdraw one pending opaque broadcast after it successfully receives two matching forwards with different qualifying relay bytes and enough remaining hops. It leaves direct messages, ACKs, readable packets and transmissions already in progress alone. Source retries protect a pending copy. <strong>Use the unmodified build at camp.</strong></li>
+</ol>
+<p>A radio without the key cannot reliably distinguish group texts from private position frames. This explains why both policies matter. In the walks, changing relays alone freed enough opportunities for average position starts to rise from 30 to 166. The local meter barely changed. Gating fresh positions alone also left large queues. Together the changes brought position starts to 96 and improved timely delivery of both texts and private fixes.</p>
+<h2 id="what-changed-during-a-stage-change">What changed during a stage change?</h2>
+<p>Each row replays the same short messages, sender, recipients and send times within each layout. A five-person group gives four recipient opportunities. The clock starts at the user&#39;s request, so waiting and failed sends count. Group delivery is a simulator observation. A live sender cannot infer this from a rebroadcast.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>EF27 handhelds</th>
+<th align="right">Local meter</th>
+<th align="right">Detectable busy</th>
+<th align="right">Group recipients by 30 s</th>
+<th align="right">All four by 30 s</th>
+<th align="right">By observation end</th>
+<th align="right">Waiting at minute 10</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Unmodified</td>
+<td align="right">44.8%</td>
+<td align="right">60.1%</td>
+<td align="right">678/1,284 (52.8%)</td>
+<td align="right">16.5%</td>
+<td align="right">79.5%</td>
+<td align="right">7,366</td>
+</tr>
+<tr>
+<td>GPS check alone</td>
+<td align="right">44.7%</td>
+<td align="right">60.0%</td>
+<td align="right">700/1,284 (54.5%)</td>
+<td align="right">17.8%</td>
+<td align="right">81.8%</td>
+<td align="right">7,214</td>
+</tr>
+<tr>
+<td>Two forwards alone</td>
+<td align="right">45.1%</td>
+<td align="right">59.6%</td>
+<td align="right">804/1,284 (62.6%)</td>
+<td align="right">32.4%</td>
+<td align="right">82.5%</td>
+<td align="right">6,732</td>
+</tr>
+<tr>
+<td>Both</td>
+<td align="right">38.2%</td>
+<td align="right">49.7%</td>
+<td align="right">1,186/1,284 (92.4%)</td>
+<td align="right">80.7%</td>
+<td align="right">98.1%</td>
+<td align="right">661</td>
+</tr>
+</tbody></table>
+</div><ul>
+<li>With both policies, 259/321 group messages reached <strong>all four</strong> friends in time, up from 53. Direct messages within 30 seconds rose from 159/166 to 164/166. By observation end 165 DMs arrived in both conditions, with 123 versus 125 confirmations. An arrival and an ACK are different events.</li>
+<li>The GPS check alone reduced the average number of distinct sender–friend pairs that exchanged a timely private location from 11.8 to 8.6. With both policies it reached 96. These counts omit the age of a stored fix. Check actual location staleness before accepting a delay.</li>
+<li>Average relay queue drops fell from 15,535 to 39 with both changes. These count rejected or evicted copies. Likewise, withdrawing 21,606 queued jobs per walk saved far fewer actual transmissions. Total relay transmissions fell from 10,219 to 7,374 as other traffic used the space.</li>
+<li>In the surge, 125 different users each sent one additional short group check-in over 60 seconds. Timely surge deliveries went from 1,511 to 1,780 of 5,000. Only 80 of 1,250 messages reached all four promptly. Average backlog remained 7,538 of 8,080 queue slots at minute four. Keep check-ins spread out. An automatic group resend or a response from every recipient adds traffic during the hardest minute.</li>
+</ul>
+<h3 id="partial-rollout-matters">Partial rollout matters</h3>
+<p>With <strong>both</strong> changes enabled on a random subset of handhelds, timely walk delivery was 78.5% at about half adoption and 88.6% at about 80% adoption. This was a mixed deployment of trial and original EF27 clients. The four-job guard at full adoption reached 78.3% and left 3,838 jobs queued. It helped protect quiet bridges at a substantial cost under load. Combining both unguarded changes with the earlier squad GPS settings reached 94.3%, but removes coarse public positions that may inform the organizer’s crowd counts.</p>
+<h2 id="why-run-for-two-hours">Why run for two hours?</h2>
+<p>During ten-minute stationary afternoons, withdrawing queued relays after two qualifying forwards lowered the typical handheld meter from 40.9% to 29.1%. Timely group deliveries rose from 471/584 to 551/584. The original model still accumulated a backlog after minute ten.</p>
+<p>Below are <strong>second-hour</strong> results from three independent starts with different layouts and message schedules. Each comparison includes the same 420 text requests across those runs, including 248 group messages. The normal traffic continues another 30 seconds to score the last requests. Automatic hop adaptation for routine frames is active. No one is moving, so there is no fresh movement trigger to gate.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Handheld change</th>
+<th align="right">Group by 30 s</th>
+<th align="right">All four by 30 s</th>
+<th align="right">DM by 30 s</th>
+<th align="right">Mean queued copies</th>
+<th align="right">Ranch / GA busy</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Unmodified</td>
+<td align="right">408/992</td>
+<td align="right">13/248</td>
+<td align="right">116/136</td>
+<td align="right">5,400</td>
+<td align="right">55.3% / 64.1%</td>
+</tr>
+<tr>
+<td>Squad GPS settings only</td>
+<td align="right">523/992</td>
+<td align="right">34/248</td>
+<td align="right">123/136</td>
+<td align="right">4,745</td>
+<td align="right">54.2% / 57.5%</td>
+</tr>
+<tr>
+<td>Two forwards on about half</td>
+<td align="right">839/992</td>
+<td align="right">151/248</td>
+<td align="right">126/136</td>
+<td align="right">1,629</td>
+<td align="right">49.3% / 52.7%</td>
+</tr>
+<tr>
+<td>Two forwards, four-job guard</td>
+<td align="right">887/992</td>
+<td align="right">176/248</td>
+<td align="right">128/136</td>
+<td align="right">584</td>
+<td align="right">51.0% / 59.4%</td>
+</tr>
+<tr>
+<td>Two forwards on every handheld</td>
+<td align="right">974/992</td>
+<td align="right">236/248</td>
+<td align="right">136/136</td>
+<td align="right">77</td>
+<td align="right">19.2% / 24.6%</td>
+</tr>
+<tr>
+<td>Two forwards plus squad GPS</td>
+<td align="right">968/992</td>
+<td align="right">233/248</td>
+<td align="right">135/136</td>
+<td align="right">79</td>
+<td align="right">19.3% / 22.5%</td>
+</tr>
+</tbody></table>
+</div><p>The two-forward change took mean relay drops from 65,192 per hour to 65. The headline depends on the hour. In hour one, group delivery within 30 seconds went from 625/1,156 to 1,040/1,156 and Ranch busy went from 56.5% to 41.0%. The second-hour shift includes the model&#39;s <a href="https://github.com/cuuush/sim/blob/main/web/adaptive-hops.mjs">routine hop adaptation</a> and feedback from changing GPS load. Treat the size of this gain as a hypothesis to test.</p>
+<h2 id="where-it-fails">Where it fails</h2>
+<p><a href="https://github.com/cuuush/sim/blob/main/simtests/ef-airtime.test.mjs">One reproducible counterexample</a> uses five radios and a single permitted relay hop. The sender reaches three radios. Two relay at 4.01 and 5.31 seconds, but neither reaches the friend. The third is the sole bridge and would transmit at 8.26 seconds. It hears both earlier copies and cancels. The friend gets nothing. Requiring <strong>four total queued jobs</strong> before canceling protects this particular quiet bridge. A busy bridge can still lose its transmission.</p>
+<p>In ten smaller daytime layouts with 100 users and no camp radios, 233/292 intended group recipients were reached within 30 seconds under EF27. With one qualifying repeat, that fell to 217. Two repeats reached 232 and the four-job guard reached 236. With two repeats, timely whole-group delivery dropped from 54.8% to 47.9%. The guard restored 54.8%. With five camp radios, the unguarded rule reached 288/292 versus 282/292 for the reference. These small counts cannot establish a universally safe threshold.</p>
+<h2 id="what-to-ask-the-ef-mesh-maintainers">What to ask the EF Mesh maintainers</h2>
+<h3 id="discussion-draft">Discussion draft</h3>
+<blockquote>
+<p>Would you be open to a small bench test of two EF27 changes on T1000-E and X1 handhelds? In the EF27 code we checked, a fresh GPS fix can skip the usual busy-channel check. A queued broadcast the radio cannot decrypt can also survive later copies. We tried deferring the fix on busy channels and canceling a waiting copy after two qualifying forwards. With gradual crowd movement and 500 simulated handhelds, 80% of group messages reached all four friends in 30 seconds, up from 12%. These are simulations. In a sparse test, the relay rule also silenced the only bridge to one friend.</p>
+<p>Could we compare each change on its own and together, with camp clients unchanged? I’d start with a dense group and a shielded receiver behind one relay. I’d track queue losses, actual deliveries, DM acknowledgments and GPS freshness. The <a href="https://github.com/cuuush/sim/tree/main/experiments">source patches and checks</a> are opt-in. The <a href="https://github.com/cuuush/sim/blob/main/REVIEW.md#what-if-ef27-changes-while-the-same-people-walk">paired results</a> include the failures.</p>
+</blockquote>
+<h3 id="bench-plan">Bench plan</h3>
+<p>Start with the normal <a href="https://efmesh.com/docs/recommended-settings.html">community modem, three hops and CLIENT / ALL</a>. Use test-only private channels and identical requests across builds. Keep position sharing opt-in. Agree on whether the fresh callback should honor the legacy Smart switch separately from the busy check.</p>
+<ol>
+<li>Compare unmodified EF27 against the patched code with flags omitted. Then test the GPS gate alone, relay change alone, both together and both with the four-job guard. Read back settings after reboot. Test simultaneous startup separately from a warmed network.</li>
+<li>On the bench, establish a dense set of mutually audible clients. Add one shielded destination reached only by a late relay. Verify that topology using direct sends with other relays off. Repeat at queue depths 1, 3, 4 and 16, under Bluetooth sends, during active reception and with a mix of updated and original radios. Swap devices between roles. Include weak links, returning source retries and changing locations.</li>
+<li>Log aggregate local meter readings, queue depth, queue rejection and eviction counts, actual relay starts, experimental withdrawals, timely recipient arrivals, DM ACKs and the age of the newest received fix. Use test IDs and synchronized clocks at both ends. Separate original requests from repeats and GPS from user texts <strong>at the sender</strong>. Keep logs local. Use several receivers, including forest and camp edges. A remote listener can <a href="occupancy.html#why-a-remote-report-can-look-quieter">miss reports from busy radios</a>.</li>
+<li>Stop if the change reproducibly silences the only bridge, disrupts Bluetooth or transmission scheduling, interferes with DM retries or makes location data unacceptably stale. First require comparable delivery in the sparse topology. Then evaluate timely group delivery under load. Keep the original image available for rollback.</li>
+</ol>
+<h3 id="related-work">Related work</h3>
+<ul>
+<li>The <a href="https://meshtastic.org/docs/overview/mesh-algo/">Meshtastic broadcast guide</a> explains why a sender can hear a rebroadcast without getting a receipt for each friend. EF27 handles <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1967-L2001">opaque traffic before the normal receive filter</a>. <a href="https://github.com/meshtastic/firmware/pull/11522">Upstream #11522</a> added duplicate admission control. Increasing that history alone still leaves the first queued job.</li>
+<li><a href="https://github.com/meshtastic/firmware/issues/12431">#12431</a> and <a href="https://github.com/meshtastic/firmware/pull/12547">#12547</a> concern rate limits on unknown traffic. Many low-rate senders can still produce a busy channel. <a href="https://github.com/meshtastic/firmware/pull/12544">#12544</a> changes timing. <a href="https://github.com/meshtastic/firmware/pull/12631">#12631</a> and <a href="https://github.com/meshtastic/firmware/issues/12635">#12635</a> concern routing opaque unicasts. None establishes a safe cancellation threshold for these broadcasts.</li>
+<li>Counting corroborating transmissions has precedent in <a href="https://www.rfc-editor.org/rfc/rfc6206.html#section-4">RFC 6206, sections 4 and 6</a>. This experiment retains EF27&#39;s existing radio timing. It does not implement Trickle. Neither that RFC nor the field observer supplies the thresholds two and four.</li>
+</ul>
+<h2 id="how-to-read-the-evidence">How to read the evidence</h2>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/ef27-pressure.csv">Raw timed runs</a> · <a href="https://github.com/cuuush/sim/blob/main/out/ef27-long.csv">Raw two-hour sessions</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/ef_airtime.mjs">Decision rule</a> · <a href="patches.html">C++ host checks</a></p>
+<ul>
+<li>Timed tests use ten widely spaced seeds, a fixed 50,000-person festival model, separate radio placements, synthetic short texts and the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc">EF27 source profile</a>. The model assumes roughly equal T1000-E and X1 use, five 3 m camp clients unless stated, mixed private squads with 65% active senders, and permission for those senders to share precise fixes on real squad keys. The placeholder squad cannot share positions. No personal field records are used.</li>
+<li>The offered mix is 10% public, 60% private group and 30% DM. Expected routine totals are 150 texts/h across 500 users in the afternoon, 330/h on the walk or in the rush, and 66/h across 100 users in small layouts. The 125 extra rush requests start two minutes into the four-minute window. Only those extras count toward the rush group score. The longer walk and stationary tests each last ten minutes. After one minute of warm-up, each fixed test scores requests in its window and allows another minute after new demand stops. Late-window outcomes can therefore be optimistic. Work can remain after observation ends.</li>
+<li>The local meter is the median over time per handheld and then across handhelds, averaged over layouts. Detectable busy is the median fraction of time with at least one above-sensitivity signal, averaged over layouts. Ranch and GA are individual passive listeners. All queue totals count waiting jobs across all radios, excluding transmissions in progress and retry timers. The timed tables use a final snapshot. The continuous tables average 3,600 one-second samples per hour per layout. Delivery pools first readable arrivals. The four recipients of one send are correlated.</li>
+<li>The results describe this simulated network. The model approximates fading, body shielding, vendor and vehicle clutter, GPS motion, contact histories and radio interrupts. It estimates online population from the initial usable links instead of a two-hour device database. No simultaneous boot, BLE scheduling or overlapping queue edits, receipt of malformed packets, missing keys for DM destinations, independent position jitter or cross-modem fleet is modeled. Handheld enrollment is randomized independently of position. A concentration of original devices in one area could behave differently. No adjustment targets a particular measured percentage.</li>
+<li>The <a href="configuration.html">original settings study</a> used adjacent seeds. After four minutes some offered times, message types and size draws repeat on different radios across those runs. The new comparison spaces the seeds beyond the per-radio stream offsets. Exact comparisons within a seed remain paired. The group outcomes and meter percentages are exploratory, with neither a guaranteed coverage boundary nor a universal healthy utilization level.</li>
+</ul>
+<h3 id="data-labels">Data labels</h3>
+<p><code>ef</code> is the reference. <code>gate</code> defers eligible fresh smart fixes on busy clients. <code>twoCopies</code> uses the proposed relay policy. <code>oneCopy</code> and <code>threeCopies</code> are simulator-only sensitivity checks. <code>both</code> enables both policies. <code>guard</code> adds the four-job condition to the relay policy. <code>half</code> and <code>halfGuard</code> update approximately half the handhelds for relay behavior. Suffixes <code>50</code> and <code>80</code> apply both changes to the same random subset. <code>installed</code> counts handhelds with the <strong>relay</strong> experiment, so the GPS-only row has zero. <code>suppressed</code> counts withdrawals during the measurement window. <code>lastHop</code> counts those triggered by a zero-remaining-hop copy.</p>
+<p><code>squad</code> uses the <a href="configuration.html#what-i-would-configure">three GPS configuration changes</a> with the reference firmware. It leaves private sharing enabled, turns off forest-chat GPS, removes optional fields and uses a one-hour base. <code>squadTwo</code>, <code>squadGuard</code> and <code>squadBoth</code> add the corresponding experiments.</p>
+<h2 id="reproduce">Reproduce</h2>
+<p>From the simulator root with Node 24 and Python 3. Use the <a href="patches.html">separate checks</a> to compare the source patch to the offline rule. The data include 660 distinct fixed windows and 18 continuous two-hour sessions. We also repeated 70 fixed controls and three continuous controls in the separate sweeps and checked that every output field matched. The consolidated commands reuse a single control for each layout and workload.</p>
+<pre><code class="language-sh">seeds=&quot;42 104771 209573 314381 419173 523927 628687 733451 838207 942967&quot;
+node scripts/config_pressure.mjs --firmware $seeds &gt; out/ef27-pressure.csv
+node scripts/config_pressure.mjs --small-firmware $seeds | tail -n +2 &gt;&gt; out/ef27-pressure.csv
+python3 scripts/config_summary.py out/ef27-pressure.csv &gt; out/ef27-summary.csv
+node scripts/config_long.mjs --firmware 42 104771 209573 &gt; out/ef27-long.csv
+python3 scripts/config_summary.py --firmware-long &gt; out/ef27-long-summary.csv
+</code></pre>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/EF27-TRIAL.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

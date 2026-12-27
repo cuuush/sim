@@ -19,10 +19,14 @@ export function streamView(load, pull, sender) {
   load.series = [];
   load.initial = {
     monitors: first.busy.slice(),
+    meter: first.meter?.slice(),
+    mix: first.mix?.slice(),
     airSum: first.airSum.slice(),
     relayAir: first.relayAir.slice(),
   };
   for (const monitor of load.monitors) {
+    if (first.meter) monitor.meter = [];
+    if (first.mix) monitor.mix = [];
     monitor.airSum = [];
     monitor.relayAir = [];
   }
@@ -51,10 +55,14 @@ export function streamView(load, pull, sender) {
     record(health.network, q.network);
     load.monitors.forEach((m, i) => {
       m.busy.push(sample.busy[i]);
+      if (m.meter) m.meter.push(sample.meter[i]);
+      if (m.mix) m.mix.push(sample.mix[i]);
       m.airSum.push(sample.airSum[i]);
       m.relayAir.push(sample.relayAir[i]);
       if (m.busy.length > 60) {
         load.initial.monitors[i] = m.busy.shift();
+        if (m.meter) load.initial.meter[i] = m.meter.shift();
+        if (m.mix) load.initial.mix[i] = m.mix.shift();
         load.initial.airSum[i] = m.airSum.shift();
         load.initial.relayAir[i] = m.relayAir.shift();
       }

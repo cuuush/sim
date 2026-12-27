@@ -64,8 +64,9 @@ export function measureLoad(c, r) {
     .sort((a, b) => a - b);
   const worst = r.load.monitors.reduce(
     (worst, p, index) => {
-      const peak = Math.max(...p.busy);
-      return peak > worst.peak ? { peak, name: p.name, index, end: p.busy.indexOf(peak) + 1 } : worst;
+      const trace = p.meter ?? p.busy;
+      const peak = Math.max(...trace);
+      return peak > worst.peak ? { peak, name: p.name, index, end: trace.indexOf(peak) + 1 } : worst;
     },
     { peak: -1, name: '' },
   );
@@ -199,12 +200,12 @@ function timingPanel(r, checkTiming) {
       ? `All intended recipients got ${r.allReceived} of ${r.attempted} messages with receive resets and ${alt.allReceived} without them. `
       : '';
     panel.innerHTML =
-      '<table class="checks"><thead><tr><th>Timer</th><th>Delivery</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
+      '<table class="checks"><thead><tr><th>Timer</th><th>Delivery</th><th>P95 wait</th><th title="Median detectable airtime at handhelds">Busy</th></tr></thead><tbody>' +
       row('Current', r) +
       row('No resets', alt) +
       '</tbody></table><p class="sub">' +
       complete +
-      'Busy is median handheld airtime. Across all radios, the test simulated ' +
+      'Busy is median detectable airtime at handhelds. Across all radios, the test simulated ' +
       (r.rxRearms ?? alt.rxRearms).toLocaleString('en-US') +
       ' timer resets during the run. Actual delivery may fall outside these estimates.</p>';
     return;
@@ -395,9 +396,9 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
           : '') +
         '<h3>Local congestion</h3><p>' +
         r.at +
-        ' had the busiest minute at ' +
+        ' had the highest radio estimate at ' +
         pct(r.peak) +
-        '. Median handheld use was ' +
+        '. Median detectable airtime at handhelds was ' +
         pct(r.busy) +
         ' over ' + r.minutes + ' minutes.</p>' +
         '<button id="seekPeak" class="accent">View peak at ' +
@@ -419,7 +420,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
           ? ' By ' + (r.minutes + 1) + ':00 camp heard ' + r.heard + ' of ' + r.origins + ' radios that requested a public fix.'
           : ' No camp receivers were present.') +
         '</p>' +
-        '<h3>Recent runs</h3><table class="checks recent"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th>Busy</th></tr></thead><tbody>' +
+        '<h3>Recent runs</h3><table class="checks recent"><thead><tr><th>Layout & demand</th><th>Reach</th><th>P95 wait</th><th title="Median detectable airtime at handhelds">Busy</th></tr></thead><tbody>' +
         history
           .map(
             (h, i) =>

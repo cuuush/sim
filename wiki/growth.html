@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scaling to 800 radios · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html" aria-current="page">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#ten-traffic-patterns-on-one-night-layout">Ten traffic patterns on one night layout</a><a href="#does-adding-more-camp-clients-help">Does adding more camp clients help?</a><a href="#reproduce-the-results">Reproduce the results</a></div></aside>
+      <article><div class="meta"><a href="./">Utilization and delivery</a><a href="https://github.com/cuuush/sim/blob/main/GROWTH.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="how-much-traffic-can-800-radios-handle">How much traffic can 800 radios handle?</h1>
+<p><a href="https://cuuush.github.io/sim/">Open Forest Mesh</a> and choose <strong>Traffic → Chat</strong>. The starting network has 500 handhelds and five camp clients. Use the radio slider or choose <strong>5 camp · 10 ft → 800</strong>. <strong>Results</strong> keeps the last 12 completed runs while Traffic is open. <strong>View peak</strong> pauses the graph at the busiest measured location and time. Select <strong>Settings</strong> to change the burst, ordinary message rate, GPS rules and modem.</p>
+<p><strong>Try five distributed camp clients at measured heights, with 2.4–3 m as a starting range.</strong> Test both directions from weak locations before adding poles. Extra receivers can close coverage gaps, but all the radios share the same channel. At 800 users the long wait for a clear channel was the main warning. Raising all five poles to 5 m or doubling the number of camp clients did little to shorten that wait on this layout.</p>
+<h2 id="ten-traffic-patterns-on-one-night-layout">Ten traffic patterns on one night layout</h2>
+<p>The two fleet sizes share the same starting crowd of 50,000, the same terrain, cars and original 500 wearers. It adds 300 radios to people already in that crowd. All stage audiences walk at once. The model uses MediumFast, three relay hops, 60-byte group messages, backpack cards at 1.22 m and five 24.5 dBm camp clients on 3 m supports. The <a href="beacons.html">radio settings and battery study</a> explains the US kit assumption.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="right">Handhelds</th>
+<th>Scenario</th>
+<th align="right">Mean reach</th>
+<th align="right">Started / offered</th>
+<th align="right">Mean P95 wait</th>
+<th align="right">Median busy</th>
+<th align="right">Positions held</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">500</td>
+<td>Walking</td>
+<td align="right">86.6%</td>
+<td align="right">164 / 164</td>
+<td align="right">2.4 s</td>
+<td align="right">48.0%</td>
+<td align="right">74.2%</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td>Chat</td>
+<td align="right">71.5%</td>
+<td align="right">1,250 / 1,250</td>
+<td align="right">45.8 s</td>
+<td align="right">57.8%</td>
+<td align="right">85.5%</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td>25% rush</td>
+<td align="right">63.7%</td>
+<td align="right">1,250 / 1,250</td>
+<td align="right">67.1 s</td>
+<td align="right">55.1%</td>
+<td align="right">86.0%</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td>All send</td>
+<td align="right">38.4%</td>
+<td align="right">3,733 / 5,000</td>
+<td align="right">156.6 s</td>
+<td align="right">64.5%</td>
+<td align="right">86.1%</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td>Walking</td>
+<td align="right">87.0%</td>
+<td align="right">275 / 275</td>
+<td align="right">4.0 s</td>
+<td align="right">51.8%</td>
+<td align="right">84.9%</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td>Chat</td>
+<td align="right">67.8%</td>
+<td align="right">1,966 / 2,000</td>
+<td align="right">106.8 s</td>
+<td align="right">66.3%</td>
+<td align="right">92.8%</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td>25% rush</td>
+<td align="right">64.6%</td>
+<td align="right">1,991 / 2,000</td>
+<td align="right">132.9 s</td>
+<td align="right">66.9%</td>
+<td align="right">92.8%</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td>All send</td>
+<td align="right">24.8%</td>
+<td align="right">4,373 / 8,000</td>
+<td align="right">164.5 s</td>
+<td align="right">69.9%</td>
+<td align="right">93.2%</td>
+</tr>
+</tbody></table>
+</div><ul>
+<li><strong>Walking</strong> measures the ordinary channel broadcasts during movement. The other three rows measure only the extra broadcasts. Normal traffic continues in every run.</li>
+<li><strong>Chat</strong> adds one group broadcast from a quarter of the handhelds over a minute starting at 2:00. <strong>25% rush</strong> has those same senders request a message at exactly 2:00. <strong>All send</strong> is an extreme case where every handheld submits one request then. The radios still sense the channel, queue and contend for airtime.</li>
+<li><strong>Reach</strong> is the mean fraction of other handhelds decoding a message over all hops. A broadcast that never starts scores zero. Receiving a packet at the radio does not imply that the owner belongs to the chat or read the message. Delivery to every member of a group is a different measure.</li>
+<li><strong>Started</strong> counts first transmissions by 5:00, including one minute of queue draining after the four-minute live window. <strong>Mean P95 wait</strong> averages the ten run-level 95th percentiles of time from request to first transmission among those that started. It excludes the airtime and travel through relays.</li>
+<li><strong>Median busy</strong> averages the median handheld’s local channel occupancy during the four live minutes. Receivers at individual stages can see much higher utilization. <strong>Positions held</strong> counts the fraction of due automatic position requests still held by local traffic gates. One held update can survive several checks.</li>
+</ul>
+<p>At the Chat rate, increasing the fleet from 500 to 800 increased P95 wait in all ten comparisons. The mean increase was about 61 seconds. Reach fell in nine of ten. With all 800 requesting a message at once, nearly half the requests never got on air before the cutoff. Radios waiting that long would be easy to mistake for coverage failures.</p>
+<h2 id="does-adding-more-camp-clients-help">Does adding more camp clients help?</h2>
+<p>The table uses <strong>Chat</strong> in every row. Each height is above local ground. The original five camp sites stay put when five more are added. The last column counts distinct wearers from whom any camp client decoded a public position, out of those who queued at least one, summed over ten runs. This denominator can shrink when traffic holds more automatic updates.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="right">Handhelds</th>
+<th align="right">Camp clients</th>
+<th align="right">Height</th>
+<th align="right">Mean reach</th>
+<th align="right">Run range</th>
+<th align="right">Mean P95 wait</th>
+<th align="right">Position senders heard / queued</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">500</td>
+<td align="right">0</td>
+<td align="right">—</td>
+<td align="right">68.1%</td>
+<td align="right">64.7–71.4%</td>
+<td align="right">40.0 s</td>
+<td align="right">0 / 946</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td align="right">5</td>
+<td align="right">2.4 m</td>
+<td align="right">69.2%</td>
+<td align="right">64.4–75.1%</td>
+<td align="right">51.6 s</td>
+<td align="right">900 / 932</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td align="right">5</td>
+<td align="right">3 m</td>
+<td align="right">71.5%</td>
+<td align="right">67.9–74.9%</td>
+<td align="right">45.8 s</td>
+<td align="right">818 / 850</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td align="right">5</td>
+<td align="right">5 m</td>
+<td align="right">70.9%</td>
+<td align="right">66.1–77.2%</td>
+<td align="right">45.1 s</td>
+<td align="right">913 / 943</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td align="right">10</td>
+<td align="right">3 m</td>
+<td align="right">71.8%</td>
+<td align="right">68.7–75.5%</td>
+<td align="right">47.1 s</td>
+<td align="right">786 / 809</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td align="right">0</td>
+<td align="right">—</td>
+<td align="right">66.9%</td>
+<td align="right">62.3–70.6%</td>
+<td align="right">109.5 s</td>
+<td align="right">0 / 828</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td align="right">5</td>
+<td align="right">2.4 m</td>
+<td align="right">68.3%</td>
+<td align="right">64.5–70.5%</td>
+<td align="right">106.5 s</td>
+<td align="right">700 / 726</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td align="right">5</td>
+<td align="right">3 m</td>
+<td align="right">67.8%</td>
+<td align="right">65.0–71.0%</td>
+<td align="right">106.8 s</td>
+<td align="right">656 / 686</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td align="right">5</td>
+<td align="right">5 m</td>
+<td align="right">68.1%</td>
+<td align="right">64.5–71.6%</td>
+<td align="right">107.0 s</td>
+<td align="right">670 / 689</td>
+</tr>
+<tr>
+<td align="right">800</td>
+<td align="right">10</td>
+<td align="right">3 m</td>
+<td align="right">67.8%</td>
+<td align="right">62.5–71.5%</td>
+<td align="right">108.5 s</td>
+<td align="right">642 / 652</td>
+</tr>
+</tbody></table>
+</div><p>Compare the differences with the run ranges. Five clients improved mean reach over zero, particularly at 500 users. The differences between five and ten clients were small relative to variation across runs. Check the <a href="beacons.html">Higher Love outage results</a> before assuming a pole that can reach most of the network is essential. A direct uplink from a low radio may remain weak even if the beacon’s outgoing broadcast reaches the entire mesh.</p>
+<h2 id="reproduce-the-results">Reproduce the results</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/out/growth.csv">160 runs</a> use layout seed 42 and traffic seeds 42–51. The default simulator uses 42 for both. Its <strong>Chat</strong> results are 70.4% mean reach with a 29.8 s P95 wait at 500 users, and 68.3% with a 115.0 s wait at 800. Start at the default layout and change directly to 800 to match the additional wearers.</p>
+<p>Run the study from the repository root with Node 20 or later. Pass a single seed such as 42 for just the 16 interactive examples.</p>
+<pre><code class="language-sh">node scripts/growth_study.mjs &gt; out/growth.csv
+</code></pre>
+<p>Traffic seeds vary the ordinary message schedule, squad allocation, starting position phases, group senders and contention. Within a fleet size and traffic seed, the study checks that the offered background messages match across conditions. Position updates respond to the resulting congestion. The <a href="simulation.html">draft EF27 model</a> enforces a five-minute minimum between movement-triggered sends in event mode. Devices begin at different points in their update cycles. A stage change can trigger a surge when enough time has elapsed since the devices last sent their positions.</p>
+<p>These are planning scenarios. The arrival of 300 users is modeled by replaying with a larger fleet from the start. It does not simulate devices booting and joining mid-run. The larger fleet changes both demand and connectivity. Pair shadowing is fixed among the first 500 radios, while camp radio IDs and their shadow samples change when the fleet expands. The trials test demand variability on one physical layout. Different sites, antennas, crowds, traffic rates, noise and firmware behavior need separate validation. The 25% messaging rate and simultaneous movement have no measured festival frequency.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/GROWTH.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

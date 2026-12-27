@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camp beacon placement · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html" aria-current="page">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#settings-to-take-into-the-field">Settings to take into the field</a><a href="#why-one-pole-looks-so-strong">Why one pole looks so strong</a><a href="#why-a-beacon-can-stay-silent">Why a beacon can stay silent</a><a href="#router-late-at-camp">Router Late at camp</a><a href="#removing-the-radio-under-load">Removing the radio under load</a><a href="#can-the-battery-last-four-days">Can the battery last four days?</a><a href="#the-most-useful-measurements">The most useful measurements</a><a href="#choosing-camp-sites-with-optimize-placement">Choosing camp sites with Optimize placement</a><a href="#who-can-reach-this-radio">Who can reach this radio?</a></div></aside>
+      <article><div class="meta"><a href="./">Radio planning</a><a href="https://github.com/cuuush/sim/blob/main/BEACONS.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="how-much-does-a-camp-beacon-help">How much does a camp beacon help?</h1>
+<p><a href="https://cuuush.github.io/sim/">Open the simulator</a> and choose <strong>Crowd &amp; radios → Camp coverage → Beacon 3 · Higher Love</strong> on the starting layout. The first table tests each direction on the direct radio path. <strong>Replay a quiet broadcast</strong> follows the whole mesh. The outage table measures what happens to other people’s traffic when the selected radio goes offline.</p>
+<h2 id="settings-to-take-into-the-field">Settings to take into the field</h2>
+<p>Use the <a href="https://efmesh.com/docs/recommended-settings.html">EF Mesh community settings</a> for interoperability. They specify US, MediumFast, three hops, slot 0, Client and rebroadcast ALL. Keep the primary channel name blank. Get the current channel configuration from the community. The <a href="https://efmesh.com/docs/camp-nodes.html">camp guide</a> asks people to coordinate special roles with the organizers. A high Client can already forward traffic.</p>
+<p>The guide points to PeakMesh with the RAK High Power option. For a self-build, check the actual module and antenna. The US915 <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401">WisMesh kit</a> includes RAK3401 and RAK13302. RAK lists a hardware maximum of 30 dBm and a current US-certified maximum near <strong>24.5 dBm</strong> for FCC ID 2AF6B-13302. <a href="https://www.etsy.com/listing/1776412240/peakmesh-ultimate-solar-meshtastic-radio">PeakMesh Ultimate</a> similarly lists about 290 mW for the US high-power variant. Other versions can differ.</p>
+<p>The simulator uses 24.5 dBm, about 282 mW, as a planning ceiling at the antenna connector. The amplified output can differ from the firmware power request. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L123">generic US firmware region</a> alone cannot establish compliance. Confirm support for the actual preset, bandwidth, frequency, output, antenna and installation with the manufacturer. The 1 W row is a hypothetical sensitivity test. No simulation setting configures a real radio.</p>
+<p>We assume 3 m (about 10 ft) above local ground and +2 dBi net antenna gain including cable loss. The <a href="https://docs.rakwireless.com/product-categories/meshtastic/wismesh-starter-kit-rak3401/overview/">kit overview</a> lists a 2 dBi antenna. PeakMesh offers a different 5 dBi option. Neither rating measures the installed gain in a given direction. Use only an authorized, safely mounted camp location and check the actual feed line. Keep the antenna connected before powering up.</p>
+<p>Use <strong>Traffic → 5 camp · 10 ft</strong> to change the number of camp clients and their height above local ground. The 2.4 m canopy, 3 m support and 5 m pole presets represent possible mounting points. Actual mounting heights at Electric Forest are unknown. The <a href="growth.html">growth study</a> compares all three under load.</p>
+<h2 id="why-one-pole-looks-so-strong">Why one pole looks so strong</h2>
+<p>This historical sensitivity table predates the 2026 structures and receiver revisions. The following direct link counts use 500 radios in the seven-stage night layout, seed 42, five camp clients and the modeled MediumFast threshold of −126.5 dBm. The Higher Love ground cell is about 214.4 m elevation. The pole puts its antenna above the modeled people and most vehicles. Where terrain, trees or crowds intervene, the benefit varies.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Single change at Higher Love</th>
+<th align="right">Cards hearing pole</th>
+<th align="right">Cards heard by pole</th>
+<th align="right">Both ways</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3 m pole, 24.5 dBm, +2 dBi</td>
+<td align="right">263</td>
+<td align="right">180</td>
+<td align="right">180</td>
+</tr>
+<tr>
+<td>Lower to 1.22 m</td>
+<td align="right">117</td>
+<td align="right">70</td>
+<td align="right">70</td>
+</tr>
+<tr>
+<td>Lower to 2.4 m</td>
+<td align="right">218</td>
+<td align="right">143</td>
+<td align="right">143</td>
+</tr>
+<tr>
+<td>Raise to 5 m</td>
+<td align="right">355</td>
+<td align="right">264</td>
+<td align="right">264</td>
+</tr>
+<tr>
+<td>Halve positive ground-reflection loss on blocked paths</td>
+<td align="right">362</td>
+<td align="right">272</td>
+<td align="right">272</td>
+</tr>
+<tr>
+<td>Reduce pole power to 20 dBm</td>
+<td align="right">180</td>
+<td align="right">180</td>
+<td align="right">180</td>
+</tr>
+<tr>
+<td>Reduce pole net gain to −2 dBi</td>
+<td align="right">191</td>
+<td align="right">120</td>
+<td align="right">120</td>
+</tr>
+<tr>
+<td>Hypothetical 30 dBm</td>
+<td align="right">368</td>
+<td align="right">180</td>
+<td align="right">180</td>
+</tr>
+</tbody></table>
+</div><p>Higher transmit power helps the outbound direction. Height and antenna gain affect both. These direct counts use the same seeded shadowing with no overlapping packets. <strong>The first quiet broadcast reached 499 of 500 through the mesh.</strong> Relays deliver beyond the pole’s own footprint. Of the 465 cards above threshold to at least one camp, 17 could reach only Higher Love. This makes the reach of one pole a poor estimate of the loss if it goes offline.</p>
+<p>The ground row is a sensitivity check. A smooth-ground reflection may be much weaker among tents, vehicles and people. Adjusting that term alone changes predicted direct uplinks by 92 cards here. The number of cards that can actually reach a particular site needs field measurements.</p>
+<h2 id="why-a-beacon-can-stay-silent">Why a beacon can stay silent</h2>
+<p>The simulated camp radios use <strong>Client</strong> with rebroadcast <strong>ALL</strong>. An eligible radio waits before transmitting. A weaker decoded signal generally gives it a shorter random wait. If another copy arrives while the radio waits, <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/FloodingRouter.cpp#L129-L167">the EF27 flooding code</a> can cancel that queued transmission. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/RepeatScalingModule.cpp#L18-L83">Repeat scaling</a> tolerates an extra duplicate for readable chat on a quiet, sparse mesh. In the interactive model each radio builds a sample of readable senders. The estimated direct count starts at zero until the first hourly update. Real devices may already have history.</p>
+<p>On the current ten-client Peak night map, the first <a href="https://cuuush.github.io/sim/?source=451&inspect=149&quiet=1">quiet public send from Terawatt</a> reached Node 149 through Beacon 1 at Good Life. That beacon forwarded at 0.75 s on Hop 1. <a href="https://cuuush.github.io/sim/?source=149&inspect=451&quiet=1">In reverse</a>, Node 149 reached Node 451 through Node 492 and Beacon 7 at Higher Love. Beacon 7 transmitted at 1.34 s on Hop 2. A second camp radio, Beacon 3, forwarded later at 2.35 s.</p>
+<p>With unrelated traffic off, each direction succeeded on all eight sends. These counts describe one layout and one set of relay timers. They cannot establish a permanent coverage hole. In <strong>Reach by area</strong> or <strong>Delivery</strong>, open <strong>Camp beacons</strong> to check the actual decision for each radio on a particular send.</p>
+<h2 id="router-late-at-camp">Router Late at camp</h2>
+<p><strong>Keep camp nodes on Client unless the organizers coordinate a change.</strong> The <a href="https://efmesh.com/docs/camp-nodes.html">EF Mesh camp guide</a> says to leave even a high, continuously powered radio on Client. In a <a href="https://www.reddit.com/r/ElectricForest/comments/1tebul7/">May 2026 planning discussion</a>, the proposed exception was to check coverage on site and potentially ask a few operators to switch. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/AdminModule.cpp#L977-L983">EF27 event build</a> maps both router roles back to Client on device configuration writes. This does not establish what roles previously configured radios actually used.</p>
+<p>On stock 2.8.4 alpha, <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioInterface.cpp#L903-L948">Router gets an early randomized opportunity</a>. Router Late starts with the same signal-based timer as Client. If another relay&#39;s <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/FloodingRouter.cpp#L128-L170">readable duplicate</a> arrives first, Router Late can <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioLibInterface.cpp#L801-L822">move its pending packet behind ordinary traffic</a>. The delay from that duplicate is (16 + 2^CW) slots, where the contention window exponent CW depends on the signal of the queued copy. Further duplicates do not restart that delay. The packet still needs a hop, queue space and a free channel. Unreadable packets take the separate encrypted relay path.</p>
+<h3 id="paired-public-broadcasts-on-stock-firmware">Paired public broadcasts on stock firmware</h3>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/camp_roles.mjs">offline study</a> varies only the five camp radios&#39; forwarding policy. The same 500 handhelds and five camps use MediumFast, three hops and the <a href="occupancy.html#what-generates-the-load-at-500-handhelds">stock community settings from the load study</a>. Each of ten Afternoon layouts runs four independent public messages, one each from Ranch, Sherwood Court, Tripolee and Camp AC. Each test starts fresh with the same traffic requests in both runs. It injects one message at 2:10 and follows it through completion. Airtime and relay rates cover the first four minutes after a one-minute warm-up.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mean across 40 sends per policy</th>
+<th align="right">Client</th>
+<th align="right">Router Late</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Other handhelds reached out of 499</td>
+<td align="right">323.3</td>
+<td align="right">343.3</td>
+</tr>
+<tr>
+<td>Detectable airtime, median handheld</td>
+<td align="right">53.13%</td>
+<td align="right">53.75%</td>
+</tr>
+<tr>
+<td>Radio meter, median handheld</td>
+<td align="right">40.10%</td>
+<td align="right">40.52%</td>
+</tr>
+<tr>
+<td>Relay transmissions per minute, five beacons combined</td>
+<td align="right">5.44</td>
+<td align="right">7.71</td>
+</tr>
+<tr>
+<td>Sends with any camp relay</td>
+<td align="right">7 of 40</td>
+<td align="right">15 of 40</td>
+</tr>
+</tbody></table>
+</div><p>Mean reach rose from 64.8% to 68.8%, but Router Late helped in 19 pairs, hurt in 20 and tied in one. The median difference was one fewer handheld reached. Half the layouts improved on average. A few large gains mattered more to the mean than the typical result. The extra 42% in camp relay transmissions also changed contention before each test message. These trials cannot predict which specific camp pole should change roles.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/late_relay.mjs">queue experiment</a> assumes no favorites or zero-cost hops and leaves all other firmware settings unchanged. It applies only to offline stock tests. The web simulator keeps all camp radios on Client. <a href="https://github.com/cuuush/sim/blob/main/out/camp-roles.csv">Per-send results</a> can be reproduced with <code>node scripts/camp_roles.mjs 42 43 44 45 46 47 48 49 50 51 &gt; out/camp-roles.csv</code>.</p>
+<h3 id="what-if-beacons-ignored-duplicates">What if beacons ignored duplicates?</h3>
+<p>In an earlier fixed-window sensitivity test using the previous receiver model, the five camp clients kept their queued relays when a duplicate would normally cancel them. Only the <code>cancelReadable</code> decision for camp clients changed. This was a hypothetical simulation change. The live site uses the firmware-style rule above.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Eight public sends from Camp AC</th>
+<th align="right">Default</th>
+<th align="right">Keep queued camp relays</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Node 145 received, quiet</td>
+<td align="right">5/8</td>
+<td align="right">8/8</td>
+</tr>
+<tr>
+<td>Camp transmissions for those eight messages, quiet</td>
+<td align="right">3</td>
+<td align="right">40</td>
+</tr>
+<tr>
+<td>Node 145 received by cutoff, mixed traffic</td>
+<td align="right">1/8</td>
+<td align="right">2/8</td>
+</tr>
+<tr>
+<td>Fleet queue drops in the mixed-traffic run</td>
+<td align="right">4</td>
+<td align="right">50</td>
+</tr>
+</tbody></table>
+</div><p>The mixed-traffic run used the same Peak night crowd, Medium Fast and three relay hops. Six of the eight tests still had activity pending at cutoff with cancellation disabled. Queue drops include other packets across the fleet. The extra camp transmissions improved this quiet link, but the busy run shows why a placement decision also needs a load test.</p>
+<h2 id="removing-the-radio-under-load">Removing the radio under load</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/out/beacons.csv">paired study</a> fixes the five poles at seed 42. Ten seeds, 42 through 51, vary handheld placement, shadowing and traffic. Each seed has four camp configurations and two demand levels. We keep 50,000 attendees stationary, with a minute of warm-up, four scored minutes and a minute to drain queues. The surge adds 125 simultaneous broadcast requests at two minutes. The separate <a href="traffic.html">stage-change experiment</a> includes movement.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Camp clients</th>
+<th align="right">Normal reach</th>
+<th align="right">Surge reach</th>
+<th align="right">Normal busy</th>
+<th align="right">Surge busy</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>All five</td>
+<td align="right">91.6%</td>
+<td align="right">60.7%</td>
+<td align="right">27.1%</td>
+<td align="right">40.3%</td>
+</tr>
+<tr>
+<td>Four without Higher Love</td>
+<td align="right">89.5%</td>
+<td align="right">58.8%</td>
+<td align="right">26.6%</td>
+<td align="right">39.6%</td>
+</tr>
+<tr>
+<td>Higher Love alone</td>
+<td align="right">89.0%</td>
+<td align="right">57.6%</td>
+<td align="right">26.4%</td>
+<td align="right">39.1%</td>
+</tr>
+<tr>
+<td>None</td>
+<td align="right">89.1%</td>
+<td align="right">55.6%</td>
+<td align="right">25.5%</td>
+<td align="right">38.1%</td>
+</tr>
+</tbody></table>
+</div><p>Reach averages the share of other handhelds decoding each background or surge broadcast, then weights the ten runs equally. Busy averages the median handheld’s occupied fraction. The outage leaves radio IDs and the offered text schedule intact. Suppression, interference, delays and automatic position requests can change. No test probes are injected. The outage columns in the CSV share the original direct coverage counts for reference.</p>
+<p>During the surge, adding Higher Love to the other four helped in eight of ten layouts. The paired difference ranged from −1.0 to +5.0 percentage points. At normal rates it helped in seven layouts, with differences from −6.3 to +9.8 points. Extra relays can collide with useful traffic. This small synthetic study does not establish an optimal number of poles. Test isolated campers, terrain shadows and acknowledgments in addition to aggregate reach.</p>
+<h2 id="can-the-battery-last-four-days">Can the battery last four days?</h2>
+<p>The <a href="https://docs.rakwireless.com/product-categories/wisblock/rak13302/datasheet-vd/">RAK13302 VD datasheet</a> distinguishes battery-powered 001 from external 5 V 002. The 001 needs its battery to support the amplifier, including when charging from solar. Follow the instructions for the exact board revision. Power supply capability during transmit and total stored energy are separate constraints.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Radio output</th>
+<th align="right">Measured peak at 5 V</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>21 dBm</td>
+<td align="right">410 mA</td>
+</tr>
+<tr>
+<td>24 dBm</td>
+<td align="right">560 mA</td>
+</tr>
+<tr>
+<td>27 dBm</td>
+<td align="right">740 mA</td>
+</tr>
+<tr>
+<td>30 dBm</td>
+<td align="right">1,000 mA</td>
+</tr>
+</tbody></table>
+</div><p>The manufacturer gives 12 mA average receive current at 5 V and 125 kHz. Whole-unit draw on MediumFast at 250 kHz is unverified. We assume 18 mA for listening including the controller. The model conservatively charges the next higher table point’s peak throughout each transmission. At 24.5 dBm that is the 27 dBm point, 740 mA, plus 6 mA overhead. This is a stress estimate. It does not measure mean current at 24.5 dBm.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/beacons.mjs">energy calculation</a> uses D, the fraction of time this individual radio transmits, including relays. Channel occupancy includes other transmitters and would greatly overstate consumption. With default settings the estimated average power in watts is <code>5 × (0.018 + 0.728 × D)</code>. A nominal 10 Ah pack at 3.7 V, modeled on the Ultimate, supplies 29.6 Wh after an assumed 20% allowance for conversion loss and reserve. The estimate gives no solar credit.</p>
+<ul>
+<li>In the opening run Higher Love transmitted for 5.25 seconds in four minutes. Extending that rate for 96 hours would require <strong>16.3 Wh</strong>.</li>
+<li>With all five active, repeating the surge runs for 96 hours would require <strong>13.6–18.2 Wh</strong> at Higher Love. Other layouts or loads can exceed that range.</li>
+<li>At a sustained 10% own radio duty, the same model requires <strong>43.6 Wh</strong>. This exceeds the assumed usable pack.</li>
+</ul>
+<p>A weekend appears feasible for this example. Measure whole-device energy and minimum voltage on the actual antenna-equipped unit under representative relay traffic, including low battery and overnight operation. Verify that it stays up during bursts. A four-minute run cannot predict weather, battery health, charging, voltage sag or unusually long busy periods.</p>
+<h2 id="the-most-useful-measurements">The most useful measurements</h2>
+<ol>
+<li>Record module revision, firmware, channel configuration, antenna, cable, measured height and supply. Measure conducted power with suitable calibrated RF equipment if available. Use the verified value in Advanced.</li>
+<li>Test both directions at fixed points. Compare a backpack at 1.22 m with a raised card, then test the same endpoint with two safe mast heights. Include peak crowds, the forest, and paths along and across parked rows. Keep power constant and record both orientations.</li>
+<li>Log offered messages, packet IDs, times, actual airtime, receiver RSSI and SNR, hop counts, missing packets and returned ACKs. Sample quiet and busy minutes separately. Coordinate load testing away from the public channel.</li>
+<li>Use some routes for calibration and others for validation. The 5.5 dB body penalty, orientation factor, 24 dB crowd cap, synthetic roof heights, smooth-ground reflection and 6 dB overlap rule all need field checks. A <a href="https://doi.org/10.1109/ACCESS.2023.3239896">915 MHz worn tracker study</a> measured about 3 dB average shadowing for a chest mount. A <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/">Tomorrowland study</a> found about 19 dB peak mean change across fixed 868 MHz links. Neither measured the Electric Forest crowd or these backpacks.</li>
+</ol>
+<h2 id="choosing-camp-sites-with-optimize-placement">Choosing camp sites with Optimize placement</h2>
+<p><strong>Two-way reach</strong> counts handhelds that can hear at least one beacon and be heard by that same beacon at the displayed moment. Both signals must meet receiver sensitivity. The calculation includes each pair’s simulated shadow loss. A second qualifying beacon gives that handheld backup coverage. <strong>Largest beacon group</strong> counts the largest group connected by direct beacon-to-beacon links, including chains through other beacons. These measures precede interference, relay decisions and hop limits.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/optimization.mjs">placement search</a> keeps the radio identities and heights. It samples two points in each mapped camp rectangle, avoiding parked vehicles. It traces paths through the current terrain, trees, cars and crowd. To limit work on phones, large fleets or many distinct mast heights can use a sample of handhelds for screening. The search estimates reach across possible shadow losses and swaps one site at a time. A second pass gives backup links some weight. Finalists are checked against <strong>all handhelds</strong>. This limited search can miss better layouts. Confirm access, safe mounting and actual signals on site.</p>
+<p>The simulator replays the same sender, audience, motion and traffic settings for each promising layout. A selected beacon moves with its radio. The search rejects a smaller linked group, fewer total deliveries or fewer DM confirmations. It can try a single move if a broader rearrangement fails. Individual recipients may still lose service.</p>
+<p><strong>Airtime per send</strong> sums the transmission durations of the test message, relays, retries and replies, then averages over sends. Overlapping transmissions each count. More reach can cost airtime and increase collisions. Test the proposal under load and check local channel use, queues and drops before choosing sites.</p>
+<h2 id="who-can-reach-this-radio">Who can reach this radio?</h2>
+<p>Select a radio, then use the two arrows in broadcast or group mode. The <a href="https://github.com/cuuush/sim/blob/main/web/inbound.mjs">incoming DM test</a> freezes the crowd at the current snapshot. Each other handheld, or each friend in the group, sends one simulated DM to that radio in a separate experiment. The model assumes both devices have the required keys. Each experiment starts with fresh routing state and uses the selected routing policy, modem, hop limit, antenna heights and transmit powers.</p>
+<p><strong>Direct</strong> means the receiver decoded the sender’s own transmission first. <strong>Relayed</strong> means a forwarded copy arrived first. <strong>Confirmed</strong> means an acknowledgment also made it back. A high beacon can reach a handheld that cannot reach it in return. The test simulates both paths, including backoff, competing relays, collisions and retries.</p>
+<p>Unrelated traffic stays quiet. One result per sender gives a snapshot of possible delivery. To check reliability, repeat important routes with background traffic and different crowds. Use Network load to test many simultaneous senders.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/BEACONS.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Message timing · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html" aria-current="page">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#current-model">Current model</a><a href="#earlier-timing-study">Earlier timing study</a><a href="#a-public-message-under-mixed-load">A public message under mixed load</a><a href="#how-many-people-retransmit">How many people retransmit?</a><a href="#how-sensitive-is-this-to-background-traffic">How sensitive is this to background traffic?</a><a href="#what-moves-on-screen">What moves on screen</a><a href="#reproduce-and-interpret">Reproduce and interpret</a></div></aside>
+      <article><div class="meta"><a href="./">Utilization and delivery</a><a href="https://github.com/cuuush/sim/blob/main/BROADCAST.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="how-long-does-a-message-take-at-electric-forest">How long does a message take at Electric Forest?</h1>
+<p><a href="https://cuuush.github.io/sim/?scenario=stages">Try a DM</a> · <a href="https://cuuush.github.io/sim/?scenario=day">Try a broadcast</a> · <a href="https://github.com/cuuush/sim/blob/main/out/broadcast-times.csv">575 mixed-workload tests</a> · <a href="https://github.com/cuuush/sim/blob/main/out/broadcast-controlled.csv">575 control tests</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/broadcast_times.mjs">Reproduction script</a></p>
+<h2 id="current-model">Current model</h2>
+<p><a href="https://github.com/cuuush/sim/blob/main/scripts/scenario_timing.mjs">Reproduce the four starting scenarios</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/scenarios.csv">Download all 16 runs</a></p>
+<p>A packet crosses a kilometer in 3.34 microseconds. Sending the complete frame and waiting for other radios dominate the delay. The table shows <strong>seconds since the request</strong>, including the sender&#39;s queue. Each row represents one simulated message with seed 42, 500 handhelds split evenly between the T1000-E and X1, five camp clients and three relay hops. Public and group messages have different payload sizes and forwarding behavior.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Traffic</th>
+<th>Preset</th>
+<th align="right">Received</th>
+<th align="right">Wait</th>
+<th align="right">One frame</th>
+<th align="right">Last delivery</th>
+<th align="right">Last recorded TX end</th>
+<th align="right">Distinct forwarders</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Public, afternoon</td>
+<td>Quiet</td>
+<td>MediumFast</td>
+<td align="right">497/499</td>
+<td align="right">0.03 s</td>
+<td align="right">191 ms</td>
+<td align="right">2.27 s</td>
+<td align="right">5.17 s</td>
+<td align="right">54</td>
+</tr>
+<tr>
+<td>Public, afternoon</td>
+<td>Routine</td>
+<td>MediumFast</td>
+<td align="right">217/499</td>
+<td align="right">4.45 s</td>
+<td align="right">191 ms</td>
+<td align="right">14.88 s</td>
+<td align="right">14.88 s</td>
+<td align="right">22</td>
+</tr>
+<tr>
+<td>Public, afternoon</td>
+<td>Routine</td>
+<td>MediumTurbo</td>
+<td align="right">387/499</td>
+<td align="right">0.19 s</td>
+<td align="right">95 ms</td>
+<td align="right">4.20 s</td>
+<td align="right">4.39 s</td>
+<td align="right">21</td>
+</tr>
+<tr>
+<td>Group, main gate</td>
+<td>Quiet</td>
+<td>MediumFast</td>
+<td align="right">4/4</td>
+<td align="right">0.03 s</td>
+<td align="right">222 ms</td>
+<td align="right">1.48 s</td>
+<td align="right">54.26 s</td>
+<td align="right">500</td>
+</tr>
+<tr>
+<td>Group, main gate</td>
+<td>Routine</td>
+<td>MediumFast</td>
+<td align="right">4/4</td>
+<td align="right">2.33 s</td>
+<td align="right">222 ms</td>
+<td align="right">63.39 s</td>
+<td align="right">2,830.28 s</td>
+<td align="right">461</td>
+</tr>
+<tr>
+<td>Group, main gate</td>
+<td>Routine</td>
+<td>MediumTurbo</td>
+<td align="right">4/4</td>
+<td align="right">0.44 s</td>
+<td align="right">111 ms</td>
+<td align="right">4.95 s</td>
+<td align="right">1,719.53 s</td>
+<td align="right">388</td>
+</tr>
+<tr>
+<td>DM, stages</td>
+<td>Quiet</td>
+<td>MediumFast</td>
+<td align="right">1/1</td>
+<td align="right">0.03 s</td>
+<td align="right">201 ms</td>
+<td align="right">1.16 s</td>
+<td align="right">67.71 s</td>
+<td align="right">293</td>
+</tr>
+<tr>
+<td>DM, stages</td>
+<td>Routine</td>
+<td>MediumFast</td>
+<td align="right">1/1</td>
+<td align="right">0.39 s</td>
+<td align="right">201 ms</td>
+<td align="right">6.12 s</td>
+<td align="right">498.29 s</td>
+<td align="right">360</td>
+</tr>
+<tr>
+<td>DM, stages</td>
+<td>Routine</td>
+<td>MediumTurbo</td>
+<td align="right">1/1</td>
+<td align="right">0.13 s</td>
+<td align="right">101 ms</td>
+<td align="right">7.44 s</td>
+<td align="right">21.66 s</td>
+<td align="right">137</td>
+</tr>
+</tbody></table>
+</div><p>In this run the MediumFast DM reached the friend in 6.12 s without an ACK reaching the sender. On MediumTurbo it arrived in 7.44 s and confirmation reached the sender at 19.93 s. A shorter packet does not guarantee faster delivery.</p>
+<h3 id="why-did-the-group-clock-show-thousands-of-seconds">Why did the group clock show thousands of seconds?</h3>
+<p>In the <a href="https://cuuush.github.io/sim/?scenario=gate">gate scenario</a>, the four friends decoded the MediumFast send at 6.21, 6.97, 42.55 and 63.39 seconds after the request. The slowest relay on the last delivery path, Node 384, waited <strong>26.11 s</strong>. It joined behind two packets and took 25.55 s to reach the front.</p>
+<p><strong>Delivery, final transmission and queue clearance are separate events.</strong> Of 811 transmissions, 716 started after all four friends received their copies. Of those, 695 reached no new radios. The final transmission ended at 2,830.28 s. Another copy waited until 4,032.27 s before a higher-priority packet displaced it. During that final interval the selected message consumed no airtime. Routine network traffic continued.</p>
+<p>The <a href="queue-audit.html">queue audit</a> traces these copies and the earlier 6,348.39 s result, compares five seeds across seven conditions and checks EF27 source against the simulator. The long waits remain unverified on hardware. With only precise private positions disabled, the last friend received the text at <strong>33.53 s</strong>. The previous 4.74 s claim does not reproduce for this change.</p>
+<p>The same group packet can reach every friend before most relays start transmitting. “Last delivery” counts the first successful reception at each intended radio. “Last recorded TX end” includes additional relays, retries and replies. Group broadcasts never give the sender a receipt from each member. See <a href="simulation.html#reading-a-route">receiver assumptions</a> for the remaining uncertainty.</p>
+<h2 id="earlier-timing-study">Earlier timing study</h2>
+<p>These aggregate measurements used the earlier receiver model. They provide historical comparisons.</p>
+<p><strong>In a quiet mesh, a public MediumFast text reached 95% of this festival in about 1.7 seconds when it succeeded. With mixed traffic, only 2 of 92 tests got that far.</strong> Under load the useful question is how many friends got the message by the time it mattered. The first nearby radio can receive it while someone across the grounds waits or misses it entirely.</p>
+<h2 id="a-public-message-under-mixed-load">A public message under mixed load</h2>
+<p>The test starts when the message enters the sender’s radio. Each send targets 499 other handhelds. Reaching 95% requires at least 475 decodes. One camp relay forwarding a copy can help many receivers but adds nothing to this count.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th align="right">One 60-byte frame</th>
+<th align="right">Median first decode</th>
+<th align="right">Median last new decode</th>
+<th align="right">Intended copies received</th>
+<th align="right">Reached 95%</th>
+<th align="right">Reached all 499</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast</td>
+<td align="right">201.216 ms</td>
+<td align="right">1.05 s</td>
+<td align="right">11.58 s</td>
+<td align="right">41.3%</td>
+<td align="right">2/92</td>
+<td align="right">1/92</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">100.608 ms</td>
+<td align="right">0.28 s</td>
+<td align="right">5.95 s</td>
+<td align="right">46.4%</td>
+<td align="right">6/92</td>
+<td align="right">3/92</td>
+</tr>
+<tr>
+<td>LongFast</td>
+<td align="right">681.984 ms</td>
+<td align="right">8.74 s</td>
+<td align="right">70.12 s</td>
+<td align="right">29.3%</td>
+<td align="right">0/92</td>
+<td align="right">0/92</td>
+</tr>
+<tr>
+<td>LongTurbo</td>
+<td align="right">476.160 ms</td>
+<td align="right">2.94 s</td>
+<td align="right">38.37 s</td>
+<td align="right">33.2%</td>
+<td align="right">0/92</td>
+<td align="right">0/92</td>
+</tr>
+</tbody></table>
+</div><p>The first handheld at least 1 km away heard the message in 61/92 MediumFast runs and 60/92 MediumTurbo runs. The median time among those successes was 4.19 s and 1.46 s respectively. The only complete MediumFast broadcast took 14.00 s to reach everyone. There are too few complete deliveries to estimate a typical time to everyone.</p>
+<p>Each decode median excludes runs without that event. The last new decode can leave hundreds of handhelds unreached. Delivery percentages include every run, even when the sender never gets on air. Each column is summarized independently.</p>
+<h2 id="how-many-people-retransmit">How many people retransmit?</h2>
+<p>Three relay hops limit how far a single chain can extend. Several radios can forward the same packet simultaneously. The counts below include camp relays and exclude the original sender. Each forwarder counts once, even if it transmits multiple copies.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>MediumFast test</th>
+<th align="right">Sends</th>
+<th align="right">Median distinct forwarders</th>
+<th align="right">Median first decode</th>
+<th align="right">Median last new decode</th>
+<th align="right">Median end of last recorded transmission</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Public, isolated</td>
+<td align="right">23</td>
+<td align="right">21</td>
+<td align="right">0.23 s</td>
+<td align="right">2.44 s</td>
+<td align="right">3.69 s</td>
+</tr>
+<tr>
+<td>Public, mixed traffic</td>
+<td align="right">92</td>
+<td align="right">9</td>
+<td align="right">1.05 s</td>
+<td align="right">11.58 s</td>
+<td align="right">15.44 s</td>
+</tr>
+<tr>
+<td>Private group of five, isolated</td>
+<td align="right">23</td>
+<td align="right">500</td>
+<td align="right">0.69 s</td>
+<td align="right">1.18 s</td>
+<td align="right">34.13 s</td>
+</tr>
+<tr>
+<td>Private group of five, mixed traffic</td>
+<td align="right">92</td>
+<td align="right">235</td>
+<td align="right">13.65 s</td>
+<td align="right">43.25 s</td>
+<td align="right">169.50 s</td>
+</tr>
+</tbody></table>
+</div><p>For private chat only the four other members count toward delivery. All four received the message in 43/92 mixed tests. In 82/92 tests some packet activity was still pending at the observation limit, even in some cases where everyone in the group had received it. The tail duration is censored. A radio can keep forwarding after the group has the text.</p>
+<p>The striking private counts depend on <a href="live-audit.html#what-changes-the-result">EF27’s handling of packets a radio cannot read</a>. Radios outside the group may forward encrypted copies. A different firmware, relay eligibility policy or channel membership could change the result substantially. Group senders never get the simulator’s per-member delivery score.</p>
+<h2 id="how-sensitive-is-this-to-background-traffic">How sensitive is this to background traffic?</h2>
+<p>Both experiments send the same 60-byte public test text. The mixed background uses public, group and direct messages of varying lengths and allows phone-requested broadcast retries. The control uses fixed sizes, public broadcasts and DMs, with one origin attempt per broadcast.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th align="right">Isolated, reached 95%</th>
+<th align="right">Isolated median time to 95%</th>
+<th align="right">Control, reached 95%</th>
+<th align="right">Control median time to 95%</th>
+<th align="right">Mixed, reached 95%</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast</td>
+<td align="right">20/23</td>
+<td align="right">1.68 s</td>
+<td align="right">28/92</td>
+<td align="right">1.87 s</td>
+<td align="right">2/92</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">17/23</td>
+<td align="right">1.02 s</td>
+<td align="right">37/92</td>
+<td align="right">1.18 s</td>
+<td align="right">6/92</td>
+</tr>
+<tr>
+<td>LongFast</td>
+<td align="right">21/23</td>
+<td align="right">4.36 s</td>
+<td align="right">2/92</td>
+<td align="right">99.00 s</td>
+<td align="right">0/92</td>
+</tr>
+<tr>
+<td>LongTurbo</td>
+<td align="right">22/23</td>
+<td align="right">3.32 s</td>
+<td align="right">17/92</td>
+<td align="right">25.35 s</td>
+<td align="right">0/92</td>
+</tr>
+</tbody></table>
+</div><p>Timing medians use successful runs only. This comparison changes several workload assumptions together. It cannot isolate the effect of changing just one of them. Even with the same control settings, MediumFast reached 95% in 21/23 tests at 130 seconds and only 2/23 at 190 seconds.</p>
+<p>Use MediumFast with three hops as a baseline. Compare MediumTurbo at two and three hops with identical demand. Its shorter airtime costs link margin, which matters when sending from distant camp areas. <a href="live-audit.html">Check group delivery, queues and field tests</a> before making a fleet-wide change. All participants need compatible radio settings.</p>
+<h2 id="what-moves-on-screen">What moves on screen</h2>
+<p>A radio wave travels 1 km in about 3.34 microseconds. The visual sweep stretches that travel across packet airtime. At 1× the start, packet duration, delays and completed decodes use the simulation clock. The timeline cues the first transmission at half speed and retains the time since the original request. It stays open through late transmissions and queue removals. Scrubbing uses those same timestamps. Auto compresses time only when selected. Open ••• to step through individual transmissions. Steps groups actual senders by hop for illustration. The model excludes phone processing, Bluetooth and display latency.</p>
+<p>Each transmission uses its own radio position, output, receiver margins and movement snapshot. The outline follows directions with usable samples. The background brightens with signal margin. A radio can see a strong signal and lose the packet to interference or its own transmission. The color shows the transmitting hop. Each ACK restarts at Direct. In Network load the color identifies message type across all hops.</p>
+<p>The selected source can use the detailed 210 × 210 median field. A worker looks ahead 2.25 seconds and prioritizes an 11 × 11 patch around each additional transmitter before completing a 30 × 30 field. These virtual backpack receivers use the same terrain, trees, crowd, vehicle and <a href="structures.html">structure model</a>. After a jump or during a burst, actual receiver samples can appear before the wider field. Unsampled areas may stay blank. Display interpolation never decides delivery. Each receiving radio is evaluated separately. See <a href="simulation.html">radio assumptions</a> and <a href="trees.html">tree coverage</a>.</p>
+<h2 id="reproduce-and-interpret">Reproduce and interpret</h2>
+<p>From the repository root with Node 24, run</p>
+<pre><code class="language-sh">node scripts/broadcast_times.mjs &gt; out/broadcast-times.csv
+node scripts/broadcast_times.mjs --controlled &gt; out/broadcast-controlled.csv
+</code></pre>
+<p>The script selects the first handheld in each of 23 named areas on one seed-42 night map. There are 50,000 people, 500 handhelds at 1.22 m and five camp clients at 3 m. All radios share one preset and a limit of three relay hops.</p>
+<p>Each loaded combination has 23 locations × four request times (10, 70, 130 and 190 seconds). Each starts afresh with the same underlying demand, a minute of warm-up, four minutes of traffic and one further minute for queues to drain. Each isolated case runs once per sender at 130 seconds. The optional <code>--series</code> flag runs a separate eight-message experiment with shared channel history.</p>
+<p>The CSV leaves unobserved arrival times blank. Use <code>95pct_targets_ms</code> for coverage. The similarly named <code>95pct_delivered_ms</code> only measures the people who heard the packet. The cutoff flag indicates pending activity at five minutes. Under mixed load that affected one MediumFast public send, 31 LongFast public sends, 22 LongTurbo public sends and 82 MediumFast private sends. The same placements and traffic phases recur across runs. Areas are weighted equally regardless of attendance. This is a sensitivity test on a single layout, with unmeasured RF losses and behavior assumptions.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/BROADCAST.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

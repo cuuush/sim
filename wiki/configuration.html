@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which settings to try · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html" aria-current="page">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-i-would-configure">What I would configure</a><a href="#what-changed-in-the-tests">What changed in the tests</a><a href="#changing-stages-at-night">Changing stages at night</a><a href="#can-firmware-suppress-the-extra-relays">Can firmware suppress the extra relays?</a><a href="#field-trial-before-a-rollout">Field trial before a rollout</a><a href="#reproduction-and-limitations">Reproduction and limitations</a></div></aside>
+      <article><div class="meta"><a href="./">Radio planning</a><a href="https://github.com/cuuush/sim/blob/main/CONFIGURATION.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="reducing-congestion-at-electric-forest">Reducing congestion at Electric Forest</h1>
+<p><strong>Keep three hops, preserve elevated camp relays and test smaller position packets first.</strong> In this model GPS changes helped a quiet afternoon, but could not solve a rush of encrypted check-ins. Fewer forwarding handhelds made the biggest difference to a long-running queue. The same change could strand a less populated campground.</p>
+<p>These are planning results for EF Mesh, independent of the organizers. The published <a href="https://efmesh.com/docs/recommended-settings.html">EF community settings</a> and <a href="https://efmesh.com/docs/camp-nodes.html">camp guidance</a> govern participation. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/BUILD.md">EF27 draft</a> and the 2026 community instructions have different defaults. Check which one is on the radio.</p>
+<p><strong><a href="ef27-trial.html">Follow-up firmware trials</a></strong> test two changes beyond provisioning, including staggered adoption and a case where suppressing a relay breaks the only path.</p>
+<h2 id="what-i-would-configure">What I would configure</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Recommendation</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LoRa</td>
+<td>US, MediumFast, frequency slot 0, EF channel bundle, 3 hops</td>
+<td>Stay compatible with the published network. Changing the preset alone can isolate a radio.</td>
+</tr>
+<tr>
+<td>Device</td>
+<td>Client and rebroadcast ALL, including camp radios</td>
+<td>Keep bridges available. EF27 resets Router and Router Late to Client on device configuration writes.</td>
+</tr>
+<tr>
+<td>Location</td>
+<td>Primary position off. Use a private squad with a unique key for people who need location sharing. Leave optional public location sharing off unless participating in a coordinated location project.</td>
+<td>A second copy uses airtime. A position on a public channel is visible outside the group.</td>
+</tr>
+<tr>
+<td>Position flags</td>
+<td>Deselect all optional fields</td>
+<td>A representative update falls from 59 to 42 bytes. At MediumFast that is 201 to 160 ms for each transmitted copy. The coordinates remain.</td>
+</tr>
+<tr>
+<td>Base broadcast interval</td>
+<td>3,600 seconds</td>
+<td>A starting interval, with congestion scaling, stationary logic and movement updates. It does not guarantee a fresh dot once per hour.</td>
+</tr>
+<tr>
+<td>Smart Position</td>
+<td>On. Use the guide&#39;s 100 m and 30 s with stock firmware. For the EF27 trial keep 200 m and 300 s.</td>
+<td>The EF27 event build enforces at least 300 s for smart movement triggers. Try 400 m and 900 s only if groups accept staler positions.</td>
+</tr>
+<tr>
+<td>GPS sampling</td>
+<td>The stock guide uses 30 s. Our EF27 runs use 120 s.</td>
+<td>Sampling provides a local fix. It can trigger a movement update but does not itself require a packet every time.</td>
+</tr>
+<tr>
+<td>Other automatic traffic</td>
+<td>Leave unneeded over-air device telemetry, environmental reports and Store &amp; Forward off. Keep the organizer&#39;s channel settings.</td>
+<td>Periodic telemetry was already off in the control. No modeled savings are credited for disabling it.</td>
+</tr>
+</tbody></table>
+</div><p><strong>For organizers building EF27.</strong> In the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L1-L52">fresh profile</a>, the trial changes <code>USERPREFS_CONFIG_POSITION_BROADCAST_INTERVAL</code> from 900 to 3600 and <code>USERPREFS_CHANNEL_2_PRECISION</code> from 19 to 0 for forest-chat. If coarse positions support the crowd estimate, let attendees opt back in to sharing on forest-chat and explain the privacy tradeoff. Set <code>position.position_flags</code> to 0 during provisioning. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L1434-L1438">The default flags are initialized in code</a>. Read back values after reboot, since <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L2945-L2963">upgrades can retain settings</a>. Keep private keys out of any shared firmware or QR.</p>
+<p>EF27 can transmit a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L418-L468">second location on its own schedule</a>. Turning off only the squad&#39;s location can make forest-chat the primary location destination. To stop automatic position broadcasts, turn position sharing off on <strong>every</strong> channel. Keeping the GPS receiver on is a separate choice. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/gps/GPS.cpp#L1717-L1731">fresh hardware fix</a> can still call <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L823-L875">the movement check</a> with the Smart switch off. In the EF27 walk tests that switch alone produced identical results.</p>
+<h2 id="what-changed-in-the-tests">What changed in the tests</h2>
+<p>The <strong>radio meter</strong> estimates utilization as reported by handheld firmware. <strong>Busy</strong> measures time with at least one detectable RF signal, including overlaps. <strong>Within 30 s</strong> counts intended group recipients who had their first readable copy by then, starting when the sender requested the message. An unsent message contributes four misses. <strong>All four</strong> requires the entire group to have received it by 30 s. <strong>By end</strong> includes a further minute after new traffic stops. These are synthetic tests. The 30-second target is our check-in criterion, separate from the <a href="occupancy.html">firmware&#39;s automatic traffic thresholds</a>.</p>
+<h3 id="afternoon-with-500-handhelds-and-five-camp-radios">Afternoon with 500 handhelds and five camp radios</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from EF27</th>
+<th align="right">Radio meter</th>
+<th align="right">Busy</th>
+<th align="right">Within 30 s</th>
+<th align="right">All four</th>
+<th align="right">By end</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Reference</td>
+<td align="right">41.4%</td>
+<td align="right">54.5%</td>
+<td align="right">82.6%</td>
+<td align="right">58.9%</td>
+<td align="right">96.1%</td>
+</tr>
+<tr>
+<td>Position flags off only</td>
+<td align="right">39.6%</td>
+<td align="right">51.8%</td>
+<td align="right">82.9%</td>
+<td align="right">55.8%</td>
+<td align="right">97.4%</td>
+</tr>
+<tr>
+<td>One-hour base only</td>
+<td align="right">38.7%</td>
+<td align="right">49.8%</td>
+<td align="right">87.9%</td>
+<td align="right">72.6%</td>
+<td align="right">97.4%</td>
+</tr>
+<tr>
+<td>Forest-chat GPS off only</td>
+<td align="right">41.1%</td>
+<td align="right">54.0%</td>
+<td align="right">80.5%</td>
+<td align="right">52.6%</td>
+<td align="right">94.2%</td>
+</tr>
+<tr>
+<td>All three changes, called squad GPS below</td>
+<td align="right">37.5%</td>
+<td align="right">48.1%</td>
+<td align="right">89.2%</td>
+<td align="right">73.7%</td>
+<td align="right">98.7%</td>
+</tr>
+<tr>
+<td>All channel GPS off</td>
+<td align="right">35.7%</td>
+<td align="right">44.8%</td>
+<td align="right">92.1%</td>
+<td align="right">79.5%</td>
+<td align="right">99.7%</td>
+</tr>
+<tr>
+<td>Squad GPS and about half the handhelds forwarding</td>
+<td align="right">30.2%</td>
+<td align="right">37.3%</td>
+<td align="right">94.5%</td>
+<td align="right">87.4%</td>
+<td align="right">100%</td>
+</tr>
+</tbody></table>
+</div><p>The squad GPS change improved timely delivery in all five runs, from 314 to 339 of 380 total recipient opportunities. It also reduced the mean number of distinct sender–friend pairs with a private location update received within 30 s from 31 to 15 per ten minutes. In the reference, 41 of 42 DMs arrived and 29 returned an ACK. With squad GPS, 42 arrived and 25 returned an ACK. A missing ACK does not establish that a DM was lost.</p>
+<h3 id="what-the-shorter-tests-missed">What the shorter tests missed</h3>
+<p>We ran the same stationary afternoon workload through the continuous engine for two hours per setup on three seeds. These are <strong>second-hour</strong> means. Ranch and GA are passive local RF listeners. Waiting copies and full queues cover the entire network, sampled once per second.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setup</th>
+<th align="right">Ranch busy</th>
+<th align="right">GA busy</th>
+<th align="right">Mean queued copies</th>
+<th align="right">Mean full radios</th>
+<th align="right">Relay copies dropped per hour</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27 reference</td>
+<td align="right">56.0%</td>
+<td align="right">65.5%</td>
+<td align="right">5,669</td>
+<td align="right">187</td>
+<td align="right">75,428</td>
+</tr>
+<tr>
+<td>Squad GPS</td>
+<td align="right">55.3%</td>
+<td align="right">61.5%</td>
+<td align="right">5,503</td>
+<td align="right">175</td>
+<td align="right">66,354</td>
+</tr>
+<tr>
+<td>Squad GPS, about 50% forwarding</td>
+<td align="right">29.7%</td>
+<td align="right">32.5%</td>
+<td align="right">166</td>
+<td align="right">0.05</td>
+<td align="right">7.3</td>
+</tr>
+<tr>
+<td>Squad GPS, about 20% forwarding</td>
+<td align="right">16.3%</td>
+<td align="right">23.3%</td>
+<td align="right">36</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+</tbody></table>
+</div><p>The meter can flatten while queues fill. Even with squad GPS the mean outstanding copies rose from 3,024 in hour one to 5,503 in hour two. A queue contains separate relay copies and originals. A dropped relay does not imply a missed message. None of these sessions recorded a text dropped before first transmission. These sessions measure pressure only, with the normal hourly adaptation of routine hops. The separate timed runs measure delivery.</p>
+<h3 id="why-i-would-not-prescribe-a-mute-percentage">Why I would not prescribe a mute percentage</h3>
+<p>A <code>CLIENT_MUTE</code> can originate, receive and acknowledge its own messages. It does not forward other people&#39;s traffic. <a href="https://meshtastic.org/docs/configuration/tips/">Meshtastic suggests this for redundant radios near stronger nodes</a>. EF&#39;s published recommendation is Client and ALL. Any departure needs coordination. The simulator draws a fixed random subset of forwarding handhelds and keeps all camp radios forwarding. It does not specifically pick co-located spares or model every role-specific behavior.</p>
+<p>With 100 handhelds in Afternoon, a nominal 20% forwarding share reached 265/268 group recipients within 30 seconds with five camp radios. Removing those five reduced that to 161/268. Keeping all handhelds forwarding with the same squad GPS settings and no camp radios reached 249/268. At a 10% forwarding share without camp radios only 106/268 were reached. <strong>Do not optimize for a 20% meter reading.</strong> A disconnected network can look quiet.</p>
+<h2 id="changing-stages-at-night">Changing stages at night</h2>
+<p>The <strong>walk</strong> sends ordinary short messages while stage audiences move for ten minutes. The <strong>rush</strong> adds 125 group broadcasts, each to four friends, spread across one minute starting at 2:00 during a four-minute walk. The table scores only the surge group messages in the rush. Both runs also include normal automatic packets and background chat.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setup</th>
+<th align="right">Walk meter</th>
+<th align="right">Walk within 30 s</th>
+<th align="right">Walk by end</th>
+<th align="right">Rush within 30 s</th>
+<th align="right">Rush all four within 30 s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27 reference</td>
+<td align="right">44.6%</td>
+<td align="right">52.6%</td>
+<td align="right">84.0%</td>
+<td align="right">31.2%</td>
+<td align="right">3.4%</td>
+</tr>
+<tr>
+<td>Stock 2.8.4 Alpha with EF community GPS</td>
+<td align="right">43.6%</td>
+<td align="right">49.9%</td>
+<td align="right">80.6%</td>
+<td align="right">30.3%</td>
+<td align="right">2.9%</td>
+</tr>
+<tr>
+<td>EF27 squad GPS</td>
+<td align="right">43.5%</td>
+<td align="right">56.5%</td>
+<td align="right">82.9%</td>
+<td align="right">30.7%</td>
+<td align="right">3.5%</td>
+</tr>
+<tr>
+<td>Squad GPS with about half forwarding</td>
+<td align="right">39.7%</td>
+<td align="right">55.3%</td>
+<td align="right">71.9%</td>
+<td align="right">33.0%</td>
+<td align="right">4.5%</td>
+</tr>
+<tr>
+<td>Squad GPS with 400 m / 900 s smart thresholds</td>
+<td align="right">43.5%</td>
+<td align="right">60.3%</td>
+<td align="right">87.1%</td>
+<td align="right">30.9%</td>
+<td align="right">3.4%</td>
+</tr>
+<tr>
+<td>Those thresholds, about half forwarding</td>
+<td align="right">39.4%</td>
+<td align="right">66.3%</td>
+<td align="right">83.2%</td>
+<td align="right">32.8%</td>
+<td align="right">3.4%</td>
+</tr>
+<tr>
+<td>Those thresholds, MediumTurbo, everyone forwarding</td>
+<td align="right">35.2%</td>
+<td align="right">78.4%</td>
+<td align="right">91.0%</td>
+<td align="right">35.4%</td>
+<td align="right">5.3%</td>
+</tr>
+<tr>
+<td>All location sharing off, EF27 reference otherwise</td>
+<td align="right">43.3%</td>
+<td align="right">63.8%</td>
+<td align="right">90.4%</td>
+<td align="right">30.8%</td>
+<td align="right">3.8%</td>
+</tr>
+</tbody></table>
+</div><p><strong>GPS can use the capacity freed by another change.</strong> During the walk the squad GPS scenario averaged 9.6 original private position starts across the fleet in ten minutes. After reducing forwarding to approximately half it started 187, while group delivery by the end fell from 82.9% to 71.9%. The 400 m / 900 s thresholds with everyone forwarding improved timely group delivery, but reduced distinct pairs with a timely private position from 13 to 5. Losing location freshness is a real cost. These tests start each handset with an independent position clock and an existing fix.</p>
+<p><strong>Two hops helped some messages and hurt others.</strong> With the 400 m / 900 s thresholds, changing from three to two hops improved walk group delivery within 30 seconds from 60.3% to 64.6%. But public recipient delivery by the end fell from 69.8% to 57.7% and the DM ACK count from 59 to 49 out of 76. In the small network with no camp relays, group delivery fell from 92.9% to 83.2%. The whole network had the same hop limit in these comparisons. Changing your own hop limit primarily changes traffic you originate.</p>
+<h3 id="which-modem-would-i-test">Which modem would I test?</h3>
+<p><strong>Try MediumTurbo on a separate coordinated test network first.</strong> It halves airtime for the same frame and lost less sparse-network coverage here than the two fastest presets. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L45-L123">US profile supports these choices</a>. Everyone, including camp clients, must use <a href="https://meshtastic.org/docs/configuration/radio/lora/">compatible LoRa settings</a>. Changing a logical channel alone does not create more RF capacity.</p>
+<p>All rows below hold squad GPS at 200 m / 300 s, three hops and every client forwarding. The sparse column is 100 handhelds with no camp clients. The first airtime column is for <strong>one 32-byte transmission</strong> of “where u at”. The other percentages come from the simulations.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Modem</th>
+<th align="right">Single TX</th>
+<th align="right">Walk meter</th>
+<th align="right">Walk within 30 s</th>
+<th align="right">Rush within 30 s</th>
+<th align="right">Sparse within 30 s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast</td>
+<td align="right">140 ms</td>
+<td align="right">43.5%</td>
+<td align="right">56.5%</td>
+<td align="right">30.7%</td>
+<td align="right">92.9%</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">70 ms</td>
+<td align="right">36.0%</td>
+<td align="right">68.4%</td>
+<td align="right">35.3%</td>
+<td align="right">88.8%</td>
+</tr>
+<tr>
+<td>ShortSlow</td>
+<td align="right">75 ms</td>
+<td align="right">34.7%</td>
+<td align="right">62.9%</td>
+<td align="right">34.7%</td>
+<td align="right">89.2%</td>
+</tr>
+<tr>
+<td>ShortFast</td>
+<td align="right">40 ms</td>
+<td align="right">27.2%</td>
+<td align="right">68.5%</td>
+<td align="right">35.6%</td>
+<td align="right">82.8%</td>
+</tr>
+<tr>
+<td>ShortTurbo</td>
+<td align="right">20 ms</td>
+<td align="right">18.7%</td>
+<td align="right">70.7%</td>
+<td align="right">38.8%</td>
+<td align="right">77.6%</td>
+</tr>
+</tbody></table>
+</div><p>Under identical squad GPS settings, MediumTurbo improved timely walk delivery in all five seeds, from 384/680 to 465/680 pooled. All 76 DMs arrived on each modem, but ACKs returned for 63 on MediumFast and 57 on MediumTurbo. With 400 m / 900 s movement thresholds instead, MediumTurbo reached 533/680 group recipients within 30 seconds. This latter comparison changes two things relative to the standard squad setup.</p>
+<p>MediumTurbo costs an estimated <a href="https://github.com/cuuush/sim/blob/main/web/receivers.mjs">2.5–3.4 dB of receive sensitivity</a> on the two cards. Modems also change <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L119-L156">how the base position interval scales</a>. With 120 modeled online neighbors, EF27 stretches the 900 s base to about 113 minutes on MediumFast or 64 on MediumTurbo before other rules. ShortTurbo produced a walk meter below 20% alongside roughly 7,379 queued copies at minute ten. No tested setup delivered even 40% of rush recipients within 30 seconds. Agree on a physical meetup in advance. Avoid coordinated mass check-ins and immediate duplicate sends.</p>
+<h2 id="can-firmware-suppress-the-extra-relays">Can firmware suppress the extra relays?</h2>
+<p>A radio can forward a private packet without reading its content. With the afternoon reference setup, such relays accounted for 94.1% of the radio time credited by the model, including private location packets. This is a fraction of credited time across radios. It is not the fraction of unique texts or the fraction of time a single antenna was busy.</p>
+<ul>
+<li><strong>Hearing a duplicate.</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1966-L2000">EF27 receive path</a> diverts opaque traffic before ordinary duplicate handling. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L99">opaque relay gate</a> skips a repeated forwarded copy but leaves an existing queued copy. Origin retries have a separate exception. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L412-L429">readable matching ACK</a> can cancel a queued DM. Private group broadcasts have no per-member ACKs.</li>
+<li><strong>Unknown Packet Threshold.</strong> The module does not get those opaque packets in the two pinned builds. See <a href="https://github.com/meshtastic/firmware/issues/12431">upstream issue 12431</a> and <a href="https://github.com/meshtastic/firmware/pull/12547">proposed change 12547</a>. A per-origin rate limit also addresses a different problem from hundreds of occasional senders. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L631-L651">Adaptive hop scaling</a> applies to certain automatic broadcasts. It does not lower the hop budget for human chat.</li>
+<li><strong>LOCAL_ONLY.</strong> This keeps readable messages eligible but blocks forwarding a foreign encrypted group broadcast. A channel-zero opaque DM needs a known user record for either endpoint at the relay. In a sensitivity test with every handheld on LOCAL_ONLY, five camp clients on ALL and every relay assumed to know a DM endpoint, the afternoon meter fell to 12.4% but group delivery by the end fell to 77.6%. With 90% LOCAL_ONLY during the walk, the two endpoint-knowledge assumptions produced 66.3% and 78.8% timely group delivery. These are scenarios, not bounds. Real handheld contact lists are finite. Do not use LOCAL_ONLY across the fleet.</li>
+<li><strong>KNOWN_ONLY and CORE_PORTNUMS_ONLY.</strong> KNOWN_ONLY can additionally block unfamiliar senders and interfere with discovery. CORE_PORTNUMS_ONLY still permits opaque relays. Neither is a general solution. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/AdminModule.cpp#L977-L983">Router role changes</a> do not solve this either. The event build resets Router and Router Late to Client.</li>
+</ul>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_rebroadcast.py">host check</a> compiled the actual relay and queue functions from EF27 <code>5741a58</code> and <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.cpp#L30-L99">upstream 2.8.4 Alpha</a>. Each passed 1,152 combinations of role, rebroadcast mode, destination, channel, user records, remaining hops and next hop. Each accepted 108 combinations. A forwarded duplicate left the original queued in all accepted cases. These are code checks with synthetic records and an empty starting queue. They do not emulate the entire firmware, radio or phone.</p>
+<h2 id="field-trial-before-a-rollout">Field trial before a rollout</h2>
+<ol>
+<li>Start with the published setup. Record firmware revision and effective settings after reboot. Confirm two-way squad and DM delivery, then log the same sender–receiver pairs at Ranch, Sherwood, Tripolee, a wooded trail, GA and a remote camp. Include an obstructed link and one with a camp relay offline.</li>
+<li>Test the squad GPS change alone. Next test the modem <strong>or</strong> selectively mute redundant devices with organizer approval. Keep elevated clients, trail links and isolated groups forwarding. Test groups separating after a set. A random half of handhelds was a sensitivity experiment, not an assignment rule.</li>
+<li>Repeat the baseline between changes. Use separate matched blocks during quiet and moving periods. Log scheduled attempts and receiver-side timestamps with synchronized clocks and anonymous test IDs. Count delivery by 30 and 60 seconds, all intended friends reached, ACKs returned, age of the last usable fix, queue growth and loss of originals separately from relays. Record local channel utilization at several radios. Avoid collecting private texts, keys or precise locations.</li>
+<li>Keep sessions running past an hour to observe adaptive behavior. Reject a change if distant pairs lose reliable access, location ages exceed the group&#39;s tolerance or queues keep growing. Have the original settings ready to restore. A remote observer alone <a href="occupancy.html#why-a-remote-report-can-look-quieter">can miss the busier devices</a>.</li>
+</ol>
+<h2 id="reproduction-and-limitations">Reproduction and limitations</h2>
+<p><strong>Seed dependence.</strong> After four minutes the message generator uses the seed plus radio index. Adjacent seeds in this earlier comparison reuse many timing, audience and size draws on different radios. Within-layout comparisons remain paired. Treat the layouts as correlated. The <a href="ef27-trial.html">firmware follow-up</a> tests widely spaced seeds.</p>
+<p>In the <a href="https://cuuush.github.io/sim/">simulator</a>, start with Afternoon, EF27, MediumFast, three hops, 500 handhelds and five camp clients. In <strong>Network load → Settings</strong>, choose <strong>Check-ins</strong> and <strong>GPS 42 B · No flags</strong>. Disable Forest-chat GPS. In Advanced set the base position interval to 3,600 seconds. <strong>Relays</strong> is the fraction of handhelds still forwarding. A setting of 50% approximates half on Client Mute. The offline LOCAL_ONLY study does not add an app setting. No defaults were changed.</p>
+<ul>
+<li>The study includes 765 timed runs including 35 repeated controls, plus 12 continuous sessions. The <a href="https://github.com/cuuush/sim/blob/main/out/config-pressure.csv">main sweep</a> uses five seeds, 42–46, with 50,000 attendees, the same crowd and parking seed, independently placed radios, a nominal 50/50 T1000-E and X1 mix, 20 dBm handhelds and five 24.5 dBm camp clients at 3 m. The <a href="https://github.com/cuuush/sim/blob/main/out/config-small.csv">smaller fleet</a> uses ten seeds, 42–51, with 100 handhelds and five or zero camp clients. The <a href="https://github.com/cuuush/sim/blob/main/out/config-modems.csv">modem sweep</a> repeats the squad GPS control for every mode and seed. The <a href="https://github.com/cuuush/sim/blob/main/out/config-summary.csv">summary</a> counts each repeated control once. All five afternoon control runs also reproduced the <a href="https://github.com/cuuush/sim/blob/main/out/check-ins.csv">previous Check-ins results</a>.</li>
+<li>Afternoon expects 150 routine texts per hour. Walking and rush expect 330. Smaller fleets expect 66. The assumed split is 10% public, 60% encrypted group and 30% DM, with brief synthetic examples. Requests are random. For each seed and condition, the script checks that time, sender, recipient IDs, audience, payload length and surge membership match across settings. Contention, retries and automatic sends respond to the new settings. No user-supplied message data is published.</li>
+<li>We warm up for one minute, then simulate ten minutes for day, walk and small, or four minutes for rush. After scoring the load window we allow a minute for pending traffic. Late work can remain. Group scores pool 380 day, 680 walk, 2,500 surge and 268 small-fleet recipient opportunities per setup. Each five-person squad has four targets per request. The configured 50% forwarding share yielded 242–259 forwarding handhelds across the five 500-radio layouts. The 20% share yielded 86–106. In rush, DMs and public results describe background traffic. Times run from request to first readable reception. The 30-second measure includes misses in its denominator. Recipients on the same message are correlated.</li>
+<li>Meter figures average each run&#39;s median across handhelds of their median once-per-second firmware estimates. Busy figures average each run&#39;s median detectable fraction across handhelds. Queues count copies across all radios and include warm-up backlog. The <a href="https://github.com/cuuush/sim/blob/main/out/config-long.csv">continuous test</a> uses the same day workload across three seeds, 42–44, four settings and two hours each. Its <a href="https://github.com/cuuush/sim/blob/main/out/config-long-summary.csv">hourly summary</a> uses local passive listeners and second-by-second queue counts. There is no traffic cutoff between hours. Hourly comparisons check the number of new text requests in every second of the session.</li>
+<li>The model approximates RF, radio callbacks and battery-powered hardware. It omits GPS outages, changing key availability and actual contact lists. It assumes valid position fixes, known DM destination keys, shared readable ACKs, assigned five-person groups and 65% active squad users. It does not model a crowd of mixed presets, a simultaneous reboot or real human conversation. The 125-sender test is deliberately extreme. Queue lifetime and the measured-versus-modeled airtime gap remain open hardware questions. No threshold or loss was adjusted to fit an observer.</li>
+</ul>
+<p>In the data, <code>ef</code> is the starting EF27 setup and <code>squad</code> is the three GPS changes. <code>sparse</code> adds the 400 m / 900 s smart thresholds. <code>optIn</code> applies those settings with precise sharing on 25% of active group users. <code>two</code>, <code>turbo</code>, <code>muteN</code> and <code>localN</code> also start from <code>sparse</code>. <code>muteN</code> and <code>localN</code> select an expected N percent of handhelds for a forwarding restriction. Camp clients always forward when eligible. <code>localAll</code> assumes known endpoints. <code>efMuteN</code> applies the change without GPS edits. <code>squadMT</code>, <code>squadSS</code>, <code>squadSF</code> and <code>squadST</code> use the original squad GPS thresholds. <code>guide</code> uses stock firmware with community GPS timing. <code>stockSparse</code> uses stock with 400 m / 900 s and 120 s GPS sampling. See the <a href="https://github.com/cuuush/sim/blob/main/scripts/config_pressure.mjs">case definitions</a> for each individual change.</p>
+<p>Run from the repository root with Node 24, Python 3 and a C++ compiler for the optional firmware check. The latter expects local Git repositories containing the pinned commits.</p>
+<pre><code class="language-sh">node scripts/config_pressure.mjs 42 43 44 45 46 &gt; out/config-pressure.csv
+node scripts/config_pressure.mjs --small 42 43 44 45 46 47 48 49 50 51 &gt; out/config-small.csv
+node scripts/config_pressure.mjs --modems 42 43 44 45 46 &gt; out/config-modems.csv
+node scripts/config_pressure.mjs --small-modems 42 43 44 45 46 47 48 49 50 51 | tail -n +2 &gt;&gt; out/config-modems.csv
+node scripts/config_long.mjs 42 43 44 &gt; out/config-long.csv
+python3 scripts/config_summary.py &gt; out/config-summary.csv
+python3 scripts/config_summary.py --long &gt; out/config-long-summary.csv
+python3 -B scripts/check_rebroadcast.py /path/to/ef27 --stock /path/to/stock
+</code></pre>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/CONFIGURATION.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

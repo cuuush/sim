@@ -2,9 +2,9 @@ import { deviceMeters } from './radio-time.mjs';
 import { trafficLegend, trafficKind } from './message-type.mjs';
 
 // The simulator can identify an unreadable packet using its transmitter.
-// Only track the selected radio. No per-device traffic logs are retained.
+// Keep aggregate buckets for the selected radio and each passive listener.
 const kinds = [...Object.keys(trafficLegend), 'privateFix'];
-function breakdown(row) {
+export function breakdown(row) {
   if (!row.credits) return '';
   const total = row.credits.reduce((a, b) => a + b, 0);
   if (!total) return '<p class="sub">No airtime credited in the current meter window.</p>';
@@ -34,7 +34,9 @@ function breakdown(row) {
       .join('') +
     '<p class="sub">' +
     ((100 * row.relayMs) / total).toFixed(1) +
-    '% of this meter came from relay copies. The simulation knows the types of encrypted and damaged frames. A radio may only see their airtime.</p></div>'
+    '% of this meter came from relay copies. ' +
+    (row.badMs == null ? '' : ((100 * row.badMs) / total).toFixed(1) + '% came from failed payload checks. These shares can overlap. ') +
+    'The simulation knows the types of encrypted and damaged frames. A radio may only see their airtime.</p></div>'
   );
 }
 // Virtual serial log on the selected handheld or beacon. Read counters before
@@ -51,16 +53,32 @@ const counters = () => ({
   drops: 0,
 });
 
-export function localObserver(offset) {
-  const ledger = deviceMeters(new Uint32Array(kinds.length + 1).fill(offset), false);
-  let current = counters();
+export function meterMix(offset) {
+  const ledger = deviceMeters(new Uint32Array(kinds.length + 2).fill(offset), false);
   return {
-    credit(packet, relay, t, ms) {
-      const { kind, group, pki } = packet;
-      const key =
-        kind === 'privateFix' ? kind : trafficKind({ kind, audience: pki ? 'dm' : group ? 'group' : null });
+    credit(kind, audience, relay, t, ms, bad) {
+      const key = kind === 'privateFix' ? kind : trafficKind({ kind, audience });
       ledger.credit(kinds.indexOf(key), t, ms);
       if (relay) ledger.credit(kinds.length, t, ms);
+      if (bad) ledger.credit(kinds.length + 1, t, ms);
+    },
+    read(t) {
+      return {
+        credits: kinds.map((_, i) => ledger.milliseconds(i, t)),
+        relayMs: ledger.milliseconds(kinds.length, t),
+        badMs: ledger.milliseconds(kinds.length + 1, t),
+      };
+    },
+  };
+}
+
+export function localObserver(offset) {
+  const mix = meterMix(offset);
+  let current = counters();
+  return {
+    credit(packet, relay, t, ms, bad) {
+      const { kind, group, pki } = packet;
+      mix.credit(kind, pki ? 'dm' : group ? 'group' : null, relay, t, ms, bad);
     },
     receive(failed, repeat, opaque, text) {
       if (failed) current.bad++;
@@ -84,8 +102,7 @@ export function localObserver(offset) {
     },
     read(meter, queue, t) {
       const row = { ...current, meter: (meter * 100) / 60, queue };
-      row.credits = kinds.map((_, i) => ledger.milliseconds(i, t));
-      row.relayMs = ledger.milliseconds(kinds.length, t);
+      Object.assign(row, mix.read(t));
       current = counters();
       return row;
     },

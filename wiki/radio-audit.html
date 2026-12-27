@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Path loss and site surveys · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html" aria-current="page">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-changes-the-deployment-decision">What changes the deployment decision?</a><a href="#what-the-radio-calculations-get-right">What the radio calculations get right</a><a href="#reception-saturation-and-hardware">Reception, saturation and hardware</a><a href="#what-to-fix-and-what-to-measure">What to fix and what to measure</a><a href="#reproduction-and-scope">Reproduction and scope</a></div></aside>
+      <article><div class="meta"><a href="./">Map and methods</a><a href="https://github.com/cuuush/sim/blob/main/RADIO-AUDIT.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="how-much-should-we-trust-the-electric-forest-radio-map">How much should we trust the Electric Forest radio map?</h1>
+<blockquote>
+<p>Historical snapshot. Use <a href="festival.html">the festival-wide study</a> for current results, including private groups, route discovery and automatic retries. Reproduce this report with <a href="https://github.com/cuuush/sim/tree/cfa54c6">revision cfa54c6</a>.</p>
+</blockquote>
+<p><strong>Test a camp radio near the Back 40 sender at canopy height first.</strong> Keep the network&#39;s agreed preset and hop limit for that test. A 5 m mount gave the radio a much stronger direct path to GA, yet the simulator sometimes prevented it from transmitting. One of those failures exposed a specific mismatch with the EF27 draft firmware. That changes how much weight to give the original height comparison.</p>
+<p><strong>Plan on testing the return trip.</strong> In 30 fresh layouts the published model delivered 210 of 240 messages through the mesh with the 3 m site, but only 100 acknowledgments came back. Changing how encrypted duplicates are handled produced 240 deliveries, 73 acknowledgments and 9.6 times as much total transmitter time. Neither model supplies a field success rate.</p>
+<p>This is a review of <a href="https://github.com/cuuush/sim/tree/d39fe169145440d8a2b83e81e2b86a6f4b35fbcd">Forest Mesh d39fe16</a> against <a href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF firmware 5741a58</a>. Every result below is simulated. No on-site radio measurements were available. All changes to radio and forwarding rules ran offline. The <a href="https://cuuush.github.io/sim/">live site</a> retains its published model.</p>
+<h2 id="what-changes-the-deployment-decision">What changes the deployment decision?</h2>
+<p>The test was an afternoon direct message from Back 40 to Kilowatt in GA, roughly 1 km. Each placement used the same 30 new layouts and eight send times per layout. The five original camp radios stayed put within each comparison. “Heard” means the intended friend decoded a message. “ACK” means the sender also decoded the friend&#39;s acknowledgment. A missing ACK can leave both people with different impressions of whether a message arrived.</p>
+<!-- AUDIT_CHART -->
+
+<h3 id="the-published-simulator-on-fresh-layouts">The published simulator on fresh layouts</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Additional camp client</th>
+<th align="left">Preset</th>
+<th align="right">Hops</th>
+<th align="right">Heard / 240</th>
+<th align="right">ACK / 240</th>
+<th align="right">TX seconds per request</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">None</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">166</td>
+<td align="right">63</td>
+<td align="right">6.04</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 2.4 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">208</td>
+<td align="right">93</td>
+<td align="right">7.70</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right"><strong>210</strong></td>
+<td align="right"><strong>100</strong></td>
+<td align="right">7.64</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 5 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">193</td>
+<td align="right">91</td>
+<td align="right">7.58</td>
+</tr>
+<tr>
+<td align="left">Kilowatt at 3 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">171</td>
+<td align="right">68</td>
+<td align="right">6.37</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">MediumFast</td>
+<td align="right">2</td>
+<td align="right">180</td>
+<td align="right">60</td>
+<td align="right">5.02</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">MediumTurbo</td>
+<td align="right">3</td>
+<td align="right">212</td>
+<td align="right">86</td>
+<td align="right">4.11</td>
+</tr>
+</tbody></table>
+</div><p>TX seconds sum every radio&#39;s transmissions for the request and its reply, including relays that overlap in time. They measure fleet expenditure on one exchange. A listener sees only some of these frames. Local busy time and delivery delay are separate quantities.</p>
+<ul>
+<li><strong>Location mattered more than the last 60 cm.</strong> Adding the 3 m Back 40 client improved delivery in 19 layouts, tied in eight and hurt in three. The average gain was 18.3 percentage points, with a paired 95% bootstrap interval of +11.3 to +25.8. The difference between 2.4 and 3 m in this simulation was +0.8 points, with an interval of −2.9 to +5.0. A Kilowatt client improved delivery by 2.1 points relative to no addition, with an interval of −5.8 to +10.0.</li>
+<li><strong>Count the return path.</strong> The 3 m Back 40 mast was above threshold directly at the far card in 10 of 30 layouts. The card reached the mast in only three. At 5 m those counts rose to 24 and 16. The modeled transmit power difference alone costs the return path 4.5 dB. Average direct downlink coverage among 500 people increased from 243 to 322 cards. Even a very good downlink cannot establish two-way service.</li>
+<li><strong>Distinguish use from benefit.</strong> The 3 m extra client appeared on the first successful forward route in 47 of 210 deliveries and the return route in 43 of 100 ACKs. It also changes contention and which other radios relay. Route counts cannot tell us how many messages it saved. The matched control estimates that difference.</li>
+<li><strong>Use the network preset.</strong> MediumTurbo saved 46% of aggregate transmission time at 3 m in this run. Its delivery advantage was two messages, with an interval of −4.2 to +5.8 points. Its ACK difference was −14 messages, with an interval of −12.9 to +1.7 points. Dropping MediumFast to two hops lost 30 deliveries and 40 confirmations in the published model. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11">EF27 draft profile</a> specifies MediumFast and a three-hop event ceiling. Confirm the <a href="https://efmesh.com/docs/recommended-settings.html">organizer&#39;s settings</a> before the event. Changing one radio alone can disconnect it.</li>
+</ul>
+<h3 id="a-stronger-link-that-never-transmitted">A stronger link that never transmitted</h3>
+<p>On layout 74, send six at 160 seconds, node 276 wanted to reach 270. The radio sensitivity in this run was −126.52 dBm. This is a selected example explaining a failure, with a <a href="https://github.com/cuuush/sim/blob/main/out/radio-failure.json">machine-readable event record</a>.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Experiment</th>
+<th align="left">What the logs show</th>
+<th align="left">Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">276 → 506 → 349 → 270. The mast by itself would have reached the friend at −129.06 dBm.</td>
+<td align="left">Received after 4.09 s</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 5 m</td>
+<td align="left">The projected mast link improved to −121.34 dBm. Radio 506 heard the sender at +0.289 s. A duplicate from 263 arrived at +2.963 s and canceled 506&#39;s queued transmission.</td>
+<td align="left">Missed. The strongest copy actually sent toward 270 was −141.54 dBm.</td>
+</tr>
+<tr>
+<td align="left">Same 5 m run, retain that one queued copy</td>
+<td align="left">Identical events until cancellation. 506 forwarded to 270 at −121.34 dBm.</td>
+<td align="left">Received after 11.30 s</td>
+</tr>
+</tbody></table>
+</div><p>All three failed sends at 5 m on this layout had the same combination of a suppressed camp relay and insufficient power at the friend. The one-event intervention proves causation for send six only. The changed radio height can also reorder unrelated queue timers because scheduling draws come from a shared stream.</p>
+<p><strong>This is a routing discrepancy.</strong> The simulator adds the encrypted DM overhead, then <a href="https://github.com/cuuush/sim/blob/d39fe16/web/network.mjs#L414-L418">cancels queued copies on a decoded duplicate</a>. In the inspected firmware, an ordinary client that cannot read a third party&#39;s encrypted DM <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1981-L1996">takes a separate path</a>. It <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L81">ignores a duplicate relay</a> while keeping an already queued transmission. A readable, matching <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L412-L428">destination reply can remove it</a>. Ordinary channel broadcasts follow other rules.</p>
+<h3 id="what-happens-when-encrypted-relay-copies-stay-queued">What happens when encrypted relay copies stay queued?</h3>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/radio_opaque.mjs">alternative forwarding experiment</a> repeated all 315 layout and configuration combinations. All radio margins and placement fields matched the published controls exactly. On layout 74 the 5 m case went from five deliveries and two confirmations to eight deliveries and four confirmations. The change affects ordinary background DMs as well as the test DM, so the queue has already changed before send six.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Additional camp client</th>
+<th align="left">Preset</th>
+<th align="right">Hops</th>
+<th align="right">Heard / 240</th>
+<th align="right">ACK / 240</th>
+<th align="right">TX seconds per request</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">None</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">154</td>
+<td align="right">42</td>
+<td align="right">38.22</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 2.4 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">238</td>
+<td align="right">74</td>
+<td align="right">70.35</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right"><strong>240</strong></td>
+<td align="right"><strong>73</strong></td>
+<td align="right">73.35</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 5 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">237</td>
+<td align="right">96</td>
+<td align="right">73.25</td>
+</tr>
+<tr>
+<td align="left">Kilowatt at 3 m</td>
+<td align="left">MediumFast</td>
+<td align="right">3</td>
+<td align="right">150</td>
+<td align="right">34</td>
+<td align="right">39.19</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">MediumFast</td>
+<td align="right">2</td>
+<td align="right">235</td>
+<td align="right">36</td>
+<td align="right">44.03</td>
+</tr>
+<tr>
+<td align="left">Back 40 at 3 m</td>
+<td align="left">MediumTurbo</td>
+<td align="right">3</td>
+<td align="right">240</td>
+<td align="right">75</td>
+<td align="right">39.78</td>
+</tr>
+</tbody></table>
+</div><p><strong>The source-side placement survived the change. The expected cost changed dramatically.</strong> At 3 m the additional client improved delivery in 29 layouts and tied in one. The delivery difference was +35.8 points, with a paired interval of +27.5 to +44.6. Confirmations increased by 12.9 points, with an interval of +5.0 to +20.8. Versus the published 3 m case, aggregate transmit time increased about 9.6×. Hundreds of radios can transmit overlapping copies. The 73 seconds reflect work across the entire fleet. A phone can receive its first copy much sooner.</p>
+<p>A perfect simulated one-way count provides little reassurance when 167 of 240 acknowledgments failed to return. Raising the mast from 3 to 5 m now gained 23 ACKs. The paired interval for that gain spans −0.8 to +20.0 points. The other model favored 3 m for ACKs. The choice of height is unresolved. The 2.4 m site is a practical starting point. Test 5 m if authorized and safe, and use two-way outcomes to decide.</p>
+<p><strong>Scope of this experiment.</strong> It assumes a first encrypted unicast to a known compatible peer, ordinary relaying clients, no chosen next hop and a readable matching reply. A third party ignores exhausted-hop copies before marking a request seen, ignores later duplicate relays and can cancel a pending request on the first matching reply. The model keeps the published queue priorities, channel broadcast rules and private position treatment. It omits route learning, eviction from the 32-entry opaque history, retry behavior and further ACK exchanges. These are targeted changes to the packet model. A full device implementation could give different results. Use only the destination and return scores here, since some final-hop third-party receptions never enter the experimental relay history. See the <a href="https://github.com/cuuush/sim/blob/main/out/radio-opaque.csv">matched rows</a> and <a href="https://github.com/cuuush/sim/blob/main/out/radio-opaque-paired.csv">paired intervals</a>.</p>
+<h3 id="how-stable-is-the-height-ranking">How stable is the height ranking?</h3>
+<p>All 35 rows of the <a href="https://github.com/cuuush/sim/blob/main/out/back40.csv">original Back 40 study</a> reproduced, including the recorded airtime at four decimals. In the original five layouts the 3 m client took delivery from 30/40 to 39/40. One layout contributed seven of those nine additional deliveries. Leaving the extra node in the matrix but switching it off exactly reproduced the original five controls. The separate matched experiments below each changed one source of variation.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">What changed</th>
+<th align="right">No extra radio</th>
+<th align="right">Back 40 at 3 m</th>
+<th align="right">Back 40 at 5 m</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Original layouts, 40 requests</td>
+<td align="right">30 / 13</td>
+<td align="right">39 / 16</td>
+<td align="right">39 / 17</td>
+</tr>
+<tr>
+<td align="left">Six new shadow draws per original layout, 240 requests</td>
+<td align="right">178 / 51</td>
+<td align="right">222 / 99</td>
+<td align="right">231 / 90</td>
+</tr>
+<tr>
+<td align="left">Six new traffic and contention seeds per original layout, 240 requests</td>
+<td align="right">168 / 36</td>
+<td align="right">226 / 90</td>
+<td align="right">224 / 95</td>
+</tr>
+<tr>
+<td align="left">Thirty entirely new layouts, 240 requests</td>
+<td align="right">166 / 63</td>
+<td align="right">210 / 100</td>
+<td align="right">193 / 91</td>
+</tr>
+</tbody></table>
+</div><p>Each cell shows heard / ACK. Within a row, both heights use identical shadow draws and start from the same packet seed. The original layout experiments reuse just five physical arrangements. They show why a favorable run cannot establish the best height. The 5 m penalty in the fresh-layout published simulation was −7.1 points, with a paired interval of −12.5 to −2.1. That interval addresses layout sampling only. The routing discrepancy above is outside it.</p>
+<h2 id="what-the-radio-calculations-get-right">What the radio calculations get right</h2>
+<p>At 915 MHz the wavelength is 0.32764 m. For a 1 km unobstructed path, the free-space loss is 91.676 dB, the travel time is 3.336 microseconds and the midpoint first Fresnel radius is 9.05 m. A 1.22 m backpack radio can have line of sight with much of that zone cut by the ground. The 1,999 audited paths agreed in forward and reverse loss within 0.000000001 dB. Power and decoding thresholds must still be considered in each direction.</p>
+<p>The Back 40 message is 75 bytes over LoRa. MediumFast takes 231.936 ms per frame and 150.016 ms per 39-byte ACK. MediumTurbo takes 115.968 and 75.008 ms. Those durations agree with the symbol equation using the configured 16-symbol preamble, explicit header, CRC and coding rate. One message takes about 70,000 times longer to put on air than to propagate 1 km. A replay should separate the slowed wavefront, the packet finishing and the later relay decision.</p>
+<h3 id="where-the-ground-model-is-most-vulnerable">Where the ground model is most vulnerable</h3>
+<p>An independent complex two-ray calculation reproduced the simulator&#39;s ideal vertical-polarization, lossless-ground equation to within 0.000000021 dB on 14,400 flat examples. In the night layout, replacing the fixed relative permittivity of 15 with illustrative sandy loam at 10% or 30% water content changed the 95th percentile absolute link loss difference by less than 0.30 dB. Higher Love moved from 263 down / 180 up to 262 / 178 and 262 / 179. The <a href="https://github.com/cuuush/sim/blob/main/scripts/radio_ground.mjs">complex calculation</a> uses elements of <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.527-6-202109-I!!PDF-E.pdf#page=21">ITU-R P.527-6</a> and <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.530-19-202509-I!!PDF-E.pdf#page=47">P.530-19</a>. Soil moisture, polarization and local reflecting surfaces have not been measured.</p>
+<p><strong>The existence of a suitable reflecting surface is the larger issue.</strong> The <a href="https://github.com/cuuush/sim/blob/d39fe16/web/rf.mjs#L208-L237">radio model</a> applies the smooth-plane term on every path. Its 1 km contribution is +24.47 dB for two backpacks, +16.96 dB with a 3 m mast and +12.66 dB with a 5 m mast. Of 636,300 undirected links in the five original layouts, 448,798 crossed ground or roofs and 518,704 failed the display&#39;s clear-bounce heuristic. A smooth-plane reference can be useful without representing a real coherent reflection on those paths. Halving its positive loss on obstructed paths changed 87,715 of 1,272,600 directed threshold calls and raised the 3 m ACK count from 16 to 30 of 40. This diagnostic does not determine the correct correction. Simply switching off the term when blocked could make adding an obstacle improve a link.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/d39fe16/web/app.mjs#L1214-L1289">gold reflected ray</a> can visibly float. Of 37 Higher Love paths that passed the existing clearance test, 32 put the theoretical bounce more than a metre above local ground. At the 3 m Back 40 client, 204 of 216 did. A terrain clearance test detects obstacles above the theoretical ray. It also needs a local ground contact test. Suppress unsupported bounce animations or label them as an ideal reference. A ground contact alone cannot establish reflection strength.</p>
+<h3 id="trees-vehicles-and-people">Trees, vehicles and people</h3>
+<p><strong>Trees.</strong> A coverage and height audit found zero inconsistent occupancy pixels among 2,822,400 cells, with 28,224 inspection plots checked. The fine 1.5 m mask uses September 2022 imagery and April 2017 height support on a 3 m grid. The 878,196 occupied cells include 76,494 cells assigned height from a neighboring support cell. The <a href="trees.html">data provenance</a> matters here. A crown mask tells us where trees likely stand. It cannot establish trunk density, wetness or the amount of leaf material at backpack height.</p>
+<p>Two fixed mast-to-handheld sets, Higher Love at night and Back 40 in the afternoon, gave 1,000 direct links. Exact cell crossing lengths with fixed terrain horizons changed zero threshold calls, with at most 0.29 dB difference. Shifting the mask by 1.5 m in four directions changed 19 distinct calls in at least one direction. Removing the added edge cells gained 32 links. The critical modeling choice is how to combine separate woods.</p>
+<ul>
+<li>Both ends were outside crowns with multiple patches separated by at least 15 m on 746 of 1,000 paths. The model combines all wooded length before applying a saturating curve, adapted from <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I!!PDF-E.pdf#page=5">ITU-R P.833-10 Table 1 and sections 2.1 and 3.1</a>. The 949 MHz example concerns a terminal in woodland. The recommendation discusses isolated obstructions separately.</li>
+<li>The current curve allowed 509 direct links. Keeping only the longest patch allowed 652. Adding the full loss of each separate stand allowed 312. With vegetation removed 970 passed. These tests vary the assumed treatment of the same data. Neither extreme is a validated bound.</li>
+<li>The seed 42 Back 40 3 m mast path to Kilowatt crosses 271.5 m of mapped cover in three patches. The model assigns 21.86 dB. Its margin is −0.85 dB before random shadowing, −8.39 dB after the fixed draw, and +13.46 dB if forest loss is removed. The other assumptions remain fixed.</li>
+</ul>
+<p><strong>Parked vehicles.</strong> The seed 42 backpack-to-backpack route crosses 31 obstructing roof runs in 1,011 m. Its loss includes 91.77 dB free space, 24.56 ground, 1.04 terrain, 21.91 vehicles, 21.94 trees, 9.42 crowd, 11.64 wearers and 4 dB of net antenna loss. The predicted median is −166.28 dBm. Roof runs are contiguous profile samples, so they cannot count individual cars. The equivalent obstruction rises 31.1 m above the direct ray because the two horizon slopes may come from different nearby cars. The strongest sampled roof alone gives 6.11 dB.</p>
+<p>Across the five layouts, the modeled roof term exceeded the single-roof comparison by at least 6 dB on 67,082 paths. In 41,456 cases the equivalent horizon angle exceeded 0.2 radians. That is a diagnostic tied to the single knife-edge approximation in <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I!!PDF-E.pdf#page=20">P.526-16 section 4.1</a>. <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I!!PDF-E.pdf#page=29">Section 4.5</a> warns about near-terminal clutter inflating horizon angles. It gives no such hard cutoff for the equivalent Bullington edge. Finite vehicle width, passage around the sides, parked orientation and real roof heights need independent validation.</p>
+<p><strong>People.</strong> Among 1,000 random nighttime handheld pairs the median additional crowd loss was 23.38 dB, plus 10.43 dB from the two wearers. On 583 links crowd loss was within 1 dB of the assumed 24 dB cap. The model therefore loses much of its sensitivity to differences between very dense crowds. A <a href="https://www.mdpi.com/1424-8220/20/9/2624">Tomorrowland study</a> measured peak network averages around 19–20 dB at 868 MHz. Those averages cannot justify a link-specific ceiling at Rothbury. A <a href="https://uvadoc.uva.es/handle/10324/62166">915 MHz wearable study</a> used chest placement. Backpack orientation, separation from the body and the two penalties together need measurement.</p>
+<h3 id="how-sensitive-are-the-packet-results">How sensitive are the packet results?</h3>
+<p>The original five layouts, MediumFast and three hops, with 40 requests per column. Each cell shows heard / ACK. These are one-at-a-time diagnostic changes to the published model. Recomputing queues can increase collisions even as an individual link improves.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Assumption changed</th>
+<th align="right">No extra client</th>
+<th align="right">Back 40 at 3 m</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Published settings</td>
+<td align="right">30 / 13</td>
+<td align="right">39 / 16</td>
+</tr>
+<tr>
+<td align="left">Ambient noise +6 dB</td>
+<td align="right">22 / 4</td>
+<td align="right">36 / 13</td>
+</tr>
+<tr>
+<td align="left">Forest loss ×0.75</td>
+<td align="right">36 / 17</td>
+<td align="right">39 / 19</td>
+</tr>
+<tr>
+<td align="left">Forest loss ×1.25</td>
+<td align="right">21 / 6</td>
+<td align="right">35 / 17</td>
+</tr>
+<tr>
+<td align="left">Wearer reference 3 dB in place of 5.5 dB</td>
+<td align="right">33 / 14</td>
+<td align="right">38 / 17</td>
+</tr>
+<tr>
+<td align="left">Crowd cap 20 dB</td>
+<td align="right">29 / 9</td>
+<td align="right">38 / 16</td>
+</tr>
+<tr>
+<td align="left">Crowd cap 30 dB</td>
+<td align="right">32 / 12</td>
+<td align="right">38 / 14</td>
+</tr>
+<tr>
+<td align="left">Half positive smooth-ground loss when blocked</td>
+<td align="right">35 / 21</td>
+<td align="right">39 / 30</td>
+</tr>
+<tr>
+<td align="left">Strongest sampled roof alone over terrain</td>
+<td align="right">27 / 7</td>
+<td align="right">37 / 15</td>
+</tr>
+<tr>
+<td align="left">Shared-endpoint shadow correlation 0.25</td>
+<td align="right">31 / 13</td>
+<td align="right">39 / 17</td>
+</tr>
+<tr>
+<td align="left">Isolate each request and reply from other traffic</td>
+<td align="right">40 / 11</td>
+<td align="right">40 / 18</td>
+</tr>
+</tbody></table>
+</div><p>The shadow stress preserves the 5 dB marginal standard deviation and shares one random component per terminal. It does not simulate continuous movement through a correlated fading field. The model otherwise fixes one independent shadow draw per pair. The same layout&#39;s eight sends reuse that draw.</p>
+<h2 id="reception-saturation-and-hardware">Reception, saturation and hardware</h2>
+<h3 id="overlapping-transmitters">Overlapping transmitters</h3>
+<p>The current <a href="https://github.com/cuuush/sim/blob/d39fe16/web/network.mjs#L368-L412">reception rule</a> asks whether the wanted packet clears sensitivity, the listener is free to receive, and every competing transmission is at least 6 dB weaker. A test receiver heard −80 dBm against two simultaneous −87 dBm copies. It passed each 7 dB check on eight of eight sends. Those two signals together are −83.99 dBm. Counting their full power against the same threshold changed that to zero of eight.</p>
+<p>A LoRa receiver can separate interferers into different demodulator bins. The total-power calculation is a stress case. <a href="https://www.mdpi.com/1424-8220/17/6/1193">Receiver measurements</a> show that timing matters, and <a href="https://doi.org/10.1109/ACCESS.2021.3108021">Garlisi et al.</a> explain why signal components can separate. Neither simple rule captures preamble timing, coding or chipset-specific acquisition.</p>
+<p>A frozen trace of the 25% moving rush flagged 1,669 of 152,942 MediumFast receiver opportunities and 2,751 of 263,420 MediumTurbo opportunities for summed interference in seconds 120–240. The timing check found 7,781 and 13,445 where an earlier signal had survived the pairwise comparisons up to the next arrival and had at least 28.25 symbols to acquire. These opportunities include duplicates and copies back at the sender. Some flags overlap. They are not message loss counts.</p>
+<p><strong>Full packet resimulation.</strong> The 96 follow-up runs recomputed queues, collisions, relays and ACKs. The alternate lock rule holds a receiver through the first frame&#39;s end if the preamble and first eight coded symbols were clear. It prevents reacquisition during that interval. “Sum” combines only rivals on air at the same instant. These tests use the original duplicate rules so that the receiver change can be examined on its own.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Radio and client placement</th>
+<th align="right">Current heard / ACK</th>
+<th align="right">Sum</th>
+<th align="right">Lock</th>
+<th align="right">Sum and lock</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">MediumFast, baseline</td>
+<td align="right">30 / 13</td>
+<td align="right">28 / 8</td>
+<td align="right">27 / 10</td>
+<td align="right">26 / 4</td>
+</tr>
+<tr>
+<td align="left">MediumFast, Back 40 at 3 m</td>
+<td align="right">39 / 16</td>
+<td align="right">39 / 20</td>
+<td align="right">37 / 24</td>
+<td align="right">36 / 19</td>
+</tr>
+<tr>
+<td align="left">MediumTurbo, baseline</td>
+<td align="right">26 / 11</td>
+<td align="right">25 / 7</td>
+<td align="right">25 / 8</td>
+<td align="right">29 / 8</td>
+</tr>
+<tr>
+<td align="left">MediumTurbo, Back 40 at 3 m</td>
+<td align="right">40 / 18</td>
+<td align="right">39 / 19</td>
+<td align="right">37 / 15</td>
+<td align="right">34 / 16</td>
+</tr>
+</tbody></table>
+</div><p>In all eight comparisons adding the 3 m client improved both totals over 40 sends. The modem ranking changed. MediumFast at 3 m delivered 39 messages under both current and sum rules, but 18 individual ACK outcomes changed, seven lost and eleven gained. This is why subtracting an estimated collision percentage from a completed run is unreliable.</p>
+<h3 id="rush-at-the-stages">Rush at the stages</h3>
+<p>One night layout, 500 users moving, 125 simultaneous broadcast requests, five camp radios and four receiver rules. Mean reach includes requests that never start. The 95th-percentile wait measures time until the sender starts on air for requests that start. This wait excludes onward forwarding and the return trip.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Preset</th>
+<th align="right">Mean fraction of other handhelds reached</th>
+<th align="right">95th-percentile wait</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">MediumFast</td>
+<td align="right">58.7–62.4%</td>
+<td align="right">62.6–73.6 s</td>
+</tr>
+<tr>
+<td align="left">MediumTurbo</td>
+<td align="right">53.5–55.2%</td>
+<td align="right">25.9–37.5 s</td>
+</tr>
+</tbody></table>
+</div><p>Use these as a throughput and coverage trade-off on one surge. The simulator measures local detectable airtime as the union of transmissions above threshold. EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L35-L53">accounts for radio events</a> such as completed transmissions and valid or malformed receptions. Some damaged headers and empty detections never become completed receives. Local chart percentages and the firmware&#39;s automatic traffic gate can therefore diverge under load. The simulator also approximates carrier sensing and uses 60-second movement snapshots.</p>
+<h3 id="a-comparison-bug-when-the-fleet-grows">A comparison bug when the fleet grows</h3>
+<p>Moving the user slider from 500 to 800 changes the array indices of all five camp radios. The <a href="https://github.com/cuuush/sim/blob/d39fe16/web/rf.mjs#L250-L283">pair random stream</a> then rerolls the fixed obstruction uncertainty for <strong>all 2,500 retained mast-to-card pairs</strong>. With no movement the median absolute difference was 4.80 dB. It changed 494 downlink and 492 uplink threshold calls. Higher Love changed from 263 to 252 cards, hiding 115 individual changes behind a net loss of eleven.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/radio_growth.mjs">matched alternative</a> permutes existing random draws so every retained pair has exactly its previous loss across all five moving snapshots. It introduces no duplicate draws. Three timing seeds on one moving crowd gave the following averages using MediumFast, three hops and a simultaneous 25% text rush.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Users and shadow assignment</th>
+<th align="right">Mean reach</th>
+<th align="right">Mean of 95th-percentile waits</th>
+<th align="right">Started / requested</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">500, reference</td>
+<td align="right">63.1%</td>
+<td align="right">70.8 s</td>
+<td align="right">375 / 375</td>
+</tr>
+<tr>
+<td align="left">800, current</td>
+<td align="right">65.8%</td>
+<td align="right">131.2 s</td>
+<td align="right">599 / 600</td>
+</tr>
+<tr>
+<td align="left">800, retained pairs</td>
+<td align="right">64.2%</td>
+<td align="right">131.6 s</td>
+<td align="right">594 / 600</td>
+</tr>
+</tbody></table>
+</div><p>The growth comparison changes both offered demand and relay count, with 125 versus 200 senders. It cannot isolate the benefit of idle relay radios. For production, assign persistent identities to physical radios and derive the pair variation from an unordered identity pair and the layout seed. Check retained links across growth, shrink, reordering and manual edits. Rebuild the cached path bundles if the random convention changes.</p>
+<h3 id="a-second-display-issue">A second display issue</h3>
+<p>The Higher Love signal layer samples one virtual backpack receiver every 12 m. In the camp polygons, 416 of 4,879 sample centers were inside cars. Moving those virtual receivers by at most 1.5 m to clear ground within the same camp changed 136 by at least 3 dB. Forty became usable and one became unusable. The placed physical radios already avoid parked cars.</p>
+<p>Off the grid, a bilinear interpolation check at 2,048 deterministic legal points gave a median 0.99 dB and 95th-percentile 9.67 dB absolute error versus an exact call to the same model. It disagreed on 90 direct threshold decisions, 32 optimistic and 58 pessimistic. Clear-ground sampling reduced disagreements to 80. The check tests spatial interpolation in dBm independently of browser color blending. Recompute the exact profile on tap, indicate a transition zone at the edge and use finer sampling near that zone.</p>
+<h3 id="card-hardware">Card hardware</h3>
+<p>The energy model distinguishes the older T1000-E and the <a href="https://wiki.seeedstudio.com/meshtracker_x1_intro/">MeshTracker X1</a>. The current receive threshold treats all radios alike. A thermal noise calculation with assumed noise figure and SNR gives −126.52 dBm on MediumFast and −123.51 dBm on MediumTurbo. For the <a href="https://www.unitronic.de/wp-content/uploads/2026/04/30952_DB_LR2021.pdf#page=55">LR2021, revision 1.1, table 3-17</a>, typical SF9, CR 4/5, boosted G13 sub-GHz values are −130 and −127.5 dBm respectively. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp#L76-L81">EF driver</a> maps the enabled boost flag to level seven by default.</p>
+<p>Applying those bench values to the seeded X1 half of the fleet changed direct Higher Love downlinks from 263 to 290 on MediumFast and 209 to 252 on MediumTurbo. The mast still heard only 180 and 133 respectively. These are chip-level sensitivity tests with the same body, antenna and shadow terms. Installed receiver performance, local interference and board settings remain unmeasured. The default camp transmitter is 24.5 dBm with +2 dBi modeled gain and the card 20 dBm with −2 dBi. The <a href="beacons.html">camp hardware notes</a> document those choices. Adding transmit power cannot repair a weak return receiver.</p>
+<h2 id="what-to-fix-and-what-to-measure">What to fix and what to measure</h2>
+<ol>
+<li><strong>Separate encrypted DMs, readable channel messages and replies.</strong> Check a small bench network running the pinned firmware. Record first arrival, duplicate arrival, queue removal, actual transmission and matching ACK. Test a weak third-party relay, a zero-hop copy followed by an eligible copy, and a delayed ACK. Repeat with a known destination route and with fresh route state. Add forwarding, retry and priority tests before using simulated ACK rates for deployment.</li>
+<li><strong>Fix paired comparisons and map claims.</strong> Keep link variation stable for unchanged physical radios. Check ground contact for a drawn reflection, exclude parked-car interiors from the map samples and display median power separately from a sampled decode. When testing a beacon, report both directions and whether it actually transmitted.</li>
+<li><strong>Measure path loss independently of routing.</strong> On an approved test channel and with permission, use two known cards and a camp client with surveyed antenna heights. Start with a quiet open line, then a parked row, multiple rows across and along the roads, a single tree stand, separated stands and a busy stage edge. Use the same paths in both directions. Record 1.22 m, 2.4 m and 3 m, and 5 m only where mounting is safe and authorized. Rotate the wearer and repeat with the radio detached. Hold one factor fixed at a time.</li>
+<li><strong>Keep every attempted packet.</strong> Start with this <a href="https://github.com/cuuush/sim/blob/main/out/radio-field-log.csv">blank field log</a>. Log sequence number, time, location, device, firmware, preset, actual center frequency, power, orientation, antenna height, crowd and vehicle conditions, RSSI, SNR, success, first relay, ACK, queue delay and local busy time. Preserve missed sends with empty RSSI so a fit to successful receptions alone does not favor easy links. Check interference on the actual configured slots for both presets. Do not create a 125-sender test on a shared festival channel.</li>
+<li><strong>Validate on separate routes and days.</strong> Fit receiver sensitivity curves and geometry-dependent median loss on one subset. Evaluate held-out RSSI residuals, delivery probability by predicted margin, false coverage, separate ACK rate and queue-time percentiles. Resample whole route and time blocks. Publish the errors beside the settings recommendation. More synthetic seeds cannot substitute for those measurements.</li>
+</ol>
+<h2 id="reproduction-and-scope">Reproduction and scope</h2>
+<p>The afternoon study uses 50,000 modeled attendees, 500 backpack radios at 1.22 m, five camp clients at 3 m, full inner parking with modeled perimeter vacancies, and a fixed moment in each layout. The test client is added only inside an allowed camp polygon, at map coordinates (1455, 1230) for Back 40 or (786, 1143) for Kilowatt, snapped to clear ground. The message goes from a camper near (1434, 1233) to one near (765, 1146). The <a href="simulation.html">2025 festival artwork, terrain and canopy</a> are registered estimates. Parking, stage audiences, orientations and device assignments are synthetic.</p>
+<p>Seeds 42–46 reproduce the five existing layouts with crowd seed 2025. Seeds 47–76 use new crowds and parking mixes 2026–2055, radio ownership and orientation, original camp placements, shadow draws and traffic. Each configuration uses the same endpoints, movement state and radio losses within a layout except for the changes being tested. The scheduled sends are 10 through 220 seconds in 30-second steps. The simulation includes one minute of warm-up, 240 seconds of observation and up to 60 seconds of drain. Background traffic and contention share a channel with probes except in the isolation test. No automatic message retries are added.</p>
+<p>The 95% intervals use 20,000 paired resamples of 30 entire layouts with replacement. All eight sends stay together. They quantify variation in these simulated layouts under the specified rules. They exclude errors in the map, model, hardware, unknown actual traffic, and selection of this one route. The sensitivity runs are exploratory, with no multiple-comparison correction. The example of a suppressed transmission was selected after reviewing the layout results.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/scripts/RADIO-AUDIT.md">Run the audit and inspect the datasets</a>. Key outputs include <a href="https://github.com/cuuush/sim/blob/main/out/radio-holdout.csv">paired layout results</a>, <a href="https://github.com/cuuush/sim/blob/main/out/radio-paired.csv">intervals</a>, <a href="https://github.com/cuuush/sim/blob/main/out/radio-audit.csv">radio sensitivities</a>, <a href="https://github.com/cuuush/sim/blob/main/out/radio-feedback.csv">receiver reruns</a>, <a href="https://github.com/cuuush/sim/blob/main/out/radio-forest.json">forest diagnostics</a>, <a href="https://github.com/cuuush/sim/blob/main/out/radio-ground.json">ground diagnostics</a> and <a href="https://github.com/cuuush/sim/blob/main/out/radio-growth.csv">the growth comparison</a>.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/RADIO-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

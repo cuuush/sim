@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Receiver and meter checks · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html" aria-current="page">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#timing-checks">Timing checks</a><a href="#does-the-meter-explain-high-channel-utilization">Does the meter explain high channel utilization?</a><a href="#first-bench-comparison">First bench comparison</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/RF-VALIDATION.md">Markdown →</a></div>
+
+      <h1 id="what-ten-camp-radios-can-hear">What ten camp radios can hear</h1>
+<p><strong>Check the handheld-to-camp link first.</strong> In one simulated peak-night layout, 474 of 500 cards could hear at least one camp radio, but only 386 had a direct link both ways with the same camp radio. The other 88 could hear a camp transmission without being able to answer any camp radio directly. A relay might still connect them.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/simtests/rf-crosscheck.test.mjs">test</a> uses the 2026 structures, seed 42, 50,000 attendees, 500 cards and ten randomly placed camp clients. It holds locations, carrying positions and pair shadowing fixed within each scene. Each cell counts cards over the quiet-link sensitivity threshold. These are synthetic link budgets before collisions, queueing or forwarding. They do not predict how many messages will arrive.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from MediumFast, 3 m, 24.5 dBm camp, 20 dBm card</th>
+<th align="right">Afternoon, both ways</th>
+<th align="right">Peak night, both ways</th>
+<th align="right">Peak night, hears camp</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Reference</td>
+<td align="right">462</td>
+<td align="right">386</td>
+<td align="right">474</td>
+</tr>
+<tr>
+<td>2.4 m camp antenna</td>
+<td align="right">454</td>
+<td align="right">351</td>
+<td align="right">458</td>
+</tr>
+<tr>
+<td>5 m camp antenna</td>
+<td align="right">485</td>
+<td align="right">446</td>
+<td align="right">493</td>
+</tr>
+<tr>
+<td>20 dBm camp</td>
+<td align="right">462</td>
+<td align="right">386</td>
+<td align="right">431</td>
+</tr>
+<tr>
+<td>22 dBm card</td>
+<td align="right">468</td>
+<td align="right">415</td>
+<td align="right">474</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">448</td>
+<td align="right">340</td>
+<td align="right">447</td>
+</tr>
+<tr>
+<td>6 dB higher noise floor</td>
+<td align="right">427</td>
+<td align="right">305</td>
+<td align="right">412</td>
+</tr>
+</tbody></table>
+</div><p>At night, 533 of 5,000 card-to-camp paths fall within 3 dB of the camp receive threshold. The <a href="https://github.com/cuuush/sim/blob/main/web/receivers.mjs">receiver model</a> uses a generic camp sensitivity of −126.5 dBm on MediumFast. Card sensitivities are −129.6 and −130 dBm. Measure the installed camp antenna, coax and receiver together. A 6 dB noise increase here is steady and uniform. Intermittent interference can have a different effect.</p>
+<p>The power rows test uncertainty. EF27&#39;s <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.cpp#L103-L107">LR1110</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp#L51-L55">LR2021</a> drivers default to a 22 dBm chip limit when permitted. Board output, antenna gain and body loss still need measurement. The <a href="beacons.html#settings-to-take-into-the-field">camp power assumption</a> uses the US RAK kit planning ceiling. EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L1623-L1669">accounts for amplifier gain</a> when issuing the chip command.</p>
+<h2 id="timing-checks">Timing checks</h2>
+<ul>
+<li><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshRadio.h#L216-L300">EF27&#39;s presets</a> and RadioLib&#39;s <a href="https://github.com/jgromes/RadioLib/blob/5878f990bdb4c95c75494a21562c0c5a49659c6f/src/modules/LR11x0/LR_common.cpp#L90-L119">card</a> and <a href="https://github.com/jgromes/RadioLib/blob/5878f990bdb4c95c75494a21562c0c5a49659c6f/src/modules/SX126x/SX126x.cpp#L739-L769">camp</a> calculations agree with the <a href="https://github.com/cuuush/sim/blob/main/simtests/device-airtime.test.mjs">2,400 airtime cases</a>. A 60-byte frame including its mesh header occupies 201.216 ms on MediumFast and 100.608 ms on MediumTurbo. A radio logs whole milliseconds per completed read or send.</li>
+<li>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L612-L708">driver</a> checks ongoing reception before channel activity detection (CAD). A locked packet ending inside the nominal scan window used to allow a transmission too soon. The current model rearms on completion, including a bad payload CRC. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L1601-L1615">slot calculation</a> budgets 4.5 symbols for CAD, or 9.216 ms on MediumFast. A fresh arrival during a scan can still collide.</li>
+<li><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L872-L945">Firmware forwarding delay</a> uses measured packet SNR. The simulator estimates SNR from received power and a fixed noise floor. Its five-symbol acquisition and 6 dB aggregate capture rules approximate <a href="simulation.html">receiver behavior</a>. Brief interference, coding recovery, CAD detection near sensitivity and board turnaround need paired hardware tests.</li>
+</ul>
+<h2 id="does-the-meter-explain-high-channel-utilization">Does the meter explain high channel utilization?</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef_meter.mjs">replay check</a> ran the simulated packet credits through EF27&#39;s <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L35-L149">C++ airtime counter</a>, substituting a clock and lock token. All <strong>16,870</strong> readings matched to the millisecond. The same nine passive meters matched at every second of Live and Timed, including time zero. This tests accounting. It cannot tell us whether real radios would have captured all those packets.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mean over four minutes</th>
+<th align="right">Ranch detectable</th>
+<th align="right">Ranch radio meter</th>
+<th align="right">Sampled card meters</th>
+<th align="right">Good repeats as share of card airtime</th>
+<th align="right">Bad reads</th>
+<th align="right">Own TX</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td align="right">54.51%</td>
+<td align="right">40.78%</td>
+<td align="right">41.42%</td>
+<td align="right">80.56%</td>
+<td align="right">13.19%</td>
+<td align="right">1.39%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">46.56%</td>
+<td align="right">37.28%</td>
+<td align="right">38.20%</td>
+<td align="right">85.00%</td>
+<td align="right">8.75%</td>
+<td align="right">1.09%</td>
+</tr>
+</tbody></table>
+</div><p>These stationary runs use the reference layouts above and independent backoff draws. They offer 330 short texts per hour across the fleet with a 10% public, 60% group and 30% DM mix. The replay covers 16 fixed handheld IDs, ten camp clients and nine listeners per scene. Across the two runs including 60 seconds of warm-up each, it replayed 61,414 credits, including 9,391 bad reads and 513 local transmissions. The last three columns divide the corresponding card milliseconds by all sampled card milliseconds after warm-up. First good reads account for the remainder.</p>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L945-L1066">driver</a> credits successful reads before duplicate filtering. Canceling a waiting relay can prevent its future transmission. It cannot erase airtime already logged. A lost header can leave no completed read. The meter counts six rotating ten-second buckets divided by 60 seconds, so up to ten seconds of the trailing minute may already have aged out. Detectable airtime instead counts the union of above-threshold signals in the full trailing minute.</p>
+<p>Identify whether a field reading came from a local serial log or remote device telemetry. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp#L24-L51">EF27</a> can hold periodic client reports when utilization reaches 25%. Remote samples can therefore underrepresent congestion. A continuous local trace avoids that selection effect.</p>
+<h2 id="first-bench-comparison">First bench comparison</h2>
+<p>Keep the <a href="https://efmesh.com/docs/recommended-settings.html">community settings</a> for interoperability. Compare unchanged EF27 with the <a href="https://github.com/cuuush/sim/blob/main/scripts/ef_airtime.mjs">experimental handheld rule</a> requiring <strong>two distinct relay bytes</strong>. Include the variant requiring two queued packets. Leave camp clients unchanged. Try the one-witness fallback separately, because even two neighboring forwards cannot establish delivery across an obstructed link.</p>
+<p>Use the same message schedule for each run. Include a weak bridge through camp, mixed versions and a simultaneous burst. Compare intended recipients reached within 30 seconds, DM acknowledgments, fresh positions, queue drops and local radio meters. Log radio type, antenna height, RSSI, SNR, scan outcomes and packet start/end times. Sweep overlap timing and power near the threshold, then repeat with a packed audience, parked rows and forest cover. Keep the observer at a known location. A single airtime percentage cannot establish reception elsewhere.</p>
+<p>Run the checks from the repository root with Node 24.</p>
+<pre><code class="language-sh">node --test --test-isolation=none simtests/rf-crosscheck.test.mjs simtests/device-airtime.test.mjs simtests/reception.test.mjs
+</code></pre>
+<p>For the meter replay, also install Git and a C++17 compiler. Supply a local EF27 checkout containing commit <code>5741a58</code>. The script reads that commit directly and compiles in a temporary directory.</p>
+<pre><code class="language-sh">node scripts/check_ef_meter.mjs ../firmware
+</code></pre>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/RF-VALIDATION.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

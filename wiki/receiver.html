@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Receiver timing · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html" aria-current="page">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#how-much-does-timing-matter">How much does timing matter?</a><a href="#who-transmits-through-an-occupied-channel">Who transmits through an occupied channel?</a><a href="#phone-client-retries">Phone-client retries</a><a href="#how-to-verify">How to verify</a></div></aside>
+      <article><div class="meta"><a href="./">Firmware</a><a href="https://github.com/cuuush/sim/blob/main/RECEIVER.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="which-radio-settings-survive-changes-in-receiver-timing">Which radio settings survive changes in receiver timing?</h1>
+<p><strong>Take MediumTurbo at both two and three hops into a side-by-side test with MediumFast.</strong> In the five moving layouts, changing how a queued radio reacts to a clean reception changed service substantially. A quieter channel did not guarantee more people got their message. For example, with three hops on MediumTurbo, mean busy time fell from 84.9% to 53.7% while delivery to all four friends fell from 101 to 69 of 625 group texts.</p>
+<p>MediumTurbo delivered more private copies than MediumFast in all 80 matched comparisons at the same hop limit. These comparisons reuse the five layouts across two arrival patterns, two hop limits and four receiver assumptions.</p>
+<p>These are <a href="https://github.com/cuuush/sim/blob/main/out/festival-receiver.csv">paired simulation results</a>. We have no on-site measurements of the cards’ receive interrupts, interference or capture performance. The percentages describe the experiment and give no confidence bounds on real reception.</p>
+<h2 id="how-much-does-timing-matter">How much does timing matter?</h2>
+<p>Each of five night layouts includes 50,000 people, 500 backpack radios at 1.22 m and 20 dBm, and five 3 m camp clients at 24.5 dBm. The crowd moves between stages. At 2:00, 125 people each send one 60-byte encrypted channel message to a group of five including the sender. One test spreads requests over the following minute. The other puts all requests at exactly 2:00. Every run warms up for a minute, observes four minutes of traffic and allows up to a minute for outstanding requests to finish. Ordinary messages and position updates continue during the test.</p>
+<p><strong>The reference uses one original broadcast attempt per text.</strong> Relays still forward and DMs still request acknowledgments. See the <a href="#phone-client-retries">phone-client comparison</a> for the more common retry policy.</p>
+<p>The ordinary timer waits for its scheduled channel check. If a radio is receiving then, it defers until the detected frame ends and draws a fresh delay. In the timing test a clean receive that finishes <strong>during the wait</strong> also replaces the timer. This can move the next transmission earlier or later. On the simulator, open <strong>Traffic results → How much does radio timing matter?</strong> to compare both using the same placement and demand.</p>
+<p>Each arrow runs from the ordinary timer to the redraw experiment.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Requests over 60 s</th>
+<th align="right">Ordinary</th>
+<th align="right">Redraw</th>
+<th align="right">Full groups</th>
+<th align="right">P95 wait</th>
+<th align="right">Busy</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast · 3 hops</td>
+<td align="right">28.96%</td>
+<td align="right">32.08%</td>
+<td align="right">31 → 33</td>
+<td align="right">34.4 → 13.8 s</td>
+<td align="right">91.8 → 70.3%</td>
+</tr>
+<tr>
+<td>MediumFast · 2 hops</td>
+<td align="right">33.80%</td>
+<td align="right">35.40%</td>
+<td align="right">50 → 45</td>
+<td align="right">42.0 → 14.7 s</td>
+<td align="right">88.3 → 68.9%</td>
+</tr>
+<tr>
+<td>MediumTurbo · 3 hops</td>
+<td align="right">44.28%</td>
+<td align="right">39.56%</td>
+<td align="right">101 → 69</td>
+<td align="right">16.2 → 3.3 s</td>
+<td align="right">84.9 → 53.7%</td>
+</tr>
+<tr>
+<td>MediumTurbo · 2 hops</td>
+<td align="right">47.72%</td>
+<td align="right">44.20%</td>
+<td align="right">94 → 93</td>
+<td align="right">13.4 → 2.5 s</td>
+<td align="right">76.4 → 51.7%</td>
+</tr>
+</tbody></table>
+</div><p>Each delivery percentage has 2,500 intended copies in the denominator. Full groups count messages received by all four other members. Wait is the median of the five within-layout 95th percentiles from request to first transmission. Busy is the mean of the five layout medians of individual handhelds’ detectable airtime over four minutes. Only requests that start contribute to wait. Unsent requests still count as misses.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Simultaneous requests</th>
+<th align="right">Ordinary</th>
+<th align="right">Redraw</th>
+<th align="right">Full groups</th>
+<th align="right">P95 wait</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast · 3 hops</td>
+<td align="right">32.60%</td>
+<td align="right">31.56%</td>
+<td align="right">32 → 30</td>
+<td align="right">38.5 → 22.4 s</td>
+</tr>
+<tr>
+<td>MediumFast · 2 hops</td>
+<td align="right">36.80%</td>
+<td align="right">35.72%</td>
+<td align="right">42 → 39</td>
+<td align="right">27.9 → 11.3 s</td>
+</tr>
+<tr>
+<td>MediumTurbo · 3 hops</td>
+<td align="right">50.84%</td>
+<td align="right">40.80%</td>
+<td align="right">96 → 71</td>
+<td align="right">11.9 → 4.1 s</td>
+</tr>
+<tr>
+<td>MediumTurbo · 2 hops</td>
+<td align="right">53.72%</td>
+<td align="right">48.16%</td>
+<td align="right">105 → 90</td>
+<td align="right">11.0 → 6.1 s</td>
+</tr>
+</tbody></table>
+</div><p>For messages spread over a minute, two hops on MediumTurbo delivered the most copies with either timer. The choice for reaching every friend changed. Three hops on MediumTurbo led with the ordinary timer. Two hops led after redraw.</p>
+<p>The three-hop result shows why a fall in congestion can be misleading. In the spread test, MediumTurbo relay starts across five runs fell from 51,217 to 28,433. More time waiting to relay leaves space for new senders but also removes chances to reach a group member. MediumFast showed a different tradeoff, with fewer relays and a small gain in delivery. Rank both settings on actual copies received and the fraction of groups that all heard the message.</p>
+<h3 id="why-the-firmware-can-change-a-timer">Why the firmware can change a timer</h3>
+<p>At <a href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27 revision 5741a58</a> the driver uses <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/concurrency/NotifiedWorkerThread.cpp#L27-L93">one notification slot</a> for a transmit deadline and a receive interrupt. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L612-L645">RX handler</a> calls <code>setTransmitDelay()</code> because an incoming notification can overwrite the timer. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L1427-L1476">readout task</a> can also receive damaged frames or multiple frames before a handler runs.</p>
+<p>The experiment assumes one interrupt per successful physical decode. That includes duplicates and encrypted frames a radio cannot read. It redraws only an existing queued wait, before higher-level packet filtering. It excludes a radio already transmitting, scanning or waiting for a detected transmission to finish. A card can coalesce notifications, react to failed frames or redraw repeatedly on busy scans. We need traces to quantify those cases. The simulated busy metric counts the union of locally detectable intervals. EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L35-L55">accounts for reported TX and RX events</a>, which can give a different result.</p>
+<h2 id="who-transmits-through-an-occupied-channel">Who transmits through an occupied channel?</h2>
+<p>With three hops and one minute of private requests, a common cause of overlapping transmissions is that one sender cannot detect the other. Radios at a stage can still hear both. The table counts pairs of overlapping transmissions, including all traffic in each four-minute run. One transmission may overlap several others.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Five layouts, ordinary timers</th>
+<th align="right">All overlapping pairs</th>
+<th align="right">Started during the scan interval</th>
+<th align="right">Earlier sender below threshold after a full scan interval</th>
+<th align="right">Of those, a shared receiver at risk</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast</td>
+<td align="right">126,241</td>
+<td align="right">15,252</td>
+<td align="right">110,989</td>
+<td align="right">68,780</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">198,013</td>
+<td align="right">22,076</td>
+<td align="right">175,937</td>
+<td align="right">98,949</td>
+</tr>
+</tbody></table>
+</div><p>The audit checks every pair against the earlier transmission’s path matrix, even across a movement snapshot or warm-up boundary. A start less than 4.5 symbols after another falls within the scan interval. Every later overlap had the earlier sender below the later transmitter’s modeled detection threshold. Only 4.8% of these hidden pairs on MediumFast and 4.4% on MediumTurbo were within 3 dB of detection. A shared receiver at risk is a third radio above threshold for both signals, with less than 6 dB between them. This counts potential collisions. The radio could be transmitting, have already heard another copy, or have no key to read either message.</p>
+<h3 id="what-if-the-stronger-packet-needs-a-different-margin">What if the stronger packet needs a different margin?</h3>
+<p>A transmitting radio cannot receive. An idle receiver checks sensitivity and the power gap to every simultaneous rival. The strongest rival matters even if below sensitivity. We varied only the required gap in the following table. Each run recomputes forwarding, queueing, acknowledgments and later interference.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Requests over 60 s</th>
+<th align="right">3 dB</th>
+<th align="right">6 dB reference</th>
+<th align="right">9 dB</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast · 3 hops</td>
+<td align="right">32.12%</td>
+<td align="right">28.96%</td>
+<td align="right">29.08%</td>
+</tr>
+<tr>
+<td>MediumFast · 2 hops</td>
+<td align="right">35.60%</td>
+<td align="right">33.80%</td>
+<td align="right">30.72%</td>
+</tr>
+<tr>
+<td>MediumTurbo · 3 hops</td>
+<td align="right">47.48%</td>
+<td align="right">44.28%</td>
+<td align="right">42.76%</td>
+</tr>
+<tr>
+<td>MediumTurbo · 2 hops</td>
+<td align="right">49.28%</td>
+<td align="right">47.72%</td>
+<td align="right">44.00%</td>
+</tr>
+</tbody></table>
+</div><p>These are sensitivity checks around the assumed 6 dB capture rule. Neither card has a single measured capture step for every timing offset. An earlier packet may already have locked the receiver. Multiple rivals can also interact. See the <a href="radio-audit.html#how-sensitive-are-the-packet-results">separate interference experiment</a> for alternate rules on the earlier simulator.</p>
+<h2 id="phone-client-retries">Phone-client retries</h2>
+<p>The official apps examined here request reliability on <strong>both DMs and channel texts</strong>. Apple’s <a href="https://github.com/meshtastic/Meshtastic-Apple/blob/b3e03336e6ce57722a1a83550089a161c2a5801b/Meshtastic/Accessory/Accessory%20Manager/AccessoryManager%2BToRadio.swift#L497-L518">sendMessage</a> sets <code>wantAck</code> after choosing a node or the broadcast address. Android’s <a href="https://github.com/meshtastic/Meshtastic-Android/blob/1e49278a59b32f9e5eac29c619df0f5bd31fb11a/core/repository/src/org/meshtastic/core/repository/usecase/SendMessageUseCase.kt#L125-L133">message sender</a> uses the <a href="https://github.com/meshtastic/Meshtastic-Android/blob/1e49278a59b32f9e5eac29c619df0f5bd31fb11a/core/model/src/org/meshtastic/core/model/DataPacket.kt#L48-L90">DataPacket default</a>, which the <a href="https://github.com/meshtastic/Meshtastic-Android/blob/1e49278a59b32f9e5eac29c619df0f5bd31fb11a/core/data/src/org/meshtastic/core/data/manager/PacketHandlerImpl.kt#L153-L174">packet builder</a> copies into the transmitted request. Other builds or clients can supply a different flag.</p>
+<p>EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/ReliableRouter.cpp#L23-L63">records that request</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L621-L624">clears the broadcast flag before RF transmission</a>. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/ReliableRouter.cpp#L65-L93">relay echo</a> can stop retries even on an encrypted DM. It proves only that someone forwarded the frame. A DM can return a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/ReliableRouter.cpp#L313-L344">recipient acknowledgment</a>, and a group supplies no per-person receipts. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.h#L110-L116">budget including the original</a> is five attempts for a reliable unicast and three for a reliable broadcast. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L502-L530">pending copy still in the queue</a> postpones retry accounting.</p>
+<p>Here each arrow is <strong>single attempt → phone app retries</strong>, keeping the timer choice fixed. Enable <strong>Phone app retries</strong> in Traffic to test the phone behavior. Each private row has 500 intended copies. The public rows have 62,375, since each request has 499 possible recipients. Background rates differ by audience. Compare within a row.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Seed 42 over 60 s</th>
+<th align="right">Ordinary timer</th>
+<th align="right">Timer redraw</th>
+<th align="right">Origin TX, ordinary timer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Private · MediumFast · 3 hops</td>
+<td align="right">23.8% → 32.8%</td>
+<td align="right">27.8% → 32.6%</td>
+<td align="right">151 → 333</td>
+</tr>
+<tr>
+<td>Private · MediumFast · 2 hops</td>
+<td align="right">31.8% → 32.4%</td>
+<td align="right">31.2% → 35.8%</td>
+<td align="right">152 → 341</td>
+</tr>
+<tr>
+<td>Private · MediumTurbo · 3 hops</td>
+<td align="right">41.4% → 42.0%</td>
+<td align="right">31.8% → 38.2%</td>
+<td align="right">153 → 318</td>
+</tr>
+<tr>
+<td>Private · MediumTurbo · 2 hops</td>
+<td align="right">42.6% → 42.2%</td>
+<td align="right">39.0% → 42.8%</td>
+<td align="right">153 → 314</td>
+</tr>
+<tr>
+<td>Public · MediumFast · 3 hops</td>
+<td align="right">54.8% → 54.2%</td>
+<td align="right">67.7% → 69.3%</td>
+<td align="right">146 → 148</td>
+</tr>
+<tr>
+<td>Public · MediumTurbo · 3 hops</td>
+<td align="right">61.4% → 61.1%</td>
+<td align="right">79.4% → 78.0%</td>
+<td align="right">152 → 154</td>
+</tr>
+</tbody></table>
+</div><p>For MediumTurbo at two hops, private delivery with the ordinary timer barely changed even as text starts more than doubled. Origin TX includes ordinary texts, surge texts and retries that started in the visible four minutes. It excludes forwarded copies, DMs and starts during the drain. These counts describe one layout. Under the simultaneous private surge with phone retries, MediumTurbo at two hops delivered 262 of 500 copies with the ordinary timer and 225 with the redraw. Three hops delivered 247 and 186 respectively. <a href="https://github.com/cuuush/sim/blob/main/out/festival-phone.csv">All 48 paired phone runs</a> include the simultaneous surge, queue drops, waits and full-group outcomes.</p>
+<h2 id="how-to-verify">How to verify</h2>
+<p>Both presets use spreading factor 9, coding rate 4/5 and 16 preamble symbols. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.h#L95">T1000-E driver</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.h#L88">X1 driver</a> specify four sub-GHz scan symbols. The model uses 4.5 symbol periods including scan overhead. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L837-L880">airtime and retry equations</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L1592-L1617">slot calculation</a> distinguish on-air duration from the queue timer.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th align="right">Bandwidth</th>
+<th align="right">60-byte text</th>
+<th align="right">72-byte DM</th>
+<th align="right">39-byte ACK</th>
+<th align="right">Scan</th>
+<th align="right">Slot</th>
+<th align="right">Idle retry timer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast</td>
+<td align="right">250 kHz</td>
+<td align="right">201.216 ms</td>
+<td align="right">231.936 ms</td>
+<td align="right">150.016 ms</td>
+<td align="right">9.216 ms</td>
+<td align="right">16 ms</td>
+<td align="right">5.798 s</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">500 kHz</td>
+<td align="right">100.608 ms</td>
+<td align="right">115.968 ms</td>
+<td align="right">75.008 ms</td>
+<td align="right">4.608 ms</td>
+<td align="right">12 ms</td>
+<td align="right">5.372 s</td>
+</tr>
+</tbody></table>
+</div><p>The idle retry timer uses an unencoded 58-byte pending copy and integer milliseconds. Actual sends have a new random backoff and scan. Other traffic can extend the timer. The assumed receiver threshold changes from −126.52 dBm to −123.51 dBm with the bandwidth change. Device variation, antenna placement and local interference remain uncalibrated.</p>
+<p>For a bench check, queue a relay on each card, then complete a second valid frame before its deadline. Record the original deadline, RX interrupt time, replacement delay, scan result and actual send time. Repeat with an invalid checksum and with overlapping frames at controlled power differences. Check acknowledgments and duplicates by packet ID. Use isolated or attenuated radios for load tests.</p>
+<p>Run from the repository root with Node 24.</p>
+<pre><code class="language-sh">node --test simtests/festival-receiver.test.mjs simtests/reliability.test.mjs simtests/load.test.mjs
+node --single-threaded scripts/festival_receiver.mjs &gt; out/festival-receiver.csv
+node --single-threaded scripts/festival_receiver.mjs --phone &gt; out/festival-phone.csv
+</code></pre>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/festival_receiver.mjs">study script</a> checks the recorded baseline metrics against <a href="https://github.com/cuuush/sim/blob/main/out/festival-traffic.csv">festival traffic</a>, including layout seeds 42–46. It requires identical text and DM requests, senders, recipients and private rosters within each paired comparison. Changes to timers or capture consume different random draws and alter later traffic. These five layouts share modeling assumptions. Preserve full layouts as paired samples when evaluating variation.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/RECEIVER.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

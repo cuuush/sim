@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long group relays · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html" aria-current="page">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#follow-one-message">Follow one message</a><a href="#what-changed-in-routing">What changed in routing?</a><a href="#how-repeatable-is-the-anomaly">How repeatable is the anomaly?</a><a href="#what-could-conceal-an-anomaly">What could conceal an anomaly?</a><a href="#independent-checks-on-private-group-forwarding">Independent checks on private group forwarding</a><a href="#what-to-measure-next">What to measure next</a></div></aside>
+      <article><div class="meta"><a href="./">Utilization and delivery</a><a href="https://github.com/cuuush/sim/blob/main/QUEUE-AUDIT.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="how-can-a-group-text-still-have-work-queued-after-an-hour">How can a group text still have work queued after an hour?</h1>
+<p><a href="https://cuuush.github.io/sim/?scenario=gate">Open the main gate replay</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/group-queues-before.csv">Earlier results</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/group-queues.csv">Current results</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/group_queues.mjs">Reproduce the runs</a></p>
+<p><strong>The long interval is present in the packet simulation.</strong> The previous player ended a group replay at the last successful delivery and could compress the clock automatically. That hid late copies. The revised player keeps the entire record. The firmware checks below support several ways for repeated copies to accumulate. Real-world wait times still need a hardware test.</p>
+<p><strong><a href="queue-pressure.html">Follow-up with the real EF27 queue and 90 runs</a></strong> separates the initial backlog from continued background traffic and tests what happens when radios can read the channel, the duplicate history gets larger or handheld power changes.</p>
+<h2 id="follow-one-message">Follow one message</h2>
+<p>The default gate scenario uses a fixed afternoon layout, seed 42, 500 handhelds, five elevated camp clients, MediumFast and three relay hops. The sender and four friends share a private channel. Other clients can forward the frame using its outer header. The request starts 130 s into the scored run after a 60 s warm-up. All times below are relative to that request.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="right">Time</th>
+<th>What happened in the current simulation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">2.33 s</td>
+<td>The sender went on air. One transmission takes 221.696 ms.</td>
+</tr>
+<tr>
+<td align="right">6.21 s and 6.97 s</td>
+<td>The friends at Tripolee and Kilowatt decoded their first copies.</td>
+</tr>
+<tr>
+<td align="right">16.71 s</td>
+<td>The sender heard a relayed copy. This echo gives no receipt from either remaining friend.</td>
+</tr>
+<tr>
+<td align="right">42.55 s and 63.39 s</td>
+<td>The Observatory and Honeycomb friends received the message.</td>
+</tr>
+<tr>
+<td align="right">2,830.28 s</td>
+<td>The final transmission ended. The original message then used zero airtime even though copies were still queued.</td>
+</tr>
+<tr>
+<td align="right">4,032.27 s</td>
+<td>A higher-priority packet evicted Node 122’s Hop 3 copy after 2,855.23 s in its queue. That was the last outstanding copy of this request.</td>
+</tr>
+</tbody></table>
+</div><p>The 811 transmissions consisted of three origin attempts and 808 relays from 461 distinct radios. <strong>716 started after the final friend received the text.</strong> Of those, 695 added no new first reception anywhere, including at radios unable to read the text. Overlapping transmissions compete for the same air. Counting every copy’s duration as extra channel occupancy would overstate the load.</p>
+<p>The last transmitting chain was <strong>447 → 431 → 463 → 010</strong>. Those four radios waited 0.22, 599.88, 168.93 and 2,054.13 s respectively. Node 010 saw 110 packets move ahead, 220 receive-triggered timer restarts and six busy checks. Those observations overlap, so their contributions to delay cannot be added. Across relays that transmitted this message, 141,052 of 166,228 summed radio-seconds of waiting (85%) elapsed before the packet first reached the front. Much of the delay accumulated behind other traffic. The slowest wait on the path that delivered the final friend&#39;s copy was just 26.11 s.</p>
+<h3 id="account-for-every-copy">Account for every copy</h3>
+<p>The accounting in <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">the packet engine</a> follows descendants of one request, including retries and replies. Queue instrumentation consumes no random numbers. For a completed run, queue offers must equal transmissions plus rejected, evicted and cancelled copies. At a cutoff include still-queued entries too. A pending retry timer between attempts occupies no queue slot.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gate run</th>
+<th align="right">Offered</th>
+<th align="right">Began TX</th>
+<th align="right">Rejected</th>
+<th align="right">Evicted</th>
+<th align="right">Cancelled or replaced</th>
+<th align="right">Still queued</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/cuuush/sim/tree/aefdcce95182ae81e2a71240b6a3da9fbc27b1f0">Earlier routing</a></td>
+<td align="right">1,425</td>
+<td align="right">923</td>
+<td align="right">301</td>
+<td align="right">200</td>
+<td align="right">1</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>Current routing</td>
+<td align="right">1,004</td>
+<td align="right">811</td>
+<td align="right">112</td>
+<td align="right">77</td>
+<td align="right">4</td>
+<td align="right">0</td>
+</tr>
+</tbody></table>
+</div><p>The earlier run reached all friends at 388.65 s and ended its final transmission at 6,348.39 s. Of its 501 rejected or evicted copies, 474 occurred beyond the five-minute traffic accounting window. The corresponding current number is 158 of 189. That window starts before the selected request. It includes four scored minutes and one extra minute for processing. It cannot describe this entire exchange. The selected-message counters now run independently of that window.</p>
+<p>For the current send, 807 relay transmissions came from radios <strong>without the group key</strong>. The following reasons partition those transmissions by the decision at queue entry.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Why was this copy eligible?</th>
+<th align="right">TX</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>First eligible copy at this relay</td>
+<td align="right">456</td>
+</tr>
+<tr>
+<td>Original sender repeated while the ID was still remembered</td>
+<td align="right">68</td>
+</tr>
+<tr>
+<td>ID had fallen out of the 32-entry history before this arrival</td>
+<td align="right">283</td>
+</tr>
+</tbody></table>
+</div><p>None of those 283 late re-admissions added a new receiver in this run. In a separate count, 727 of the 807 heard a repeat while waiting and still went on air. For 71, the radio already had another copy queued when this one joined. These counters can overlap. The earlier run had 918 such transmissions, including 446 after ID eviction and 815 that stayed queued through a repeat.</p>
+<h2 id="what-changed-in-routing">What changed in routing?</h2>
+<p>The firmware handles a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/FloodingRouter.cpp#L29-L98">readable copy with more hops remaining</a> before checking for a repeated origin transmission. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L137-L148">NextHopRouter</a> does this too. The simulator previously ignored a direct retry when that radio already had a readable copy queued via a longer route. It now replaces the queued copy when the retry has more hops left, records the removal and links the outgoing packet to that retry. First reception remains separate. <a href="https://github.com/cuuush/sim/blob/main/simtests/forwarding.test.mjs">The regression fixture</a> tests this with three radios.</p>
+<p>The first changed decision in the seed 42 run occurred in background traffic at about 122.89 s, before the selected request. Subsequent timing, collisions, queue entries and random draws diverged. The shorter delivery in this run cannot be attributed to an improvement in the private forwarding policy. We kept the firmware&#39;s unreadable-channel rules, RF model and workload unchanged.</p>
+<h2 id="how-repeatable-is-the-anomaly">How repeatable is the anomaly?</h2>
+<p>For each of five network seeds (42–46), <a href="https://github.com/cuuush/sim/blob/main/scripts/group_queues.mjs">the study</a> reuses the seed 42 geography, radio positions, path loss matrix, sender and four friends. The network seed changes background demand, group assignments, timer phases and contention. Each row below varies one setting from the routine reference. These are five samples per condition at one location. They do not establish festival-wide percentiles.</p>
+<p>All times are seconds since request. The delivery column gives the median and range <strong>only when all four friends received the text</strong>. The last two columns use all five runs. Final event means the later of the last transmission end and the last removal for this message.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th align="right">All four reached</th>
+<th align="right">All four delivered, median (range)</th>
+<th align="right">Median last TX end</th>
+<th align="right">Median final event (range)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast, routine</td>
+<td align="right">5/5</td>
+<td align="right">27.96 (11.84–69.06)</td>
+<td align="right">3,556.09</td>
+<td align="right">4,968.54 (3,483.59–10,334.06)</td>
+</tr>
+<tr>
+<td>MediumTurbo</td>
+<td align="right">5/5</td>
+<td align="right">4.04 (1.24–4.95)</td>
+<td align="right">2,326.28</td>
+<td align="right">2,703.72 (1,719.53–10,659.69)</td>
+</tr>
+<tr>
+<td>Two relay hops</td>
+<td align="right">4/5</td>
+<td align="right">89.84 (16.65–283.15)</td>
+<td align="right">1,539.07</td>
+<td align="right">1,539.07 (1,085.01–4,447.65)</td>
+</tr>
+<tr>
+<td>Half of squad users share precise fixes</td>
+<td align="right">5/5</td>
+<td align="right">16.68 (8.72–47.40)</td>
+<td align="right">4,129.67</td>
+<td align="right">4,129.67 (2,434.68–10,314.51)</td>
+</tr>
+<tr>
+<td>No precise private fixes</td>
+<td align="right">5/5</td>
+<td align="right">15.89 (3.26–33.53)</td>
+<td align="right">2,566.08</td>
+<td align="right">3,777.61 (2,098.80–5,215.48)</td>
+</tr>
+<tr>
+<td>Ignore receive timer restarts</td>
+<td align="right">5/5</td>
+<td align="right">26.08 (8.96–104.20)</td>
+<td align="right">483.06</td>
+<td align="right">483.06 (273.51–1,276.56)</td>
+</tr>
+<tr>
+<td>Quiet background</td>
+<td align="right">5/5</td>
+<td align="right">2.04 (1.48–2.45)</td>
+<td align="right">54.26</td>
+<td align="right">54.26 (51.72–61.06)</td>
+</tr>
+</tbody></table>
+</div><p>The reference median for all four friends was 26.32 s before the readable retry fix and 27.96 s after it. Median final event time rose from 4,434.66 s to 4,968.54 s. Individual outcomes can change in either direction. In one two-hop run only two friends received a copy. All five MediumTurbo runs delivered to all four in under five seconds, yet one still had a transmission finish after 10,659 s. A preset recommendation needs more locations and measured demand.</p>
+<p><strong>Correction.</strong> With only precise private positions disabled, the seed 42 result was 33.53 s to all four both before and after the fix. The previously quoted 4.74 s does not reproduce with that control. Other squad traffic and coarse positions remain enabled.</p>
+<p>Ignoring receive-triggered timer restarts is a diagnostic experiment. It cuts the median final event to 483.06 s while keeping the channel checks and queue rules. It can also increase channel use because more relays get a turn. Even a completely quiet background produced 501 transmissions from this one request in each seed. That separates a high forwarding count from a long queue under background load. The quiet run still includes contention between the request&#39;s own copies.</p>
+<p>Run with Node 24. For the earlier comparison use the same command in a separate checkout of commit <code>aefdcce</code>. Each case checks for truncation, balances the queue ledger and walks the parent chain of the last transmission. The CSV records times to four decimal places. The digits show calculation precision. Hardware accuracy remains unmeasured.</p>
+<pre><code class="language-sh">node scripts/group_queues.mjs 42 43 44 45 46 &gt; group-queues.csv
+</code></pre>
+<h2 id="what-could-conceal-an-anomaly">What could conceal an anomaly?</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Previous behavior or limitation</th>
+<th>Current behavior</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Timeline</td>
+<td>Group playback could stop at delivery or the opening exchange. Other scenarios could open Review within ten seconds.</td>
+<td><a href="https://github.com/cuuush/sim/blob/main/web/replay.mjs">The clock</a> runs through the last send or queue removal. Half speed is the default. The initial cue is the first send. Drag to zero to inspect its wait. Selecting Auto explicitly compresses time and can pass several sends per screen refresh.</td>
+</tr>
+<tr>
+<td>Silent intervals</td>
+<td>A packet that never transmitted could outlast the final wave.</td>
+<td>Queue count, removal ticks and the queue-clear time retain this interval. A rejection never generates a wave. Opening Review early shows the full-run result.</td>
+</tr>
+<tr>
+<td>Relays</td>
+<td>A single marker or hop total could conflate distinct radios with the number of sends.</td>
+<td><a href="https://github.com/cuuush/sim/blob/main/web/hops.mjs">Hop totals</a> show both. <a href="https://github.com/cuuush/sim/blob/main/web/delivery.mjs">Delivery</a> lists individual transmissions and removals, including repeated sends by the same radio. The map follows first decodes. Steps intentionally groups copies by hop and is an illustration of the full run.</td>
+</tr>
+<tr>
+<td>Collisions and simultaneous starts</td>
+<td>One displayed sender can obscure simultaneous activity.</td>
+<td>Network load counts overlapping transmissions. The single-send timeline supports stepping through exact ties, and the map draws the active copies together. The display can merge marks that fall on the same pixel.</td>
+</tr>
+<tr>
+<td>Drops and retries</td>
+<td>An evicted original could be reported as a failed message while it could still retry. A later echo could be confused with a timely acknowledgment.</td>
+<td><a href="https://github.com/cuuush/sim/blob/main/web/health.mjs">Health</a> keeps the queue drop and separately tracks the text through retries. Delivery distinguishes a late echo from one accepted by the retry timer.</td>
+</tr>
+<tr>
+<td>Diagnostic logs</td>
+<td>A trace could favor a successful run. The optional background log could stop before a late eviction.</td>
+<td>The trace export starts with trial one even if unsent. <a href="https://github.com/cuuush/sim/blob/main/simtests/ambient.test.mjs">The background recording test</a> checks that competing sends are retained up to a removal after the last TX.</td>
+</tr>
+<tr>
+<td>Clock limits</td>
+<td>A fixed measurement window can miss late drops, retries or successes.</td>
+<td>Single-send tests continue background traffic and follow the selected work. Live and timed charts still have explicit reporting windows. Timed studies mark unfinished work. A request cannot extend the battery or occupancy comparison window.</td>
+</tr>
+</tbody></table>
+</div><h3 id="how-scheduling-can-magnify-repeats">How scheduling can magnify repeats</h3>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L17-L136">16-entry transmit queue</a> has no general age limit for normal queued packets. In this configuration an unreadable broadcast normally gets priority 64, an unreadable DM with the ACK flag gets 70, readable text gets 100 and a decoded routing ACK gets 120. At equal priority a relay precedes an original. An equal-priority packet cannot evict another to enter a full ordinary queue. Local packet priority is reconstructed at each radio.</p>
+<p>A weak but decodable signal can give a relay a shorter randomized backoff. This is only the earliest opportunity. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L612-L709">radio driver</a> can defer on an ongoing reception or a busy scan. A receive interrupt can displace a pending timer. A packet can inherit an opportunity from another queue entry. The radio selects the front entry at service time. Other packets can overtake it in the meantime. No timer limit, artificial packet lifetime or forced duplicate cancellation was added to shorten the results.</p>
+<h3 id="how-much-should-we-trust-these-times">How much should we trust these times?</h3>
+<ul>
+<li><strong>The workload is synthetic.</strong> The model assumes 65% active squad use, with all those users sharing precise positions by default. Key overlap, application behavior, position sharing, hardware mix and the persistence of that demand for hours are unmeasured. The gate geography remains stationary throughout this test. A real crowd and channel will change.</li>
+<li><strong>The radio timing is approximate.</strong> The model estimates SNR from link power and a fixed noise floor, bounds it to −20 through +10 dB for backoff and models a 4.5-symbol scan. It assumes a receive interrupt after a valid header even for a payload CRC error. Real interrupt coalescing, CAD thresholds, standby transitions, allocator limits and scheduling on the T1000-E and X1 need board-level observations. See <a href="simulation.html#reading-a-route">receiver assumptions</a>.</li>
+<li><strong>Node history matters.</strong> <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L687">PositionModule</a> receives <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/ProtobufModule.h#L63-L68">a node status count</a> based on <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L3899-L3910">recent NodeDB records</a>. Those can include readable origins heard through multiple hops within two hours. For position interval scaling the simulator substitutes viable incoming links at the first snapshot, capped at 120. That can bias offered traffic in either direction.</li>
+<li><strong>Matching the observer’s airtime alone cannot validate the model.</strong> In <a href="occupancy.html">the 400-radio study</a>, the current modeled meter averaged 41.07%. An experimental rule cancelling already queued unreadable copies produced 19.71% and only 1.01 forwarded copies per radio per minute. The previously quoted figure near 21% came from reports sent by other radios. The connected observer&#39;s own median was higher, with over three forwards per minute. The <a href="queue-pressure.html#check-against-firmware">older firmware and different sampling windows</a> limit that comparison. The experiment remains separate from normal playback.</li>
+</ul>
+<h2 id="independent-checks-on-private-group-forwarding">Independent checks on private group forwarding</h2>
+<p>The distinction is <strong>whether each relay can read the channel</strong>. Encryption alone does not select this behavior. The sender and its friends can read the group channel. A relay lacking its key may still hear the frame and use its outer header. In EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1981-L1996">the receive path returns before normal duplicate cancellation</a>. EF27&#39;s <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/test/test_rebroadcast_mode/test_main.cpp#L332-L354">own tests</a> check a repeated opaque unicast and explicitly leave the already queued case open.</p>
+<p>The <a href="https://github.com/meshtastic/firmware/tree/24904d026546b3cab49344010a1948474e725d2f">2.8.4 release</a>, plus the <a href="https://github.com/meshtastic/firmware/tree/7e9e4b755018c3dcd07cbe6f67e05246f7934251">base</a> and <a href="https://github.com/meshtastic/firmware/tree/61dc595c7607aeca27cf70e34d759ee3801088d9">merged upstream revision</a> named in the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/BUILD.md#L1-L5">EF27 build guide</a> share byte-identical <code>Router.cpp</code>, <code>NextHopRouter.cpp</code>, <code>NextHopRouter.h</code>, <code>PacketHistory.cpp</code>, <code>PacketHistory.h</code>, <code>NodeDB.h</code>, <code>ReliableRouter.cpp</code> and <code>MeshPacketQueue.cpp</code> with EF27. <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L1913-L1969">Sender exclusions and validity checks</a> occur before the opaque branch. <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NodeDB.h#L972-L975">A missing NodeDB record does not mean the sender is ignored</a>. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L9-L11">per-build event setting</a> and <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioLibInterface.cpp#L962-L999">differences in radio receive checks</a> still matter for real devices.</p>
+<h3 id="host-check-against-firmware-sources">Host check against firmware sources</h3>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef27_queue.py">host check</a> compiles the pinned <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">opaque relay and cache methods</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L17-L91">queue implementation</a>. It supplies a packet already classified as unreadable to an unlicensed forwarding client in ALL mode. Packet allocation, the router-to-radio handoff and radio service are test doubles. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L621-L623">broadcast ACK flag</a> is cleared before <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L666">priority assignment</a>. There are no delayed-mode entries.</p>
+<ul>
+<li>A neighbor&#39;s duplicate left one copy in the queue. An origin repeat admitted another copy while the first was still queued.</li>
+<li>After 31 different intervening IDs, the neighbor&#39;s duplicate was still rejected. After 32, it was eligible again. Even a packet rejected from a full queue can advance that cache because the lookup and insertion precede admission.</li>
+<li>Under an intentionally extreme workload, one priority-100 text arrived before every service opportunity for 10,000 iterations. All 10,000 went first. The unreadable broadcast stayed queued at priority 64. This demonstrates possible starvation. It contains no clock, RF, collision or arrival-rate model and gives no estimate of real waiting time.</li>
+</ul>
+<p>Reproduce with Python 3, Git and a C++20 compiler in the simulator checkout. The script reads the pinned Git objects without modifying the firmware checkout.</p>
+<pre><code class="language-sh">git clone --branch ef27 https://github.com/efmesh/firmware.git ../ef27-firmware
+python3 scripts/check_ef27_queue.py ../ef27-firmware
+</code></pre>
+<h3 id="which-independent-simulators-test-the-same-behavior">Which independent simulators test the same behavior?</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Source inspected</th>
+<th>Useful cross-check</th>
+<th>Limit for this question</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/radio.py#L16-L22">EF Mesh&#39;s original simulator</a></td>
+<td>LoRa airtime and coverage by occupied zone</td>
+<td>Its <a href="https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/radio.py#L74-L96">zone traversal</a> has no per-radio queue or private-channel cache.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/lib/discrete_event_sim.py#L182-L191">Meshtasticator discrete event</a></td>
+<td>Finishes in-flight work after traffic generation stops and reports <a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/lib/discrete_event_sim.py#L216-L220">extra time separately</a>.</td>
+<td>A <a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/lib/node.py#L224">single SimPy resource</a> serializes transmissions. Flooding checks <a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/lib/node.py#L409-L423">sequence counts</a> <a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/lib/node.py#L465-L472">at transmit time</a> without EF27&#39;s separate unreadable-channel policy.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/lib/interactive.py#L544-L579">Meshtasticator interactive</a></td>
+<td>Runs native firmware and forwards simulator envelopes with receiver RSSI and SNR.</td>
+<td>With this EF27 build, <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/platform/portduino/SimRadio.cpp#L224-L260">SimRadio tries decoding the sender&#39;s own channel packet</a> before loopback. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/platform/portduino/SimRadio.cpp#L287-L313">The receiver restores encrypted bytes only for a specific envelope type</a>. Verify that a relay lacking the key actually sees an unreadable frame before using this path as evidence.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/the-Drunken-coder/meshtastic-lab/blob/bc267395df0d7c34c31c249d1c66e90d3890bff9/backend/app/models/scenario.py#L94-L124">Meshtastic Lab</a></td>
+<td>A small directed graph and a <a href="https://github.com/the-Drunken-coder/meshtastic-lab/blob/bc267395df0d7c34c31c249d1c66e90d3890bff9/backend/tests/integration/test_native_mesh.py#L204-L246">hidden-terminal integration test</a> with native daemons.</td>
+<td><a href="https://github.com/the-Drunken-coder/meshtastic-lab/blob/bc267395df0d7c34c31c249d1c66e90d3890bff9/Dockerfile#L12-L15">Its default firmware differs</a> and the scenario configures one common logical channel. Per-radio keys and the correct firmware build are essential here.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/suinly/meshsim/blob/6582541fe8fa1cb8d1e47ce7c3251bbca0add873/app/simulator/ClientNode.ts#L10-L38">suinly/meshsim</a></td>
+<td>Interactive example of SNR-dependent rebroadcast delays</td>
+<td>Its <a href="https://github.com/suinly/meshsim/blob/6582541fe8fa1cb8d1e47ce7c3251bbca0add873/app/simulator/BaseNode.ts#L80-L88">repeat check</a> counts matching packet IDs and its <a href="https://github.com/suinly/meshsim/blob/6582541fe8fa1cb8d1e47ce7c3251bbca0add873/app/simulator/CADTransmitter.ts#L113-L153">busy checks have a retry ceiling</a>. Neither models the EF27 opaque queue.</td>
+</tr>
+</tbody></table>
+</div><p>At Meshtasticator revision <code>45d090b</code>, 46 tests passed across the six suites below, including <a href="https://github.com/meshtastic/Meshtasticator/blob/45d090bc1d4ecc2cf9b998f33f6078f701e4e0eb/tests/test_grace_period.py#L170-L198">late delivery and draining later relays</a>. Run from that checkout with its Python dependencies. The native simulators were source-reviewed only.</p>
+<pre><code class="language-sh">python3 -m unittest tests.test_grace_period tests.test_node tests.test_next_hop tests.test_reliability tests.test_phy tests.test_discrete_event_sim
+</code></pre>
+<h2 id="what-to-measure-next">What to measure next</h2>
+<p>To check actual timing, log the same message ID on an EF27 sender, two relays missing the group key and a recipient. Repeat with the relays added to the group. Record ingress classification, queue admission and removal, reception interrupts, busy checks, transmission and the recipient&#39;s first decode. Compare these under controlled RF isolation with the same offered traffic. End-to-end times alone cannot distinguish an extra relay from repeated timer resets.</p>
+<p>Record timestamps and anonymous per-run packet IDs with priority, queue depth, duplicate decisions, retry cause and cache turnover. No text, channel keys or precise attendee positions are needed. Compare the distributions of first delivery, service delay, copies transmitted, cancellation share and local meter readings together.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/QUEUE-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

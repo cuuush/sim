@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firmware and RF audit · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← All reports</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Current research</h2><ul><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html" aria-current="page">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-the-live-test-counts">What the live test counts</a><a href="#what-changes-the-result">What changes the result</a><a href="#how-much-can-the-rf-assumptions-matter">How much can the RF assumptions matter?</a><a href="#playback-and-mobile-checks">Playback and mobile checks</a><a href="#what-to-measure-before-committing-to-settings">What to measure before committing to settings</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Firmware</a><a href="https://github.com/cuuush/sim/blob/main/LIVE-AUDIT.md">Markdown →</a></div>
+<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
+      <h1 id="forest-mesh-live-simulation-audit">Forest Mesh live simulation audit</h1>
+<p><strong>Current reference.</strong> The <a href="occupancy.html">400-radio comparison</a> checks the EF27 timing model, duplicate suppression, sensor sampling and <a href="structures.html">2026 structures</a>. The <a href="broadcast.html">updated timing examples</a> and <a href="https://github.com/cuuush/sim/blob/main/out/interactive-reference.csv">web regression cases</a> use current interactive defaults. The measurements below predate these changes and describe a timed experiment. Continuous Live now runs until paused or closed. The browser now restarts an eligible queued wait on completed receive interrupts. See the <a href="simulation.html#reading-a-route">current receiver assumptions</a>.</p>
+<p><a href="https://cuuush.github.io/sim/">Try the simulator</a> · <a href="https://cuuush.github.io/sim/?scenario=stages">One DM</a> · <a href="https://cuuush.github.io/sim/?scenario=gate">Group message</a> · <a href="broadcast.html">Broadcast timing</a> · <a href="https://github.com/cuuush/sim/blob/main/out/mixed-study.csv">Load data</a> · <a href="https://github.com/cuuush/sim/blob/main/out/live-rf-check.csv">RF checks</a></p>
+<p><strong>Keep MediumFast at three hops as the configuration to beat. Field-test MediumTurbo at two and three hops under the same traffic, especially at camp edges.</strong> MediumTurbo cut waits in the crowded test below. Even its best run reached every intended friend for only 20 of 125 messages. A faster modem also loses about 3 dB of modeled sensitivity. More relays can improve a weak path and make a busy channel worse at the same time.</p>
+<p>These are model checks and planning experiments. No festival radio logs were used to fit the traffic rates or the propagation coefficients. One layout cannot predict this year&#39;s reliability.</p>
+<h2 id="what-the-live-test-counts">What the live test counts</h2>
+<p>In <strong>Network load → Normal</strong>, a four-minute seed-42 run starts with 500 handhelds and five 3 m camp clients. There is a minute of background activity before the visible clock. The radios use MediumFast and three relay hops. Delivery gets up to another minute after the chart stops. There are no extra diagnostic sends in this view.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th align="right">Requests</th>
+<th align="right">Intended deliveries</th>
+<th>Observed outcome</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Public</td>
+<td align="right">12</td>
+<td align="right">5,988</td>
+<td>2,394 received</td>
+</tr>
+<tr>
+<td>Private group</td>
+<td align="right">17</td>
+<td align="right">68</td>
+<td>56 received</td>
+</tr>
+<tr>
+<td>Direct</td>
+<td align="right">5</td>
+<td align="right">5</td>
+<td>5 received, 3 confirmations returned</td>
+</tr>
+</tbody></table>
+</div><p>A private group message is one encrypted channel broadcast. A group of five includes the sender. A DM has one destination and a return path. <strong>A missed DM confirmation does not prove a missed delivery.</strong> In the example two people had the message even though their senders lacked confirmation. Only a reply from the person can establish that they saw it.</p>
+<p>To reproduce the next test, choose <strong>Chat</strong> and then <strong>Mixed</strong>. A quarter of the handhelds each request one 60-byte group text over a minute starting at 2:00, while people walk between stages. Routine messages continue. The 125 surge senders have four intended recipients each. Changing modem or hop limit keeps the requested texts, times, destinations and byte counts fixed. The GPS schedule responds to sensed airtime.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preset and relay hops</th>
+<th align="right">Started within 60 s</th>
+<th align="right">P95 wait for first TX</th>
+<th align="right">Friends reached</th>
+<th align="right">All four friends reached</th>
+<th align="right">Packets waiting at 4:00</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MediumFast 3</td>
+<td align="right">119/125</td>
+<td align="right">42.6 s</td>
+<td align="right">163/500</td>
+<td align="right">8/125</td>
+<td align="right">7,590</td>
+</tr>
+<tr>
+<td>MediumFast 2</td>
+<td align="right">122/125</td>
+<td align="right">37.7 s</td>
+<td align="right">182/500</td>
+<td align="right">13/125</td>
+<td align="right">7,603</td>
+</tr>
+<tr>
+<td>MediumTurbo 3</td>
+<td align="right">124/125</td>
+<td align="right">12.1 s</td>
+<td align="right">202/500</td>
+<td align="right">13/125</td>
+<td align="right">7,666</td>
+</tr>
+<tr>
+<td>MediumTurbo 2</td>
+<td align="right">125/125</td>
+<td align="right">11.5 s</td>
+<td align="right">209/500</td>
+<td align="right">20/125</td>
+<td align="right">7,439</td>
+</tr>
+</tbody></table>
+</div><p>P95 includes requests that started. The 60-second column counts all requests. The queue total includes relays, GPS, acknowledgments and other packets. At 4:00 the MediumFast three-hop run had four original texts still waiting for a first transmission. During the four minutes, 22,322 forwarded copies were rejected or evicted. Losing copies is different from losing 22,322 user messages.</p>
+<p>Sherwood Court reached a mean of 16 waiting packets per radio within 150 m at 3:07 in that run. The busiest one-minute airtime reading was 98.9% at the Observatory. <strong>Check both places.</strong> Airtime is the union of detectable transmissions at each of nine passive listeners. A collision can occupy the channel without delivering anything. The queue chart uses the actual radios in the selected area each second. The map colors queue depth and marks recent drops in pink. The listeners cannot relay or contribute traffic.</p>
+<h2 id="what-changes-the-result">What changes the result</h2>
+<p>The reference is the <a href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF Mesh fork at 5741a58</a>, <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/version.properties">version 2.8.4</a>, with a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L1-L41">draft EF27 profile</a>. It is a source-based approximation. Stock builds, radios upgraded without resetting and other app versions can differ.</p>
+<ul>
+<li><strong>Private forwarding.</strong> A radio can forward a message without a key to read it. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L29-L80">NextHopRouter</a> uses a separate recent-packet list for these frames. A repeated origin transmission is an exception. Readable messages have different duplicate suppression. This is why even a small group can occupy so much of a fleet configured to relay. The experiment assumes every radio is an eligible client. Other roles, rebroadcast restrictions or fewer provisioned groups could change the ranking.</li>
+<li><strong>Reliability.</strong> <a href="receiver.html#phone-client-retries">Phone-requested retries</a> are on by default in the browser. Channel texts get up to three origin attempts. Hearing a relay stops retries even if nobody in the group received the text. A readable echo also extends other pending timers on that radio, following <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/ReliableRouter.cpp#L96-L109">ReliableRouter</a>. A DM can use up to five attempts. DMs assume both parties already have the required public keys. Unknown keys, contact discovery and app-side failures are outside this test.</li>
+<li><strong>Routing.</strong> <a href="festival.html#discovery-and-retries">Confirmed next-hop evidence</a> can help subsequent DMs. Broadcasts still flood. The model uses synthetic device IDs and estimates neighbor history from direct audibility. A single-send scenario cannot demonstrate the effect of eight prior exchanges. Choose <strong>Test eight send times</strong> to retain history. Zero hops is a direct-only experiment. Four through seven require a fleet outside the event cap. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/HopScalingModule.cpp#L411-L467">Automatic hop scaling</a> needs longer history than this fresh four-minute simulation. An established event mesh may already have that history.</li>
+<li><strong>Queues and GPS.</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L13-L89">16-slot priority queue</a> favors acknowledgments and user texts over local routine fixes. Forwarders infer priority from what they can read. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L439-L503">new primary fix</a> replaces a queued older primary. The draft blocks positions on the default public channel. A provisioned squad can send precise fixes and a separate coarse forest-chat copy.</li>
+<li><strong>Selective position updates.</strong> The event defaults are 900 s periodic, 200 m smart distance and a 300 s smart minimum. Scheduled polls hold fixes at 25% local busy time. Turning off <strong>Smart position checks</strong> disables that periodic movement check. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L837-L876">fresh-fix callback</a> can still trigger a send when time and distance qualify, outside the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L745">periodic gate</a>. Turning off <strong>Hold GPS on busy channels</strong> tests a firmware change. Leave it on for this reference. In the MediumFast three-hop meetup, bypassing the gate increased original packet queue drops from 158 to 981. Those drops include automatic packets.</li>
+<li><strong>Human behavior.</strong> <a href="https://github.com/cuuush/sim/blob/main/web/traffic-mix.mjs">Mixed traffic</a> draws UTF-8 lengths from 24 synthetic festival messages. Each radio offers an assumed 0.25 public texts and 0.15 DMs per hour. About 65% are active squad users and offer 0.4 more group texts per hour. Everyone has a group for reception and the surge. Active users DM a groupmate. Others DM a random known peer. Routine arrivals are independent, so reply chains, organized announcements, correlated friend locations, human resends and unknown attendees can give different results. The 25% surge is a stress test.</li>
+</ul>
+<p>In the MediumTurbo two-hop meetup, changing just the receive timer moved delivery from 209 to 223 copies. Disabling phone retries yielded 234. Adding 6 dB of external noise yielded 228. A higher noise floor can suppress competing relays, and one change can reorder hundreds of transmissions. This is a reason to repeat the comparison across crowds and measured conditions. It provides no basis for intentionally worsening sensitivity.</p>
+<h2 id="how-much-can-the-rf-assumptions-matter">How much can the RF assumptions matter?</h2>
+<p>We sampled 4,000 distinct pairs from all 505 radios, following the same pairs through five movement snapshots. We recomputed each path in both directions, added the same pair shadowing, and compared with the radio matrix. The stored losses matched at Float32 precision. The density integral stayed within 0.006 person of 50,000 and no radio occupied a vehicle cell at these snapshots.</p>
+<p>At the start of the walk, <strong>2,378 of 8,000 directions</strong> exceeded the MediumFast sensitivity threshold before any scheduling, interference or forwarding. Each row below changes just one term in that comparison.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Sensitivity test</th>
+<th align="right">Directions above threshold</th>
+<th align="right">Change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Add 6 dB to noise floor</td>
+<td align="right">2,077</td>
+<td align="right">−301</td>
+</tr>
+<tr>
+<td>Scale foliage loss to 75% / 125%</td>
+<td align="right">2,676 / 2,170</td>
+<td align="right">+298 / −208</td>
+</tr>
+<tr>
+<td>Set crowd loss limit to 18 / 30 dB instead of 24 dB</td>
+<td align="right">2,764 / 2,189</td>
+<td align="right">+386 / −189</td>
+</tr>
+<tr>
+<td>Halve the positive smooth-ground loss on blocked paths</td>
+<td align="right">2,655</td>
+<td align="right">+277</td>
+</tr>
+<tr>
+<td>Halve the additional vehicle roof loss</td>
+<td align="right">2,398</td>
+<td align="right">+20</td>
+</tr>
+<tr>
+<td>Halve the loss through the wearers themselves</td>
+<td align="right">2,772</td>
+<td align="right">+394</td>
+</tr>
+</tbody></table>
+</div><p>These are deliberate perturbations with different magnitudes. They are neither confidence intervals nor fitted corrections. In the night sample, 2,344 of 4,000 paths came within 1 dB of the assumed crowd cap. Only 71 crossed enough vehicle obstruction for over 10 dB of modeled roof loss. Camp rows can be much more sensitive than this stage-heavy average. The <a href="simulation.html">terrain, canopy and vehicle model</a> uses a hand-aligned event layout, estimated vegetation and parked rows. It cannot establish a specific tree, car or person’s attenuation at show time.</p>
+<p>The smooth-ground term is a reference for diffraction. Real wet ground, vegetation, body orientation, metal stages and multipath are uncertain. There is no ray-by-ray bounce animation. The earlier packet model used half-duplex radios and a 6 dB capture test against each overlapping interferer. It lacked measured preamble lock, cumulative weak interference, off-channel devices, frequency-dependent fading, board latency, in-event hardware failures and an MQTT delivery path. Motion between minute-spaced radio snapshots is approximate. The colored fills interpolate receiver samples for display only.</p>
+<h2 id="playback-and-mobile-checks">Playback and mobile checks</h2>
+<p>An instrumented 393 × 852 Chromium viewport at 2× pixel density played 12.02 simulated seconds in 12.09 wall seconds at 1× during <a href="https://cuuush.github.io/sim/?scenario=stages">DM a friend</a>. In the sampled segment, all 28 transmissions that began appeared in a frame with signal data. We compared the visible transmissions at each painted frame with the send and end times in the event log. Running other heavy tests concurrently, one short transmission fell between painted frames. The event remained available by stepping through the timeline. This checks a desktop browser in a mobile layout. A physical phone can render more slowly.</p>
+<h2 id="what-to-measure-before-committing-to-settings">What to measure before committing to settings</h2>
+<ol>
+<li>Use two backpack radios at roughly 1.22 m and a camp client at its actual canopy or mast height. Log both directions at open camp lanes, across roof rows, through Sherwood Forest and at the edges of crowded stages. Repeat with wearers facing toward and away from one another. Record misses as well as RSSI and SNR using the <a href="https://github.com/cuuush/sim/blob/main/out/radio-field-log.csv">field sheet</a>.</li>
+<li>Measure public texts, known-peer DMs with return ACKs and one encrypted group broadcast separately. Count distinct relay radios, source retries and actual receipt at all four members. Check the installed firmware, app, role and channel settings first. This directly tests the largest source of load in these runs.</li>
+<li>Compare coordinated modem and hop settings with the same placements and traffic. Test a proposed camp beacon on and off. Record delivery by a useful deadline, queue waits and weak return paths. Check the findings on other locations and times before recommending a change.</li>
+</ol>
+<h2 id="reproduce">Reproduce</h2>
+<p>From the repository root with Node 24, run</p>
+<pre><code class="language-sh">node scripts/mixed_study.mjs &gt; out/mixed-study.csv
+node scripts/live_rf_check.mjs &gt; out/live-rf-check.csv
+node --test --test-isolation=none simtests/*.test.mjs
+</code></pre>
+<p><a href="https://github.com/cuuush/sim/blob/main/scripts/mixed_study.mjs">Mixed study</a> checks that each of eight workloads keeps requests identical across four configurations. It reconciles DM, acknowledgment, queue and area totals. <a href="https://github.com/cuuush/sim/blob/main/scripts/live_rf_check.mjs">RF check</a> uses pair seed 12345 and layout seed 42. The <a href="broadcast.html">timing study</a> adds 1,150 single sends. For browser verification see <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ui.py">the UI checks</a>. See <a href="festival.html#private-chat-under-contention">the earlier five-layout trial</a> for a broader controlled comparison with a different traffic model.</p>
+
+      <div class="end"><a href="./">← All reports</a><a href="https://github.com/cuuush/sim/edit/main/LIVE-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>
