@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 // Whole-fleet models pinned to source revisions. See FIRMWARE.md.
 export const builds = {
   ef27: {
@@ -78,15 +79,9 @@ export function sharingSummary(c) {
 }
 
 export function firmwareGuide(c) {
-  const link = b => `<a href="https://github.com/${b.repo}/firmware/tree/${b.ref}" target="_blank" rel="noopener">${b.ref.slice(0, 7)}</a>`;
-  return `<p><b>${buildOf(c).label}</b> · ${sharingSummary(c)}</p>
-  <p>Changing firmware starts a fresh simulation for every radio. It keeps the map, text demand, power and modem. Each build remembers its position settings and report intervals.</p>
-  <h3>EF Mesh · EF27 draft</h3>
-  <p>Revision ${link(builds.ef27)} uses event mode, Medium Fast and up to three relay hops. The sample squad starts with location sharing off. The simulation assumes active groups replace that placeholder with a private key and opt into precise GPS. This can drive most of the load. Forest-chat can get a coarse copy. Set precise sharing to zero in Advanced to model groups without private GPS.</p>
-  <p>We model freshly provisioned clients. An EF27 upgrade can preserve previous settings. To test inherited stock GPS timing, set the base position interval to 3,600 s and movement threshold to 100 m in Advanced.</p>
-  <h3>Meshtastic · 2.8.4 Alpha</h3>
-  <p>Release ${link(builds.stock)} supports up to seven hops. GPS sharing starts off. If enabled, it uses the first eligible channel only. The public primary takes precedence. Choose Long Fast to try the upstream US modem default.</p>
-  <h3>What stays the same?</h3>
-  <p>Both builds can forward encrypted traffic without the group key. Hearing a duplicate can block a new relay while the first copy stays queued. Long waits depend on simulated traffic and reception. Neither build has been validated on a festival fleet.</p>
-  <p>These are source-based models. No firmware binary runs here. <a href="https://github.com/cuuush/sim/blob/main/FIRMWARE.md" target="_blank" rel="noopener">See assumptions and matched runs ↗</a></p>`;
+  return `<p><b>${buildOf(c).label}</b><br>${sharingSummary(c)}</p>
+  <p><b>EF27</b> models the festival build with a three-hop limit. The simulator assumes active groups enable private GPS. The sample squad in the actual draft starts with sharing off.</p>
+  <p><b>Meshtastic 2.8.4 Alpha</b> allows up to seven hops. Sharing starts off and uses one eligible channel when enabled.</p>
+  <p>Switching restarts the simulation for every radio. The modem stays the same. Each build remembers its GPS settings, so check those before comparing airtime.</p>
+  ${wikiLinks('firmware', 'gps')}`;
 }

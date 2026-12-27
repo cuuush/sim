@@ -1,5 +1,17 @@
 'use strict';
 const $ = id => document.getElementById(id);
+// Open a linked answer on first load, same-page jumps and browser history.
+function revealAnswer() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.matches('details.question')) {
+    target.open = true;
+    target.scrollIntoView({block: 'start'});
+  }
+}
+if (document.querySelector('details.question')) {
+  revealAnswer();
+  window.addEventListener('hashchange', revealAnswer);
+}
 const search = $('search');
 if (search) {
   const matches = $('matches');
@@ -16,7 +28,7 @@ if (search) {
       return terms.reduce((n,t)=>n+Number(item.title.toLowerCase().includes(t)),0);
     }
     const title = document.createElement('b');
-    title.textContent = results.length ? results.length+' matching report'+(results.length===1?'':'s') : 'No matches. Try fewer words.';
+    title.textContent = results.length ? results.length+' result'+(results.length===1?'':'s') : 'No matches. Try fewer words.';
     matches.replaceChildren(title);
     for (const r of results) {
       const link = document.createElement('a');
@@ -26,7 +38,7 @@ if (search) {
       const head = document.createElement('b');
       head.textContent = r.title;
       const start = Math.max(0, r.body.toLowerCase().indexOf(terms[0])-58);
-      text.textContent = (start?'…':'')+r.body.slice(start,start+210)+'…';
+      text.textContent = (start?'…':'')+r.body.slice(start,start+210)+(r.body.length > start+210 ? '…' : '');
       link.append(head,text);
       matches.append(link);
     }
@@ -36,7 +48,7 @@ if (search) {
     if (articles) return showMatches();
     if (!search.value.trim()) return;
     matches.hidden = false;
-    matches.textContent = 'Loading reports…';
+    matches.textContent = 'Searching…';
     if (search.dataset.pending) return;
     search.dataset.pending = '1';
     fetch('search.json').then(r=>r.json()).then(data=>{
@@ -44,7 +56,7 @@ if (search) {
       showMatches();
     }).catch(()=>{
       delete search.dataset.pending;
-      matches.textContent = 'Search is unavailable. Browse all reports below.';
+      matches.textContent = 'Search is unavailable. Browse the wiki below.';
     });
   };
   search.addEventListener('input', find);

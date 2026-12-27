@@ -39,6 +39,7 @@ select {
   accent-color: var(--lime);
 }
 button,
+nav a,
 select {
   cursor: pointer;
   border: none;
@@ -67,6 +68,7 @@ button:disabled {
   opacity: 0.6;
 }
 button:focus-visible,
+a:focus-visible,
 input:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--lime);
@@ -160,6 +162,7 @@ nav {
   gap: 13px;
 }
 nav button,
+nav a,
 .outline {
   font-size: 13px;
   min-height: 36px;
@@ -904,6 +907,7 @@ tr.highlight {
   display: none !important;
 }
 @media (hover: hover) {
+  nav a:hover,
   button:hover {
     background-color: #304149;
     color: white;
@@ -1030,7 +1034,8 @@ tr.highlight {
   nav {
     gap: 5px;
   }
-  nav button {
+  nav button,
+  nav a {
     padding: 0 6px;
     height: 40px;
   }
@@ -1302,6 +1307,7 @@ tr.highlight {
   }
 }
 
+#signalSweep,
 #waves {
   position: absolute;
   pointer-events: none;

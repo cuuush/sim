@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { cohort, messageMix, scoreMessages } from './traffic-results.mjs';
 import { rateLabel, mixLabel } from './traffic-mix.mjs';
 import { buildOf, sharingSummary } from './firmware.mjs';
@@ -464,6 +465,10 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         '<p class="sub">Gradual spreads departures over time. Each stagegoer has a 20% chance of leaving during a 15-minute window. About 13% start in a ten-minute run. This is a modeling assumption. Sets end and the three text surges start all stage audiences walking at once. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
         '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. EF27 event mode and the stock public primary enforce a 300 s minimum. Start times assume an already running fleet.</p>' +
         '<p class="sub">The one-minute text preset keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. The simultaneous presets request all their texts at 2:00. Use the audience menu to compare with public broadcasts under the same demand. Having everyone text at once is an extreme test. These fractions are adjustable assumptions.</p></details>',
+      false,
+      `<p>Compare the same traffic mix across runs. A lower wait can hide messages that never went on air. Check how many recipients got a copy and whether the queues drained.</p>
+      <p>The busiest listener describes one place. Handhelds elsewhere can see very different activity.</p>
+      ${wikiLinks('meter', 'traffic')}`,
     );
     $('seekPeak').onclick = () => showPeak(r.index, r.end);
     if ($('seekQueues'))

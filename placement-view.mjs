@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { festivalScenarios } from './scene.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -142,7 +143,8 @@ export function showPlacement(options) {
     <p>Two-way reach counts handhelds with a direct link to a beacon. Each direction must meet receiver sensitivity at this snapshot. A second beacon in range offers backup coverage.</p>
     <p>A beacon group connects directly or through other beacons, before hop limits. An isolated beacon counts as a group of one.</p>
     <p>Both layouts use the same sender, audience and starting conditions. Airtime sums transmissions per message, including relays. Individual results can vary.</p>
-    <p>Apply placement moves the existing beacons. You can undo the move until you change the layout or refresh.</p>`,
+    <p>Apply placement moves the existing beacons. You can undo the move until you change the layout or refresh.</p>
+    ${wikiLinks('placement')}`,
   );
   $('cancelSearch').onclick = () => dialog.close();
   request({ optimize: true, frame }, (row) => {

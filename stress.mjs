@@ -101,7 +101,7 @@ function radioInfo(c) {
       <p class="stress-help">${quick ? 'Examples use “where u at”. ' : ''}Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
-export function stress({ c, open, track, apply, applyTimed, result, continuous = false }) {
+export function stress({ c, open, track, apply, applyTimed, download, result, continuous = false }) {
   const options = Object.keys(presets)
     .map((name) => `<option ${name === c.preset ? 'selected' : ''}>${name}</option>`)
     .join('');
@@ -165,14 +165,11 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     </div>
     <button class="accent" id="watchTraffic">Watch traffic</button>
     ${!continuous && applyTimed ? '<button class="outline" id="applyTimed">Use for map and Live</button>' : ''}
-    <p class="stress-help">EF27 allows three relays per path. Higher limits in EF27 are hypothetical. Meshtastic 2.8.4 Alpha allows seven. Switching firmware restarts the clock and keeps the selected modem and map.</p>
-    <p class="stress-help">Messages per hour sets the expected total across all handhelds. Enter up to 24,000 in the number field. Baseline scales with headcount. Check-ins tests 150 short texts per hour with 10% public, 60% group and 30% DM. Both are estimates. A short run can differ from the selected mix.</p>
     <p class="stress-help" id="stress-mix"></p>
-    <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
     <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
     <div id="stress-detail" class="stress-result"></div>
-
+    <button id="downloadLoad" class="outline">Download scenario and results</button>
   </div>`,
     true,
   );
@@ -183,6 +180,7 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     for (const el of root.querySelectorAll('#stress-summary,.stress-chart,#stress-detail,#fleetTrend')) el.hidden = true;
     root.querySelector('.stress-split').style.gridTemplateColumns = '1fr';
   }
+  root.querySelector('#downloadLoad').onclick = download;
   const use = root.querySelector('#applyTimed');
   if (use) use.onclick = () => {
     root.closest('dialog').close();

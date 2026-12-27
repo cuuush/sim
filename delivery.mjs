@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { copyEvidence, missedRadios } from './miss-reasons.mjs';
 import { probeSize } from './frames.mjs';
 import { recipients, routingModes } from './audience.mjs';
@@ -459,6 +460,14 @@ export function deliveryReport({
         ${friend >= 0 ? '<button class="outline" id="changeMode">' + (dm ? 'Try a tracked broadcast' : 'Try a direct message') + '</button>' : ''}
         <button id="testPhysics" class="outline">Test height &amp; assumptions</button>
       </div>`,
+      false,
+      `<p>${dm
+        ? 'Delivery means the receiving radio decoded the DM. Confirmation means the acknowledgment also made it back.'
+        : group.length
+          ? 'Delivery counts your group members. Other radios can forward the encrypted packet without reading it.'
+          : 'A relay heard by the sender confirms that one radio forwarded the message. Only the simulator can check every receiver.'}</p>
+      <p>Choose a receiver to see which copy reached it first or what got in the way.</p>
+      ${wikiLinks('messages', 'misses')}`,
     );
     let current = chosen;
     const choose = (id) => {

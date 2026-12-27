@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { random } from './scene.mjs';
 
 export const routingModes = {
@@ -13,16 +14,11 @@ const routeHelp = {
 };
 
 const audienceHelp = `
-  <h3>Everyone</h3>
-  <p id="broadcastHelp">Send one public broadcast. There are no individual acknowledgments. Hearing a relay can stop retries. Track one radio to score only that receiver while the message stays public.</p>
-  <h3>Group</h3>
-  <p>Group size includes the sender. Members can read one encrypted broadcast. Other radios can relay it. Tap a member to replace them on the map. Privacy assumes the group has provisioned its own private key.</p>
-  <h3>Direct</h3>
-  <p>The line previews the first copy to reach the receiver in a simulated send. Radios can flood the message or use a learned next hop. Open Link details → Packet trace to see the path. The shaded area estimates direct signal between radios and can finish drawing later.</p>
-  <p>Tap the receiving radio on the map. Its acknowledgment (ACK) confirms the radio decoded the DM. An ACK can get lost on the return trip. It cannot tell you if your friend read the message.</p>
-  <p>Auto uses learned routes when available. Fresh forgets them between sends. Trace tries a traceroute first to learn a route from the reply.</p>
-  <h3>Propagation only</h3>
-  <p>Background messages and position updates are included by default. Each map send is a repeatable test. To send into ongoing traffic, use Send in Network load. Relays, retries and acknowledgments still compete for airtime when it’s on.</p>`;
+  <p id="broadcastHelp"><b>Everyone</b> sends one public message with no individual confirmations. Tracking one receiver changes who you score. Everyone can still read the message.</p>
+  <p><b>Group</b> sends one encrypted broadcast. Size includes you. Only members with the key can read it, but other radios can forward it. Tap a member to replace them.</p>
+  <p><b>Direct</b> targets one radio. An acknowledgment (ACK) confirms the radio decoded the DM. It can get lost on the way back. Auto uses learned routes, Fresh forgets them between sends, and Trace tries a traceroute first.</p>
+  <p><b>Propagation only</b> removes background traffic. Copies of this message, retries and replies still compete for airtime.</p>
+  ${wikiLinks('messages', 'route')}`;
 
 // Sample chat members from the people actually carrying radios. Do not generate
 // another crowd or change packet timing to fake a larger audience.
