@@ -1,6 +1,6 @@
 import { meanQueue, queueValue, waiting, recentDrops } from './queue-view.mjs';
 import { trafficLegend } from './message-type.mjs';
-import { channelMix, meshMix, history, share, textCount } from './live-charts.mjs';
+import { channelGate, channelMix, meshMix, history, share, textCount } from './live-charts.mjs';
 import { liveTuning, tuningPanel } from './live-tuning.mjs';
 
 // The map and monitor use the same second index. At the end of the run
@@ -29,7 +29,7 @@ export function liveReading(load, seconds, selected) {
     busy,
     ...(meter != null && { meter }),
     median: row ? row.busy : load.initial?.busy,
-    gate: channel >= 40 ? 40 : channel >= 25 ? 25 : 0,
+    gate: channelGate(channel),
     tx: row?.tx ?? 0,
     positions: row?.posTx ?? 0,
     texts: row?.textTx ?? 0,
@@ -206,6 +206,8 @@ const markup = `
         <div class="live-plot">
           <span class="live-y"></span><span>0</span>
           <svg class="live-history" viewBox="0 0 60 100" preserveAspectRatio="none" role="img">
+            <g class="live-stacks">${categories.map(([type, [color]]) =>
+              `<path data-series="${type}" stroke="${color}"/>`).join('')}</g>
             <path class="live-changes" vector-effect="non-scaling-stroke"/>
             <path class="live-local" vector-effect="non-scaling-stroke"/>
           </svg>
@@ -219,8 +221,8 @@ const markup = `
       </div>
       <div class="live-distribution">
         <div class="live-switch" role="group" aria-label="Message distribution">
-          <button class="live-here" aria-pressed="true">Local airtime</button>
-          <button class="live-mesh" aria-pressed="false">Mesh · 5 s</button>
+          <button class="live-mesh">Mesh sends</button>
+          <button class="live-here">Local airtime</button>
           <strong class="live-sum"></strong>
         </div>
         <div class="live-stack" aria-hidden="true">${categories.map(([, [color]]) => `<i style="background:${color}"></i>`).join('')}</div>
@@ -263,10 +265,12 @@ export function createLive(element, {
   const cache = {};
   const find = name => cache[name] ??= bar.querySelector('.live-' + name);
   const monitor = find('monitor'), rate = find('speed'), playButton = find('play');
+  const paths = [...find('stacks').children];
   const segments = [...find('stack').children], types = [...find('keys').querySelectorAll('b')];
   const views = [...bar.querySelectorAll('[data-view]')];
   const { series, monitors, health } = load;
-  let frame, destroyed = false, second = -1, mesh = false;
+  const meshByView = { airtime: false, mix: true };
+  let frame, destroyed = false, second = -1;
   for (const [i, point] of monitors.entries()) monitor.add(new Option(point.name, i));
   for (const x of rates) rate.add(new Option(({ 0.25: '¼', 0.5: '½' }[x] ?? x) + '×', x));
   rate.value = timer.speed;
@@ -285,7 +289,8 @@ export function createLive(element, {
   function showChart() {
     const n = series.length, row = series.at(-1);
     const reading = liveReading(load, n, selected);
-    const chart = history(load, selected, view);
+    const mesh = meshByView[view];
+    const chart = history(load, selected, view, mesh);
     const counts = recentDrops(health.areas[selected], n);
     const local = health.areas[selected].at(-1);
     const mix = monitors[selected].mix.at(-1) ?? load.initial.mix[selected];
@@ -299,9 +304,10 @@ export function createLive(element, {
       : 'No logged packets here');
     text(find('busy'), pct(reading.meter));
     bar.dataset.gate = reading.gate;
-    text(find('sum'), mesh ? data.total + ' TX' : (data.total / 1000).toFixed(1) + ' s');
+    text(find('sum'), mesh ? data.total + ' TX in ' + data.seconds + ' s' : (data.total / 1000).toFixed(1) + ' s');
     for (const [i, [key]] of categories.entries()) {
       const count = data.entries[key];
+      if (chart.stacks) paths[i].setAttribute('d', chart.stacks[key]);
       segments[i].style.width = (data.total ? 100 * count / data.total : 0) + '%';
       text(types[i], mesh ? count : share(count, data.total));
     }
@@ -318,20 +324,21 @@ export function createLive(element, {
     text(find('total'), local.drops);
     text(find('lost'), local.textsDropped);
     const queue = view === 'queues', drops = view === 'loss';
-    const label = queue ? queueValue(meanQueue(local)) + ' waiting / radio'
+    const label = chart.stacks ? (mesh ? (row ? row.tx : '—') + ' transmissions/s' : 'Channel use by type')
+      : queue ? queueValue(meanQueue(local)) + ' waiting / radio'
       : drops ? counts.total + ' local drops · 60 s' : 'Local channel use';
     text(find('label'), label);
     const change = series.findLastIndex(r => r.edits);
     text(find('guide'), (change >= 0 ? 'Edit ' + (n - change) + ' s ago · ' : '') + 'Last 60 s');
-    text(find('y'), chart.ceiling + (queue || drops ? '' : '%'));
-    find('local').setAttribute('d', chart.line);
+    text(find('y'), chart.ceiling + (queue || drops || (chart.stacks && mesh) ? '' : '%'));
+    find('local').setAttribute('d', chart.line ?? '');
     find('changes').setAttribute('d', chart.changes);
-    find('activity').setAttribute('d', chart.bars);
+    find('activity').setAttribute('d', chart.bars ?? '');
     find('point').hidden = chart.point == null;
     if (chart.point != null) find('point').style.top = chart.point + '%';
     find('history').setAttribute('aria-label', label + ', last 60 seconds. Vertical marks indicate traffic edits.');
     text(find('demand'), 'Mesh · ' + (row ? textCount(row) : '—') + ' new texts/s');
-    text(find('peak'), 'Peak ' + chart.peak + '/s');
+    if (!chart.stacks) text(find('peak'), 'Peak ' + chart.peak + '/s');
     walk(load.walk >= load.routeEnd);
     state();
     text(find('time'), clock(timer.time));
@@ -374,8 +381,13 @@ export function createLive(element, {
     second = -1;
     render();
   }
+  function mixButtons() {
+    find('here').setAttribute('aria-pressed', !meshByView[view]);
+    find('mesh').setAttribute('aria-pressed', !!meshByView[view]);
+  }
   function mode(value) {
     view = value;
+    mixButtons();
     bar.dataset.view = value;
     for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === value);
     onMode(value);
@@ -386,9 +398,8 @@ export function createLive(element, {
     mode(b.dataset.view);
   };
   for (const b of [find('here'), find('mesh')]) b.onclick = () => {
-    mesh = b === find('mesh');
-    find('here').setAttribute('aria-pressed', !mesh);
-    find('mesh').setAttribute('aria-pressed', mesh);
+    meshByView[view] = b === find('mesh');
+    mixButtons();
     showChart();
   };
   playButton.onclick = () => playback(!timer.playing);

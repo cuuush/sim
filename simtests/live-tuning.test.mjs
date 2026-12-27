@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siteData } from '../scripts/radio_audit.mjs';
-import { interactiveDefaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
+import { interactiveDefaults, festivalScenarios, generate, movement, parked } from '../web/scene.mjs';
 import { densityOf } from '../web/rf.mjs';
 import { siteTag, snapshot } from '../web/paths.mjs';
 import { openNetwork } from '../web/network.mjs';
 import { streamView } from '../web/stream-view.mjs';
 import { liveClock } from '../web/live.mjs';
-import { channelMix, meshMix, history, textCount } from '../web/live-charts.mjs';
+import { channelMix, meshMix, mixHistory, history, textCount } from '../web/live-charts.mjs';
 import { rateAt, ratePosition } from '../web/live-tuning.mjs';
 import { meterMix, meterEntries } from '../web/local-observer.mjs';
 import { trafficKind } from '../web/message-type.mjs';
+import { campAt } from '../web/camping.mjs';
 import { maxHourly } from '../web/traffic-mix.mjs';
 
 const site = siteData();
@@ -25,6 +26,53 @@ const [origin, destination] = [0, 60].map(t => {
 const config = { messagesPerHour: maxHourly, textMix: { public: 0, group: 100, dm: 0 } };
 const samples = (network, seconds) =>
   Array.from({ length: Math.ceil(seconds / 60) }, (_, i) => network.advance(Math.min(60, seconds - i * 60))).flat();
+
+test('live camp listeners sample open ground without altering the network or the original nine meters', () => {
+  const baseline = openNetwork(c, [origin, destination]);
+  const expanded = openNetwork({ ...c, campListeners: true }, [origin, destination]);
+  const count = baseline.points.length;
+  assert.equal(count, 9);
+  assert.deepEqual(expanded.points.slice(0, count), baseline.points);
+  assert.equal(expanded.points.length, 14);
+  for (const p of expanded.points.slice(count)) {
+    assert.equal(campAt(p.x, p.y), p.name);
+    assert.equal(parked(origin.terrain, p), false);
+  }
+  const edit = { ...config, walking: true };
+  const reference = [baseline.initial, ...baseline.advance(20, true, edit)];
+  const mapped = [expanded.initial, ...expanded.advance(20, true, edit)];
+  for (const [i, sample] of mapped.entries()) {
+    const expected = reference[i];
+    assert.deepEqual(sample.row, expected.row);
+    assert.deepEqual(sample.transmissions, expected.transmissions);
+    for (const field of ['meter', 'busy', 'mix'])
+      assert.deepEqual(sample[field].slice(0, count), expected[field]);
+    assert.deepEqual(sample.health.areas.slice(0, count), expected.health.areas);
+    assert.equal(sample.health.areas.length, expanded.points.length);
+    sample.meter.forEach((v, id) => assert.equal(v, channelMix(sample.mix[id]).total / 600));
+  }
+});
+
+test('Mix uses a common count scale, preserves quiet seconds and separates meter share from sends', () => {
+  const series = [
+    { tx: 4, byType: { text: 1, group: 2, ack: 1 }, edits: { walking: true } },
+    { tx: 0, byType: {} },
+    { tx: 2, byType: { dm: 2 } },
+  ];
+  const chart = history({ series }, 0, 'mix', true);
+  assert.equal(chart.ceiling, 4);
+  assert.equal(chart.changes, 'M57 0V100');
+  assert.deepEqual(chart.stacks, {
+    text: 'M57.5 100.00V75.00', group: 'M57.5 75.00V25.00', ack: 'M57.5 25.00V0.00',
+    dm: 'M59.5 100.00V50.00', position: '', other: '',
+  });
+  const local = mixHistory(series, [{ credits: [0, 6000, 0, 3000] }, { credits: [] }, { credits: [600] }]);
+  assert.equal(local.ceiling, 100);
+  assert.equal(local.stacks.group, 'M57.5 100.00V90.00');
+  assert.equal(local.stacks.position, 'M57.5 90.00V85.00');
+  assert.equal(local.stacks.text, 'M59.5 100.00V99.00');
+  assert.equal(mixHistory([]).ceiling, 1);
+});
 
 test('zero → maximum group traffic → zero → DMs keeps the same clock, backlog and actual meter', () => {
   const live = openNetwork(c, [origin]);

@@ -300,7 +300,7 @@ self.onmessage = ({ data }) => {
     if (data.live && !traffic) {
       if (data.continuous) {
         const route = !c.move && base ? liveRoute(c, base, scans[0]) : scans;
-        const session = openNetwork(liveOptions, route, source, friend, dm);
+        const session = openNetwork({ ...liveOptions, campListeners: true }, route, source, friend, dm);
         stream = { id, session, c, route, sent: steps, rf: steps, levels: receivers(c, n).levels };
         traffic = {
           load: {

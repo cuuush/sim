@@ -10,6 +10,16 @@ export const listenerPoints = [
 ];
 
 const festivalPoints = [...listenerPoints, ...stages.slice(3).map(({ name, x, y }) => ({ name, x, y }))];
+// Extra listening positions for the live map, inside modeled camping
+// interiors. They sample one spot each and are never mesh participants.
+const mapPoints = [
+  ...festivalPoints,
+  { name: 'Higher Love', x: 765, y: 550 },
+  { name: 'Good Life', x: 1489, y: 710 },
+  { name: 'Camp AC', x: 226, y: 858 },
+  { name: 'Back 40', x: 1440, y: 1234 },
+  { name: 'Lucky Lake', x: 884, y: 1366 },
+];
 const losses = new WeakMap();
 const intermediate = new WeakMap();
 
@@ -50,23 +60,24 @@ export function listeners(c, scans, threshold, routeTime = t => t) {
   // the matrix model, keep each pair's draw fixed across all waypoints.
   // Parking is fixed for the simulation. Keep the listener at a walkable
   // point even when a custom parking layout occupies the nominal location.
-  const points = (c.festivalLayout ? festivalPoints : listenerPoints).map((point) => {
+  const sites = !c.festivalLayout ? listenerPoints : c.campListeners ? mapPoints : festivalPoints;
+  const points = sites.map((point) => {
     const free = clearSpot(scans[0].terrain, point);
     if (!free) throw Error('No open ground for the ' + point.name + ' listener');
     return free === point ? point : { ...point, ...free };
   });
   // Reserve the published 500-card layout's slots for existing radios.
   // Growing the crowd or inserting a mast must not redraw a fixed link.
+  // Keep the original primary and forest shadow draws bit-for-bit stable.
+  // Appending a map listener must never re-roll an existing RF path.
   const count = listenerPoints.length;
-  const shadow = shadowSlots(scans[0].nodes).map((slot) =>
-    points.map(
-      (_, i) =>
-        c.shadow *
-        (i < count
-          ? normalAt(c.seed + 97713, slot * count + i)
-          : normalAt(c.seed + 108009, slot * (points.length - count) + i - count)),
-    ),
-  );
+  const extra = festivalPoints.length - count;
+  function shadowAt(slot, i) {
+    if (i < count) return normalAt(c.seed + 97713, slot * count + i);
+    if (i < festivalPoints.length) return normalAt(c.seed + 108009, slot * extra + i - count);
+    return normalAt(c.seed + 118005 + i, slot);
+  }
+  const shadow = shadowSlots(scans[0].nodes).map(slot => points.map((_, i) => c.shadow * shadowAt(slot, i)));
   // Only trace links from actual transmitters, once per snapshot.
   const base = scans.length > 1 && scans[0].movementBase;
   const perMinute = base ? 60 / monitorSeconds : 1;

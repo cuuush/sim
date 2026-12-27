@@ -2,6 +2,8 @@ import { meterEntries } from './local-observer.mjs';
 import { trafficLegend } from './message-type.mjs';
 import { meanQueue, recentDrops } from './queue-view.mjs';
 
+export const channelGate = value => value >= 40 ? 40 : value >= 25 ? 25 : 0;
+
 // Keep the two denominators explicit. A packet can take very different
 // amounts of time, go unheard here or have several copies on air at once.
 export function channelMix(mix) {
@@ -36,10 +38,39 @@ export function textCount(row) {
   return counts.text + counts.group + counts.dm;
 }
 
-// One real second per column. The line and request bars have separate
+// Stack actual frame starts by their original type, or the time credited
+// to that type in the listener's meter at each one-second sample. Do not
+// difference consecutive meter readings: a whole bucket can expire at once.
+export function mixHistory(series, local) {
+  const rows = local ? local.map(channelMix) : series;
+  const peak = Math.max(0, ...rows.map(row => local ? row.total / 600 : row.tx));
+  const ceiling = Math.max(local ? 100 : 1, Math.ceil(peak));
+  const scale = 100 / (ceiling * (local ? 600 : 1));
+  const stacks = Object.fromEntries(Object.keys(trafficLegend).map(k => [k, '']));
+  rows.forEach((row, i) => {
+    const values = local ? row.entries : row.byType;
+    const x = 60 - rows.length + i + 0.5;
+    let y = 100;
+    for (const key in stacks) {
+      if (!values[key]) continue;
+      const top = y - values[key] * scale;
+      stacks[key] += 'M' + x + ' ' + y.toFixed(2) + 'V' + top.toFixed(2);
+      y = top;
+    }
+  });
+  return { stacks, ceiling };
+}
+
+// One simulated second per column. The line and request bars have separate
 // axes. A silent second has no bar and missing local queue samples are gaps.
-export function history(load, area, mode) {
+export function history(load, area, mode, mesh) {
   const { series, health } = load;
+  const start = 60 - series.length;
+  let changes = '';
+  series.forEach((row, i) => {
+    if (row.edits) changes += 'M' + (start + i) + ' 0V100';
+  });
+  if (mode === 'mix') return { changes, ...mixHistory(series, mesh ? null : load.monitors[area].mix) };
   const local = health.areas[area];
   const values = mode === 'queues' ? local.map(meanQueue)
     : mode === 'loss' ? local.map((_, i) => recentDrops(local, i).total)
@@ -48,8 +79,7 @@ export function history(load, area, mode) {
   const peak = Math.max(0, ...counts);
   const ceiling = mode === 'queues' ? Math.max(1, Math.ceil(Math.max(...values)))
     : mode === 'loss' ? Math.max(1, ...values) : Math.max(100, Math.ceil(Math.max(...values)));
-  const start = 60 - series.length;
-  let line = '', bars = '', changes = '', pen = false;
+  let line = '', bars = '', pen = false;
   const y = v => (100 - 100 * v / ceiling).toFixed(2);
   values.forEach((v, i) => {
     const x = start + i;
@@ -60,7 +90,6 @@ export function history(load, area, mode) {
   series.forEach((row, i) => {
     const x = start + i;
     if (counts[i]) bars += 'M' + (x + 0.5) + ' 100V' + (100 - counts[i] / peak * 100).toFixed(2);
-    if (row.edits) changes += 'M' + x + ' 0V100';
   });
   const last = values.at(-1);
   return { line, bars, changes, ceiling, peak, last, point: last == null ? null : y(last) };

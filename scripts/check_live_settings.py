@@ -31,9 +31,9 @@ window.Worker = class extends Worker {
       }
     };
     this.addEventListener('message', ({ data }) => {
-      for (const {t, row, walk} of data.samples ?? [])
+      for (const {t, row, walk, meter} of data.samples ?? [])
         window.samples.push({ id: data.id, t, walk, rate: row.rate, edits: row.edits,
-          requests: row.requests, tx: row.tx, relays: row.relays });
+          requests: row.requests, tx: row.tx, relays: row.relays, meter, sent: row.byType });
       const job = jobs.get(data.id);
       if (!job || !data.direct) return;
       const result = data.quiet ?? data.result;
@@ -58,6 +58,54 @@ window.Worker = class extends Worker {
   }
 };
 """
+
+
+def check_area_map(page):
+    el = page.locator
+    original = page.viewport_size
+    page.wait_for_function("document.querySelector('.live-time').textContent !== '0:00'")
+    el(".live-play").tap()
+    el(".live-mix").tap()
+    el(".live-mesh").tap()
+    # Match the time actually rendered. The worker can already have computed
+    # the next few seconds, even when the user pauses.
+    assert page.evaluate("""() => {
+      const [m,s] = document.querySelector('.live-time').textContent.split(':').map(Number);
+      const rows = samples.filter(r => r.t <= 60*m+s);
+      const labels = [...document.querySelectorAll('.area-pin b')];
+      const keys = [...document.querySelectorAll('.live-keys b')];
+      return labels.length === 14 && labels.every((el,i) =>
+        el.textContent === rows.at(-1).meter[i].toFixed(1) + '%') &&
+        keys.every(el => Number(el.textContent) === rows.slice(-5)
+          .reduce((n,r) => n+r.sent[el.dataset.type],0));
+    }""")
+    expect(el(".live-stacks path")).to_have_count(6)
+    expect(el(".live-graph")).to_be_visible()
+    expect(el(".live-label")).to_contain_text("transmissions/s")
+    for width, height in [(320, 568), (844, 390), (1280, 800), (393, 852)]:
+        page.set_viewport_size({"width": width, "height": height})
+        el("#fit").tap()
+        page.wait_for_function("""() => {
+          const pins = [...document.querySelectorAll('.area-pin')].filter(el =>
+            getComputedStyle(el).visibility === 'visible').map(el => el.getBoundingClientRect());
+          const controls = [...document.querySelectorAll('#live, .zoom, #legend, #stations')].map(
+            el => el.getBoundingClientRect()).filter(box => box.width && box.height);
+          return pins.length >= (innerWidth === 320 ? 2 : 5) && pins.every((a,i) =>
+            a.left >= 0 && a.right <= innerWidth && a.top >= document.querySelector('#map').getBoundingClientRect().top &&
+            a.bottom <= innerHeight && ![...controls, ...pins.slice(i+1)].some(b =>
+              a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+        }""")
+    el('.area-pin[aria-label^="Back 40"]').tap()
+    expect(el(".live-monitor option:checked")).to_have_text("Back 40")
+    expect(el(".live-busy")).to_have_text(el('.area-pin[aria-pressed="true"] b').text_content())
+    el(".live-here").tap()
+    expect(el(".live-label")).to_contain_text("Channel use by type")
+    el(".live-monitor").select_option("0")
+    el(".live-mesh").tap()
+    el(".live-airtime").tap()
+    el(".live-play").tap()
+    page.set_viewport_size(original)
+    print("PASS local map meters, listener selection and Mix counts match displayed worker time", flush=True)
 
 
 def check_load_layout(page):
@@ -137,6 +185,7 @@ def run(page):
     el("#loadTest").tap()
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     check_load_layout(page)
+    check_area_map(page)
     expect(el(".live-exact")).to_have_value("52.8")
     for rate in ["0.25", "0.5", "4"]:
         el(".live-speed").select_option(rate)

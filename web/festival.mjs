@@ -361,13 +361,14 @@ function label(ctx, text, size, color, edge) {
     ctx.fillText(line, 0, y);
   }
 }
-export function drawNames(ctx, { sx, sy, z, w, h }) {
+export function drawNames(ctx, { sx, sy, z, w, h, skip }) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   const visible = (x, y) => sx(x) > -100 && sx(x) < w + 100 && sy(y) > -100 && sy(y) < h + 100;
   for (const [x, y, name, min, max, width] of names) {
+    if (skip?.has(name)) continue;
     if (z < min || z > max || !visible(x, y)) continue;
     const chars = Math.max(...name.split('\n').map((s) => s.length));
     const size = clamp((width * z) / (chars * 0.76), z < 0.3 ? 8.6 : 9.7, 15);

@@ -6,9 +6,13 @@ These are [synthetic EF27 trials](DEMAND-VALIDATION.md), with 400 handhelds, fiv
 
 ## Read the chart
 
-Open [Forest Mesh](https://cuuush.github.io/sim/) and choose **Network load → Airtime**. Select an area. The line shows local packet time and the blue bars show new festival-wide text requests each second. Dotted vertical marks record when a live edit took effect. Requests can remain in a queue before they occupy the channel.
+Open [Forest Mesh](https://cuuush.github.io/sim/) and choose **Network load → Airtime**. Tap a percentage on the map or choose an area from the menu. The line shows local packet time and the blue bars show new festival-wide text requests each second. Dotted vertical marks record when a live edit took effect. Requests can remain in a queue before they occupy the channel.
 
-On phones open **Mix**. Wider screens show this breakdown beside the chart. **Local airtime** divides the listener’s logged time by type. For example, 40% channel use with a 50% group share means group frames contributed 20 percentage points, or 12 seconds. **Mesh · 5 s** counts every actual transmission start across the mesh in the last five seconds, including retries and relays. The two views cover different areas and time windows.
+The festival map in Network load has 14 passive listeners. In addition to the nine sites used in earlier studies, it samples Higher Love, Good Life, Camp AC, Back 40 and Lucky Lake. These are modeled locations inside the camp boundaries. Each percentage belongs to the point at the end of its line. The listeners send no traffic. Zoom in for more labels or use the menu to select one that is hidden.
+
+Open **Mix → Mesh sends** to see one stacked bar per second for the past minute. Each transmission counts once when it goes on air, including every retry and relay. The key totals each type over the most recent five seconds available.
+
+**Local airtime** shows the same minute from the selected listener’s perspective. Each bar splits the channel meter reading at that moment by type. The key shows shares of the current reading. For example, 40% channel use with a 50% group share means group frames contributed 20 percentage points, or 12 seconds.
 
 Tap **Channel use** to see the seconds for each type, including private and coarse GPS, telemetry and camp announcements. **Relayed** is a subset of **All**. **No key** counts relay time from radios unable to read the payload. Failed payload checks and relays can overlap. The simulator knows the original type of every frame.
 

@@ -62,13 +62,15 @@ Very long simulated waits depend on the traffic and queue assumptions. They have
 
 ### What does 40% channel use mean?
 
-At the selected location, **Channel use** estimates the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
+Tap a percentage on the **Network load** map to select a listener. Zoom in to separate nearby labels or use the area menu. Each percentage estimates **channel use** at one point, even when you open Queues or Drops. It shows the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
 
 At **25%** and **40%** the firmware can hold back some routine reports. The reading alone cannot tell you how many messages failed. Check delivery, queue growth and drops together. [Read the channel meter](CHANNEL-USE.md#read-the-chart)
 
 ### How can I tell what is using the channel?
 
-Choose **Mix** on a phone, or look beside the chart on a wide screen. **Local airtime** divides all logged packet time at the selected listener by type. **Mesh · 5 s** counts actual transmissions anywhere in the last five simulated seconds. Every retry and relay counts separately. **Edit mix** changes the expected proportions of future text requests.
+Open **Mix → Mesh sends**. Each bar counts transmissions across the festival in one simulated second. Colors separate public texts, groups, DMs, positions, acknowledgments and other traffic. Every retry and relay counts separately. The numbers below the chart total the latest five seconds.
+
+Tap a map label and choose **Local airtime** to see how much each type contributes to that listener’s meter. **Edit mix** changes the expected proportions of future text requests.
 
 Tap **Channel use** to see seconds by type. **No key** is part of **Relayed**. These radios could forward the encrypted frame without reading the message. The simulator can identify the original type even when the receiving radio cannot.
 

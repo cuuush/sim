@@ -41,7 +41,7 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 **[Can we trust that 47-minute result?](QUEUE-PRESSURE.md)** See the [timeline](charts/gate-timeline.svg), [90 controlled runs](out/receivers/group-pressure.csv) and the replay of 251,625 queue offers through EF27's C++ code. Continuing background traffic prolonged relay waits well beyond delivery. The radio timing and private traffic assumptions still need measurements on the intended cards.
 
-**[How much are people texting?](OCCUPANCY.md#short-check-ins-and-hop-limits)** In **Network load**, slide **texts/h** or type a total for the whole mesh. **Edit mix** adjusts public, group and direct texts. These percentages describe *new requests*. **Mix** on a phone shows what actually went on air. Larger frames, relays, retries and interference change the result.
+**[How much are people texting?](OCCUPANCY.md#short-check-ins-and-hop-limits)** In **Network load**, slide **texts/h** or type a total for the whole mesh. **Edit mix** adjusts public, group and direct texts. These percentages describe *new requests*. **Mix** graphs transmissions by type as they go on air. Larger frames, relays, retries and interference change the result.
 
 Find these starting values in **Crowd & radios → Advanced**.
 
@@ -184,12 +184,12 @@ Select a gold diamond **before** dragging it, or select **Move beacon** and tap 
 
 A fresh map starts in **Afternoon**. Saved settings still restore your last crowd. Choose **Peak night** for the concentrated stage crowds used by the published stress tests.
 
-**Network load** runs until you pause it or leave. Select a listening area. **Channel use** estimates how much packet time one radio would log there. The line shows the last minute. The blue bars count new text requests per second across the festival. Each has its own scale.
+**Network load** runs until you pause it or leave. Tap an area percentage on the map to follow that listener. Zoom in for more labels or use the area menu to select any of the 14 listeners. **Channel use** estimates how much packet time one radio would log there. The line shows the last minute. The blue bars count new text requests per second across the festival. Each has its own scale.
 
 Try a burst without resetting the simulation.
 
 1. Set **Edit mix → Group** to 100%. Slide **texts/h** to the right for a few seconds, then tap **Stop**. Dotted marks show when edits took effect. Queued copies, retries, automatic reports and separately scheduled surges can continue.
-2. On a phone, open **Mix**. On desktop the breakdown sits beside the chart. **Mesh · 5 s** counts transmissions by type across all radios. **Local airtime** shows the share of logged packet time by type, including relays. Tap **Channel use** for seconds relayed by radios without the key.
+2. Open **Mix → Mesh sends** for a minute of stacked bars. Each bar counts one second of transmissions by type, including retries and relays. The key totals the latest five seconds. Switch to **Local airtime** to see how each type contributed to the selected meter. Tap **Channel use** for seconds relayed by radios without the key.
 3. Compare **Queues** and **Drops** near a stage and camp. An individual dropped copy can coexist with successful delivery. The [channel meter guide](CHANNEL-USE.md#read-the-chart) explains why the graph falls in steps.
 4. **Walk** starts a stage change. **Hold walk** keeps walkers in place while the radio clock runs. Campers and manually placed radios stay put. Movement stops at the final modeled waypoint. Playback ranges from ¼× to 24×.
 
