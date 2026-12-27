@@ -133,9 +133,9 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     },
     // GPS.cpp:1717–1731 and PositionModule.cpp:837–876. Publication of a
     // new fix invokes trySmartBroadcast outside runOnce's utilization gate.
-    fix(t, point) {
+    fix(t, point, defer = false) {
       current = point;
-      if (smart(t) && primary(t)) held(t, false, heldCopy && copyDue(t));
+      if (!defer && smart(t) && primary(t)) held(t, false, heldCopy && copyDue(t));
     },
     // L678–745: poll every 5 s, checking secondary channels first. A busy
     // period postpones evaluation. Recheck the latest sample instead of

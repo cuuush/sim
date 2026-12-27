@@ -1,0 +1,28 @@
+ef27-airtime.patch a7bc551c02697cff12b50be4803a1dd0d8e99dd68ec3aaf27398f2a542276e1a
+ef27-smart-position.patch 44536f51242c2f19481d893d4bef1b143e31b64d6c2b334452842492d0499691
+5741a58a2dc2ce1524216333269a92b35c20f146
+EF27 test prefs. Compile-only, no link, flash, or board execution.
+tracker-t1000-e -DEF_OPAQUE_BROADCAST_EXPERIMENT=1 -DEF_OPAQUE_MIN_QUEUE=4 -DUSERPREFS_EF_GATE_SMART_POSITION=1
+  PASS MeshPacketQueue.cpp.o ARM object and trial symbol present
+  PASS NextHopRouter.cpp.o ARM object and trial symbol present
+  PASS Router.cpp.o ARM object and trial symbol present
+  PASS RadioLibInterface.cpp.o ARM object and trial symbol present
+  PASS PositionModule.cpp.o ARM object
+tracker-t1000-e flags omitted
+  PASS MeshPacketQueue.cpp.o ARM object and trial symbol absent
+  PASS NextHopRouter.cpp.o ARM object and trial symbol absent
+  PASS Router.cpp.o ARM object and trial symbol absent
+  PASS RadioLibInterface.cpp.o ARM object and trial symbol absent
+  PASS PositionModule.cpp.o ARM object
+seeed_mesh_tracker_X1 -DEF_OPAQUE_BROADCAST_EXPERIMENT=1 -DEF_OPAQUE_MIN_QUEUE=4 -DUSERPREFS_EF_GATE_SMART_POSITION=1
+  PASS MeshPacketQueue.cpp.o ARM object and trial symbol present
+  PASS NextHopRouter.cpp.o ARM object and trial symbol present
+  PASS Router.cpp.o ARM object and trial symbol present
+  PASS RadioLibInterface.cpp.o ARM object and trial symbol present
+  PASS PositionModule.cpp.o ARM object
+seeed_mesh_tracker_X1 flags omitted
+  PASS MeshPacketQueue.cpp.o ARM object and trial symbol absent
+  PASS NextHopRouter.cpp.o ARM object and trial symbol absent
+  PASS Router.cpp.o ARM object and trial symbol absent
+  PASS RadioLibInterface.cpp.o ARM object and trial symbol absent
+  PASS PositionModule.cpp.o ARM object

@@ -12,6 +12,7 @@ import { checkIns } from '../web/traffic-mix.mjs';
 import { textFrame } from '../web/frames.mjs';
 import { auditLoad } from '../web/network.mjs';
 import { messageMix } from '../web/traffic-results.mjs';
+import { broadcastStudy } from './ef_airtime.mjs';
 
 const site = siteData();
 site.tag = siteTag(site);
@@ -36,6 +37,33 @@ function localOnly(c, share, knownPeer) {
   return { localOnly: Array.from({ length: c.users }, () => draw() >= 1 - share), knownPeer };
 }
 function cases(c, mode) {
+  if (firmwarePass) {
+    const test = (copies = 2, share = 1, minQueue = 1) => ({ experiment: broadcastStudy(c, { copies, share, minQueue }) });
+    const pair = (share = 1, minQueue = 1) => ({ ...test(2, share, minQueue), gateFreshFix: true });
+    const arms = [
+      ['ef', {}],
+      ['twoCopies', {}, test()],
+      ['half', {}, test(2, 0.5)],
+      ['oneCopy', {}, test(1)],
+      ['threeCopies', {}, test(3)],
+      ['squad', privateGPS],
+      ['squadTwo', privateGPS, test()],
+      ['guard', {}, test(2, 1, 4)],
+      ['halfGuard', {}, test(2, 0.5, 4)],
+      ['squadGuard', privateGPS, test(2, 1, 4)],
+    ];
+    if (c.move) arms.push(
+      ['gate', {}, { gateFreshFix: true }],
+      ['both', {}, pair()],
+      ['bothGuard', {}, pair(1, 4)],
+      ['both50', {}, pair(0.5)],
+      ['both80', {}, pair(0.8)],
+      ['bothGuard50', {}, pair(0.5, 4)],
+      ['bothGuard80', {}, pair(0.8, 4)],
+      ['squadBoth', privateGPS, pair()],
+    );
+    return arms;
+  }
   // Second pass keeps the same squad GPS thresholds across modem
   // choices. Retest the same control and assert the same requests.
   if (modemPass) return [
@@ -156,6 +184,12 @@ function run(seed, mode, emit, previous) {
       opaquePct: 100 * audit.creditedOpaque / credited,
       fixPairs30: fixPairs.size, precise: fixes('privateFix'), coarse: fixes('position'),
       positionPct: 100 * ((audit.credited.privateFix ?? 0) + (audit.credited.position ?? 0)) / credited,
+      ...(firmwarePass && {
+        installed: audit.experiment?.stats.installed ?? 0, suppressed: audit.experiment?.stats.suppressed ?? 0,
+        lastHop: audit.experiment?.stats.lastHop ?? 0,
+        opaqueText: audit.opaqueKinds.text ?? 0, opaqueFix: audit.opaqueKinds.privateFix ?? 0,
+        opaqueDM: audit.opaqueKinds.dm ?? 0,
+      }),
     });
   }
   return scans;
@@ -166,8 +200,9 @@ function emit(row) {
   console.log(columns.map(k => typeof row[k] === 'number' ? +row[k].toFixed(4) : row[k]).join(','));
 }
 const modemPass = process.argv[2] === '--modems' || process.argv[2] === '--small-modems';
-const smallFleet = process.argv[2] === '--small' || process.argv[2] === '--small-modems';
-const seeds = process.argv.slice(smallFleet || modemPass ? 3 : 2).map(Number);
+const firmwarePass = ['--firmware', '--small-firmware'].includes(process.argv[2]);
+const smallFleet = ['--small', '--small-modems', '--small-firmware'].includes(process.argv[2]);
+const seeds = process.argv.slice(smallFleet || modemPass || firmwarePass ? 3 : 2).map(Number);
 assert.ok(seeds.every(Number.isInteger));
 for (const seed of seeds.length ? seeds : [42]) {
   if (smallFleet) {

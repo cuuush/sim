@@ -1,0 +1,534 @@
+diff --git a/src/mesh/MeshPacketQueue.cpp b/src/mesh/MeshPacketQueue.cpp
+index 228b61f..3aeb3aa 100644
+--- a/src/mesh/MeshPacketQueue.cpp
++++ b/src/mesh/MeshPacketQueue.cpp
+@@ -1,9 +1,13 @@
+ #include "MeshPacketQueue.h"
+ #include "NodeDB.h"
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++#include "RadioInterface.h"
++#endif
+ #include "Throttle.h"
+ #include "UptimeClock.h"
+ #include "configuration.h"
+ #include <assert.h>
++#include <cstring>
+ 
+ #include <algorithm>
+ 
+@@ -67,11 +71,11 @@ void fixPriority(meshtastic_MeshPacket *p)
+ }
+ 
+ /** enqueue a packet, return false if full */
+-bool MeshPacketQueue::enqueue(meshtastic_MeshPacket *p, bool *dropped)
++bool MeshPacketQueue::enqueue(meshtastic_MeshPacket *p, bool *dropped, uint8_t firstRelay)
+ {
+     // no space - try to replace a lower priority packet in the queue
+     if (queue.size() >= maxLen) {
+-        bool replaced = replaceLowerPriorityPacket(p);
++        bool replaced = replaceLowerPriorityPacket(p, firstRelay);
+         if (!replaced) {
+             LOG_WARN("TX queue is full, and there is no lower-priority packet available to evict in favour of 0x%08x", p->id);
+         }
+@@ -86,18 +90,75 @@ bool MeshPacketQueue::enqueue(meshtastic_MeshPacket *p, bool *dropped)
+     }
+ 
+     // Find the correct position using upper_bound to maintain a stable order
+-    auto it = std::upper_bound(queue.begin(), queue.end(), p, CompareMeshPacketFunc);
+-    queue.insert(it, p); // Insert packet at the found position
++    auto it = std::upper_bound(queue.begin(), queue.end(), p, [](const auto *packet, const Entry &entry) {
++        return CompareMeshPacketFunc(packet, entry.packet);
++    });
++    Entry entry{p};
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    // The opaque history can roll over while an older copy is still queued.
++    if (firstRelay && !find(p->from, p->id))
++        entry.firstRelay = firstRelay;
++#endif
++    queue.insert(it, entry);
+     return true;
+ }
+ 
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++#ifndef EF_OPAQUE_MIN_QUEUE
++#define EF_OPAQUE_MIN_QUEUE 1
++#endif
++static_assert(EF_OPAQUE_MIN_QUEUE >= 1 && EF_OPAQUE_MIN_QUEUE <= MAX_TX_QUEUE, "Invalid EF opaque trial queue threshold");
++
++bool MeshPacketQueue::isTrialBroadcast(const meshtastic_MeshPacket &p)
++{
++    return p.transport_mechanism == meshtastic_MeshPacket_TransportMechanism_TRANSPORT_LORA &&
++           p.which_payload_variant == meshtastic_MeshPacket_encrypted_tag && p.to == NODENUM_BROADCAST && p.from &&
++           !isBroadcast(p.from) && !isFromUs(&p) && p.id && !p.via_mqtt && !p.want_ack && !p.pki_encrypted &&
++           p.priority != meshtastic_MeshPacket_Priority_ACK && p.next_hop == NO_NEXT_HOP_PREFERENCE &&
++           p.relay_node != NO_RELAY_NODE && p.hop_start > 0 && p.hop_limit <= p.hop_start && p.encrypted.size > 0 &&
++           p.encrypted.size <= sizeof(p.encrypted.bytes);
++}
++
++meshtastic_MeshPacket *MeshPacketQueue::observeOpaqueBroadcast(const meshtastic_MeshPacket &p)
++{
++    if (!isTrialBroadcast(p))
++        return nullptr;
++    for (auto it = queue.begin(); it != queue.end(); ++it) {
++        auto *queued = it->packet;
++        if (!it->firstRelay || queued->from != p.from || queued->id != p.id || queued->channel != p.channel ||
++            !isTrialBroadcast(*queued) || queued->encrypted.size != p.encrypted.size ||
++            memcmp(queued->encrypted.bytes, p.encrypted.bytes, p.encrypted.size) != 0)
++            continue;
++
++        if (p.hop_limit == p.hop_start) {
++            it->firstRelay = NO_RELAY_NODE; // Do not suppress recovery on an originator retry.
++            continue;
++        }
++
++        // Relay bytes are hints, not identities. Require two additional distinct forwards with enough hops.
++        if (p.hop_start != queued->hop_start || p.hop_limit < queued->hop_limit || p.relay_node == queued->relay_node ||
++            p.relay_node == nodeDB->getLastByteOfNodeNum(p.from) || p.relay_node == it->firstRelay || p.relay_node == it->witness)
++            continue;
++        if (!it->witness) {
++            it->witness = p.relay_node;
++            continue;
++        }
++        if (queue.size() < EF_OPAQUE_MIN_QUEUE)
++            continue;
++        queue.erase(it);
++        return queued;
++    }
++    return nullptr;
++}
++#endif
++
+ meshtastic_MeshPacket *MeshPacketQueue::dequeue()
+ {
+     if (empty()) {
+         return NULL;
+     }
+ 
+-    auto *p = queue.front();
++    auto *p = queue.front().packet;
+     queue.erase(queue.begin()); // Remove the highest-priority packet
+     return p;
+ }
+@@ -108,7 +169,7 @@ meshtastic_MeshPacket *MeshPacketQueue::getFront()
+         return NULL;
+     }
+ 
+-    auto *p = queue.front();
++    auto *p = queue.front().packet;
+     return p;
+ }
+ 
+@@ -116,7 +177,7 @@ meshtastic_MeshPacket *MeshPacketQueue::getFront()
+ meshtastic_MeshPacket *MeshPacketQueue::getPacketFromQueue(NodeNum from, PacketId id)
+ {
+     for (auto it = queue.begin(); it != queue.end(); it++) {
+-        auto p = (*it);
++        auto p = it->packet;
+         if (getFrom(p) == from && p->id == id) {
+             return p;
+         }
+@@ -130,7 +191,7 @@ meshtastic_MeshPacket *MeshPacketQueue::remove(NodeNum from, PacketId id, bool t
+                                                NodeNum addressed_to)
+ {
+     for (auto it = queue.begin(); it != queue.end(); it++) {
+-        auto p = (*it);
++        auto p = it->packet;
+         if (getFrom(p) == from && p->id == id && ((tx_normal && !p->tx_after) || (tx_late && p->tx_after)) &&
+             (!hop_limit_lt || p->hop_limit < hop_limit_lt) && (!addressed_to || p->to == addressed_to)) {
+             queue.erase(it);
+@@ -151,14 +212,14 @@ bool MeshPacketQueue::find(const NodeNum from, const PacketId id)
+  * Attempt to find a lower-priority packet in the queue and replace it with the provided one.
+  * @return True if the replacement succeeded, false otherwise
+  */
+-bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
++bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p, uint8_t firstRelay)
+ {
+     if (queue.empty()) {
+         return false; // No packets to replace
+     }
+ 
+     const uint32_t now = Time::getMillis();
+-    auto *backPacket = queue.back();
++    auto *backPacket = queue.back().packet;
+ 
+     // 1. First, scan the entire queue for the most-overdue eligible late packet (not just queue.back(),
+     // which holds the most recently clamped lowest-priority late packet). Late packets have already
+@@ -169,7 +230,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+     auto overdueIt = queue.end();
+     uint32_t victimElapsed = 0;
+     for (auto it = queue.begin(); it != queue.end(); ++it) {
+-        auto *candidate = *it;
++        auto *candidate = it->packet;
+         if (!candidate->tx_after || !Throttle::deadlinePassedAt(now, candidate->tx_after))
+             continue;
+         const uint32_t elapsed = now - candidate->tx_after;
+@@ -181,7 +242,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+         }
+     }
+     if (overdueIt != queue.end()) {
+-        auto *victim = *overdueIt;
++        auto *victim = overdueIt->packet;
+         int32_t dt = -(int32_t)victimElapsed;
+         if (p->tx_after) {
+             LOG_WARN("Dropping late packet 0x%08x with TX delay %dms to make room in the TX queue for packet 0x%08x with "
+@@ -194,7 +255,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+         }
+         queue.erase(overdueIt);
+         packetPool.release(victim);
+-        enqueue(p);
++        enqueue(p, nullptr, firstRelay);
+         return true;
+     }
+ 
+@@ -205,7 +266,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+                  p->id);
+         queue.pop_back();
+         packetPool.release(backPacket);
+-        enqueue(p);
++        enqueue(p, nullptr, firstRelay);
+         return true;
+     }
+ 
+@@ -214,21 +275,21 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+         LOG_WARN("Dropping packet 0x%08x to make room in the TX queue for higher-priority packet 0x%08x", backPacket->id, p->id);
+         queue.pop_back();
+         packetPool.release(backPacket);
+-        enqueue(p);
++        enqueue(p, nullptr, firstRelay);
+         return true;
+     }
+ 
+     if (backPacket->tx_after) {
+         auto it = queue.end();
+-        auto refPacket = *--it;
+-        for (; refPacket->tx_after && it != queue.begin(); refPacket = *--it)
++        auto refPacket = (--it)->packet;
++        for (; refPacket->tx_after && it != queue.begin(); refPacket = (--it)->packet)
+             ;
+         if (!refPacket->tx_after && refPacket->priority < p->priority) {
+             LOG_WARN("Dropping non-late packet 0x%08x to make room in the TX queue for higher-priority packet 0x%08x",
+                      refPacket->id, p->id);
+             queue.erase(it);
+             packetPool.release(refPacket);
+-            enqueue(p);
++            enqueue(p, nullptr, firstRelay);
+             return true;
+         }
+     }
+diff --git a/src/mesh/MeshPacketQueue.h b/src/mesh/MeshPacketQueue.h
+index 61b735d..7f1ae2e 100644
+--- a/src/mesh/MeshPacketQueue.h
++++ b/src/mesh/MeshPacketQueue.h
+@@ -10,11 +10,18 @@
+ class MeshPacketQueue
+ {
+     size_t maxLen;
+-    std::vector<meshtastic_MeshPacket *> queue;
++    struct Entry {
++        meshtastic_MeshPacket *packet;
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++        uint8_t firstRelay = NO_RELAY_NODE;
++        uint8_t witness = NO_RELAY_NODE;
++#endif
++    };
++    std::vector<Entry> queue;
+ 
+     /** Replace a lower priority package in the queue with 'mp' (provided there are lower pri packages). Return true if replaced.
+      */
+-    bool replaceLowerPriorityPacket(meshtastic_MeshPacket *mp);
++    bool replaceLowerPriorityPacket(meshtastic_MeshPacket *mp, uint8_t firstRelay);
+ 
+   public:
+     explicit MeshPacketQueue(size_t _maxLen);
+@@ -22,7 +29,17 @@ class MeshPacketQueue
+     /** enqueue a packet, return false if full
+      * @param dropped Optional pointer to a bool that will be set to true if a packet was dropped
+      */
+-    bool enqueue(meshtastic_MeshPacket *p, bool *dropped = nullptr);
++    bool enqueue(meshtastic_MeshPacket *p, bool *dropped = nullptr, uint8_t firstRelay = NO_RELAY_NODE);
++
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    void disarmOpaqueBroadcasts()
++    {
++        for (auto &entry : queue)
++            entry.firstRelay = NO_RELAY_NODE;
++    }
++    static bool isTrialBroadcast(const meshtastic_MeshPacket &p);
++    meshtastic_MeshPacket *observeOpaqueBroadcast(const meshtastic_MeshPacket &p);
++#endif
+ 
+     /** return true if the queue is empty */
+     bool empty();
+diff --git a/src/mesh/NextHopRouter.cpp b/src/mesh/NextHopRouter.cpp
+index c430dfa..3a00e01 100644
+--- a/src/mesh/NextHopRouter.cpp
++++ b/src/mesh/NextHopRouter.cpp
+@@ -1,5 +1,6 @@
+ #include "NextHopRouter.h"
+ #include "Default.h"
++#include "MeshPacketQueue.h"
+ #include "MeshTypes.h"
+ #include "Throttle.h"
+ #include "UptimeClock.h"
+@@ -27,12 +28,12 @@ static void capEventRelayHops(meshtastic_MeshPacket *packet)
+ 
+ NextHopRouter::NextHopRouter() {}
+ 
+-bool NextHopRouter::relayOpaquePacket(const meshtastic_MeshPacket *p)
++bool NextHopRouter::relayOpaquePacket(const meshtastic_MeshPacket *p, bool opaque)
+ {
+     // Opaque traffic never reaches PacketHistory, NodeDB, modules, phone, or ACK handling (a PKI DM still
+     // goes to MQTT). Relay only from the immutable outer routing header and let hop exhaustion bound it.
+     const auto mode = config.device.rebroadcast_mode;
+-    if (!iface || isToUs(p) || isFromUs(p) || p->id == 0 || p->hop_limit == 0 || !isRebroadcaster() || owner.is_licensed ||
++    if (!iface || isToUs(p) || isFromUs(p) || p->id == 0 || !isRebroadcaster() || owner.is_licensed ||
+         !IS_ONE_OF(mode, meshtastic_Config_DeviceConfig_RebroadcastMode_ALL,
+                    meshtastic_Config_DeviceConfig_RebroadcastMode_ALL_SKIP_DECODING,
+                    meshtastic_Config_DeviceConfig_RebroadcastMode_CORE_PORTNUMS_ONLY,
+@@ -57,7 +58,21 @@ bool NextHopRouter::relayOpaquePacket(const meshtastic_MeshPacket *p)
+     // routing-isolated seen-set. Genuine originator (re)transmissions (hop_start == hop_limit) are
+     // always relayed so reliable opaque unicast still propagates (mirrors FloodingRouter's isRepeated).
+     const bool isOriginatorTx = p->hop_start > 0 && p->hop_start == p->hop_limit;
+-    if (opaqueWasSeenRecently(getFrom(p), p->id) && !isOriginatorTx) {
++    const bool seen = p->hop_limit && opaqueWasSeenRecently(getFrom(p), p->id);
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    // Keep signature-mismatch frames and devices outside the trial on the stock path.
++    const bool trial = opaque && config.device.role == meshtastic_Config_DeviceConfig_Role_CLIENT &&
++                       mode == meshtastic_Config_DeviceConfig_RebroadcastMode_ALL && MeshPacketQueue::isTrialBroadcast(*p);
++    // A last-hop duplicate can corroborate an outgoing last hop without entering the seen ring.
++    if (trial && (seen || isOriginatorTx || !p->hop_limit) && iface->observeOpaqueBroadcast(*p)) {
++        txRelayCanceled++;
++        txOpaqueBroadcastCanceled++;
++        LOG_TRACE("EF trial opaque withdrawals=%u", (unsigned)txOpaqueBroadcastCanceled);
++    }
++#endif
++    if (!p->hop_limit)
++        return false;
++    if (seen && !isOriginatorTx) {
+         LOG_TRACE("Drop duplicate opaque relay from 0x%08x id 0x%08x", getFrom(p), p->id);
+         return false;
+     }
+@@ -75,7 +90,11 @@ bool NextHopRouter::relayOpaquePacket(const meshtastic_MeshPacket *p)
+     relay->next_hop = NO_NEXT_HOP_PREFERENCE;
+     // The interface declines some packets (NODENUM_BROADCAST_NO_LORA) with ERRNO_SHOULD_RELEASE,
+     // which leaves the copy ours to free. Dropping it here would leak a pool slot per opaque frame.
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    ErrorCode res = Router::send(relay, trial && !seen ? p->relay_node : NO_RELAY_NODE);
++#else
+     ErrorCode res = Router::send(relay);
++#endif
+     if (res == ERRNO_SHOULD_RELEASE)
+         packetPool.release(relay);
+     return res == ERRNO_OK;
+diff --git a/src/mesh/NextHopRouter.h b/src/mesh/NextHopRouter.h
+index 2063819..da1045e 100644
+--- a/src/mesh/NextHopRouter.h
++++ b/src/mesh/NextHopRouter.h
+@@ -154,7 +154,7 @@ class NextHopRouter : public FloodingRouter
+      * @return true to abandon the packet
+      */
+     virtual bool shouldFilterReceived(const meshtastic_MeshPacket *p) override;
+-    bool relayOpaquePacket(const meshtastic_MeshPacket *p) override;
++    bool relayOpaquePacket(const meshtastic_MeshPacket *p, bool opaque = false) override;
+     // Dedup helper for relayOpaquePacket: true if (from,id) is already recorded; otherwise records it
+     // (round-robin eviction) and returns false. Pure function of the table - no clock.
+     bool opaqueWasSeenRecently(NodeNum from, PacketId id);
+diff --git a/src/mesh/RadioInterface.h b/src/mesh/RadioInterface.h
+index 06d8472..4737551 100644
+--- a/src/mesh/RadioInterface.h
++++ b/src/mesh/RadioInterface.h
+@@ -204,6 +204,10 @@ class RadioInterface
+      * If the txmit queue is full it might return an error
+      */
+     virtual ErrorCode send(meshtastic_MeshPacket *p) = 0;
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    virtual ErrorCode sendOpaqueBroadcast(meshtastic_MeshPacket *p, uint8_t firstRelay) { return send(p); }
++    virtual bool observeOpaqueBroadcast(const meshtastic_MeshPacket &p) { return false; }
++#endif
+ 
+     /** Return TX queue status */
+     [[nodiscard]] virtual meshtastic_QueueStatus getQueueStatus()
+diff --git a/src/mesh/RadioLibInterface.cpp b/src/mesh/RadioLibInterface.cpp
+index fbdfe3b..0b9a89c 100644
+--- a/src/mesh/RadioLibInterface.cpp
++++ b/src/mesh/RadioLibInterface.cpp
+@@ -272,6 +272,13 @@ bool RadioLibInterface::receiveDetected(uint16_t irq, unsigned long syncWordHead
+ /// later free() the packet to pool.  This routine is not allowed to stall because it is called from
+ /// bluetooth comms code.  If the txmit queue is empty it might return an error
+ ErrorCode RadioLibInterface::send(meshtastic_MeshPacket *p)
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++{
++    return sendOpaqueBroadcast(p, NO_RELAY_NODE);
++}
++
++ErrorCode RadioLibInterface::sendOpaqueBroadcast(meshtastic_MeshPacket *p, uint8_t firstRelay)
++#endif
+ {
+ 
+ #ifndef DISABLE_WELCOME_UNSET
+@@ -309,15 +316,24 @@ ErrorCode RadioLibInterface::send(meshtastic_MeshPacket *p)
+     printPacket("enqueue for send", p);
+ 
+     LOG_TRACE("txGood=%d,txRelay=%d,rxGood=%d,rxBad=%d", txGood, txRelay, rxGood, rxBad);
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    // BLE sends cannot wait for the observer. Cover the timer's use of the queue front too.
++    ++txIngressDepth;
++#else
++    constexpr uint8_t firstRelay = NO_RELAY_NODE;
++#endif
+     const meshtastic_MeshPacket *prevFront = txQueue.getFront();
+     bool dropped = false;
+-    ErrorCode res = txQueue.enqueue(p, &dropped) ? ERRNO_OK : ERRNO_UNKNOWN;
++    ErrorCode res = txQueue.enqueue(p, &dropped, firstRelay) ? ERRNO_OK : ERRNO_UNKNOWN;
+ 
+     if (dropped) {
+         txDrop++;
+     }
+ 
+     if (res != ERRNO_OK) { // we weren't able to queue it, so we must drop it to prevent leaks
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++        --txIngressDepth;
++#endif
+         packetPool.release(p);
+         return res;
+     }
+@@ -327,6 +343,9 @@ ErrorCode RadioLibInterface::send(meshtastic_MeshPacket *p)
+     // Only allow shortening a pending TX timer when the front packet changed so
+     // queuing behind an existing front packet does not re-roll its contention delay.
+     setTransmitDelay(txQueue.getFront() != prevFront);
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    --txIngressDepth;
++#endif
+ 
+     return res;
+ #else
+@@ -378,6 +397,26 @@ bool RadioLibInterface::cancelSendingTo(NodeNum from, PacketId id, NodeNum to)
+     return releaseCancelled(txQueue.remove(from, id, true, true, 0, to), id);
+ }
+ 
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++bool RadioLibInterface::observeOpaqueBroadcast(const meshtastic_MeshPacket &p)
++{
++    meshtastic_MeshPacket *removed = nullptr;
++    // nRF52: prevent a task switch only during the bounded scan. No SPI, allocation, logging or releases here.
++    vTaskSuspendAll();
++    if (txIngressDepth.load()) {
++        staleWitnesses = true; // An interrupted sender owns the queue. We may have missed an origin retry.
++    } else {
++        if (staleWitnesses) {
++            txQueue.disarmOpaqueBroadcasts();
++            staleWitnesses = false;
++        }
++        removed = txQueue.observeOpaqueBroadcast(p);
++    }
++    (void)xTaskResumeAll();
++    return removed && releaseCancelled(removed, p.id);
++}
++#endif
++
+ bool RadioLibInterface::releaseCancelled(meshtastic_MeshPacket *p, PacketId id)
+ {
+     if (p) {
+diff --git a/src/mesh/RadioLibInterface.h b/src/mesh/RadioLibInterface.h
+index 8a1ba19..fe1d72d 100644
+--- a/src/mesh/RadioLibInterface.h
++++ b/src/mesh/RadioLibInterface.h
+@@ -2,6 +2,12 @@
+ 
+ #include "MeshPacketQueue.h"
+ #include "RadioInterface.h"
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++#if !defined(ARDUINO_NRF52_ADAFRUIT) || !defined(HAS_FREE_RTOS)
++#error "The EF opaque relay trial requires a single-core nRF52"
++#endif
++#include <atomic>
++#endif
+ #include "concurrency/NotifiedWorkerThread.h"
+ 
+ #include <RadioLib.h>
+@@ -110,6 +116,10 @@ class STM32WLx_ModuleWrapper : public STM32WLx_Module
+ class RadioLibInterface : public RadioInterface, protected concurrency::NotifiedWorkerThread
+ {
+     MeshPacketQueue txQueue = MeshPacketQueue(MAX_TX_QUEUE);
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    std::atomic<uint32_t> txIngressDepth{0};
++    bool staleWitnesses = false;
++#endif
+ 
+   protected:
+     /// Used as our notification from the ISR
+@@ -332,6 +342,10 @@ class RadioLibInterface : public RadioInterface, protected concurrency::Notified
+     bool usesPin(uint32_t pin) const override;
+ 
+     virtual ErrorCode send(meshtastic_MeshPacket *p) override;
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    ErrorCode sendOpaqueBroadcast(meshtastic_MeshPacket *p, uint8_t firstRelay) override;
++    bool observeOpaqueBroadcast(const meshtastic_MeshPacket &p) override;
++#endif
+ 
+     /**
+      * Return true if we think the board can go to sleep (i.e. our tx queue is empty, we are not sending or receiving)
+diff --git a/src/mesh/Router.cpp b/src/mesh/Router.cpp
+index 1eca2d5..79d8256 100644
+--- a/src/mesh/Router.cpp
++++ b/src/mesh/Router.cpp
+@@ -570,6 +570,13 @@ ErrorCode Router::sendLocal(meshtastic_MeshPacket *p, RxSource src)
+  * If the txmit queue is full it might return an error.
+  */
+ ErrorCode Router::send(meshtastic_MeshPacket *p)
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++{
++    return Router::send(p, NO_RELAY_NODE);
++}
++
++ErrorCode Router::send(meshtastic_MeshPacket *p, uint8_t firstRelay)
++#endif
+ {
+     if (isToUs(p)) {
+         LOG_ERROR("BUG! send() with packet for local node");
+@@ -720,6 +727,10 @@ ErrorCode Router::send(meshtastic_MeshPacket *p)
+     }
+ 
+     assert(iface); // This should have been detected already in sendLocal (or we just received a packet from outside)
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    if (firstRelay)
++        return iface->sendOpaqueBroadcast(p, firstRelay);
++#endif
+     return iface->send(p);
+ }
+ 
+@@ -1986,7 +1997,7 @@ void Router::perhapsHandleReceived(meshtastic_MeshPacket *p)
+         // generate it here from the still-encrypted packet before opaque relay.
+         if (isFromUs(p))
+             perhapsGenerateImplicitAckForOwnOverheard(p);
+-        relayOpaquePacket(p);
++        relayOpaquePacket(p, authVerdict == RoutingAuthVerdict::OPAQUE_RELAY_ONLY);
+         if (authVerdict == RoutingAuthVerdict::OPAQUE_RELAY_ONLY)
+             perhapsUplinkOpaquePki(p);
+         packetPool.release(p);
+diff --git a/src/mesh/Router.h b/src/mesh/Router.h
+index 762acc0..4242977 100644
+--- a/src/mesh/Router.h
++++ b/src/mesh/Router.h
+@@ -176,6 +176,9 @@ class Router : protected concurrency::OSThread, protected PacketHistory
+     /* Statistics for the amount of duplicate received packets and the amount of times we cancel a relay because someone did it
+         before us */
+     uint32_t rxDupe = 0, txRelayCanceled = 0;
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    uint32_t txOpaqueBroadcastCanceled = 0;
++#endif
+ 
+   protected:
+     friend class RoutingModule;
+@@ -191,7 +194,10 @@ class Router : protected concurrency::OSThread, protected PacketHistory
+     virtual bool shouldFilterReceived(const meshtastic_MeshPacket *p) { return false; }
+ 
+     /** Relay an opaque packet without admitting it to local routing/history state. */
+-    virtual bool relayOpaquePacket(const meshtastic_MeshPacket *) { return false; }
++    virtual bool relayOpaquePacket(const meshtastic_MeshPacket *, bool opaque = false) { return false; }
++#if USERPREFS_EVENT_MODE && EF_OPAQUE_BROADCAST_EXPERIMENT
++    ErrorCode send(meshtastic_MeshPacket *p, uint8_t firstRelay);
++#endif
+ 
+     /**
+      * Generate the implicit ACK for our own transmission overheard being rebroadcast, using header

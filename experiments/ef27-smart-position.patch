@@ -1,0 +1,44 @@
+diff --git a/src/modules/PositionModule.cpp b/src/modules/PositionModule.cpp
+index fe15bbb..f9a96d9 100644
+--- a/src/modules/PositionModule.cpp
++++ b/src/modules/PositionModule.cpp
+@@ -835,5 +835,5 @@ bool PositionModule::positionSharingEnabled(bool announceOff)
+ }
+ 
+-void PositionModule::trySmartBroadcast(const meshtastic_PositionLite &selfPos, uint32_t nowMs)
++void PositionModule::trySmartBroadcast(const meshtastic_PositionLite &selfPos, uint32_t nowMs, [[maybe_unused]] bool freshFix)
+ {
+     if (!positionSharingEnabled(false))
+@@ -849,4 +849,14 @@ void PositionModule::trySmartBroadcast(const meshtastic_PositionLite &selfPos, u
+     }
+ 
++#if USERPREFS_EVENT_MODE && defined(USERPREFS_EF_GATE_SMART_POSITION) && USERPREFS_EF_GATE_SMART_POSITION
++    // runOnce() already checked the meter. Only check an otherwise eligible GPS callback here.
++    if (freshFix) {
++        const bool polite = config.device.role != meshtastic_Config_DeviceConfig_Role_TRACKER &&
++                            config.device.role != meshtastic_Config_DeviceConfig_Role_TAK_TRACKER;
++        if (!config.position.position_broadcast_smart_enabled || !airTime->isTxAllowedChannelUtil(polite))
++            return;
++    }
++#endif
++
+     uint32_t msSinceLastSend = nowMs - lastGpsSend;
+     if (!sendOurPosition())
+@@ -873,5 +883,5 @@ void PositionModule::handleNewPosition()
+         if (!nodeDB->copyNodePosition(node->num, selfPos))
+             return;
+-        trySmartBroadcast(selfPos, Time::stampMillis());
++        trySmartBroadcast(selfPos, Time::stampMillis(), /*freshFix=*/true);
+     }
+ }
+diff --git a/src/modules/PositionModule.h b/src/modules/PositionModule.h
+index 5ef55a8..fa78067 100644
+--- a/src/modules/PositionModule.h
++++ b/src/modules/PositionModule.h
+@@ -122,5 +122,5 @@ class PositionModule : public ProtobufModule<meshtastic_Position>, private concu
+     // Broadcast early when we have moved far enough since the last send, subject to the minimum
+     // interval. Stamps the cadence and the last-sent coords only on a send that went out.
+-    void trySmartBroadcast(const meshtastic_PositionLite &selfPos, uint32_t nowMs);
++    void trySmartBroadcast(const meshtastic_PositionLite &selfPos, uint32_t nowMs, bool freshFix = false);
+     // True when some channel shares position. With announceOff, logs "off" once until sharing is seen on again.
+     bool positionSharingEnabled(bool announceOff);

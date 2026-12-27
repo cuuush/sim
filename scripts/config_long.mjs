@@ -6,13 +6,16 @@ import { interactiveDefaults, festivalScenarios, generate } from '../web/scene.m
 import { densityOf } from '../web/rf.mjs';
 import { snapshot, siteTag } from '../web/paths.mjs';
 import { checkIns } from '../web/traffic-mix.mjs';
-import { openNetwork } from '../web/network.mjs';
+import { auditContinuous, openNetwork } from '../web/network.mjs';
+import { broadcastStudy } from './ef_airtime.mjs';
 
 const site = siteData();
 site.tag = siteTag(site);
-const seeds = process.argv.slice(2).map(Number);
+const firmware = process.argv[2] === '--firmware';
+const seeds = process.argv.slice(firmware ? 3 : 2).map(Number);
+assert.ok(seeds.every(Number.isInteger));
 const squad = { forestPositions: false, positionSeconds: 3600, positionProfile: 'flagsOff' };
-const cases = {
+const cases = firmware ? { ef: {}, twoCopies: {}, half: {}, squad, squadTwo: squad, guard: {} } : {
   ef: {}, squad,
   mute50: { ...squad, relay: 50 },
   mute80: { ...squad, relay: 20 },
@@ -23,8 +26,20 @@ for (const seed of seeds.length ? seeds : [42]) {
   const { people, nodes } = generate(c, site);
   const scan = snapshot({ ...site, density: densityOf(people) }, c, nodes);
   const schedule = [];
+  let expected;
   for (const [name, patch] of Object.entries(cases)) {
-    const session = openNetwork({ ...c, ...patch }, [scan]);
+    const requests = [], rows = [], timely = new Map();
+    const study = {
+      experiment: ['ef', 'squad'].includes(name) || !firmware ? null :
+        broadcastStudy(c, { share: name === 'half' ? 0.5 : 1, minQueue: name === 'guard' ? 4 : 1 }),
+      onRequest(m, ids) {
+        if (m.born < 7200) requests.push([m.born, m.from, m.to, m.kind, m.bytes, ids]);
+      },
+      onDelivery(m, delay) {
+        if (delay <= 30 && m.born < 7200) timely.set(m, (timely.get(m) ?? 0) + 1);
+      },
+    };
+    const session = firmware ? auditContinuous({ ...c, ...patch }, [scan], study) : openNetwork({ ...c, ...patch }, [scan]);
     const ga = session.points.findIndex(p => p.name === 'GA camping');
     assert.ok(ga > 0);
     let prev = session.initial.health.network;
@@ -60,6 +75,30 @@ for (const seed of seeds.length ? seeds : [42]) {
           prev = q;
         }
       }
+      rows.push(row);
+    }
+    if (firmware) {
+      // Keep ordinary load running while the last 30 s cohort matures.
+      session.advance(30);
+      expected ??= requests;
+      assert.deepEqual(requests, expected);
+      for (const row of rows) Object.assign(row, { targets: 0, by30: 0, all30: 0, dm: 0, dm30: 0 });
+      for (const [born, , , kind, , ids] of requests) {
+        const row = rows[Math.floor(born / 3600)];
+        if (kind === 'dm') row.dm++;
+        else if (ids) row.targets += ids.length - 1;
+      }
+      for (const [m, hits] of timely) {
+        const row = rows[Math.floor(m.born / 3600)];
+        if (m.kind === 'dm') row.dm30 += hits;
+        else if (m.private) {
+          row.by30 += hits;
+          if (hits === m.targets) row.all30++;
+        }
+      }
+      assert.equal(rows[0].requests + rows[1].requests, requests.length);
+    }
+    for (const row of rows) {
       if (!columns) console.log((columns = Object.keys(row)).join(','));
       assert.ok(columns.every(k => k === 'name' || Number.isFinite(row[k])));
       console.log(columns.map(k => k === 'name' ? name : +row[k].toFixed(4)).join(','));

@@ -4,6 +4,8 @@
 
 These are planning results for EF Mesh, independent of the organizers. The published [EF community settings](https://efmesh.com/docs/recommended-settings.html) and [camp guidance](https://efmesh.com/docs/camp-nodes.html) govern participation. The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/BUILD.md) and the 2026 community instructions have different defaults. Check which one is on the radio.
 
+**[Follow-up firmware trials](EF27-TRIAL.md)** test two changes beyond provisioning, including staggered adoption and a case where suppressing a relay breaks the only path.
+
 ## What I would configure
 
 | Setting | Recommendation | Why |
@@ -115,6 +117,8 @@ The [host check](scripts/check_rebroadcast.py) compiled the actual relay and que
 4. Keep sessions running past an hour to observe adaptive behavior. Reject a change if distant pairs lose reliable access, location ages exceed the group's tolerance or queues keep growing. Have the original settings ready to restore. A remote observer alone [can miss the busier devices](OCCUPANCY.md#why-a-remote-report-can-look-quieter).
 
 ## Reproduction and limitations
+
+**Seed dependence.** After four minutes the message generator uses the seed plus radio index. Adjacent seeds in this earlier comparison reuse many timing, audience and size draws on different radios. Within-layout comparisons remain paired. Treat the layouts as correlated. The [firmware follow-up](EF27-TRIAL.md) tests widely spaced seeds.
 
 In the [simulator](https://cuuush.github.io/sim/), start with Afternoon, EF27, MediumFast, three hops, 500 handhelds and five camp clients. In **Network load → Settings**, choose **Check-ins** and **GPS 42 B · No flags**. Disable Forest-chat GPS. In Advanced set the base position interval to 3,600 seconds. **Relays** is the fraction of handhelds still forwarding. A setting of 50% approximates half on Client Mute. The offline LOCAL_ONLY study does not add an app setting. No defaults were changed.
 

@@ -40,6 +40,16 @@ def summarize(files):
 
         def percent(k, n):
             return round(100 * total(k) / total(n), 2) if total(n) else ""
+        extra = {}
+        if "suppressed" in next(iter(group.values())):
+            for r in group.values():
+                assert 0 <= r["lastHop"] <= r["suppressed"]
+                if not r["installed"]:
+                    assert not r["suppressed"]
+            extra = {k: avg(k) for k in ("installed", "suppressed", "lastHop", "opaqueText", "opaqueFix", "opaqueDM")}
+            extra.update(groups=total("group"), all30=total("all30"),
+                         group30Worse=sum(r["by30"] < baseline[s]["by30"] for s, r in group.items()),
+                         finalWorse=sum(r["hits"] < baseline[s]["hits"] for s, r in group.items()))
         yield {
             "mode": mode, "name": name, "seeds": len(group),
             "meter": avg("meter"), "busy": avg("busy"), "ranchBusy": avg("ranchBusy"),
@@ -54,6 +64,7 @@ def summarize(files):
             "meanPeakPending": avg("peakPending"), "meanRelays": avg("relays"),
             "opaquePct": avg("opaquePct"), "precise": avg("precise"), "coarse": avg("coarse"),
             "positionPct": avg("positionPct"), "fixPairs30": avg("fixPairs30"),
+            **extra,
         }
 
 
@@ -70,15 +81,29 @@ def long_summary(path):
         assert set(group) == set(baseline)
         for seed, r in group.items():
             assert r["requests"] == baseline[seed]["requests"]
+        metrics = list(next(iter(group.values())))
+        delivery = {}
+        if "targets" in metrics:
+            for seed, r in group.items():
+                assert r["all30"] * 4 <= r["by30"] <= r["targets"] == baseline[seed]["targets"]
+                assert r["dm30"] <= r["dm"] == baseline[seed]["dm"]
+            for key in ("targets", "by30", "all30", "dm", "dm30"):
+                metrics.remove(key)
+                delivery[key] = int(sum(r[key] for r in group.values()))
+            delivery["group30pct"] = round(100 * delivery["by30"] / delivery["targets"], 2)
+            delivery["complete30pct"] = round(400 * delivery["all30"] / delivery["targets"], 2)
         yield {
             "name": name, "hour": hour, "seeds": len(group),
-            **{k: round(mean(r[k] for r in group.values()), 2) for k in baseline[min(group)]},
+            **{k: round(mean(r[k] for r in group.values()), 2) for k in metrics},
+            **delivery,
         }
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--long"]:
         summary = list(long_summary("out/config-long.csv"))
+    elif sys.argv[1:] == ["--firmware-long"]:
+        summary = list(long_summary("out/ef27-long.csv"))
     else:
         files = sys.argv[1:] or ["out/config-pressure.csv", "out/config-small.csv", "out/config-modems.csv"]
         summary = list(summarize(files))
