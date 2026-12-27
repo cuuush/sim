@@ -3,6 +3,7 @@ import { distribution, festivalScenarios, parked, stages } from './scene.mjs';
 import { presets } from './rf.mjs';
 import { routingModes } from './audience.mjs';
 import { builds, buildOf, firmwareKeys } from './firmware.mjs';
+import { kinds, maxHourly, rateLabel } from './traffic-mix.mjs';
 
 // Share bounds with the advanced settings form. Treat local storage as
 // untrusted input before it can reach a worker or size an allocation.
@@ -70,6 +71,7 @@ const switches = [
   'smartEnabled',
   'positionGate',
   'mixedTraffic',
+  'shortTexts',
   'broadcastAck',
   'forestPositions',
   'forestFirst',
@@ -86,9 +88,18 @@ function inRange(n, [min, max, step = 1]) {
 function settingsFrom(c) {
   if (!c || typeof c !== 'object') return null;
   // Upgrade older presets without changing placement, rates or groups.
-  c = { squadShare: 65, privatePositionShare: 100, forestPositions: true, forestFirst: false, ...c };
+  c = { squadShare: 65, privatePositionShare: 100, forestPositions: true, forestFirst: false,
+    messagesPerHour: null, textMix: null, shortTexts: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
+  if (c.messagesPerHour !== null && !inRange(c.messagesPerHour, [0, maxHourly, 0.01])) return null;
+  settings.messagesPerHour = c.messagesPerHour;
+  settings.textMix = null;
+  if (c.textMix !== null) {
+    if (!kinds.every(k => inRange(c.textMix?.[k], [0, 100])) ||
+        kinds.reduce((sum, k) => sum + c.textMix[k], 0) !== 100) return null;
+    settings.textMix = Object.fromEntries(kinds.map(k => [k, c.textMix[k]]));
+  }
   // An unversioned setup predates the selector and uses the EF model.
   if (c.firmware !== undefined) {
     if (typeof c.firmware !== 'string' || !Object.hasOwn(builds, c.firmware)) return null;
@@ -171,8 +182,8 @@ const scenarioGroups = [
   ['scene', 'stage', 'camp', 'focus', 'split'],
   ['burst', 'burstWindow'],
   ['move'],
-  ['mixedTraffic', 'chatSize'],
-  ['traffic'],
+  ['mixedTraffic', 'chatSize', 'textMix', 'shortTexts'],
+  ['traffic', 'messagesPerHour'],
 ];
 
 export function settingsStore(params, storage = () => localStorage) {
@@ -293,7 +304,7 @@ export function showPresets(store, c, base, open, load) {
       item.querySelector('b').textContent = row.name;
       const { preset, users, hops, beacons } = row.settings;
       item.querySelector('small').textContent =
-        `${buildOf(row.settings).short} · ${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'}`;
+        `${buildOf(row.settings).short} · ${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'} · ${rateLabel(row.settings)}`;
       const [apply, remove] = item.querySelectorAll('button');
       apply.setAttribute('aria-label', 'Load ' + row.name);
       remove.setAttribute('aria-label', 'Delete ' + row.name);

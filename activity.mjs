@@ -142,7 +142,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
         move,
         burst,
         burstWindow,
-        ...(b.dataset.profile === 'chat' && (c.mixedTraffic || !c.chatSize) ? audiencePatch('5') : {}),
+        ...(b.dataset.profile === 'chat' && (c.mixedTraffic || !c.chatSize) &&
+          !(c.mixedTraffic && (c.textMix || c.shortTexts)) ? audiencePatch('5') : {}),
       });
     };
   function settings() {

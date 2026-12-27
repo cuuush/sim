@@ -26,6 +26,102 @@
   font-size: 14px;
   font-weight: 800;
 }
+.message-controls {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  margin: 10px 0 16px;
+  padding: 11px 14px 12px;
+  background: #18272d;
+  color: #f1f6f8;
+  font-variant-numeric: tabular-nums;
+}
+#body .message-controls label {
+  padding: 0;
+  gap: 6px;
+  cursor: pointer;
+}
+.message-total,
+.message-presets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.message-total label {
+  font-size: 15px;
+  font-weight: 800;
+}
+#body .message-total input {
+  width: 88px;
+  padding: 4px 8px;
+  font-weight: 800;
+  text-align: center;
+  font-size: 16px;
+  color: var(--lime);
+}
+.message-controls small {
+  display: block;
+  color: #b7c6cd;
+  font-size: 12px;
+  line-height: 1.45;
+}
+#body .message-controls input[type='range'] {
+  height: 36px;
+  min-width: 0;
+  margin: 0;
+}
+.message-split {
+  border-block: 1px solid var(--edge);
+  padding: 3px 0;
+  margin: 10px 0;
+}
+.message-split > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 45px minmax(0, 1fr) 38px 57px;
+  gap: 9px;
+}
+.message-split input {
+  --fill: var(--kind);
+}
+.message-split label,
+.message-split output {
+  color: var(--kind);
+  font-weight: 800;
+  font-size: 13px;
+}
+.message-split output,
+.message-split small {
+  text-align: right;
+}
+.message-presets {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.message-presets button {
+  background: #293b44;
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 12px;
+}
+.message-presets button[aria-pressed="true"] {
+  background: var(--lime);
+  color: #112019;
+}
+.message-presets label {
+  margin-left: auto;
+  min-height: 36px;
+  font-size: 12px;
+}
+@media (max-width: 389px) {
+  .message-controls { padding-inline: 9px; }
+  .message-split > div { gap: 5px; grid-template-columns: 40px minmax(0, 1fr) 35px 49px; }
+  .message-controls small { font-size: 11px; }
+  .message-presets { gap: 5px; }
+  .message-presets button { padding-inline: 7px; }
+}
 #stress-state {
   color: var(--blue);
   font-weight: 800;

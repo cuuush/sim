@@ -1,8 +1,7 @@
-import { ackFrame, positionFrame } from './frames.mjs';
+import { ackFrame, positionFrame, textFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { timeline } from './timeline.mjs';
-import { hourlyTexts } from './traffic-mix.mjs';
-import { ranges as bounds } from './settings.mjs';
+import { messageControls } from './message-controls.mjs';
 import { buildOf, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
 import { loadMinutes, measureLoad, relayLabel, mixedAssumptions } from './load-controls.mjs';
 
@@ -35,16 +34,6 @@ const sliders = [
     max: 22,
     unit: ' dBm',
     hint: (n) => Math.round(10 ** (n / 10)) + ' mW RF output',
-  },
-  {
-    key: 'traffic',
-    label: 'Text rate',
-    min: bounds.traffic[0],
-    max: bounds.traffic[1],
-    step: bounds.traffic[2],
-    unit: '×',
-    hint: (n, c) => n === 0 ? 'Routine texts off' :
-      '≈' + (hourlyTexts(c.squadShare / 100) * n * c.users / 60).toFixed(2) + ' new texts/min total',
   },
   {
     key: 'burst',
@@ -96,9 +85,10 @@ const sliders = [
 
 function radioInfo(c) {
   const m = modem(c);
+  const quick = c.mixedTraffic && c.shortTexts;
   const packets = [
-    [c.mixedTraffic ? 'Surge' : 'Text', c.packetSize],
-    [c.mixedTraffic ? 'DM example' : 'DM', c.packetSize + 12],
+    quick ? ['Group example', textFrame('where u at')] : [c.mixedTraffic ? 'Surge' : 'Text', c.packetSize],
+    quick ? ['DM example', textFrame('where u at', true)] : [c.mixedTraffic ? 'DM example' : 'DM', c.packetSize + 12],
     ['Position', positionFrame(c.positionProfile)],
     ['Proof ACK', ackFrame()],
   ];
@@ -107,7 +97,7 @@ function radioInfo(c) {
     <div class="stress-air">${packets
       .map(([name, bytes]) => readout(name + ' · ' + bytes + ' B', (m.air(bytes) * 1000).toFixed(3) + ' ms'))
       .join('')}</div>
-      <p class="stress-help">Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
+      <p class="stress-help">${quick ? 'Examples use “where u at”. ' : ''}Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
 export function stress({ c, open, track, apply, applyTimed, result, continuous = false }) {
@@ -118,7 +108,7 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     .map(
       ({ key, label, min, max, step = 1 }) =>
         `<div class="stress-range">
-      <label for="stress-${key}">${key === 'packetSize' && c.mixedTraffic ? 'Surge frame' : label}<output for="stress-${key}"></output></label>
+      <label for="stress-${key}"><span>${key === 'packetSize' && c.mixedTraffic ? 'Surge frame' : label}</span><output for="stress-${key}"></output></label>
       <input type="range" id="stress-${key}" name="${key}" min="${min}" max="${max}" step="${step}" value="${c[key]}">
       <small></small>
     </div>`,
@@ -132,6 +122,7 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
       <span id="stress-state" role="status"></span>
     </div>
     <div id="stress-summary" class="stress-result"></div>
+    <section class="message-controls" aria-label="Routine messages"></section>
     <div class="stress-split">
       <div class="stress-chart">
         <div id="stress-local" class="stress-result"></div>
@@ -174,8 +165,8 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     <button class="accent" id="watchTraffic">Watch traffic</button>
     ${!continuous && applyTimed ? '<button class="outline" id="applyTimed">Use for map and Live</button>' : ''}
     <p class="stress-help">EF27 allows three relays per path. Higher limits in EF27 are hypothetical. Meshtastic 2.8.4 Alpha allows seven. Switching firmware restarts the clock and keeps the selected modem and map.</p>
-    <p class="stress-help">At 1× each handheld averages ${hourlyTexts(c.squadShare / 100).toFixed(2)} texts per hour, including DMs. Text rate counts new routine messages across all handhelds. Surges, relays and automatic updates are separate and can still happen at 0×. Reach and wait cover the surge alone when enabled, otherwise all channel texts. A zero-second surge requests all messages at 2:00. Radios still wait for channel access.</p>
-    ${c.mixedTraffic ? `<p class="stress-help"><span id="stress-mix"></span> At 1×, each person requests 0.25 public messages and 0.15 DMs per hour on average. Active members request another 0.4 group texts per hour. Routine texts vary in length. The surge uses fixed-size messages to groups of ${c.chatSize || 5}.</p>` : ''}
+    <p class="stress-help">Messages per hour sets the expected total across all handhelds. Enter up to 24,000 in the number field. Baseline scales with headcount. Check-ins tests 150 short texts per hour with 10% public, 60% group and 30% DM. Both are estimates. A short run can differ from the selected mix.</p>
+    <p class="stress-help" id="stress-mix"></p>
     <p class="stress-help">Walking can trigger GPS updates after enough distance and time. EF27 event mode enforces a 300 s minimum. Radios queue their own routine GPS packets behind texts. A packet already on air must finish.</p>
     <details id="fleetTrend"><summary>Fleet traffic over time</summary><div id="timeline"></div></details>
     <div id="stress-radio"></div>
@@ -237,7 +228,7 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     root.querySelector('#stress-sharing').textContent = sharingSummary(c);
     root.querySelector('#stress-privatePositionShare').disabled = stock && c.forestPositions;
     const mix = root.querySelector('#stress-mix');
-    if (mix) mix.textContent = mixedAssumptions(c);
+    mix.textContent = c.mixedTraffic ? mixedAssumptions(c) : 'Single-channel tests use the selected frame size. Edit any percentage to return to mixed traffic.';
     for (const key of ['smartDistance', 'smartTime', 'privatePositionShare', 'hops']) {
       const field = root.querySelector('#stress-' + key);
       field.value = c[key];
@@ -245,6 +236,12 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     }
   }
   firmwareControls();
+  messageControls(root.querySelector('.message-controls'), c, track, patch => {
+    apply(patch);
+    root.querySelector('label[for="stress-packetSize"] span').textContent = c.mixedTraffic ? 'Surge frame' : 'Text frame';
+    root.querySelector('#stress-packetSize').oninput();
+    firmwareControls();
+  });
   optionsPanel.onchange = ({ target: el }) => {
     const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? el.valueAsNumber : el.value;
     if (el.name === 'preset' || el.name === 'positionProfile') preview();
@@ -294,7 +291,7 @@ export function updateStress(c, r) {
     readout('Busy median', pct(r?.busy), level(r?.busy)) +
     readout('Busy P95', pct(r?.busy95), level(r?.busy95)) +
     readout(
-      c.chatSize
+      scored?.dmOnly ? 'DM delivery' : !c.mixedTraffic && c.chatSize
         ? 'Member delivery'
         : scored?.burst
           ? 'Surge reach'

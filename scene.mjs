@@ -194,7 +194,10 @@ export const defaults = {
   extraNoise: 0,
   shadow: 5,
   relay: 100,
-  traffic: 1,
+  traffic: 1, // Historical multiplier for old presets and published experiments.
+  messagesPerHour: null, // null follows the handheld count until a total is chosen.
+  textMix: null, // Optional percentages of new routine messages, excluding surges.
+  shortTexts: false,
   deviceTelemetry: false,
   chatSize: 0, // With mixed traffic off, zero selects public background texts.
   burst: 0,

@@ -1,4 +1,5 @@
 import { probeSize } from './frames.mjs';
+import { rateLabel, mixLabel } from './traffic-mix.mjs';
 import { modem } from './rf.mjs';
 import { deliveryTiming } from './replay.mjs';
 import { queueNote, waitNote } from './relay-wait.mjs';
@@ -221,7 +222,8 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     power: c.power + ' dBm',
     height: c.mast + ' m mast',
     attendees: c.attendees + ' attendees',
-    traffic: c.traffic + '× texts',
+    traffic: rateLabel(c),
+    audiences: mixLabel(c),
     layout: 'Beacon layout ' + (c.beaconSeed ?? c.seed),
     seed: 'Layout ' + c.seed,
   };
