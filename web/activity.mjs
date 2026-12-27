@@ -244,7 +244,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
           preview.dataset.mode = String(heatmap);
           const trace = heatmap
             ? queueTrace(load.health.areas[i], end)
-            : liveTrace(load.monitors[i].busy, load.initial.monitors[i], end);
+            : liveTrace(load.monitors[i].meter, load.initial.meter[i], end);
           preview.setAttribute('d', trace);
           line.setAttribute('d', trace);
           line.setAttribute('stroke', heatmap ? 'currentColor' : 'url(#airtime-risk)');
@@ -260,8 +260,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
           button.dataset.load = sample.full ? 'high' : sample.pending ? 'medium' : 'low';
           return;
         }
-        const initial = load.initial.monitors[i];
-        const values = load.monitors[i].busy;
+        const initial = load.initial.meter[i];
+        const values = load.monitors[i].meter;
         const value = previous < 0 ? initial : values[previous];
         reading.textContent = value.toFixed(1) + '%';
         button.dataset.load = value >= 40 ? 'high' : value >= 25 ? 'medium' : 'low';
@@ -285,10 +285,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
         }
         legend();
         last = -1;
-        $('stations').querySelector('h3').textContent = queues ? 'Average queue' : 'Local airtime';
+        $('stations').querySelector('h3').textContent = queues ? 'Average queue' : 'Radio estimates';
         $('stations').querySelector('p').textContent = queues
           ? 'Packets waiting per radio within ' + load.health.radius + ' m of each listener'
-          : 'Target <25% · Busy ≥25% · High ≥40%';
+          : 'Position guide 25% · Node info 40%';
         const end = width;
         for (const { button } of rows)
           button
@@ -306,9 +306,6 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
         if (continuous) {
           const total = (key) => load.series.reduce((sum, r) => sum + r[key], 0);
           info =
-            '<p><strong>Radio estimate · ' +
-            load.meter[index].toFixed(1) +
-            '%</strong> counts packets completed here, including estimated CRC errors after a valid header, in six rotating 10-second buckets. Airtime also includes overlapping signals the radio could never lock onto.</p>' +
             observerReport(sender().split(' → ')[0], load.series) +
             '<p>Across the network in the last ' +
             load.series.length +

@@ -4,8 +4,10 @@
 // Only production CLIENT / ALL handhelds opt in. Camps keep stock behavior.
 import { random } from '../web/scene.mjs';
 
-export function broadcastStudy(c, { copies = 2, share = 1, minQueue = 1 } = {}) {
+export function broadcastStudy(c, { copies = 2, share = 1, minQueue = 1, singleAtQueue = 0 } = {}) {
   if (!Number.isInteger(minQueue) || minQueue < 1 || minQueue > 16) throw Error('Expected a queue depth of 1–16');
+  if (singleAtQueue !== 0 && (copies !== 2 || !Number.isInteger(singleAtQueue) ||
+      singleAtQueue < minQueue || singleAtQueue > 16)) throw Error('Invalid single-witness queue threshold');
   if (c.firmware !== 'ef27' || !c.routing || c.relay !== 100 || !Number.isInteger(copies) || copies < 1 ||
       !(share >= 0 && share <= 1)) throw Error('Expected EF27 clients, relay IDs and a positive witness threshold');
   const choose = random(c.seed + 823417);
@@ -37,7 +39,8 @@ export function broadcastStudy(c, { copies = 2, share = 1, minQueue = 1 } = {}) 
       const witness = byte(from);
       if (!witness || witness === byte(id) || witness === byte(p.from) || witness === marker.initial) return false;
       if (marker.heard.has(witness)) return false;
-      if (marker.heard.size < copies - 1) {
+      const pressured = singleAtQueue && queue.length >= singleAtQueue;
+      if (marker.heard.size < copies - 1 && !pressured) {
         marker.heard.add(witness);
         return false;
       }
@@ -45,6 +48,7 @@ export function broadcastStudy(c, { copies = 2, share = 1, minQueue = 1 } = {}) 
       markers.delete(entry);
       if (inWindow) {
         stats.suppressed++;
+        if (pressured && !marker.heard.size) stats.single = (stats.single ?? 0) + 1;
         if (wave === p.limit) stats.lastHop++;
       }
       return true;

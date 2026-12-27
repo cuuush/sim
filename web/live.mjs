@@ -28,11 +28,14 @@ export function liveReading(load, seconds, selected) {
   const index = Math.floor(clamp(seconds, load.series.length)) - 1;
   const row = load.series[index];
   const busy = row ? load.monitors[selected].busy[index] : load.initial?.monitors[selected];
+  const meter = row ? load.monitors[selected].meter?.[index] : load.initial?.meter?.[selected];
+  const channel = meter ?? busy; // Archived energy-only observations have no decoder trace.
   return {
     index,
     busy,
+    ...(meter != null && { meter }),
     median: row ? row.busy : load.initial?.busy,
-    gate: busy >= 40 ? 40 : busy >= 25 ? 25 : 0,
+    gate: channel >= 40 ? 40 : channel >= 25 ? 25 : 0,
     tx: row?.tx ?? 0,
     positions: row?.posTx ?? 0,
     texts: row?.textTx ?? 0,
@@ -390,8 +393,8 @@ export function createLive(
       text(eventLabel.lastElementChild, 'Peak ' + demand.peak + '/s');
       text(
         eventLabel.firstElementChild,
-        'Radio est. ' +
-          pct(load.meter[selected]) +
+        'Detectable ' +
+          pct(series.length ? monitors[selected].busy.at(-1) : load.initial.monitors[selected]) +
           (c.burst ? ' · ' + load.burst + ' texts at ' + clock(burstStart) : ''),
       );
     }
@@ -410,7 +413,7 @@ export function createLive(
       area = queueTrace(local, duration, false, scale);
     } else {
       scale = 100;
-      area = liveTrace(monitors[selected].busy, load.initial?.monitors[selected], duration);
+      area = liveTrace(monitors[selected].meter, load.initial.meter[selected], duration);
     }
     if (localLine.getAttribute('d') !== area) {
       localLine.setAttribute('d', area);
@@ -488,18 +491,18 @@ export function createLive(
         graph.style.setProperty('--busy', ((average ?? 0) * 100) / scale + '%');
         graph.classList.toggle('no-sample', average == null);
       } else {
-        text(busy, pct(value.busy));
-        graph.style.setProperty('--busy', (value.busy ?? 0) + '%');
-        graph.classList.toggle('no-sample', value.busy == null);
+        text(busy, pct(value.meter));
+        graph.style.setProperty('--busy', (value.meter ?? 0) + '%');
+        graph.classList.toggle('no-sample', value.meter == null);
         text(
           gate,
-          value.busy == null
+          value.meter == null
             ? 'Sampling…'
             : value.gate === 40
               ? 'High ≥40%'
               : value.gate
                 ? 'Busy ≥25%'
-                : 'Healthy <25%',
+                : 'Below 25%',
         );
       }
       const band = String(heatmap ? 0 : value.gate);
@@ -513,7 +516,7 @@ export function createLive(
             monitor.selectedOptions[0].text +
             ' ' +
             busy.textContent +
-            (drops ? ' in the past minute' : heatmap ? ' average packets waiting' : ' busy') +
+            (drops ? ' in the past minute' : heatmap ? ' average packets waiting' : ' radio estimate') +
             (i < 0 ? '' : ' · ' + demand.counts[i] + ' network requests in the last second'),
         );
     }
@@ -565,13 +568,13 @@ export function createLive(
     bar.classList.toggle('is-queues', heatmap);
     find('airtime').setAttribute('aria-pressed', String(!heatmap));
     find('queues').setAttribute('aria-pressed', String(heatmap && !drops));
-    find('local-key').textContent = drops ? 'Drops' : heatmap ? 'Avg queue' : 'Air · 60 s';
-    find('unit').textContent = drops ? 'Last 60 s' : heatmap ? 'Avg queue' : 'Airtime';
+    find('local-key').textContent = drops ? 'Drops' : heatmap ? 'Avg queue' : 'Radio est.';
+    find('unit').textContent = drops ? 'Last 60 s' : heatmap ? 'Avg queue' : 'Radio est.';
     busy.title = drops
       ? 'Local queue drops in the past 60 seconds'
       : heatmap
         ? 'Average packets waiting per radio'
-        : 'Airtime over the last 60 seconds';
+        : 'Estimated local channel utilization in six rotating ten-second buckets';
     if (!heatmap) {
       upperGuide.textContent = '40%';
       lowerGuide.textContent = '25%';
@@ -582,7 +585,7 @@ export function createLive(
         ? 'Local queue drops in the trailing minute'
         : heatmap
           ? 'Mean packets waiting per nearby radio'
-          : 'Local airtime in the trailing minute') +
+          : 'Local radio utilization estimate in six ten-second buckets') +
         '. Blue shows network requests per second as a percentage of peak demand.' +
         (stream ? ' Last minute.' : ' Gray shows the remaining simulation.'),
     );

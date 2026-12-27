@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare pinned EF27, the disabled patch and two queue thresholds.
+"""Compare pinned EF27, the disabled patch and three relay policies.
 
     python3 -B scripts/check_ef_airtime.py ../firmware
 
@@ -186,18 +186,19 @@ const depth = Number(process.argv[1]);
 // The tested receiver has index 2. Stock builds map to an unmodified camp
 // client beyond users, enabled builds to an enrolled handheld.
 const c = { firmware: 'ef27', users: depth ? 3 : 2, relay: 100, routing: true, seed: 1 };
-const model = broadcastStudy(c, { minQueue: depth || 1 });
+const model = broadcastStudy(c, { minQueue: depth || 1, singleAtQueue: Number(process.argv[2]) });
 const byte = n => n;
 for (const wave of [1, 2, 3])
 for (const a of [0, 1, 2, 3])
 for (const b of [0, 1, 2, 3])
-for (const size of [1, 3, 4, 16])
+for (const size of [1, 2, 3, 4, 7, 8, 16])
 for (const tag of [1, 2, 8, 12, 13]) {
   const p = { from: 1, to: -1, limit: 3 };
   const entry = { p, wave, opaque: true }, queue = [entry, ...Array(size - 1).fill({})];
   model.queued(queue, entry, 2, wave === 1 ? p.from : 8, byte, false);
   const heard = (hop, from) => model.repeat(queue, p, 2, hop ? from : p.from, hop, byte, true);
-  console.log(wave, a, b, size, tag, Number(heard(a, 12) || heard(b, tag)));
+  const first = heard(a, 12);
+  console.log(wave, a, b, size, tag, Number(first), Number(first || heard(b, tag)));
 }
 """
 
@@ -238,7 +239,7 @@ void echoes(NextHopRouter &r, const Packet &p) {
     for(auto tag:{12,13}) assert(!hear(r,forwarded(p,tag)));
 }
 constexpr bool active=TEST_DEPTH>0;
-constexpr bool single=active && TEST_DEPTH==1;
+constexpr bool canWithdrawLone=active && TEST_DEPTH==1;
 
 void timing(uint32_t start) {
     // A weak-SNR early forwarder, then a second after another contention
@@ -265,15 +266,15 @@ void timing(uint32_t start) {
         Time::now+=frame;
         assert(!Throttle::deadlinePassedAt(Time::now,due));
         assert(!hear(slow,forwarded(near,tag)));
-        assert(slow.tx.empty()==(single && tag==13));
+        assert(slow.tx.empty()==(canWithdrawLone && tag==13));
     }
     // A device that already handed its packet to the radio cannot save that TX.
     echoes(early,far);
-    assert(inFlight->id==far.id && RadioTxHooks::cancelled==before+single);
+    assert(inFlight->id==far.id && RadioTxHooks::cancelled==before+canWithdrawLone);
     packetPool.release(inFlight);
     // If only the slow listener could reach a hidden receiver beyond the
     // first two relays, losing that last copy cuts the sole path.
-    assert(bool(slow.tx.getFront())==!single);
+    assert(bool(slow.tx.getFront())==!canWithdrawLone);
 }
 
 void matrix() {
@@ -307,7 +308,7 @@ void matrix() {
         assert(queued && queued->priority==(dm ? 70 : 64) && queued->want_ack==dm);
         assert(queued->next_hop==0 && queued->hop_limit==hops-1);
         echoes(r,p);
-        const bool withdraw=single && !dm && !via && role==meshtastic_Config_DeviceConfig_Role_CLIENT &&
+        const bool withdraw=canWithdrawLone && !dm && !via && role==meshtastic_Config_DeviceConfig_Role_CLIENT &&
             mode==meshtastic_Config_DeviceConfig_RebroadcastMode_ALL;
         assert(r.tx.empty()==withdraw && r.txRelayCanceled==unsigned(withdraw));
         cancellations+=withdraw;
@@ -317,7 +318,7 @@ void matrix() {
             assert(r.iface->cancelSendingTo(p.from,p.id,p.to) && r.tx.empty());
         }
     }
-    assert(rows==3744 && cancellations==(single ? 6u : 0u));
+    assert(rows==3744 && cancellations==(canWithdrawLone ? 6u : 0u));
     config.device.role=meshtastic_Config_DeviceConfig_Role_CLIENT;
     config.device.rebroadcast_mode=meshtastic_Config_DeviceConfig_RebroadcastMode_ALL;
     printf("  %u role/mode cases, %u broadcast withdrawals\n",rows,cancellations);
@@ -358,7 +359,7 @@ void identity() {
     bad=q; bad.pki_encrypted=true; invalid(bad);
     bad=q; bad.priority=meshtastic_MeshPacket_Priority_ACK; invalid(bad);
     bad=q; bad.to=443; invalid(bad);
-    assert(!hear(r,q) && r.tx.empty()==single);
+    assert(!hear(r,q) && r.tx.empty()==canWithdrawLone);
 
     NextHopRouter unmarked;
     assert(hear(unmarked,p,false));
@@ -372,7 +373,7 @@ void identity() {
 }
 
 void pressure() {
-    for(unsigned depth:{1u,3u,4u,16u}) {
+    for(unsigned depth:{1u,2u,3u,4u,7u,8u,16u}) {
         NextHopRouter r;
         Packet p=message();
         assert(hear(r,p));
@@ -402,6 +403,28 @@ void pressure() {
         }
         assert(RadioTxHooks::cancelled==before+active);
     }
+    // Two pending broadcasts and six unrelated jobs. The first withdrawal
+    // takes the queue below eight. The other entry needs two witnesses again.
+    NextHopRouter r;
+    Packet a=message(), b=a;
+    ++b.id;
+    assert(hear(r,a) && hear(r,b));
+    for(unsigned i=2;i<8;i++) {
+        auto *other=new Packet(a);
+        other->id+=i;
+        assert(r.tx.enqueue(other));
+    }
+    auto bad=forwarded(a,12);
+    bad.encrypted.bytes[0]++;
+    assert(!hear(r,bad) && !hear(r,forwarded(a,12),false));
+    assert(!hear(r,forwarded(forwarded(a,12),13))); // too few hops
+    assert(!r.txRelayCanceled);
+    assert(!hear(r,forwarded(a,12)));
+    assert(r.txRelayCanceled==unsigned(TEST_SINGLE_AT>0));
+    assert(r.tx.find(a.from,a.id)==(TEST_SINGLE_AT==0));
+    assert(!hear(r,forwarded(b,12)) && r.tx.find(b.from,b.id));
+    assert(!hear(r,forwarded(b,13)) && r.tx.find(b.from,b.id)==!active);
+    assert(r.txRelayCanceled==unsigned(TEST_SINGLE_AT>0)+active);
 }
 
 void backlog() {
@@ -446,8 +469,8 @@ void backlog() {
 }
 
 void compareStudy() {
-    unsigned wave,a,b,size,tag,expected,rows=0;
-    while(scanf("%u%u%u%u%u%u",&wave,&a,&b,&size,&tag,&expected)==6) {
+    unsigned wave,a,b,size,tag,first,expected,rows=0;
+    while(scanf("%u%u%u%u%u%u%u",&wave,&a,&b,&size,&tag,&first,&expected)==7) {
         NextHopRouter r;
         auto frame=[](unsigned w,unsigned relay) {
             Packet p=message();
@@ -462,12 +485,13 @@ void compareStudy() {
             assert(r.tx.enqueue(other));
         }
         hear(r,frame(a,12));
+        assert(r.txRelayCanceled==first);
         hear(r,frame(b,tag));
         assert(r.txRelayCanceled==expected);
         ++rows;
     }
-    assert(rows==960);
-    printf("  PASS %u matching decisions from scripts/ef_airtime.mjs\n",rows);
+    assert(rows==1680);
+    printf("  PASS %u matching pairs of decisions from scripts/ef_airtime.mjs\n",rows);
 }
 
 #if EF_OPAQUE_BROADCAST_EXPERIMENT
@@ -511,24 +535,27 @@ int main() {
 #if EF_OPAQUE_BROADCAST_EXPERIMENT
     overlap();
 #endif
-    printf("  Late relay at queue depth 1 %s\n", single ? "withdrawn" : "queued");
-    puts("  PASS queue depths 1/3/4/16, DM, retry, identity, FIFO, eviction, backoff and rollover");
+    printf("  Late relay at queue depth 1 %s\n", canWithdrawLone ? "withdrawn" : "queued");
+    puts("  PASS queue depths 1/2/3/4/7/8/16, DM, retry, identity, FIFO, eviction, backoff and rollover");
 }
 """
 
 
-def check(base, read, path, depth=0):
-    flags = f"#define TEST_DEPTH {depth}\n"
+def check(base, read, path, depth=0, single_at=0):
+    flags = f"#define TEST_DEPTH {depth}\n#define TEST_SINGLE_AT {single_at}\n"
     if depth:
         flags += ("#define EF_OPAQUE_BROADCAST_EXPERIMENT 1\n"
                   "#define ARDUINO_NRF52_ADAFRUIT 1\n#define HAS_FREE_RTOS 1\n")
     if depth > 1:
         flags += f"#define EF_OPAQUE_MIN_QUEUE {depth}\n"
     label = "original" if read is base else "patch off" if not depth else f"patch on, threshold {depth}"
+    if single_at:
+        flags += f"#define EF_OPAQUE_SINGLE_AT_QUEUE {single_at}\n"
+        label += f", one witness at {single_at}"
     print(f"Testing {label}", flush=True)
     host.compile_host(path, flags + source(base, read))
     vectors = subprocess.check_output(
-        ["node", "--input-type=module", "--eval", VECTORS, str(depth)], cwd=host.SCRIPTS
+        ["node", "--input-type=module", "--eval", VECTORS, str(depth), str(single_at)], cwd=host.SCRIPTS
     )
     subprocess.run([path], input=vectors, cwd=path.parent, check=True)
 
@@ -547,3 +574,4 @@ if __name__ == "__main__":
         patched = candidate(base, args.ef27, args.patch.resolve(), root)
         for depth in (0, 1, 4):
             check(base, patched, exe, depth)
+        check(base, patched, exe, depth=2, single_at=8)

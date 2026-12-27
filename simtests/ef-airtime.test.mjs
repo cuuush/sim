@@ -8,8 +8,8 @@ import { positionClock } from '../web/position.mjs';
 const cfg = { ...interactiveDefaults, users: 12, beacons: 1 };
 const byte = id => id % 255 + 1;
 
-function queued({ id = 1, to = -1, opaque = true, retry = false, minQueue = 1 } = {}) {
-  const study = broadcastStudy(cfg, { minQueue });
+function queued({ id = 1, to = -1, opaque = true, retry = false, minQueue = 1, singleAtQueue = 0 } = {}) {
+  const study = broadcastStudy(cfg, { minQueue, singleAtQueue });
   const p = { from: 0, limit: 3, to };
   const queue = [{ p, wave: 2, opaque }];
   study.queued(queue, queue[0], id, 2, byte, retry);
@@ -58,6 +58,11 @@ test('a hidden group member can lose its sole bridge, even after two good final-
   const scans = [{ nodes, loss }];
   const result = experiment => auditLoad(c, scans, { experiment }, 0).trials[0];
   const baseline = result();
+  const early = { cancelOpaque: true };
+  const oneCopy = auditLoad(c, scans, early, 0).trials[0];
+  assert.deepEqual(oneCopy.events.map(e => e.from), [0, 2]);
+  assert.equal(early.cancelled, 2);
+  assert.equal(oneCopy.messageHits, 0);
   const experiment = broadcastStudy(c);
   const cut = result(experiment);
   const guarded = result(broadcastStudy(c, { minQueue: 4 }));
@@ -67,6 +72,7 @@ test('a hidden group member can lose its sole bridge, even after two good final-
   assert.equal(experiment.stats.lastHop, 1);
   assert.deepEqual(cut.events.map(e => e.from), [0, 2, 1]);
   assert.equal(guarded.messageHits, 1);
+  assert.equal(result(broadcastStudy(c, { minQueue: 2, singleAtQueue: 8 })).messageHits, 1);
   // Even attaching the experimental object to a saved configuration cannot
   // activate it through the simulator's public entry point.
   assert.equal(simulate({ ...c, experiment }, scans, 0, -1, false, true).trials[0].messageHits, 1);
@@ -84,4 +90,30 @@ test('deferring a fresh location fix leaves the latest sample available to the n
   assert.deepEqual(calls, []);
   clock.tick(315, 14.999);
   assert.deepEqual(calls, [[315, 'privateFix', 900]]);
+});
+
+test('the one-repeat experiment needs a fresh adequate witness and local pressure at receipt', () => {
+  const loaded = (depth, singleAtQueue = 8) => {
+    const run = queued({ minQueue: 2, singleAtQueue });
+    while (run.queue.length < depth) run.queue.push({});
+    return run;
+  };
+  const alone = loaded(1);
+  assert.equal(alone.hear(3), false);
+  assert.equal(alone.hear(4), false);
+  const waiting = loaded(7);
+  assert.equal(waiting.hear(3), false);
+  waiting.queue.push({});
+  assert.equal(waiting.hear(258), false); // same low byte as 3
+  assert.equal(waiting.hear(4), true);
+  assert.equal(waiting.study.stats.single ?? 0, 0);
+  const pressure = loaded(8);
+  assert.equal(pressure.hear(2), false);
+  assert.equal(pressure.hear(4, 3), false);
+  assert.equal(pressure.hear(4, 2), true);
+  assert.equal(pressure.study.stats.single, 1);
+  const disabled = loaded(16, 0);
+  assert.equal(disabled.hear(3), false);
+  assert.equal(disabled.hear(4), true);
+  for (const n of [-1, 1, 7.5, 17]) assert.throws(() => loaded(1, n), /threshold/);
 });

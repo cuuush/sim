@@ -1,14 +1,37 @@
 // node scripts/firmware_compare.mjs > out/receivers/firmware-comparison.csv
+// node scripts/firmware_compare.mjs --current > out/receivers/firmware-current.csv
 // Optional arguments select individual network seeds. The map, sender, four
 // friends and link losses always use the same afternoon gate fixture.
 // CHECK_TIMERS=1 also checks a synthetic control, without adding CSV rows.
 import assert from 'node:assert/strict';
-import { scenario, scan, source, friend, dm, group } from './gate_fixture.mjs';
+import { grid, siteData } from './radio_audit.mjs';
+import { planningDefaults, generate } from '../web/scene.mjs';
+import { setup } from '../web/journeys.mjs';
+import { storyConfig, scenarioMessage } from '../web/scenarios.mjs';
+import { campLayout, restoreCamp } from '../web/settings.mjs';
+import { snapshot, siteTag, unpackPaths } from '../web/paths.mjs';
+import { densityOf } from '../web/rf.mjs';
 import { firmwareConfig } from '../web/firmware.mjs';
 import { auditLoad, simulate } from '../web/network.mjs';
 import { channelKeys, trialEnd } from '../web/forwarding.mjs';
 
-assert.deepEqual(
+// Build the current pair from the same defaults as a fresh scenario URL.
+// The five-client gate fixture remains pinned for published comparisons.
+function currentGate() {
+  const site = siteData();
+  site.tag = siteTag(site);
+  const { base, config, source, friend, dm, group } = setup(storyConfig(planningDefaults), 'gate', site);
+  restoreCamp(base, site, campLayout(generate(planningDefaults, site)));
+  const scenario = {
+    ...config, probeText: scenarioMessage('gate', config), probeGroup: group, probeAt: 130, burstStart: 120,
+  };
+  const scan = snapshot({ ...site, density: densityOf(base.people) }, scenario, base.nodes, null,
+    unpackPaths(grid('2026/afternoon')));
+  return { scenario, scan, source, friend, dm, group };
+}
+const current = process.argv.includes('--current');
+const { scenario, scan, source, friend, dm, group } = current ? currentGate() : await import('./gate_fixture.mjs');
+if (!current) assert.deepEqual(
   [scenario.scene, scenario.users, scenario.beacons, scenario.seed, scenario.preset, scenario.hops,
     scenario.probeAt, scenario.burst, scenario.move, scenario.mixedTraffic, group.length],
   ['day', 500, 5, 42, 'MediumFast', 3, 130, 0, false, true, 4],
@@ -76,9 +99,16 @@ function loadWindow(c, pair) {
   };
 }
 
-const seeds = process.argv.slice(2).map(Number);
+function compare(c, pair) {
+  const gate = broadcast(c);
+  if (current) return { users: c.users, camps: c.beacons, independent: c.independentBackoff, ...gate };
+  return { ...gate, ...loadWindow(c, pair) };
+}
+
+const seeds = process.argv.slice(2).filter(arg => arg !== '--current').map(Number);
+if (!seeds.length) seeds.push(...(current ? [scenario.seed] : [42, 43, 44, 45, 46]));
 let header;
-for (const seed of seeds.length ? seeds : [42, 43, 44, 45, 46]) {
+for (const seed of seeds) {
   assert(Number.isSafeInteger(seed));
   const pair = {};
   for (const firmware of ['ef27', 'stock']) {
@@ -86,18 +116,18 @@ for (const seed of seeds.length ? seeds : [42, 43, 44, 45, 46]) {
     const off = { ...profile, forestPositions: false, privatePositionShare: 0 };
     // Stock's normal sharing settings already are the control. Label that
     // observation once so a summary cannot double-weight it as a second run.
-    const cases = firmware === 'stock' ? { profile_and_off: off } : { profile, off };
+    const cases = current ? { profile } : firmware === 'stock' ? { profile_and_off: off } : { profile, off };
     if (firmware === 'stock') assert.deepEqual(profile, off);
     for (const [sharing, c] of Object.entries(cases)) {
       const { squads } = channelKeys(c, scan.nodes.length, source, true);
       assert.deepEqual(squads[source].ids, [source, ...group]);
-      const metrics = { ...broadcast(c), ...loadWindow(c, pair) };
+      const metrics = compare(c, pair);
       if (firmware === 'stock' && process.env.CHECK_TIMERS === '1') {
         // Even with GPS and device telemetry off, the event-mode scaling
         // coefficient can still change NodeInfo timing. Match that one
         // scheduler input to check the shared routing and queue behavior.
         const matched = { ...firmwareConfig(c, 'ef27'), eventMode: false, forestPositions: false, privatePositionShare: 0 };
-        assert.deepEqual({ ...broadcast(matched), ...loadWindow(matched, pair) }, metrics);
+        assert.deepEqual(compare(matched, pair), metrics);
       }
       const row = { seed, firmware, sharing, ...metrics };
       if (!header) {

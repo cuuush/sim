@@ -1,6 +1,19 @@
 # EF27 and stock Meshtastic at Electric Forest
 
-[EF27 group send](https://cuuush.github.io/sim/?scenario=gate&firmware=ef27) · [Stock group send](https://cuuush.github.io/sim/?scenario=gate&firmware=stock) · [Comparison data](out/receivers/firmware-comparison.csv)
+[EF27 group send](https://cuuush.github.io/sim/?scenario=gate&firmware=ef27) · [Stock group send](https://cuuush.github.io/sim/?scenario=gate&firmware=stock) · [Current comparison](out/receivers/firmware-current.csv) · [Earlier data](out/receivers/firmware-comparison.csv)
+
+## Current ten-camp example
+
+The gate links above use 500 handhelds, ten camp clients and an independent random wait for each radio. One group request in the current default scene gave the following times after the request. Changing the firmware selector also changes the default GPS setup. This is a comparison of two complete configurations.
+
+| Build | Final friend received | All transmissions | Final TX ended | Final queue exit |
+|---|---:|---:|---:|---:|
+| EF27 | 101.24 s | 723 | 4,259.10 s | 5,948.66 s |
+| Meshtastic 2.8.4 alpha | 33.56 s | 729 | 3,582.24 s | 6,055.35 s |
+
+These unusually long simulated waits are visible in full. The last queue exit can represent an eviction. They have not been verified on radios. Run `node scripts/firmware_compare.mjs --current` to repeat this example. For a different question, the [channel utilization audit](CHANNEL-USE.md) isolates one earlier duplicate-cancellation behavior under the same traffic.
+
+## Earlier five-camp comparison
 
 **Both builds can leave encrypted copies waiting after all four friends receive their text.** The upstream report describes a real mechanism. It does not establish that a particular queue delay will happen at Electric Forest.
 
@@ -84,15 +97,15 @@ The best field check is to log simultaneous sends on both card models and a camp
 
 ## Reproduce
 
-Use Node 24, Python 3, Git and a C++17 compiler. Supply local Git repositories containing the commits above. The optional RadioLib file is pinned and its digest is checked. The five-seed comparison keeps background traffic running until the selected message has no outstanding copies. It can take several minutes.
+Use Node 24, Python 3, Git and a C++17 compiler. Supply local Git repositories containing the commits above. The optional RadioLib file is pinned and its digest is checked. The comparison keeps background traffic running until the selected message has no outstanding copies. It can take several minutes. The [older five-seed results](https://github.com/cuuush/sim/tree/c8656714e4cfe7ea71da0a2973c7022f487a477e) use the simulator at that revision. The following commands check the current gate example.
 
 ```sh
 npm test
 python3 scripts/firmware_diff.py /path/to/stock /path/to/ef27
 curl -fsSL https://raw.githubusercontent.com/jgromes/RadioLib/5878f990bdb4c95c75494a21562c0c5a49659c6f/src/modules/LR11x0/LR_common.cpp -o /tmp/LR_common.cpp
 python3 scripts/check_ef27_queue.py /path/to/ef27 --stock /path/to/stock --radiolib /tmp/LR_common.cpp --gate
-CHECK_TIMERS=1 node scripts/firmware_compare.mjs > /tmp/comparison.csv
-diff -u out/receivers/firmware-comparison.csv /tmp/comparison.csv
+node scripts/firmware_compare.mjs --current > /tmp/comparison.csv
+diff -u out/receivers/firmware-current.csv /tmp/comparison.csv
 ```
 
 For the phone test, follow the [local Pages build instructions](README.md#publishing-updates-to-github-pages) and run `FOREST_MESH_URL=http://localhost:3002/ python3 scripts/check_firmware.py`. The test checks both builds against the CSV and follows playback through its final timestamp.

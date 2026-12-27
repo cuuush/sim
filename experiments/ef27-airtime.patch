@@ -1,5 +1,5 @@
 diff --git a/src/mesh/MeshPacketQueue.cpp b/src/mesh/MeshPacketQueue.cpp
-index 228b61f..3aeb3aa 100644
+index 228b61f..7cfdd05 100644
 --- a/src/mesh/MeshPacketQueue.cpp
 +++ b/src/mesh/MeshPacketQueue.cpp
 @@ -1,9 +1,13 @@
@@ -30,7 +30,7 @@ index 228b61f..3aeb3aa 100644
          if (!replaced) {
              LOG_WARN("TX queue is full, and there is no lower-priority packet available to evict in favour of 0x%08x", p->id);
          }
-@@ -86,18 +90,75 @@ bool MeshPacketQueue::enqueue(meshtastic_MeshPacket *p, bool *dropped)
+@@ -86,18 +90,86 @@ bool MeshPacketQueue::enqueue(meshtastic_MeshPacket *p, bool *dropped)
      }
  
      // Find the correct position using upper_bound to maintain a stable order
@@ -53,7 +53,13 @@ index 228b61f..3aeb3aa 100644
 +#ifndef EF_OPAQUE_MIN_QUEUE
 +#define EF_OPAQUE_MIN_QUEUE 1
 +#endif
++#ifndef EF_OPAQUE_SINGLE_AT_QUEUE
++#define EF_OPAQUE_SINGLE_AT_QUEUE 0
++#endif
 +static_assert(EF_OPAQUE_MIN_QUEUE >= 1 && EF_OPAQUE_MIN_QUEUE <= MAX_TX_QUEUE, "Invalid EF opaque trial queue threshold");
++static_assert(EF_OPAQUE_SINGLE_AT_QUEUE == 0 ||
++                  (EF_OPAQUE_SINGLE_AT_QUEUE >= EF_OPAQUE_MIN_QUEUE && EF_OPAQUE_SINGLE_AT_QUEUE <= MAX_TX_QUEUE),
++              "Invalid EF opaque trial single-witness threshold");
 +
 +bool MeshPacketQueue::isTrialBroadcast(const meshtastic_MeshPacket &p)
 +{
@@ -81,11 +87,16 @@ index 228b61f..3aeb3aa 100644
 +            continue;
 +        }
 +
-+        // Relay bytes are hints, not identities. Require two additional distinct forwards with enough hops.
++        // A relay byte is only a hint. A repeated byte cannot qualify when the queue grows.
 +        if (p.hop_start != queued->hop_start || p.hop_limit < queued->hop_limit || p.relay_node == queued->relay_node ||
 +            p.relay_node == nodeDB->getLastByteOfNodeNum(p.from) || p.relay_node == it->firstRelay || p.relay_node == it->witness)
 +            continue;
-+        if (!it->witness) {
++#if EF_OPAQUE_SINGLE_AT_QUEUE
++        const bool pressured = queue.size() >= EF_OPAQUE_SINGLE_AT_QUEUE;
++#else
++        constexpr bool pressured = false;
++#endif
++        if (!it->witness && !pressured) {
 +            it->witness = p.relay_node;
 +            continue;
 +        }
@@ -109,7 +120,7 @@ index 228b61f..3aeb3aa 100644
      queue.erase(queue.begin()); // Remove the highest-priority packet
      return p;
  }
-@@ -108,7 +169,7 @@ meshtastic_MeshPacket *MeshPacketQueue::getFront()
+@@ -108,7 +180,7 @@ meshtastic_MeshPacket *MeshPacketQueue::getFront()
          return NULL;
      }
  
@@ -118,7 +129,7 @@ index 228b61f..3aeb3aa 100644
      return p;
  }
  
-@@ -116,7 +177,7 @@ meshtastic_MeshPacket *MeshPacketQueue::getFront()
+@@ -116,7 +188,7 @@ meshtastic_MeshPacket *MeshPacketQueue::getFront()
  meshtastic_MeshPacket *MeshPacketQueue::getPacketFromQueue(NodeNum from, PacketId id)
  {
      for (auto it = queue.begin(); it != queue.end(); it++) {
@@ -127,7 +138,7 @@ index 228b61f..3aeb3aa 100644
          if (getFrom(p) == from && p->id == id) {
              return p;
          }
-@@ -130,7 +191,7 @@ meshtastic_MeshPacket *MeshPacketQueue::remove(NodeNum from, PacketId id, bool t
+@@ -130,7 +202,7 @@ meshtastic_MeshPacket *MeshPacketQueue::remove(NodeNum from, PacketId id, bool t
                                                 NodeNum addressed_to)
  {
      for (auto it = queue.begin(); it != queue.end(); it++) {
@@ -136,7 +147,7 @@ index 228b61f..3aeb3aa 100644
          if (getFrom(p) == from && p->id == id && ((tx_normal && !p->tx_after) || (tx_late && p->tx_after)) &&
              (!hop_limit_lt || p->hop_limit < hop_limit_lt) && (!addressed_to || p->to == addressed_to)) {
              queue.erase(it);
-@@ -151,14 +212,14 @@ bool MeshPacketQueue::find(const NodeNum from, const PacketId id)
+@@ -151,14 +223,14 @@ bool MeshPacketQueue::find(const NodeNum from, const PacketId id)
   * Attempt to find a lower-priority packet in the queue and replace it with the provided one.
   * @return True if the replacement succeeded, false otherwise
   */
@@ -153,7 +164,7 @@ index 228b61f..3aeb3aa 100644
  
      // 1. First, scan the entire queue for the most-overdue eligible late packet (not just queue.back(),
      // which holds the most recently clamped lowest-priority late packet). Late packets have already
-@@ -169,7 +230,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+@@ -169,7 +241,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
      auto overdueIt = queue.end();
      uint32_t victimElapsed = 0;
      for (auto it = queue.begin(); it != queue.end(); ++it) {
@@ -162,7 +173,7 @@ index 228b61f..3aeb3aa 100644
          if (!candidate->tx_after || !Throttle::deadlinePassedAt(now, candidate->tx_after))
              continue;
          const uint32_t elapsed = now - candidate->tx_after;
-@@ -181,7 +242,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+@@ -181,7 +253,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
          }
      }
      if (overdueIt != queue.end()) {
@@ -171,7 +182,7 @@ index 228b61f..3aeb3aa 100644
          int32_t dt = -(int32_t)victimElapsed;
          if (p->tx_after) {
              LOG_WARN("Dropping late packet 0x%08x with TX delay %dms to make room in the TX queue for packet 0x%08x with "
-@@ -194,7 +255,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+@@ -194,7 +266,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
          }
          queue.erase(overdueIt);
          packetPool.release(victim);
@@ -180,7 +191,7 @@ index 228b61f..3aeb3aa 100644
          return true;
      }
  
-@@ -205,7 +266,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+@@ -205,7 +277,7 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
                   p->id);
          queue.pop_back();
          packetPool.release(backPacket);
@@ -189,7 +200,7 @@ index 228b61f..3aeb3aa 100644
          return true;
      }
  
-@@ -214,21 +275,21 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
+@@ -214,21 +286,21 @@ bool MeshPacketQueue::replaceLowerPriorityPacket(meshtastic_MeshPacket *p)
          LOG_WARN("Dropping packet 0x%08x to make room in the TX queue for higher-priority packet 0x%08x", backPacket->id, p->id);
          queue.pop_back();
          packetPool.release(backPacket);

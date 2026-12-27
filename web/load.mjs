@@ -43,7 +43,7 @@ export function listenerAirtime(count) {
 
 // One-second bins are split at the actual start and end of each radio's
 // union of detectable intervals. Include warm-up to avoid an empty first minute.
-export function loadMonitor(users, end, listeners = null) {
+export function loadMonitor(users, end, listeners = null, receiver = null) {
   const series = Array.from({ length: end }, () => ({
     busy: 0,
     p95: 0,
@@ -62,6 +62,7 @@ export function loadMonitor(users, end, listeners = null) {
     monitors = (listeners?.points ?? []).map((point) => ({
       ...point,
       busy: new Float32Array(end),
+      ...(receiver && { meter: new Float64Array(end), mix: [] }),
       airSum: new Float32Array(end),
       relayAir: new Float32Array(end),
     })),
@@ -165,6 +166,16 @@ export function loadMonitor(users, end, listeners = null) {
       row.p95 = values[Math.floor((users - 1) * 0.95)];
     }
   }
+  function sample(t) {
+    if (!receiver) return;
+    const meter = receiver.read(t);
+    const mix = receiver.mix(t);
+    if (!t) Object.assign(initial, { meter, mix });
+    else for (let i = 0; i < monitors.length; i++) {
+      monitors[i].meter[t - 1] = meter[i];
+      monitors[i].mix[t - 1] = mix[i];
+    }
+  }
   function finish() {
     advance(end + 60);
     waits.sort((a, b) => a - b);
@@ -187,5 +198,5 @@ export function loadMonitor(users, end, listeners = null) {
       starts: waits.length,
     };
   }
-  return { occupancy, start, offered, finish, series };
+  return { occupancy, start, offered, sample, finish, series };
 }

@@ -4,7 +4,7 @@ import { reliability } from './reliability.mjs';
 import { nextHops } from './next-hop.mjs';
 import { traceFrame } from './trace-frame.mjs';
 import { loadMonitor } from './load.mjs';
-import { streamMeter } from './stream-meter.mjs';
+import { listenerMeter, streamMeter } from './stream-meter.mjs';
 import { queueCapacity, queueHealth } from './health.mjs';
 import { listeners } from './monitors.mjs';
 import { fleet } from './energy.mjs';
@@ -72,6 +72,27 @@ function diagnostics(n, source, packet) {
 // have matching keys and the response uses the shared, readable channel.
 function opaqueAt(packet, id) {
   return packet.pki ? id !== packet.to : !!packet.group && !packet.group.members[id];
+}
+
+// MurmurHash3 fmix32. Mix the draw number separately from the radio key
+// so nearby seeds or IDs do not produce shifted copies of the same stream.
+function mix32(x) {
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return x ^ (x >>> 16);
+}
+function backoffSlots(seed, channel, ids) {
+  if (!ids) {
+    // Preserve the shared draw order used in published experiments.
+    const rng = random(seed + 501 + channel * 14971);
+    return (_, cw) => Math.floor(rng() * 2 ** cw);
+  }
+  // All traffic on one radio uses the same counter. A disconnected
+  // beacon can never consume the next draw of a different transmitter.
+  const key = mix32(seed ^ 0x53ac97e5) ^ mix32(channel + 1);
+  const keys = Int32Array.from(ids, id => mix32(key ^ Math.imul(id + 1, 0x9e3779b9)));
+  const draws = new Uint32Array(ids.length);
+  return (from, cw) => mix32(keys[from] ^ mix32(++draws[from])) >>> (32 - cw);
 }
 
 // EF27 AirTime::Windows::syncNow ages the counter before a read or write.
@@ -261,15 +282,22 @@ function run(
   // Archived command-line studies use synchronized buckets. Stable IDs
   // preserve a device's phase across placement, fleet and modem changes.
   const phased = c.localClocks ?? c.rxInterrupts;
-  const offsets = phased ? uptimeOffsets(c.seed, shadowSlots(scans[0].nodes)) : new Uint32Array(n);
+  const independent = c.independentBackoff === true;
+  const ids = phased || independent ? shadowSlots(scans[0].nodes) : null;
+  const offsets = phased ? uptimeOffsets(c.seed, ids) : new Uint32Array(n);
   const positionHistory = publicPositionHistory(c, offsets);
   const observer = rolling ? localObserver(offsets[source]) : null;
   const stations = monitor ? listeners(c, scans, hardware.reference) : null;
   if (rolling && !stations) throw Error('Live listeners require terrain data');
+  // Timed network load uses exactly the same passive radio as Live.
+  // Do not pay for a second decoder on single-message replays.
+  const timedMeter = !rolling && stations && c.omitProbes && c.collectText && !isolated
+    ? listenerMeter(stations, radio, c.captureDb, c.rxInterrupts, phased ? c.seed : undefined)
+    : null;
   const load = rolling
     ? streamMeter(stations, radio, c.captureDb, c.rxInterrupts, phased ? c.seed : undefined)
     : monitor
-      ? loadMonitor(c.users, end, stations)
+      ? loadMonitor(c.users, end, stations, timedMeter)
       : null;
   const health =
     load && c.omitProbes && c.collectText && !isolated
@@ -292,7 +320,6 @@ function run(
   // disturb the next trial. Relative motion still follows the festival clock.
   const channels = [];
   function createChannel() {
-    const rng = random(c.seed + 501 + channels.length * 14971);
     const state = {
       active: new Set(),
       decoder: decoder(n, radio.symbol, signal, c.captureDb, c.rxInterrupts),
@@ -303,7 +330,7 @@ function run(
       opaqueWrites: new Uint32Array(n),
       meters: deviceMeters(offsets, !isolated),
       // Integer slots as in EF27 RadioInterface::getTxDelayMsec.
-      slots: (cw) => Math.floor(rng() * 2 ** cw),
+      slots: backoffSlots(c.seed, channels.length, independent ? ids : null),
     };
     channels.push(state);
     return state;
@@ -312,7 +339,10 @@ function run(
   // Observe before other events at exactly t. Explicit order preserves the
   // relative ordering and random draws of all existing radio events.
   if (health && !rolling) {
-    const observe = (t) => health.sample(t, shared.queues, messages);
+    const observe = (t) => {
+      health.sample(t, shared.queues, messages);
+      load.sample(t);
+    };
     for (let t = 0; t <= end; t++) events.add(t, observe, true, -1);
   }
   if (audit) {
@@ -366,7 +396,7 @@ function run(
   // Repeated packets on one waypoint share a fixed sensitivity mask.
   // Keep exact dBm for capture. Every transmitter, including a hidden
   // interferer below sensitivity, contributes to the decoder. Preserve ID
-  // order because relay backoffs draw from a shared random stream.
+  // order for exact ties and archived runs with a shared backoff stream.
   const reachable = batch?.reachable ?? scans.map(() => []);
   if (batch) batch.reachable = reachable;
   const scratch = new Uint16Array(n);
@@ -592,18 +622,22 @@ function run(
   // EF27's LR11x0 and LR20x0 drivers leave the oscillator running in
   // standby. Budget CAD here, with no invented per-card cold start.
   const startDelay = 4.5 * radio.symbol;
+  const scanEpsilon = c.rxInterrupts ? 1e-9 : 0; // same symbol-boundary tolerance as the decoder
   let rxRearms = 0;
   const rearm = c.rxRearm ?? c.rxInterrupts;
-  // EF27 5741a58 RadioLibInterface.cpp:613–645,1476. Approximate one
-  // interrupt per logged receive including a payload CRC failure. A missed
-  // header supplies no RX_DONE. Ignore interrupt coalescing and activity
-  // during the final scan. Historical studies restarted on good packets only.
+  // EF27 5741a58 RadioLibInterface.cpp:613–645,666–674,1476. A valid
+  // header followed by RX_DONE (even a bad CRC) during the nominal CAD
+  // interval means the payload was already locked when the driver checked
+  // canSendImmediately(). That scan could not have started. Rearm from RX
+  // completion. An arrival *starting* inside CAD cannot finish or acquire
+  // five upchirps there, and still competes with TX in the decoder.
+  // Preserve the old good-packets-before-CAD-only timing experiment.
   function receivedDuringBackoff(state, i, frame, now) {
     const due = state.deadline[i];
     if (
       i === frame.from ||
       !Number.isFinite(due) ||
-      due <= now + startDelay ||
+      (c.rxInterrupts ? due < now : due <= now + startDelay) ||
       state.waiting[i] ||
       !state.queues[i].length
     )
@@ -725,8 +759,8 @@ function run(
     // RadioLibInterface.cpp:743–751 keeps it through RX interrupts and
     // draws a fresh weighted backoff if an overdue late copy needs a timer.
     const count = lateCamp && scheduled.lateAt > now ? null : wave
-      ? 16 + slots(cw)
-      : slots(3 + Math.min(5, Math.floor((beforeTx ?? meters.milliseconds(from, now)) / 12000)));
+      ? 16 + slots(from, cw)
+      : slots(from, 3 + Math.min(5, Math.floor((beforeTx ?? meters.milliseconds(from, now)) / 12000)));
     const ready = count == null ? scheduled.lateAt : now + radio.slot * count;
     if (lateCamp && scheduled.lateAt != null) scheduled.lateAt = ready;
     const when = ready + startDelay;
@@ -747,7 +781,10 @@ function run(
       }
       let wait = null;
       for (const f of active) {
-        if (f.end > t && (!wait || f.end > wait.end) && t - f.t >= 4.5 * radio.symbol && capable(f, from))
+        // A timer can be popped just before an RX_DONE at the same
+        // timestamp. The radio was busy at the start of this scan.
+        if (f.end > t - scanEpsilon && (!wait || f.end > wait.end) &&
+            t - f.t >= startDelay - scanEpsilon && capable(f, from))
           wait = f;
       }
       if (wait) {
@@ -875,6 +912,8 @@ function run(
         }
       }
       if (rolling && t >= 0 && entry.duplicateTx != null) load.kept();
+      // A relay's ability to read a copy never changes the frame category.
+      const audience = p.text ? (p.pki ? 'dm' : p.group ? 'group' : undefined) : undefined;
       const observed = load?.start(
         t,
         finish,
@@ -884,10 +923,10 @@ function run(
         p.kind,
         scan,
         opaque,
-        // Per-frame metadata describes the sender's audience. A relay's
-        // ability to read this copy never changes its displayed category.
-        p.text ? (p.pki ? 'dm' : p.group ? 'group' : undefined) : undefined,
+        audience,
       );
+      const listened = timedMeter && t < end
+        ? timedMeter.start(t, finish, from, scan, stations.heard(scan, from, t), p.kind, wave, audience) : null;
       // Root identity excludes this probe, all its relays and both kinds of
       // ACK. Keep unrelated receipts, even during warm-up and drain when the
       // visible chart may have no entry. Times here are still absolute.
@@ -974,7 +1013,7 @@ function run(
           if (!legacyCredit && i !== from && !radioReadout(frame, i)) continue;
           const ms = legacyCredit ? legacyCredit[i] : credited;
           if (observer && i === source) {
-            observer.credit(p, wave, now, ms);
+            observer.credit(p, wave, now, ms, i !== from && receptionFailure(frame, i));
             if (i === from) observer.transmit(wave);
             else {
               const opaque = opaqueAt(p, i);
@@ -992,6 +1031,7 @@ function run(
           }
         }
         if (rolling) load.complete(observed);
+        else if (listened) timedMeter.complete(listened);
         if (!opaque) p.seen[from] = 2;
         // Diagnostics also need the strongest *inaudible* copy while
         // background frames need only the receivers above sensitivity.
@@ -1131,6 +1171,12 @@ function run(
           }
           if (p.receipt) {
             if (i === p.to) retries.stop(p.answered);
+            // EF27 and stock NextHopRouter.cpp:236–241,412–428. A
+            // zero-hop receipt still answers a specific queued ACK at
+            // every listener that decoded it. Object identity binds the
+            // full origin, destination and request ID. Preserve older
+            // unversioned studies, which stopped only the sender's timer.
+            else if (c.firmware) cancel(p.answered, i, 'answered');
             continue;
           }
           if (repeat && !first && i === p.to) {
@@ -1181,9 +1227,9 @@ function run(
               p.hits++;
               // Passive offline timings. Count each intended recipient once
               // and retain late deliveries even during the extra drain.
-              if (study?.onDelivery && p.message) study.onDelivery(p.message, now - p.born);
-              if (audit?.onFix && p.kind === 'privateFix' && p.born >= 0 && p.born < end)
-                audit.onFix(p.from, i, now - p.born);
+              if (study?.onDelivery && p.message) study.onDelivery(p.message, now - p.born, i);
+              if (study?.onFix && p.kind === 'privateFix' && p.born >= 0 && p.born < end)
+                study.onFix(p.from, i, now - p.born, p.born);
               if (p.root && p.group) p.lastHit = now - p.born;
             }
             if (p.message) {
@@ -1259,6 +1305,8 @@ function run(
                     request.routeInfo.learnedVia = learned.via;
                   }
                 }
+                if (study?.onAck && request.message && !request.confirmed)
+                  study.onAck(request.message, now - request.born);
                 request.confirmed = true;
                 if (batch && p.kind === 'reply') {
                   // At the first received ACK the DM path and reply path
@@ -1490,7 +1538,7 @@ function run(
         clock.fix(
           t,
           a === b ? a : { x: a.x + (b.x - a.x) * (minute - j), y: a.y + (b.y - a.y) * (minute - j) },
-          audit?.gateFreshFix && (!experiment || experiment.enabled(i)) &&
+          study?.gateFreshFix && (!experiment || experiment.enabled(i)) &&
             (c.smartEnabled === false || shared.meters.seconds(i, t) >= 15),
         );
         if (t + gpsSeconds < demandEnd) events.add(t + gpsSeconds, fix);

@@ -1,6 +1,8 @@
 # Forest Mesh
 
-**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · [Read the mobile results](https://cuuush.github.io/sim/study.html) · [Contribute](#contributing)
+**[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · **[Web wiki](https://cuuush.github.io/sim/wiki/)** · [Read the mobile results](https://cuuush.github.io/sim/study.html) · [Contribute](#contributing)
+
+**[Why does channel utilization look high?](CHANNEL-USE.md)** Compare the chart with the firmware counter, test precise GPS participation and see how repeat receptions affect local readings. The [interactive camp study](https://cuuush.github.io/sim/wiki/camp-audit.html) compares delivery and airtime at 100–800 handhelds. [View the trial data](out/camp-summary.csv).
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
@@ -25,15 +27,17 @@ To see what the hop limit changes, run **Broadcast to everyone**, open **Review 
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and five camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 247 estimated obstructions, including 136 individual booths in rows of eight. Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
+The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 247 estimated obstructions, including 136 individual booths in rows of eight. Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
 
-### Current receiver and timing checks
+### Receiver and timing studies
+
+Earlier studies below used their stated builds and layouts. Fresh maps now use ten camp clients and independent random channel waits per radio. Saved configurations keep their camp count.
 
 [Scenario timing](BROADCAST.md#current-model) · [One send with and without traffic](out/receivers/scenarios.csv) · [Matched public broadcasts at seven stages](out/paired-broadcast.csv) · [Interactive reference tests](out/interactive-reference.csv) · [Receiver and firmware assumptions](SIMULATION.md#reading-a-route)
 
 In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other handhelds on a quiet channel and 339 with routine traffic. These are medians across five simulated layouts.
 
-**[Why can one group text take over an hour to finish?](QUEUE-AUDIT.md)** In the [main gate example](https://cuuush.github.io/sim/?scenario=gate), all four friends received their first copy by 63.39 s. The last transmission ended at 2,830.28 s. The last queued copy was evicted at 4,032.27 s. The timeline shows the entire run. Choose 1× for simulated real time or Auto to compress playback. The audit includes firmware checks, 35 paired tests and the limits of these estimates. The long waits have yet to be verified on hardware.
+**[Why can one group text take over an hour to finish?](QUEUE-AUDIT.md)** In an earlier five-camp run, all four friends received their first copy by 63.39 s. The last transmission ended at 2,830.28 s. The last queued copy was evicted at 4,032.27 s. The [current ten-camp example](https://cuuush.github.io/sim/?scenario=gate) uses independent radio timers and has a different timeline. The timeline shows the entire run. Choose 1× for simulated real time or Auto to compress playback. The audit includes firmware checks, 35 paired tests and the limits of these estimates. The long waits have yet to be verified on hardware.
 
 **[Can we trust that 47-minute result?](QUEUE-PRESSURE.md)** See the [timeline](charts/gate-timeline.svg), [90 controlled runs](out/receivers/group-pressure.csv) and the replay of 251,625 queue offers through EF27's C++ code. Continuing background traffic prolonged relay waits well beyond delivery. The radio timing and private traffic assumptions still need measurements on the intended cards.
 
@@ -45,7 +49,7 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 The [camp role comparison](BEACONS.md#router-late-at-camp) tests Router Late on stock firmware. The interactive simulator follows EF Mesh's recommendation to use Client.
 
-**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
+**[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. That study averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
 To repeat these checks, run the following from the repository root with Node 24.
 
@@ -85,7 +89,7 @@ The following multi-layout studies use earlier receiver assumptions. Their histo
 
 ### Earlier studies
 
-The following reports describe earlier models. Use the [current audit](LIVE-AUDIT.md) for the live defaults. The [archived radio audit revision](https://github.com/cuuush/sim/tree/cfa54c6) preserves its experimental scripts and simulator.
+The following reports describe earlier models. Use the [current audit](CHANNEL-USE.md) for the live defaults. The [archived radio audit revision](https://github.com/cuuush/sim/tree/cfa54c6) preserves its experimental scripts and simulator.
 
 - [Radio realism audit and field test plan](RADIO-AUDIT.md) · [Reproduce the experiments](scripts/RADIO-AUDIT.md)
 - [Back 40 to GA camping](BACK40.md) · [Modem, hop and beacon trials](out/back40.csv)
@@ -117,6 +121,12 @@ Fork [cuuush/sim](https://github.com/cuuush/sim), create a branch from `main`, a
 - Edit [web/](web/) for the browser app. Start with [scene.mjs](web/scene.mjs) for crowds, [rf.mjs](web/rf.mjs) for signal loss, or [network.mjs](web/network.mjs) for packet timing and routing.
 - Add regression tests in [simtests/](simtests/) and run `npm test` with Node 24. For changes to the radio model, include the scenario, seed, settings and before-and-after results.
 - For interface changes, include a phone-sized screenshot. Maintainers build and publish the site from merged source.
+
+## Updating the web wiki
+
+Edit the report Markdown in this repo. [The build script](scripts/build_wiki.mjs) lists reports by section and creates a static wiki under `out/raw/pages/wiki/`. Add new guides to its catalog. `npm run build` includes the charts, search index and both [camp study](CAMP-AUDIT.md) tables. The wiki runs without third-party services. The plain `web/` source directory does not contain generated reports.
+
+With the built site running on port 3002, use `python3 scripts/check_wiki.py --url http://localhost:3002/wiki/` to exercise search, comparisons, linked assets and narrow screens. Omit `--url` to check links only.
 
 ## Publishing updates to GitHub Pages
 
@@ -160,7 +170,7 @@ Everyone and Group use broadcasts. **Track one radio** scores a public broadcast
 
 Expand **Camp beacons** in **Reach by area** or **Delivery**. Each row shows whether that beacon forwarded the message and what happened if it didn't. Tap a row for its route. A first-delivery route can omit a beacon that also transmitted.
 
-Compare the same public broadcast from [Camp AC to Sherwood Court](https://cuuush.github.io/sim/?source=461&inspect=145&quiet=1) and [in reverse](https://cuuush.github.io/sim/?source=145&inspect=461&quiet=1). These links select one sender and highlight a receiver in the quiet Peak night test. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
+Compare the same public broadcast from [Terawatt to Sherwood Court](https://cuuush.github.io/sim/?source=451&inspect=149&quiet=1) and [in reverse](https://cuuush.github.io/sim/?source=149&inspect=451&quiet=1). These links select one sender and highlight a receiver in the quiet Peak night test. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
 
 Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
 
@@ -186,7 +196,7 @@ Wave colors show public texts, group texts, DMs, positions, ACKs and other traff
 
 Use **Timed test** for a scrubber, a gray preview of the remaining run and comparable results. It measures ten minutes for Gradual and Sets end and four for the other presets. **Results** separates audience delivery and DM confirmations. **Delivery by area** groups recipients by starting location. Results keeps the last 12 completed runs in this session.
 
-The blue line tracks network packet requests per second as a percentage of the visible window’s peak. Compare actual requests per second across runs. TX counts starts on air, including retries and relays. **Airtime** measures the last minute at the selected listener. The live **Radio est.** approximates firmware telemetry at the same listener. Green is below 25%, yellow starts at 25% and red at 40%. These are automatic traffic thresholds. A yellow reading alone cannot diagnose a failed message. **Queue map** shows the mean queue within 150 m. **Drops** counts local queue rejections and evictions over the last minute. Tap the area status to compare busy time, the sum of all detectable transmissions, the relay share of that sum and queue losses. A sum above 100% means signals overlapped. A lost relay copy can still arrive by another route. Changing modem or profile resets playback. See the [airtime audit](OCCUPANCY.md) for why heavy forwarding can keep occupancy high.
+The blue line tracks network packet requests per second as a percentage of the visible window’s peak. Compare actual requests per second across runs. TX counts starts on air, including retries and relays. **Airtime** plots **Radio est.** in both timed and live tests. It approximates the counter at a passive listener using six rotating ten-second buckets. **Detectable** includes undecodable signal time in the last minute, counting overlap once. Green is below 25%, yellow starts at 25% and red at 40%. These are automatic traffic thresholds. A yellow reading alone cannot diagnose a failed message. **Queue map** shows the mean queue within 150 m. **Drops** counts local queue rejections and evictions over the last minute. Tap the area status to compare busy time, the sum of all detectable transmissions, the relay share of that sum and queue losses. A sum above 100% means signals overlapped. A lost relay copy can still arrive by another route. Changing modem or profile resets playback. See the [airtime audit](OCCUPANCY.md) for why heavy forwarding can keep occupancy high.
 
 **Crowd & radios** puts modem, hop limit and handheld TX first. Use **Advanced** for model assumptions including parking. Open the network and battery report for fleet statistics or **?** to export the scenario and results.
 

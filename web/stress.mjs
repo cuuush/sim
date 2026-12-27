@@ -80,7 +80,8 @@ const sliders = [
   },
   { key: 'relay', label: 'Relays', min: 0, max: 100, unit: '%', hint: () => 'Handheld share' },
   { key: 'privatePositionShare', label: 'Private GPS', min: 0, max: 100, unit: '%',
-    hint: (n, c) => c.firmware === 'stock' && c.forestPositions ? 'Public takes priority' : 'Of active group users' },
+    hint: (n, c) => c.firmware === 'stock' && c.forestPositions ? 'Public takes priority' :
+      c.gpsSeconds === 0 ? 'GPS receiver off' : 'Of group users · ≈' + Math.round(c.users * (c.squadShare ?? 65) * n / 10000) + ' radios' },
 ];
 
 function radioInfo(c) {
@@ -126,7 +127,7 @@ export function stress({ c, open, track, apply, applyTimed, result, continuous =
     <div class="stress-split">
       <div class="stress-chart">
         <div id="stress-local" class="stress-result"></div>
-        <p class="stress-help">Each point samples a handheld at a fixed location. A minute at 25% busy contains 15 seconds of detectable radio traffic. Two simultaneous signals count once.</p>
+        <p class="stress-help">Each location shows one passive radio’s estimated utilization in six rotating ten-second buckets. Handheld busy time measures all detectable signals. Overlaps count once.</p>
         <div id="stress-burst-report" class="stress-result"></div>
       </div>
       <div class="stress-options">
@@ -314,10 +315,11 @@ export function updateStress(c, r) {
     return;
   }
   const monitors = load.monitors
-    .map(({ name, busy }) => {
-      const peak = Math.max(...busy);
-      const t = busy.indexOf(peak) + 1;
-      return `<div><span>${name}</span><b class="${level(peak)}">${pct(peak)}</b><span>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span><span>${busy.filter((v) => v >= 25).length} s</span></div>`;
+    .map(({ name, meter, busy }) => {
+      const trace = meter ?? busy;
+      const peak = Math.max(...trace);
+      const t = trace.indexOf(peak) + 1;
+      return `<div><span>${name}</span><b class="${level(peak)}">${pct(peak)}</b><span>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span><span>${trace.filter((v) => v >= 25).length} s</span></div>`;
     })
     .join('');
   root.querySelector('#stress-local').innerHTML =
@@ -349,10 +351,10 @@ export function updateStress(c, r) {
     ['Total TX airtime', load.radioSeconds.toFixed(1) + ' s'],
   ];
   root.querySelector('#stress-detail').innerHTML = `
-    <div class="stress-line"><strong>Time above each threshold</strong>
+    <div class="stress-line"><strong>Median detectable airtime</strong>
       <span><b class="warn">≥25% · ${load.over25} s</b> &nbsp; <b class="high">≥40% · ${load.over40} s</b></span>
     </div>
-    <p class="stress-help">Each radio tracks local airtime in six 10-second buckets. At 25% busy it ${c.positionGate === false ? 'still permits scheduled positions but skips telemetry' : 'holds scheduled positions and skips telemetry'}. At 40% it also skips node info. Times above use the rolling one-minute median across handhelds.</p>
+    <p class="stress-help">Each radio tracks local airtime in six 10-second buckets. At 25% busy it ${c.positionGate === false ? 'still permits scheduled positions but skips telemetry' : 'holds scheduled positions and skips telemetry'}. At 40% it also skips node info. The durations here use the median detectable airtime over each trailing minute. A receiver can log less when signals interfere.</p>
     <div class="stress-grid">${data.map((pair) => row(...pair)).join('')}</div>
     <p class="stress-help">Busy time counts overlapping signals once per handheld. Total TX airtime sums all radios, including simultaneous sends and relays. Wait covers original requests that started sending by ${minutes + 1}:00, including a minute to drain the queues. Originals still queued or dropped have no wait sample.</p>
     <p class="stress-help">Queue drops include relays. Origin counts include retries. ${load.health ? 'Drops count events during the visible run.' : 'Drops include the extra minute for requests made during the visible run.'} The ${minutes + 1}:00 backlog counts locally generated packets during the run.</p>`;

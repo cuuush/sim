@@ -30,7 +30,7 @@ def phone(page):
     expect(el("[name=keepalive]")).to_have_count(0)
     el("[name=users]").fill("80")
     el("[name=privatePositionShare]").fill("25")
-    el("#tuning button").tap()
+    el("#tuning button.accent").tap()
     ready(page)
     page.reload()
     ready(page)
@@ -68,9 +68,7 @@ def phone(page):
     print("PASS firmware selection, save, reload, Live carryover and Timed isolation", flush=True)
 
     # Compare against the same source, four recipients and trace in Node.
-    path = Path(__file__).resolve().parents[1] / "out/receivers/firmware-comparison.csv"
-    with path.open() as f:
-        reference = {r["firmware"]: r for r in csv.DictReader(f) if r["seed"] == "42" and r["sharing"] != "off"}
+    # Refresh with node scripts/firmware_compare.mjs --current > out/receivers/firmware-current.csv
     page.goto(URL + "?firmware=ef27&scenario=gate")
     replay_ready(page)
     el(".replay-details").tap()
@@ -79,6 +77,13 @@ def phone(page):
     el("#caseFirmware").tap()
     pair = el(".case-change")
     expect(pair).to_be_visible(timeout=TIMEOUT)
+    path = Path(__file__).resolve().parents[1] / "out/receivers/firmware-current.csv"
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    reference = {r["firmware"]: r for r in rows}
+    assert len(rows) == 2 and set(reference) == {"ef27", "stock"}
+    assert len({(r["seed"], r["users"], r["camps"], r["independent"]) for r in rows}) == 1
+    assert all(r["reached"] == r["targets"] == "4" for r in rows)
     for field in ["tx", "last_delivery_s", "last_tx_end_s"]:
         values = [reference[build][field] for build in ["ef27", "stock"]]
         if field != "tx":

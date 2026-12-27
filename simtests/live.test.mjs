@@ -90,3 +90,12 @@ test('demand uses offered packets, fixed peak and completed seconds regardless o
   assert.deepEqual(demandTrace([{ demand: 0 }]).percent, [0]);
   assert.equal(demandTrace([]).path, '');
 });
+
+test('firmware guides follow local packet credits even if the energy curve crosses both guides', () => {
+  const load = fixture();
+  load.initial.meter = [10, 15];
+  load.monitors[1].meter = [24.998, 25, 40];
+  assert.equal(liveReading(load, .95, 1).meter, 15);
+  assert.equal(liveReading(load, 1, 1).busy, 40);
+  assert.deepEqual([0, 1, 2, 3].map(t => liveReading(load, t, 1).gate), [0, 0, 25, 40]);
+});

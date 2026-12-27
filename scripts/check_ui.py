@@ -140,7 +140,7 @@ def check_journey(page):
     page.locator(".replay-details").tap()
     expect(page.locator("#probeNode")).to_contain_text("Camp AC")
     page.locator("#receiverFilter").select_option("all")
-    expect(page.locator("#receiverId option")).to_have_count(505)
+    expect(page.locator("#receiverId option")).to_have_count(510)
     page.locator("#receiverId").select_option("500")
     expect(page.locator("#probeNode")).to_contain_text("Camp beacon")
     page.locator("#receiverFilter").select_option("targets")
@@ -354,6 +354,7 @@ def chat_row(users):
         return next(row for row in csv.DictReader(data)
                     if row['profile'] == 'chat' and row['seed'] == '42' and row['scenario'] == 'spread'
                     and row['preset'] == 'MediumFast' and row['users'] == str(users)
+                    and row['camps'] == '10' and row['independent'] == 'true'
                     and row['hops'] == '3' and row['chat_size'] == '5')
 
 
@@ -374,13 +375,14 @@ def check_load(page):
     expect(page.locator(".live-monitor option")).to_have_count(9)
     expect(page.locator("#trafficChannel")).to_have_value("mixed")
     expect(page.locator(".live-seek")).to_have_count(0)
-    expect(page.locator(".live-event")).to_contain_text("Radio est.")
+    expect(page.locator(".live-unit")).to_have_text("Radio est.")
+    expect(page.locator(".live-event")).to_contain_text(re.compile(r"Detectable \d+(?:\.\d+)?%"))
     page.locator(".live-burst").tap()
     expect(page.locator(".live-probe")).not_to_contain_text("Ready to send")
     expect(page.locator(".live-probe")).not_to_contain_text("Submitting…", timeout=TIMEOUT)
     page.locator(".live-health").tap()
     page.locator("#body summary").filter(has_text="Sender radio").tap()
-    expect(page.locator(".meter-mix")).to_contain_text("relay copies")
+    expect(page.locator("details[open] .meter-mix")).to_contain_text("relay copies")
     expect(page.locator("#body")).to_contain_text("Routine hop limit")
     check_width(page)
     page.locator("#close").tap()
@@ -422,7 +424,7 @@ def check_load(page):
     results.tap()
     expect(page.locator("#body")).to_contain_text("800 handhelds")
     expect(page.locator("#body")).to_contain_text(f"{float(large['wait95_s']):.1f} s")
-    expect(page.locator("#body")).to_contain_text("500 · 5 camp")
+    expect(page.locator("#body")).to_contain_text("500 · 10 camp")
     expect(page.locator("#body")).to_contain_text("Member delivery")
     page.locator("#areaTraffic summary").tap()
     totals = page.locator("#areaTraffic tbody tr").evaluate_all("""rows => rows.map(row =>
@@ -617,10 +619,10 @@ def check_planning(page):
     check_width(page)
     page.locator("#planRows button").first.tap()
     ready(page)
-    expect(page.locator("#summary")).to_contain_text("6 beacons")
+    expect(page.locator("#summary")).to_contain_text("11 beacons")
     page.locator("#sheet").tap()
     page.locator("#campReport").tap()
-    page.locator("#campChoice").select_option("505")
+    page.locator("#campChoice").select_option("510")
     expect(page.locator("#localMast")).to_have_value("2.4")
     page.locator("#localMast").fill("3.5")
     ready(page)
@@ -653,6 +655,8 @@ def check_heights(page):
 
 def mobile(page):
     expect(page.locator('[data-scene="day"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#summary")).to_have_text("500 nodes · 10 beacons")
+    expect(page.locator("#beacons")).to_have_value("10")
     def night():
         # The published traffic and camp fixtures use the peak-night radio IDs.
         page.locator("#sheet").tap()
@@ -693,42 +697,42 @@ def check_camp_relays(page):
     # must leave the audience unchanged, even with a destination in focus.
     prompt = page.locator("#mapPickPrompt")
     report = page.locator(".camp-relays")
-    page.goto(URL + "?source=461&inspect=145&quiet=1")
+    page.goto(URL + "?source=451&inspect=149&quiet=1")
     ready(page)
-    expect(prompt).to_contain_text("Node 461 → Beacon 3 → Node 145")
+    expect(prompt).to_contain_text("Node 451 → Beacon 1 → Node 149")
     expect(prompt).to_contain_text("Heard in 8 of 8 sends")
     page.locator("#cancelPick").tap()
     expect(page.locator("#reachCard")).to_contain_text("/499")
     page.locator("#reachCard").tap()
-    expect(report.locator("summary")).to_contain_text("1 of 5 forwarded")
+    expect(report.locator("summary")).to_contain_text("1 of 10 forwarded")
     report.locator("summary").tap()
-    expect(report.locator("button")).to_have_count(5)
-    tower = report.locator("button").filter(has_text="Higher Love")
-    expect(tower).to_contain_text("Forwarded at 0.88 s · Hop 1")
+    expect(report.locator("button")).to_have_count(10)
+    tower = report.locator("button").filter(has_text="Beacon 1 · Good Life")
+    expect(tower).to_contain_text("Forwarded at 0.75 s · Hop 1")
     check_width(page)
     tower.tap()
-    expect(prompt).to_contain_text("Node 461 → Beacon 3")
+    expect(prompt).to_contain_text("Node 451 → Beacon 1")
     page.locator("#showProfile").tap()
-    expect(page.locator(".link-brief")).to_contain_text("Forwarded at 0.88 s")
-    page.goto(URL + "?source=145&inspect=461&quiet=1")
+    expect(page.locator(".link-brief")).to_contain_text("Forwarded at 0.75 s")
+    page.goto(URL + "?source=149&inspect=451&quiet=1")
     ready(page)
-    expect(prompt).to_contain_text("Node 145 → Node 409 → Beacon 2 → Node 461")
+    expect(prompt).to_contain_text("Node 149 → Node 492 → Beacon 7 → Node 451")
     expect(prompt).to_contain_text("3 links · 2 relays")
-    expect(prompt).to_contain_text("Heard in 7 of 8 sends")
+    expect(prompt).to_contain_text("Heard in 8 of 8 sends")
     page.locator("#cancelPick").tap()
     page.locator("#pulse").tap()
     replay_ready(page)
     finish_replay(page)
     page.locator(".replay-details").tap()
-    expect(report.locator("summary")).to_contain_text("1 of 5 forwarded")
+    expect(report.locator("summary")).to_contain_text("2 of 10 forwarded")
     report.locator("summary").tap()
-    expect(report).to_contain_text("Cancelled after hearing Node 457")
-    pole = report.locator("button").filter(has_text="Maplewoods")
-    expect(pole).to_contain_text("Forwarded at 0.96 s · Hop 2")
+    expect(report).to_contain_text("Cancelled after hearing Node 416")
+    pole = report.locator("button").filter(has_text="Beacon 7 · Higher Love")
+    expect(pole).to_contain_text("Forwarded at 1.34 s · Hop 2")
     pole.tap()
-    expect(page.locator("#probeNode")).to_contain_text("Beacon 2")
+    expect(page.locator("#probeNode")).to_contain_text("Beacon 7")
     check_width(page)
-    print("Camp AC and Sherwood broadcasts, beacon cancellations and relay paths passed", flush=True)
+    print("Terawatt and Sherwood broadcasts, beacon cancellations and relay paths passed", flush=True)
 
 
 def check_scenario_link(page):
@@ -814,7 +818,7 @@ def check_ack_waves(page):
     page.locator(".step-seek").fill("0.25")
     assert page.evaluate("packets.log.every((e,i) => (!e.reply && !e.receipt) || packets.indices.includes(i))")
     page.locator(".step-seek").press("End")
-    expect(page.locator(".replay-caption")).to_contain_text("18 ACK sends · 1 receipt")
+    expect(page.locator(".replay-caption")).to_contain_text("15 ACK sends · 1 receipt")
     page.locator(".replay-live").tap()
     page.locator(".replay-more").tap()
     page.locator(".replay-seek").evaluate("""async slider => {
@@ -863,7 +867,7 @@ def check_single(page):
         assert page.evaluate("""h=>packets.log.every((e,i) =>
             e.reply || e.receipt || e.wave!==h || packets.batches[h].includes(i))""",hop)
         page.locator(".step-seek").press("End")
-        heard = [142,34,52,276][hop]
+        heard = [140, 12, 190, 152][hop]
         expect(page.locator(".replay-caption")).to_contain_text(f"{heard} newly heard")
     # The friend decoded it, but no ACK got back. The next test covers a confirmed DM.
     expect(page.locator(".replay-caption")).to_contain_text("Your friend received it")
@@ -872,10 +876,10 @@ def check_single(page):
     page.locator(".step-seek").fill("0.25")
     page.wait_for_function("!!packets.batches?.[4]")
     page.locator(".step-seek").press("End")
-    expect(page.locator(".replay-caption")).to_contain_text("10 ACK sends")
+    expect(page.locator(".replay-caption")).to_contain_text("13 ACK sends")
     expect(page.locator(".replay-caption")).to_contain_text("No confirmation")
     painted = page.evaluate("packets")
-    assert len(painted["log"]) == 371
+    assert len(painted["log"]) == 271
     assert set(painted["indices"]) == set(range(len(painted["log"])))
     expect(play).to_have_text("Replay")
     page.locator(".replay-back").tap()
@@ -910,7 +914,7 @@ def check_single(page):
     expect(page.locator(".replay-event")).to_contain_text("TX 2/")
     page.wait_for_function("packets.indices.includes(1)")
     painted = page.evaluate("window.packets")
-    assert 0.387 <= painted["start"] < 0.388, painted
+    assert 0.790 <= painted["start"] < 0.791, painted
     assert painted["indices"][0] == 0 and painted["unrelated"] == 0, painted
     page.locator(".replay-more").tap()
     slider.press("Home")
@@ -923,7 +927,7 @@ def check_single(page):
     expect(page.locator(".case-stats")).to_be_hidden()
     page.locator("#caseAdjust").tap()
     page.locator("#preset").select_option("MediumTurbo")
-    page.locator("#beacons").fill("10")
+    page.locator("#beacons").fill("5")
     ready(page)
     expect(page.locator("#caseUpdate")).to_have_text("Play changes")
     page.locator("#caseUpdate").tap()
@@ -931,7 +935,7 @@ def check_single(page):
     expect(page.locator(".paired-reach b")).to_have_count(2)
     page.locator(".replay-details").tap()
     expect(page.locator(".case-change")).to_contain_text("Medium Turbo", timeout=TIMEOUT)
-    expect(page.locator(".case-change")).to_contain_text("10 beacons")
+    expect(page.locator(".case-change")).to_contain_text("10 beacons → 5 beacons")
     check_width(page)
     page.locator("#caseReplay").tap()
     expect(page.locator(".replay-play")).to_have_text("Pause")
@@ -958,17 +962,18 @@ def check_quick_test(page):
     page.locator(".replay-live").tap()
     slider = page.locator(".replay-seek")
     end = float(slider.get_attribute("max"))
-    assert abs(end - 4032.2727) < 0.001, end
+    assert abs(end - 5948.6568) < 0.001, end
     expect(page.locator(".replay-speed")).to_have_value("0.5")
-    expect(page.locator(".replay-landmarks")).to_contain_text("811 TX · 716 after delivery")
-    expect(page.locator(".replay-ticks i")).to_have_count(811)
-    expect(page.locator(".replay-ticks em")).to_have_count(193)
+    expect(page.locator(".replay-landmarks")).to_contain_text("723 TX · 607 after delivery")
+    expect(page.locator(".replay-ticks i")).to_have_count(723)
+    expect(page.locator(".replay-ticks em")).to_have_count(487)
     page.locator(".replay-arrival").tap()
-    assert abs(float(slider.input_value()) - 63.3862) < .001
+    assert abs(float(slider.input_value()) - 101.2441) < .001
     expect(page.locator(".replay-progress")).to_contain_text("4 of 4 friends reached")
     expect(page.locator(".replay-play")).to_have_text("Play")
+    # The landmark names the end, but seeking shows this packet from its start.
     page.locator(".replay-final").tap()
-    assert abs(float(slider.input_value()) - 2830.0543) < .001
+    assert abs(float(slider.input_value()) - 4258.8821) < .001, slider.input_value()
     assert int(page.locator(".replay-waiting").inner_text().split()[0]) > 0
     page.locator(".replay-clear").tap()
     expect(page.locator(".replay-waiting")).to_have_text("0 queued")
@@ -981,12 +986,12 @@ def check_quick_test(page):
     slider.press("End")
     page.locator(".replay-details").tap()
     expect(page.locator("#dialog")).not_to_contain_text("Unresolved at cutoff")
-    expect(page.locator(".case-clock").first).to_contain_text("Last TX 2830")
-    expect(page.locator(".case-review")).to_contain_text("716 started after delivery")
-    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 4032.27 s")
-    expect(page.locator(".queue-counts summary")).to_contain_text("112 rejected · 77 evicted · 4 cancelled")
+    expect(page.locator(".case-clock").first).to_contain_text("Last TX 4259.10 s")
+    expect(page.locator(".case-review")).to_contain_text("607 started after delivery")
+    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 5948.66 s")
+    expect(page.locator(".queue-counts summary")).to_contain_text("287 rejected · 198 evicted · 2 cancelled")
     page.locator(".queue-counts summary").tap()
-    expect(page.locator(".queue-counts")).to_contain_text("283 followed the ID leaving")
+    expect(page.locator(".queue-counts")).to_contain_text("341 followed the ID leaving")
     page.locator(".queue-counts summary").tap()
     people = page.locator(".case-friends li span")
     expect(people).to_have_count(4)
@@ -1025,19 +1030,19 @@ def check_quick_test(page):
     assert slider.evaluate("el => Math.abs(el.valueAsNumber - Number(el.max)) < 1e-6")
     times = page.locator(".case-friends li b").all_text_contents()
     last = max(float(t.split()[0]) / (1000 if t.endswith(" ms") else 1) for t in times)
-    assert abs(last - 4.95) < 0.01 and abs(float(slider.get_attribute("max")) - 1719.5264) < 0.001
+    assert abs(last - 49.09) < 0.01 and abs(float(slider.get_attribute("max")) - 3155.8673) < 0.001
     expect(page.locator(".case-clock").first).to_contain_text("Last delivery")
     page.locator("#caseChoose").tap()
     page.locator('[data-story="lone"]').tap()
     replay_ready(page)
     page.locator(".replay-details").tap()
-    expect(page.locator("#caseCompare")).to_have_text("Try 10 beacons")
+    expect(page.locator("#caseCompare")).to_have_text("Try 15 beacons")
     page.locator("#caseCompare").tap()
     replay_ready(page)
-    expect(pair).to_contain_text("Now · 10 beacons")
+    expect(pair).to_contain_text("Now · 15 beacons")
     page.locator(".replay-details").tap()
-    expect(page.locator(".case-change")).to_contain_text("5 beacons → 10 beacons", timeout=TIMEOUT)
-    expect(page.locator("#caseCompare")).to_have_text("Try 5 beacons")
+    expect(page.locator(".case-change")).to_contain_text("10 beacons → 15 beacons", timeout=TIMEOUT)
+    expect(page.locator("#caseCompare")).to_have_text("Try 10 beacons")
     page.locator("#caseAdjust").tap()
     expect(page.locator("#shuffle")).to_be_hidden()
     page.locator("#users").tap()
@@ -1047,9 +1052,11 @@ def check_quick_test(page):
     ready(page)
     page.locator("#caseUpdate").tap()
     replay_ready(page)
-    expect(pair).to_contain_text("Now · 100 handhelds")
-    page.locator(".replay-details").tap()
-    expect(page.locator(".case-change")).to_contain_text("100 handhelds")
+    # The population change also scales the offered message rate. Check
+    # both full-run totals and the two settings in this short run's Review.
+    expect(pair.locator("span > small")).to_have_text(["498", "98"])
+    expect(page.locator(".case-change")).to_contain_text("500 handhelds → 100 handhelds")
+    expect(page.locator(".case-change")).to_contain_text("330 messages/h → 66 messages/h")
     expect(page.locator(".case-name")).to_contain_text("Camp AC")
     page.locator("#caseAdjust").tap()
     page.locator("#leaveStory").tap()
@@ -1077,7 +1084,7 @@ def check_hop_change(page):
     # The faster run can be over while the earlier message is still queued.
     # Both recorded totals must remain visible alongside the equal-time counts.
     before, after = map(int, pair.locator("span > small").all_text_contents())
-    assert before == 217 and before != after
+    assert before == 440 and after == 219
     assert int(pair.locator("b").first.inner_text()) <= before
     assert int(pair.locator("b").last.inner_text()) == after
     page.locator(".replay-details").tap()

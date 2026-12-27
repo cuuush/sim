@@ -241,6 +241,10 @@ export const interactiveDefaults = {
   broadcastAck: true, mixedTraffic: true, structures: true, rxInterrupts: true,
 };
 
+// The app and current planning studies use ten camp clients. Keep the
+// published five-client fixtures reproducible under interactiveDefaults.
+export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
+
 // Largest remainders preserve the exact population, even in small groups.
 function divide(total, weights) {
   const sum = weights.reduce((a, b) => a + b, 0);

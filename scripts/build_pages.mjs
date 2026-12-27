@@ -4,6 +4,7 @@ import { build, transform } from 'esbuild';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { buildWiki } from './build_wiki.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = join(root, 'web');
@@ -42,4 +43,5 @@ const page = html
     return '    <style>' + css.code.trim() + '</style>\n';
   });
 await writeFile(join(outdir, 'index.html'), page);
+await buildWiki(root, outdir);
 console.log('Built Forest Mesh in out/raw/pages');

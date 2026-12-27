@@ -6,6 +6,7 @@
     "test": "node --test --test-isolation=none simtests/*.test.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "marked": "17.0.1"
   }
 }

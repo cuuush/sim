@@ -4,6 +4,7 @@
 // All measurements are passive. None affect forwarding or traffic.
 import { listenerAirtime } from './load.mjs';
 import { deviceMeters, uptimeOffsets } from './radio-time.mjs';
+import { meterMix } from './local-observer.mjs';
 import { decoder, radioReadout } from './reception.mjs';
 
 const blank = () => ({
@@ -17,13 +18,12 @@ const blank = () => ({
   demand: 0,
   burst: 0,
 });
-export function streamMeter(stations, radio, captureDb, rxInterrupts = false, seed) {
+// Both modes feed this decoder from actual on-air frames, including
+// warm-up. Sampling is passive and never schedules traffic on the mesh.
+export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed) {
   const n = stations.points.length;
-  const copies = listenerAirtime(n);
   const rx = decoder(n, radio.symbol, (f, i) => f.levels[i], captureDb, rxInterrupts);
   const air = new Set();
-  const tails = new Float64Array(n).fill(-60);
-  const spans = Array.from({ length: n }, () => []);
   const offsets =
     seed == null
       ? new Uint32Array(n)
@@ -32,24 +32,56 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
           stations.points.map((_, i) => -1 - i),
         );
   const meters = deviceMeters(offsets, false);
+  const mixes = Array.from(offsets, meterMix);
+  function start(t, end, from, scan, heard, kind, wave, audience) {
+    // Passive listeners are outside the transmitting ID space.
+    const frame = { t, end, kind, wave, audience, from: from + n, audible: [], levels: stations.levels(scan, from, t) };
+    for (let i = 0; i < n; i++) {
+      if (!heard[i]) continue;
+      frame.audible.push(i);
+    }
+    rx.advance(air, t);
+    air.add(frame);
+    return frame;
+  }
+  function complete(frame) {
+    rx.advance(air, frame.end);
+    air.delete(frame);
+    for (const i of frame.audible) {
+      if (radioReadout(frame, i)) {
+        const ms = Math.floor((frame.end - frame.t) * 1000 + 1e-7);
+        meters.credit(i, frame.end, ms);
+        mixes[i].credit(frame.kind, frame.audience, frame.wave, frame.end, ms, frame.rx?.failed[i]);
+      }
+    }
+    rx.release(frame);
+  }
+  return {
+    start, complete,
+    read: t => stations.points.map((_, i) => meters.milliseconds(i, t) / 600),
+    mix: t => mixes.map(m => m.read(t)),
+  };
+}
+
+export function streamMeter(stations, radio, captureDb, rxInterrupts = false, seed) {
+  const n = stations.points.length;
+  const copies = listenerAirtime(n);
+  const receiver = listenerMeter(stations, radio, captureDb, rxInterrupts, seed);
+  const tails = new Float64Array(n).fill(-60);
+  const spans = Array.from({ length: n }, () => []);
   let row = blank(),
     transmissions = [];
   function start(t, end, wave, born, from, kind, scan, opaque, audience) {
     const heard = stations.heard(scan, from, t);
     copies.record(heard, t, end, wave);
-    // Passive listeners are outside the transmitting ID space.
-    const frame = { t, end, from: from + n, audible: [], levels: stations.levels(scan, from, t) };
-    for (let i = 0; i < n; i++) {
-      if (!heard[i]) continue;
-      frame.audible.push(i);
+    const frame = receiver.start(t, end, from, scan, heard, kind, wave, audience);
+    for (const i of frame.audible) {
       if (end <= tails[i]) continue;
       const list = spans[i];
       if (list.length && t <= tails[i]) list.at(-1)[1] = end;
       else list.push([t, end]);
       tails[i] = end;
     }
-    rx.advance(air, t);
-    air.add(frame);
     if (end > 0) {
       const event = { from, t, end, wave, kind, snapshot: scan };
       if (audience) event.audience = audience;
@@ -65,15 +97,6 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     }
     return frame;
   }
-  function complete(frame) {
-    rx.advance(air, frame.end);
-    air.delete(frame);
-    for (const i of frame.audible) {
-      if (radioReadout(frame, i))
-        meters.credit(i, frame.end, Math.floor((frame.end - frame.t) * 1000 + 1e-7));
-    }
-    rx.release(frame);
-  }
   function read(t) {
     const busy = spans.map((list) => {
       let seconds = 0;
@@ -81,15 +104,15 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
       for (const [a, b] of list) seconds += Math.min(t, b) - Math.max(t - 60, a);
       return Math.min(100, (seconds * 100) / 60);
     });
-    const meter = busy.map((_, i) => meters.milliseconds(i, t) / 600);
-    const result = { t, busy, meter, row, transmissions, ...copies.read(t) };
+    const meter = receiver.read(t);
+    const result = { t, busy, meter, mix: receiver.mix(t), row, transmissions, ...copies.read(t) };
     row = blank();
     transmissions = [];
     return result;
   }
   return {
     start,
-    complete,
+    complete: receiver.complete,
     read,
     offered() {
       row.demand++;

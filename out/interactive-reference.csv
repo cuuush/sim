@@ -1,5 +1,5 @@
-seed,preset,users,hops,structures,rx_interrupts,rx_rearm,profile,scenario,layout,chat_size,requests,targets,delivered,delivery_pct,wait95_s,median_busy_pct,mode,confirmed,mean_tx_seconds
-42,MediumFast,500,3,true,true,true,chat,spread,night,5,125,500,157,31.4,11.040007,69.307197,,,
-42,MediumFast,500,3,true,true,false,no_resets,spread,night,5,125,500,148,29.6,18.944128,91.838598,,,
-42,MediumFast,800,3,true,true,true,chat,spread,night,5,200,800,161,20.125,10.222404,76.485593,,,
-42,MediumFast,500,3,true,true,true,dm,,back40,,8,,7,,,,auto,6,45.420032
+seed,preset,users,camps,independent,hops,structures,rx_interrupts,rx_rearm,profile,scenario,layout,chat_size,requests,targets,delivered,delivery_pct,wait95_s,median_busy_pct,mode,confirmed,mean_tx_seconds
+42,MediumFast,500,10,true,3,true,true,true,chat,spread,night,5,125,500,152,30.4,8.441197,61.810663,,,
+42,MediumFast,500,10,true,3,true,true,false,no_resets,spread,night,5,125,500,140,28,21.788288,91.913665,,,
+42,MediumFast,800,10,true,3,true,true,true,chat,spread,night,5,200,800,195,24.375,28.544876,69.225467,,,
+42,MediumFast,500,10,true,3,true,true,true,dm,,back40,,8,,8,,,,auto,3,30.833984

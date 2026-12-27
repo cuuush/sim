@@ -75,7 +75,7 @@ def check(browser):
         return r
 
     sender(274)
-    result(500, 5)
+    result(500, 10)
     sheet(True)
     element("#beacons").fill("0")
     removed = result(500, 0)

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { grid, siteData } from './radio_audit.mjs';
-import { interactiveDefaults as defaults, generate, movement } from '../web/scene.mjs';
+import { planningDefaults as defaults, generate, movement } from '../web/scene.mjs';
 import { grow } from '../web/growth.mjs';
 import { setup } from '../web/journeys.mjs';
 import { densityOf } from '../web/rf.mjs';
@@ -26,7 +26,7 @@ function frame(name, c, { nodes, people }) {
 
 function record(c, data) {
   rows.push({
-    seed: c.seed, preset: c.preset, users: c.users, hops: c.hops,
+    seed: c.seed, preset: c.preset, users: c.users, camps: c.beacons, independent: c.independentBackoff, hops: c.hops,
     structures: c.structures, rx_interrupts: c.rxInterrupts, rx_rearm: c.rxRearm ?? c.rxInterrupts,
     ...data,
   });
