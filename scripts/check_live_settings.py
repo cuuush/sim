@@ -21,7 +21,7 @@ window.Worker = class extends Worker {
     this.observe = m => {
       if (m.live === false && !m.timing && m.c) {
         const { users, preset, power, messagesPerHour, burst, burstWindow, packetSize, hops, mixedTraffic } = m.c;
-        jobs.set(m.id, { dm: m.dm, move: m.c.move, users, preset, power, messagesPerHour, burst, burstWindow,
+        jobs.set(m.id, { dm: m.dm, move: m.c.move, turnover: m.c.turnover, users, preset, power, messagesPerHour, burst, burstWindow,
                          packetSize, hops, mixedTraffic });
       }
     };
@@ -218,6 +218,46 @@ def run(page):
     quiet = page.evaluate("packetRuns.at(-1)")
     assert quiet["isolated"] and quiet["surge"] == 0 and quiet["busy"] is None, quiet
     print("PASS explicit propagation-only comparison carries no background packets", flush=True)
+
+    # A committed Gradual run overrides the scripted Ranch-only departure.
+    # The timed draft keeps an independent walk even though both last 10 min.
+    choose_scenario(page, "exit")
+    replay_ready(page)
+    assert page.evaluate("packetRuns.at(-1).at") == 10
+    el("#loadTest").tap()
+
+    def profile(key):
+        open_load_setup(page)
+        option = el(f'[data-profile="{key}"]')
+        option.tap()
+        expect(option).to_have_attribute("aria-pressed", "true")
+        if el("#loadSetup").is_visible():
+            page.keyboard.press("Escape")
+        expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
+
+    def breakdown():
+        el(".live-health").tap()
+        expect(el("#body")).to_contain_text("All signals added up")
+        expect(el("#body")).to_contain_text("Relay share of signal time")
+        assert all(k not in el("#body").inner_text() for k in ["NaN", "Infinity", "undefined"])
+        check_width(page)
+        el("#close").tap()
+
+    profile("gradual")
+    breakdown()
+    el("#loadModes button").last.tap()
+    profile("walk")
+    expect(el(".live-seek")).to_have_attribute("max", "600")
+    el(".live-seek").fill("590")
+    breakdown()
+    el("#loadTest").tap()
+    ready(page)
+    last = page.evaluate("packetRuns.at(-1)")
+    assert last["turnover"] and last["move"] and last["at"] == 130 and last["waypoint"] == 2, last
+    page.reload()
+    ready(page)
+    assert page.evaluate("packetRuns.at(-1).turnover")
+    print("PASS Gradual replaces Ranch timing, survives a separate timed test and reload, and both views show local airtime", flush=True)
 
 
 if __name__ == "__main__":

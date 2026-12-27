@@ -5,11 +5,12 @@ import { loadVerdict, queueSummary, queueValue } from './queue-view.mjs';
 // Profile names describe offered demand. Channel access and smart GPS
 // scheduling remain active in every case. Timed bursts are app requests.
 export const profiles = {
-  normal: { label: 'Still', move: false, burst: 0, burstWindow: 5 },
-  walk: { label: 'Walking', move: true, burst: 0, burstWindow: 5 },
-  chat: { label: '25% text in 1 min', chatSize: 5, move: true, burst: 25, burstWindow: 60 },
-  rush: { label: '25% text at once', move: true, burst: 25, burstWindow: 0 },
-  all: { label: 'All text at once', move: true, burst: 100, burstWindow: 0 },
+  normal: { label: 'Still', move: false, turnover: false, burst: 0, burstWindow: 5 },
+  gradual: { label: 'Gradual', move: true, turnover: true, burst: 0, burstWindow: 5 },
+  walk: { label: 'Sets end', move: true, turnover: false, burst: 0, burstWindow: 5 },
+  chat: { label: '25% text in 1 min', chatSize: 5, move: true, turnover: false, burst: 25, burstWindow: 60 },
+  rush: { label: '25% text at once', move: true, turnover: false, burst: 25, burstWindow: 0 },
+  all: { label: 'All text at once', move: true, turnover: false, burst: 100, burstWindow: 0 },
 };
 export const loadMinutes = (c) => c.move && !c.burst && !c.departureShare ? 10 : 4;
 export function profileFor(c) {
@@ -20,7 +21,8 @@ export function profileFor(c) {
       // Only Chat selects an audience. Keep other group sizes, but clear
       // its highlight when the user switches to Public or Mixed.
       if (id === 'chat' && (!c.chatSize || c.mixedTraffic) && !(c.mixedTraffic && (c.textMix || c.shortTexts))) return false;
-      return p.move === c.move && p.burst === c.burst && (!p.burst || p.burstWindow === c.burstWindow);
+      return p.move === c.move && (!c.move || p.turnover === !!c.turnover) &&
+        p.burst === c.burst && (!p.burst || p.burstWindow === c.burstWindow);
     }) ?? 'custom'
   );
 }
@@ -29,9 +31,11 @@ export function describe(c) {
   const count = Math.round((c.users * c.burst) / 100);
   const exit = c.move && c.departureShare ? 'Ranch exit · ' + c.departureShare + '% text in 1 min' : '';
   if (exit && !count) return exit;
+  const gradual = c.move && c.turnover && !c.departureShare;
+  if (gradual && !count) return 'Gradual departures from stages';
   if (!count) return c.move ? 'Crowds walk between sets' : 'Stationary · routine traffic';
   return (
-    (exit ? exit + ' + ' : c.move ? 'Walk + ' : '') + count + ' texts ' + (c.burstWindow ? 'in ' + c.burstWindow + ' s' : 'at once')
+    (exit ? exit + ' + ' : gradual ? 'Gradual + ' : c.move ? 'Walk + ' : '') + count + ' texts ' + (c.burstWindow ? 'in ' + c.burstWindow + ' s' : 'at once')
   );
 }
 
@@ -456,7 +460,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         '<div id="timingResult" role="status"></div></details>' +
         '<details><summary>What these scenarios assume</summary>' +
         (r.mixedTraffic ? `<p class="sub">${mixedAssumptions(r)}</p>` : '') +
-        '<p class="sub">Walking sends stage audiences toward other sets. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
+        '<p class="sub">Gradual spreads departures over time. Each stagegoer has a 20% chance of leaving during a 15-minute window. About 13% start in a ten-minute run. This is a modeling assumption. Sets end and the three text surges start all stage audiences walking at once. At the three largest stages, the Ranch crowd heads to Sherwood Court, Sherwood Court heads to Tripolee, and Tripolee heads to Ranch. Campers stay put. Walking dots interpolate between waypoints. Waves and transmit badges use radio locations from the nearest minute. Area listeners sample paths every 15 seconds.</p>' +
         '<p class="sub">Smart positions depend on time, distance, GPS precision and local channel use. EF27 event mode and the stock public primary enforce a 300 s minimum. Start times assume an already running fleet.</p>' +
         '<p class="sub">The one-minute text preset keeps the selected private group size or uses five by default. At 2:00, 25% of handhelds request a text over one minute. The simultaneous presets request all their texts at 2:00. Use the audience menu to compare with public broadcasts under the same demand. Having everyone text at once is an extreme test. These fractions are adjustable assumptions.</p></details>',
     );

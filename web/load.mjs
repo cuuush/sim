@@ -1,3 +1,46 @@
+// Sum detectable on-air copies, including overlaps. Unsent requests
+// contribute nothing. The separate busy meter coalesces overlaps.
+// Both engines sample on whole seconds. Store only the trailing minute
+// and in-flight tails, independent of how many frames overlap.
+export function listenerAirtime(count) {
+  const bins = new Map();
+  const window = new Float64Array(count * 2);
+  let next = -60;
+  function record(heard, start, end, wave) {
+    const offset = wave ? count : 0;
+    for (let t = Math.max(start, -60); t < end; ) {
+      const second = Math.floor(t);
+      const until = Math.min(end, second + 1);
+      let bin = bins.get(second);
+      if (!bin) {
+        bin = new Float64Array(window.length);
+        bins.set(second, bin);
+      }
+      for (let i = 0; i < count; i++) if (heard[i]) bin[offset + i] += until - t;
+      t = until;
+    }
+  }
+  function read(t) {
+    for (; next < t; next++) {
+      const entering = bins.get(next);
+      const leaving = bins.get(next - 60);
+      for (let i = 0; i < window.length; i++)
+        window[i] += (entering ? entering[i] : 0) - (leaving ? leaving[i] : 0);
+      if (leaving) bins.delete(next - 60);
+    }
+    const airSum = [],
+      relayAir = [];
+    for (let i = 0; i < count; i++) {
+      const origin = Math.max(0, window[i]);
+      const relay = Math.max(0, window[count + i]);
+      airSum.push(((origin + relay) * 100) / 60);
+      relayAir.push((relay * 100) / 60);
+    }
+    return { airSum, relayAir };
+  }
+  return { record, read };
+}
+
 // One-second bins are split at the actual start and end of each radio's
 // union of detectable intervals. Include warm-up to avoid an empty first minute.
 export function loadMonitor(users, end, listeners = null) {
@@ -16,7 +59,13 @@ export function loadMonitor(users, end, listeners = null) {
   }));
   const transmissions = [],
     entering = [],
-    monitors = (listeners?.points ?? []).map((point) => ({ ...point, busy: new Float32Array(end) })),
+    monitors = (listeners?.points ?? []).map((point) => ({
+      ...point,
+      busy: new Float32Array(end),
+      airSum: new Float32Array(end),
+      relayAir: new Float32Array(end),
+    })),
+    copies = listenerAirtime(monitors.length),
     tails = new Float64Array(monitors.length).fill(-60),
     width = users + monitors.length;
   // Frames arrive in start order. Finalize each elapsed second at the
@@ -25,7 +74,7 @@ export function loadMonitor(users, end, listeners = null) {
   const bins = [],
     free = [],
     waits = [];
-  const initial = { busy: 0, monitors: [] };
+  const initial = { busy: 0, monitors: [], airSum: [], relayAir: [] };
   const window = new Float64Array(width),
     values = new Float64Array(users);
   let elapsed = 0;
@@ -67,10 +116,10 @@ export function loadMonitor(users, end, listeners = null) {
       else if (kind === 'position' || kind === 'privateFix') row.posTx++;
       transmissions.push(event);
     }
-    // Frames arrive in start order. A simultaneous transmission can extend
-    // the local occupied interval, but overlapping airtime counts only once.
+    // Sum every copy first, then merge overlaps for local busy time.
     if (listeners && t < end) {
       const audible = listeners.heard(scan, from, t);
+      copies.record(audible, t, Math.min(finish, end), wave);
       for (let i = 0; i < monitors.length; i++) {
         if (!audible[i] || finish <= tails[i]) continue;
         record(users + i, Math.max(t, tails[i]), finish);
@@ -96,8 +145,20 @@ export function loadMonitor(users, end, listeners = null) {
         bins[s - 60] = null;
         free.push(old.fill(0));
       }
-      if (s === 59) initial.busy = values.sort()[Math.floor((users - 1) * 0.5)];
+      if (s === 59) {
+        initial.busy = values.sort()[Math.floor((users - 1) * 0.5)];
+        Object.assign(initial, copies.read(0));
+      }
       if (s < 60) continue;
+      if (monitors.length) {
+        // The first visible bin is [0, 1) and its reading is at t=1.
+        const index = s - 60;
+        const { airSum, relayAir } = copies.read(index + 1);
+        for (let i = 0; i < monitors.length; i++) {
+          monitors[i].airSum[index] = airSum[i];
+          monitors[i].relayAir[index] = relayAir[i];
+        }
+      }
       values.sort();
       const row = series[s - 60];
       row.busy = values[Math.floor((users - 1) * 0.5)];

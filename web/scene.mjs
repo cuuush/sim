@@ -204,6 +204,7 @@ export const defaults = {
   burstWindow: 5,
   beaconInterval: 10800,
   move: false,
+  turnover: false,
   smartTime: 300,
   smartDistance: 200,
   smartEnabled: true,
@@ -551,6 +552,14 @@ export function movement(base, c, seconds) {
   const people = base.people.slice(),
     counts = distribution(c, false);
   const speed = random(c.crowdSeed + 33);
+  // One staggered decision per stage attendee, following the normal-set
+  // 15-minute cadence and 80% stay assumption in efsim/crowd.py. Treat
+  // every reconsideration as a stage switch here. This is a sensitivity
+  // test, not observed visitor behavior. Draw by person, before selecting
+  // any radio, so resizing the fleet cannot change the physical crowd.
+  const staggered = c.turnover === true && c.move === true && base.departingStage == null;
+  const decisions = staggered ? random(c.crowdSeed + 95399) : null;
+  const stationary = 255;
   // At departure a dense audience moves more slowly. Approximate the local
   // speed-density relation over 12 m squares, relaxing toward walking speed
   // as the groups disperse. A stress toggle starts everyone at free speed.
@@ -584,11 +593,21 @@ export function movement(base, c, seconds) {
     });
     paths[s] = { legs, destination };
     for (let j = 0; j < counts[s]; j++, k += 2) {
+      const velocity = 1 + speed() * 0.5;
+      let walking = seconds;
+      if (decisions) {
+        walking -= decisions() * 900;
+        if (decisions() >= 0.2 || walking <= 0) {
+          leg[k >> 1] = stationary;
+          continue;
+        }
+      }
       const ox = people[k] - stage.x,
         oy = people[k + 1] - stage.y;
       const n = count[(people[k] >> 3) + (people[k + 1] >> 3) * 256];
-      const elapsed = seconds - slowdown[Math.min(n, maxCount)] * 120 * relaxation;
-      let left = (elapsed * (1 + speed() * 0.5)) / M;
+      const recovery = decisions ? 1 - Math.exp(-walking / 120) : relaxation;
+      const elapsed = walking - slowdown[Math.min(n, maxCount)] * 120 * recovery;
+      let left = (elapsed * velocity) / M;
       let i = 0;
       while (i < legs.length && left >= legs[i].d) left -= legs[i++].d;
       const part = legs[i];
@@ -605,6 +624,7 @@ export function movement(base, c, seconds) {
       people[2 * p.person + 1] = p.y;
       return p;
     }
+    if (leg[p.person] === stationary) return p;
     const x = people[2 * p.person],
       y = people[2 * p.person + 1];
     const { legs, destination } = paths[p.group];

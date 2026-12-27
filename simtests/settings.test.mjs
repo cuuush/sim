@@ -182,3 +182,15 @@ test('old multiplier-only saves keep their rate, new hourly totals and splits su
   assert.deepEqual(updated.textMix, mix);
   assert.equal(updated.shortTexts, true);
 });
+
+test('Staggered departures survive refresh while old walking presets keep the full stage change', () => {
+  const { app, base, tab, data } = browser();
+  app.remember({ ...defaults, move: true, turnover: true }, base);
+  assert.equal(tab().current.settings.turnover, true);
+  const [[key, value]] = data;
+  const stored = JSON.parse(value);
+  delete stored.settings.turnover;
+  data.set(key, JSON.stringify(stored));
+  assert.equal(tab().current.settings.turnover, false);
+  assert.equal(tab().current.settings.move, true);
+});

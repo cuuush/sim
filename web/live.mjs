@@ -214,7 +214,7 @@ export function createLive(
   const event = c.burst
     ? clock(burstStart) + (spread ? '–' + clock(burstStart + spread) : '') + ' · ' + load.burst + ' texts'
     : c.move
-      ? 'Walking'
+      ? c.turnover ? 'Gradual departures' : 'Sets end'
       : 'Stationary';
   const timer = liveClock(stream ? Infinity : duration, initTime, speed, null, stream?.ceiling);
   const unwatch = followVisibility(timer);
@@ -239,7 +239,7 @@ export function createLive(
         <button type="button" class="live-queues" title="Show waiting packets per radio. Pink rings indicate queue drops in the last second.">Queue map</button>
         <button type="button" class="live-loss" title="Queue drops in the last 60 seconds">Drops</button>
       </div>
-      <button type="button" class="live-health" title="Inspect queues and learn how to read the chart" aria-haspopup="dialog">
+      <button type="button" class="live-health" title="Inspect local airtime, relays and queues" aria-haspopup="dialog">
         ${health?.radius ?? ''} m · <b></b> ›
       </button>
     </div>

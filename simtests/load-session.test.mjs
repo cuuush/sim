@@ -89,3 +89,17 @@ test('leaving a Timed draft returns the latest Live settings and the remapped se
   assert.equal(result.base.nodes.length, map.nodes.length - 1);
   assert.equal(result.trial, 0);
 });
+
+test('Gradual and simultaneous walking have independent draft and shared settings', () => {
+  const c = { ...festivalDefaults, move: true, turnover: false };
+  const session = loadSession(c, generate(c), {});
+  c.turnover = true;
+  session.commit({});
+  session.select(false, {});
+  assert.equal(c.turnover, false);
+  session.select(true, {});
+  assert.equal(c.turnover, true);
+  session.select(false, {});
+  assert.equal(session.restore().walkChanged, true);
+  assert.equal(c.turnover, true);
+});

@@ -105,6 +105,31 @@ export function loadVerdict(r) {
 }
 
 const metric = (label, value) => `<div class="data"><span>${label}</span><b>${value}</b></div>`;
+// The streaming series rolls over after 60 seconds. The timed series instead
+// keeps the whole run. At 0:00 use the measured minute before playback.
+export function localAirtime(load, index, second) {
+  const i = Math.min(Math.floor(second), load.series.length) - 1;
+  const at = (key) => i < 0 ? load.initial[key === 'busy' ? 'monitors' : key][index]
+    : load.monitors[index][key][i];
+  const busy = at('busy'), total = at('airSum'), relay = at('relayAir');
+  return {
+    busy, total,
+    extraSeconds: 0.6 * Math.max(0, total - busy),
+    relayShare: total > 1e-7 ? (100 * relay) / total : null,
+  };
+}
+
+export function airtimeReport(load, index, second) {
+  const { busy, total, extraSeconds, relayShare } = localAirtime(load, index, second);
+  const percent = (n) => n == null ? '—' : n.toFixed(1) + '%';
+  return `<h3>Local airtime · last 60 seconds</h3>
+    ${metric('Channel busy', percent(busy))}
+    ${metric('All signals added up', percent(total))}
+    ${metric('Extra transmission time from overlap', extraSeconds.toFixed(1) + ' s')}
+    ${metric('Relay share of signal time', percent(relayShare))}
+    <p class="sub">Busy counts each moment once. Adding every detectable signal can exceed 100%. Three radios transmitting together for one second add two extra seconds. Only transmissions that went on air count. Overlap alone does not tell us which messages arrived.</p>`;
+}
+
 export function queueReport(health, index, second, queues = false) {
   const s = health.areas[index][second];
   const limit = queueCapacity;

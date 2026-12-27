@@ -17,7 +17,15 @@ export function streamView(load, pull, sender) {
     areas: first.health.areas.map((row) => [row]),
   });
   load.series = [];
-  load.initial = { monitors: first.busy.slice() };
+  load.initial = {
+    monitors: first.busy.slice(),
+    airSum: first.airSum.slice(),
+    relayAir: first.relayAir.slice(),
+  };
+  for (const monitor of load.monitors) {
+    monitor.airSum = [];
+    monitor.relayAir = [];
+  }
   load.transmissions = first.transmissions;
   load.meter = first.meter;
   const pending = [];
@@ -43,7 +51,13 @@ export function streamView(load, pull, sender) {
     record(health.network, q.network);
     load.monitors.forEach((m, i) => {
       m.busy.push(sample.busy[i]);
-      if (m.busy.length > 60) load.initial.monitors[i] = m.busy.shift();
+      m.airSum.push(sample.airSum[i]);
+      m.relayAir.push(sample.relayAir[i]);
+      if (m.busy.length > 60) {
+        load.initial.monitors[i] = m.busy.shift();
+        load.initial.airSum[i] = m.airSum.shift();
+        load.initial.relayAir[i] = m.relayAir.shift();
+      }
       record(health.areas[i], q.areas[i]);
     });
     if (load.series.length > 60) load.series.shift();

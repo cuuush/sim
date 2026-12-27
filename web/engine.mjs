@@ -288,6 +288,7 @@ self.onmessage = ({ data }) => {
       {
         id,
         heat: display,
+        gradual: !!(c.move && c.turnover && scans[0].movementBase?.departingStage == null),
         direct,
         result: data.live ? null : result,
         quiet: !data.live && data.isolated ? quiet : null,

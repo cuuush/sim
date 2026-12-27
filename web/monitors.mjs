@@ -100,6 +100,7 @@ export function listeners(c, scans, threshold) {
   if (base) {
     const motion = JSON.stringify([
       c.flow,
+      !!c.turnover,
       c.scene,
       c.split,
       c.crowdSeed,

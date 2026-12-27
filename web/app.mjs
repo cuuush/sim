@@ -672,8 +672,11 @@ async function calculate(id, timing) {
   let extraCache, walkCache, cacheKey, extensions;
   if (extraKey && worker.extraKey !== extraKey) extraCache = await optionalPath(extraKey);
   if (c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
-    const kind = c.scene === 'day' ? 'daywalk' : base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
-    const longWalk = kind.endsWith('walk') && loadMinutes(c) === 10;
+    const gradual = c.move && c.turnover && base.departingStage == null;
+    const kind = gradual
+      ? c.scene === 'day' ? 'daygradual' : 'gradual'
+      : c.scene === 'day' ? 'daywalk' : base.departingStage === 0 ? 'exit' : c.users === 800 ? 'growth' : 'walk';
+    const longWalk = (gradual || kind.endsWith('walk')) && loadMinutes(c) === 10;
     const cacheName = directory + (longWalk ? kind + '10' : kind);
     if (c.move && (c.users === defaults.users || kind === 'growth') && worker.walk !== cacheName) {
       cacheKey = cacheName;
@@ -833,6 +836,7 @@ function closeReplay() {
   isolated = beforeStory?.isolated ?? false;
   c.chatSize = Math.min(c.chatSize, c.users);
   c.move = beforeStory?.move ?? c.move;
+  c.turnover = beforeStory?.turnover ?? c.turnover;
   leaveRanchMode();
   clearStory();
   frame = trial = 0;
@@ -1096,6 +1100,16 @@ function receive({ data: d, versionId, cached }) {
       return;
     }
     startReplay(current, d.fields);
+    return;
+  }
+  // Pages may briefly serve an older worker under the same URL. Never
+  // present a simultaneous stage exit as Gradual or invent listener totals.
+  const load = d.traffic?.load;
+  if ((d.direct && c.move && c.turnover && base.departingStage == null && !d.gradual) ||
+      (load && !(load.initialSample ?? load.initial)?.airSum)) {
+    const message = 'Simulator update in progress. Reload the page for the latest radio model.';
+    if (live) live.progress(message);
+    else loadFailure(message);
     return;
   }
   latest = d;
@@ -1469,7 +1483,7 @@ function changeSettings(changes) {
 }
 function startStory(key, series = new URLSearchParams(location.search).get('series') === '8') {
   c.chatSize = Math.min(c.chatSize, c.users);
-  beforeStory ??= { isolated, move: c.move };
+  beforeStory ??= { isolated, move: c.move, turnover: c.turnover };
   openingView = quickComparison = undefined;
   // The short Ranch exit begins at t=0. Other stories sample the same
   // request time ten seconds into the optional meetup surge.
@@ -1477,7 +1491,7 @@ function startStory(key, series = new URLSearchParams(location.search).get('seri
   isolated = false;
   map.signalVisible = true;
   story = key;
-  const scene = setup(storyConfig(c, beforeStory.move), story, site);
+  const scene = setup(storyConfig({ ...c, turnover: beforeStory.turnover }, beforeStory.move), story, site);
   restoreCamp(scene.base, site, campLayout(base));
   Object.assign(c, scene.config);
   saved.remember(c, scene.base, 'scenario');
@@ -2417,7 +2431,7 @@ function notes() {
   <p>Direct requests an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open the radio details to see the first routing choice and what the radios learned.</p></details>
   <details><summary>Why can Airtime exceed the radio meter?</summary>
   <p>Airtime measures detectable signals at the chosen place, including overlapping packets that never synchronize. Radio est. counts completed packets in six 10-second buckets on a local clock. A bad payload can count. A lost header does not. Most clients hold routine updates at 25%. A remote report may miss the busiest periods.</p>
-  <p>Tap the area status in Live, then Sender radio to see what this radio actually logged. In long sessions both models can reduce hops for routine reports after an hour of history. Texts and DMs keep the selected budget. <a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md" target="_blank" rel="noopener">See the airtime audit</a>.</p></details>
+  <p>Tap the area status in Network load for local busy time, overlapping transmissions and the relay share. In Live, open Sender radio to see what this radio actually logged. In long sessions both models can reduce hops for routine reports after an hour of history. Texts and DMs keep the selected budget. <a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md" target="_blank" rel="noopener">See the airtime audit</a>.</p></details>
   <h3>Plan the network</h3><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
   <p>Network load starts with mixed traffic. Android and Apple clients can request another attempt if they hear no relay echo. Switch Phone app retries off in Settings to repeat the single-attempt study. Under Results, open “How much does radio timing matter?” to compare two receive timer models with identical crowd movement and text demand.</p>
   <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Stock 2.8.4 allows up to seven. Zero tests direct coverage. A real phone requesting an ACK with zero hops can use the configured hop limit. Four through seven in EF27 model a hypothetical build. A preset change applies to every radio.</p>
@@ -2437,7 +2451,8 @@ function notes() {
   <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from the Oceana project, surveyed in April 2017. The 1.5 m tree layer combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
   <p>The <a target="_blank" href="https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/">2026 venue, camp and food guides</a> and aerial imagery inform 247 estimated structures. We placed eight adjacent booths at each of 17 vendor and food markers. The guide shows locations, while counts and dimensions per row are assumptions. Center Stage uses the earlier Carousel area. Orange food counters, white trucks, stage equipment and buildings shield signals more than open tents. Zoom in to see service gaps. Actual stall positions, truck locations and materials are unknown. Use Advanced → 2026 buildings and vendors to remove these obstructions from the calculation.</p>
   <p>Afternoon assumes one in five people in the paths and gates category explore under the trees in Sherwood Forest. Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
-  <p><b>Network load → Walking</b> models ten minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
+  <p><b>Network load → Gradual</b> spreads departures out. Each stagegoer has a 20% chance to start a walk at a random time in 15 minutes. About 13% start in the ten minutes modeled. With a burst, about 5% start in four minutes. Live traffic continues with the final positions. These are scenario assumptions.</p>
+  <p><b>Network load → Sets end</b> models ten minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
 
   <p>Vehicles use the <a target="_blank" href="https://electricforest.com/passes/">current 12 × 35 ft plots</a> on the 2025 layout. Paired rows share an estimated 5.5 m aisle. Zoom into GA camping to see cars and RVs. In Advanced, set parking occupancy to zero to compare the same radio locations without vehicle roofs.</p>
   </details><details><summary>Radio model and limitations</summary>
@@ -2485,10 +2500,15 @@ function exitTraffic() {
   // Invalidate any in-flight work, including a paused timed result.
   geo++;
   if (original.changed) {
-    if (original.walkChanged && beforeStory) beforeStory.move = c.move;
+    // A committed profile can replace a scripted departure. Drop the old
+    // scenario title and send time only after restoring the chosen draft.
+    const replaced = (story === 'exit' && base.departingStage == null) ||
+      (story === 'turnover' && (!c.move || c.turnover));
+    if (replaced) clearStory();
+    else if (original.walkChanged && beforeStory) Object.assign(beforeStory, { move: c.move, turnover: c.turnover });
     trial = 0;
     hasMessage = false;
-    run(false, false, original.previousCase);
+    run(false, false, replaced ? null : original.previousCase);
   } else {
     if (placementUndo?.geo === original.geo) placementUndo.geo = geo;
     run(false, false, original.previousCase, true);
@@ -2565,7 +2585,8 @@ function wire() {
           geo++;
         }
         if (patch.move !== undefined) leaveRanchMode();
-        if (patch.move !== undefined && c.move !== patch.move) {
+        if ((patch.move !== undefined && c.move !== patch.move) ||
+            (patch.turnover !== undefined && c.turnover !== patch.turnover)) {
           geo++;
           frame = 0;
           trial = 0;
@@ -2724,7 +2745,8 @@ function wire() {
     b.onclick = () => {
       const scene = b.dataset.scene,
         s = scenarios[scene];
-      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: beforeStory?.move ?? c.move });
+      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: beforeStory?.move ?? c.move,
+        turnover: beforeStory?.turnover ?? c.turnover });
       populate();
       dismiss();
     };

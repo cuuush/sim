@@ -49,10 +49,12 @@ test('a passive listener follows the transmitter waypoint and leaves packet outc
   assert.deepEqual({ ...result, load: undefined }, simulate(c, scans, 0, 1, false, false, true));
   const { monitors } = load;
   assert.equal(monitors.length, 5);
-  for (const [i, { busy, ...point }] of monitors.entries()) {
+  for (const [i, { busy, airSum, relayAir, ...point }] of monitors.entries()) {
     assert.deepEqual(point, listenerPoints[i]);
-    assert.ok(busy instanceof Float32Array);
-    assert.equal(busy.length, 240);
+    for (const series of [busy, airSum, relayAir]) {
+      assert.ok(series instanceof Float32Array);
+      assert.equal(series.length, 240);
+    }
   }
   const cost = (100 * modem(c).air(c.packetSize)) / 60;
   close(monitors[0].busy[10], cost);

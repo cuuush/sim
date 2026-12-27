@@ -275,8 +275,9 @@ export function updateStress(c, r) {
   const minutes = loadMinutes(c);
   if (!root.dataset.continuous) root.querySelector('#stressMinutes').textContent = minutes;
   root.querySelector('#stressWalkHelp').textContent =
-    c.move && c.departureShare
-      ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
+    !c.move ? 'People and radios stay in place.'
+      : c.departureShare ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
+      : c.turnover ? `About ${minutes === 10 ? 13 : 5}% of stagegoers start walking over ${minutes} min. Campers stay put.`
       : `Stage crowds walk toward other sets for ${minutes} min. Campers stay put.`;
   if (root.dataset.continuous) return;
   const load = r?.load;

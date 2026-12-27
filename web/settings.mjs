@@ -68,6 +68,7 @@ const switches = [
   'deviceTelemetry',
   'eventMode',
   'move',
+  'turnover',
   'smartEnabled',
   'positionGate',
   'mixedTraffic',
@@ -89,7 +90,7 @@ function settingsFrom(c) {
   if (!c || typeof c !== 'object') return null;
   // Upgrade older presets without changing placement, rates or groups.
   c = { squadShare: 65, privatePositionShare: 100, forestPositions: true, forestFirst: false,
-    messagesPerHour: null, textMix: null, shortTexts: false, ...c };
+    messagesPerHour: null, textMix: null, shortTexts: false, turnover: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
   if (c.messagesPerHour !== null && !inRange(c.messagesPerHour, [0, maxHourly, 0.01])) return null;
@@ -181,7 +182,7 @@ const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const scenarioGroups = [
   ['scene', 'stage', 'camp', 'focus', 'split'],
   ['burst', 'burstWindow'],
-  ['move'],
+  ['move', 'turnover'],
   ['mixedTraffic', 'chatSize', 'textMix', 'shortTexts'],
   ['traffic', 'messagesPerHour'],
 ];

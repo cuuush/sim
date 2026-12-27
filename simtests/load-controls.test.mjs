@@ -87,11 +87,21 @@ test('no requests, no starts and zero delivery remain distinguishable', () => {
 
 test('Walking follows a full ten minutes with a separate minute for delivery', () => {
   for (const [id, profile] of Object.entries(profiles))
-    assert.equal(loadMinutes(profile), id === 'walk' ? 10 : 4);
+    assert.equal(loadMinutes(profile), id === 'walk' || id === 'gradual' ? 10 : 4);
   const health = { duration: 600, network: { 600: { drops: 12, originDrops: 3 } } };
   assert.deepEqual(queueRows({ load: { health }, unsent: 4 }), [
     ['Queue drops by 10:00', 12],
     ['Origin drops by 10:00', 3],
     ['Origin packets waiting at 11:00', 4],
   ]);
+});
+
+test('Gradual is separate from a full stage change even with identical text settings', () => {
+  const c = { users: 500, ...profiles.gradual };
+  assert.equal(profileFor(c), 'gradual');
+  assert.match(describe(c), /Gradual/);
+  assert.equal(profileFor({ ...c, ...profiles.walk }), 'walk');
+  assert.equal(profileFor({ ...c, ...profiles.rush }), 'rush');
+  assert.equal(profileFor({ ...c, burst: 25, burstWindow: 0 }), 'custom');
+  assert.equal(profileFor({ ...c, move: false }), 'normal');
 });
