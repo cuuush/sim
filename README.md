@@ -4,6 +4,8 @@
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
+**[Which settings reduce congestion?](CONFIGURATION.md)** Keep the shared MediumFast preset, three hops and Client/ALL. Compare smaller squad GPS packets, selective forwarding, five modem presets and a 125-person check-in rush. The [two-hour tests](CONFIGURATION.md#what-the-shorter-tests-missed) show why delivery and queues matter alongside airtime.
+
 **Compare firmware** · [EF Mesh EF27](https://cuuush.github.io/sim/?firmware=ef27) · [Meshtastic 2.8.4 Alpha](https://cuuush.github.io/sim/?firmware=stock) · [Source checks and paired results](FIRMWARE.md)
 
 Change **Crowd & radios → Firmware** or use **Network load → Settings**. Both models start with the festival modem for comparison. In the [main gate example](https://cuuush.github.io/sim/?scenario=gate), open **Review → Details → Try Meshtastic** to repeat the group send. Compare when the last friend received it with the time the final relay transmitted. The upstream build is a pinned prerelease. Both modes simulate source behavior and still need field validation.

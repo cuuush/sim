@@ -1,5 +1,7 @@
 # Why can airtime reach 80%?
 
+**[Configuration trials and field test plan](CONFIGURATION.md)** compare group delivery within 30 seconds, position freshness, modem presets and queues after two hours. They also test how much depends on having elevated camp radios.
+
 **Read the two meters separately.** A local **Airtime** of 80% means detectable signals occupied 48 of the last 60 seconds. Overlaps count once, including collisions. **Radio est.** approximates the receiver's utilization counter. It credits completed packets, including payload CRC failures, and ages six ten-second buckets. The thresholds at 25% and 40% are guides to automatic traffic controls. They do not predict whether a particular message will arrive.
 
 **Local readings in this experiment were nearly twice as high as the values in remote reports.** In a ten-minute telemetry experiment, the typical handheld meter read 41.35%. The typical receiver saw 21.05% in reports from other radios. [Busy senders often skipped reporting](#why-a-remote-report-can-look-quieter).

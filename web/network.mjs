@@ -160,6 +160,10 @@ export function auditLoad(c, scans, audit, sender = null) {
     throw Error('Invalid history size');
   // EF27's AdminModule.cpp:977–983 maps ROUTER_LATE back to CLIENT.
   if (audit.lateCamp && c.firmware !== 'stock') throw Error('Late camp relays require stock firmware');
+  // For offline LOCAL_ONLY sensitivity only. NodeDB identity knowledge
+  // isn't modeled, so require an explicit assumption for opaque unicasts.
+  if (audit.localOnly && (audit.localOnly.length !== c.users || typeof audit.knownPeer !== 'boolean'))
+    throw Error('Select handhelds and state the DM endpoint knowledge assumption');
   audit.cancelled = 0;
   audit.relayKinds = {};
   audit.opaqueKinds = {};
@@ -1156,6 +1160,11 @@ function run(
             if (i < c.users) p.reached++;
             if (intended) {
               p.hits++;
+              // Passive offline timings. Count each intended recipient once
+              // and retain late deliveries even during the extra drain.
+              if (audit?.onDelivery && p.message) audit.onDelivery(p.message, now - p.born);
+              if (audit?.onFix && p.kind === 'privateFix' && p.born >= 0 && p.born < end)
+                audit.onFix(p.from, i, now - p.born);
               if (p.root && p.group) p.lastHit = now - p.born;
             }
             if (p.message) {
@@ -1263,6 +1272,10 @@ function run(
             if (first && status) status.reason = 'directed';
             continue;
           }
+          // EF27 NextHopRouter.cpp:30–51. A LOCAL_ONLY radio still receives
+          // and forwards its own readable squad traffic. A foreign private
+          // broadcast cannot use it. Opaque PKI needs a known endpoint.
+          if (unreadable && audit?.localOnly?.[i] && !(p.pki && audit.knownPeer)) continue;
           let replaceHead = false, opaqueCause;
           if (audit?.cancelOpaque && unreadable && !first) {
             // Isolate cancellation on a successfully decoded non-origin
