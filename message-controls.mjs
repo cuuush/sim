@@ -24,7 +24,7 @@ export function cadence(rate, users) {
   return (rate < 0.6 ? '<0.01' : '≈' + +(rate / 60).toFixed(2)) + '/min · 1 per radio every ' + period;
 }
 
-// One editor for Live, Timed and the map's Advanced form. Input paints
+// Editor for the map's Advanced form. Input paints
 // the preview only. Commit once at the end of the drag so a phone never
 // has to restart the RF worker at pointer-event frequency.
 export function messageControls(root, c, track, commit) {

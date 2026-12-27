@@ -394,14 +394,13 @@ export class MapView {
   // Keep the playable area above both the replay deck and the phone sheet.
   padding() {
     if (this.live) {
-      // Keep the radios above the measured deck on phones. On short
-      // screens leave at least a narrow strip between the two controls.
+      // Landscape phones have a side panel. Reserve its width and
+      // center the map in the space to its left, clear of the zoom buttons.
+      if (innerHeight <= 520 && this.w > 500) {
+        return { left: 54, right: $('live').getBoundingClientRect().width + 12, top: 10, bottom: 10 };
+      }
       const bottom = Math.min($('live').getBoundingClientRect().height + 18, this.h - 100);
-      const controls = Math.max(
-        $('trafficLab').getBoundingClientRect().bottom,
-        $('legend').getBoundingClientRect().bottom,
-        $('surgeNote').getBoundingClientRect().bottom,
-      );
+      const controls = $('legend').getBoundingClientRect().bottom;
       const top = Math.min(controls - this.overlay.getBoundingClientRect().top + 6, this.h - bottom - 72);
       return {
         left: this.mobile || innerHeight <= 520 ? 0 : 316,
@@ -423,7 +422,7 @@ export class MapView {
   }
   fit() {
     if (!this.scene || !this.w) return;
-    const { left, top, bottom } = this.padding();
+    const { left, right = 0, top, bottom } = this.padding();
     const margin = this.mobile ? 25 : 63;
     const nodes = this.live ? this.live.frames.flat() : this.scene.nodes;
     const xs = nodes.map((p) => p.x),
@@ -432,10 +431,10 @@ export class MapView {
       r = Math.max(...xs, 1560),
       t = Math.min(...ys, 305),
       b = Math.max(...ys, 1315);
-    const w = Math.max(120, this.w - left - margin * 2),
+    const w = Math.max(120, this.w - left - right - margin * 2),
       h = Math.max(72, this.h - top - bottom);
     this.zoom = Math.min(w / (r - l), h / (b - t));
-    this.cx = (l + r) / 2 - left / (2 * this.zoom);
+    this.cx = (l + r) / 2 - (left - right) / (2 * this.zoom);
     this.cy = (t + b) / 2 + (bottom - top) / (2 * this.zoom);
     this.minZoom = Math.min(this.zoom, 0.16);
     this.redraw();
@@ -1145,6 +1144,7 @@ export class MapView {
       this.fit();
     }
     this.live.time = seconds;
+    this.live.walk = data.motionAt?.(seconds) ?? seconds;
     this.waveWindow?.seek(seconds, data.load.transmissions);
     if (!this.pending) this.paintEffects(undefined, !!this.effectsDirty);
   }

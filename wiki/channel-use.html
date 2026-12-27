@@ -14,7 +14,9 @@
 <p><strong>Check which counter you are comparing first.</strong> In a simulated afternoon at Ranch Arena, detectable signal time averaged <strong>48.85%</strong>. A passive radio at the same spot logged <strong>39.02%</strong>. The typical handheld logged <strong>37.69%</strong>. All three came from the same simulated traffic. A report received from a different device adds another source of bias.</p>
 <p>These are <a href="demand-validation.html">synthetic EF27 trials</a>, with 400 handhelds, five elevated camp clients and 150 short text requests per hour across the fleet. For planning with ten camps, see the <a href="camp-audit.html">night and daytime experiments</a>.</p>
 <h2 id="read-the-chart">Read the chart</h2>
-<p>Open <a href="https://cuuush.github.io/sim/">Forest Mesh</a> and choose <strong>Network load → Airtime</strong>. Select an area and tap the area status. Expand <strong>What used this meter?</strong> to see the time credited to private GPS, coarse GPS, public and group texts, DMs, acknowledgments and other traffic. The percentages for relays and failed payload checks overlap. An encrypted or damaged packet can still cost receiver time. Only the simulation knows the type of every frame.</p>
+<p>Open <a href="https://cuuush.github.io/sim/">Forest Mesh</a> and choose <strong>Network load → Airtime</strong>. Select an area. The line shows local packet time and the blue bars show new festival-wide text requests each second. Dotted vertical marks record when a live edit took effect. Requests can remain in a queue before they occupy the channel.</p>
+<p>On phones open <strong>Mix</strong>. Wider screens show this breakdown beside the chart. <strong>Local airtime</strong> divides the listener’s logged time by type. For example, 40% channel use with a 50% group share means group frames contributed 20 percentage points, or 12 seconds. <strong>Mesh · 5 s</strong> counts every actual transmission start across the mesh in the last five seconds, including retries and relays. The two views cover different areas and time windows.</p>
+<p>Tap <strong>Channel use</strong> to see the seconds for each type, including private and coarse GPS, telemetry and camp announcements. <strong>Relayed</strong> is a subset of <strong>All</strong>. <strong>No key</strong> counts relay time from radios unable to read the payload. Failed payload checks and relays can overlap. The simulator knows the original type of every frame.</p>
 <div class="table" tabindex="0"><table>
 <thead>
 <tr>
@@ -24,7 +26,7 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Radio est.</td>
+<td>Channel use</td>
 <td>One passive decoder. Completed receptions including estimated payload failures after a valid header, in whole milliseconds.</td>
 <td>The receive side of a local radio counter. A passive listener never transmits.</td>
 </tr>
@@ -49,7 +51,7 @@
 <td>A second simulated receiver collecting reports under the same reporting rules.</td>
 </tr>
 </tbody></table>
-</div><p>The Live and timed graphs now use the same radio estimate at the playhead. The earlier graph colored detectable time using the firmware thresholds. The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic.</p>
+</div><p>The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic.</p>
 <p><strong>25% and 40% are guides to load controls.</strong> In the pinned EF27 client, scheduled position and device telemetry checks can be held at 25%, and node information at 40%. A fresh smart position can follow a different code path. A green meter can coexist with a missed receiver or a full queue. Compare delivery, confirmation time, queue growth and drops before choosing a setting.</p>
 <h2 id="what-the-audit-ruled-out">What the audit ruled out</h2>
 <ul>

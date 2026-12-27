@@ -19,7 +19,7 @@ import { modem, shadowSlots, txPower } from './rf.mjs';
 import { positionClock } from './position.mjs';
 import { positionFingerprint, publicPositionHistory } from './position-history.mjs';
 import { buildOf, intervalScale } from './firmware.mjs';
-import { hourlyTexts, routineMessage, peer, routineShares } from './traffic-mix.mjs';
+import { hourlyTexts, routineMessage, peer, routineShares, messageRate, maxHourly, kinds } from './traffic-mix.mjs';
 import { random, clamp, distance } from './scene.mjs';
 
 const reasons = {
@@ -287,7 +287,14 @@ function run(
   const offsets = phased ? uptimeOffsets(c.seed, ids) : new Uint32Array(n);
   const positionHistory = publicPositionHistory(c, offsets);
   const observer = rolling ? localObserver(offsets[source]) : null;
-  const stations = monitor ? listeners(c, scans, hardware.reference) : null;
+  // Walking can start or freeze independently of the radio clock. RF,
+  // position fixes, area membership and passive receivers share this clock.
+  let walked = 0, walkAt = 0, walking = rolling && (c.move ?? scans.length > 1);
+  const routeEnd = (scans.length - 1) * 60;
+  const routeTime = rolling
+    ? (t) => Math.min(routeEnd, walked + (walking ? Math.max(0, t - walkAt) : 0))
+    : (t) => t;
+  const stations = monitor ? listeners(c, scans, hardware.reference, routeTime) : null;
   if (rolling && !stations) throw Error('Live listeners require terrain data');
   // Timed network load uses exactly the same passive radio as Live.
   // Do not pay for a second decoder on single-message replays.
@@ -301,7 +308,7 @@ function run(
       : null;
   const health =
     load && c.omitProbes && c.collectText && !isolated
-      ? queueHealth(scans, stations?.points ?? [], end)
+      ? queueHealth(scans, stations?.points ?? [], end, routeTime)
       : null;
   // An optional diagnostic trace can account for unrelated packets around
   // a probe. The player only needs the probe's own event log.
@@ -376,7 +383,7 @@ function run(
     dm = 0,
     dmHits = 0,
     ack = 0;
-  const snapshot = (t) => clamp(Math.round(t / 60), 0, scans.length - 1);
+  const snapshot = (t) => clamp(Math.round(routeTime(t) / 60), 0, scans.length - 1);
   // A matched outage keeps node IDs, shadow draws, and the demand RNG stable.
   const disabled = new Set(c.offlineBeacons ?? []);
   const powers = scans[0].nodes.map((node, i) =>
@@ -571,7 +578,7 @@ function run(
       }
     }
     if (t >= 0 && t < end) {
-      load?.offered(t, kind, p.air);
+      load?.offered(t, kind, p.air, text ? (pki ? 'dm' : group ? 'group' : 'text') : null);
       if (audit && text) audit.offered[p.auditKind]++;
       // DeviceTelemetry.cpp:103–117 samples the sender's meter when the
       // report is built. Queue delay and forwarding never change that value.
@@ -926,7 +933,7 @@ function run(
         audience,
       );
       const listened = timedMeter && t < end
-        ? timedMeter.start(t, finish, from, scan, stations.heard(scan, from, t), p.kind, wave, audience) : null;
+        ? timedMeter.start(t, finish, from, scan, stations.heard(scan, from, t), p.kind, wave, audience, opaque) : null;
       // Root identity excludes this probe, all its relays and both kinds of
       // ACK. Keep unrelated receipts, even during warm-up and drain when the
       // visible chart may have no entry. Times here are still absolute.
@@ -1013,7 +1020,7 @@ function run(
           if (!legacyCredit && i !== from && !radioReadout(frame, i)) continue;
           const ms = legacyCredit ? legacyCredit[i] : credited;
           if (observer && i === source) {
-            observer.credit(p, wave, now, ms, i !== from && receptionFailure(frame, i));
+            observer.credit(p, wave, now, ms, i !== from && receptionFailure(frame, i), opaque);
             if (i === from) observer.transmit(wave);
             else {
               const opaque = opaqueAt(p, i);
@@ -1460,7 +1467,9 @@ function run(
   // An explicit total is the Poisson intensity across all handhelds.
   // Changing the audience or text length keeps the arrival clock intact.
   // Without edits preserve the original per-member process and seeded runs.
-  const shares = routineShares(c);
+  let shares = routineShares(c);
+  let retuned = false, mixChanged = false;
+  const writers = [];
   const groupSenders = [];
   const privateShare = audit?.publicFixOnly ? 0 : (c.privatePositionShare ?? buildOf(c).defaults.privatePositionShare) / 100;
   const privateOptIn = random(c.seed + 78289);
@@ -1491,7 +1500,7 @@ function run(
     demand(); // Keep the historical demand phases after removing the ESP32 mix.
     const scale = intervalScale(c, radio, neighbours[i]);
     const squad = demand() < squadShare;
-    if (shares && squad && keys.squads[i].targets) groupSenders.push(i);
+    if ((rolling || shares) && squad && keys.squads[i].targets) groupSenders.push(i);
     // EF27 PositionPrecision.cpp:25–56. The published sample squad key
     // cannot send fixes. A provisioned member can text without enabling
     // precise positions. Draw once per handset on a separate stream.
@@ -1531,10 +1540,10 @@ function run(
       // No stage movement before t=0. The independent GPS clock samples
       // the interpolated route, then the radio retains that fix between polls.
       const fix = (t) => {
-        const minute = t / 60,
+        const minute = routeTime(t) / 60,
           j = Math.min(Math.floor(minute), scans.length - 1);
         const a = scans[j].nodes[i],
-          b = scans[Math.min(j + 1, scans.length - 1)].nodes[i];
+          b = minute === j ? a : scans[Math.min(j + 1, scans.length - 1)].nodes[i];
         clock.fix(
           t,
           a === b ? a : { x: a.x + (b.x - a.x) * (minute - j), y: a.y + (b.y - a.y) * (minute - j) },
@@ -1586,27 +1595,39 @@ function run(
     const rate = (c.messagesPerHour == null
       ? hourlyTexts(Number(squad)) * c.traffic
       : c.messagesPerHour / c.users) / 3600;
-    if (rate === 0) continue;
+    if (!rolling && rate === 0) continue;
     // Source selection happens at the request, after all squad memberships
     // are known. Reuse the peer draw for group senders so neither the next
     // arrival nor the GPS stream depends on message type. If no users are
     // active, an explicit group request can come from any assigned member.
     const request = (t, { kind, size }, choice) => {
-      const from = kind === 'group' && groupSenders.length && (!squad || !keys.squads[i].targets)
+      const from = kind === 'group' && shares && groupSenders.length && (!squad || !keys.squads[i].targets)
         ? groupSenders[Math.floor(choice * groupSenders.length)] : i;
       const to = kind === 'dm'
         ? peer(c.users, i, choice, c.mixedTraffic && squad ? keys.squads[i].ids : null) : -1;
       send(t, from, kind, size, to);
     };
+    if (rolling) writers.push({ squad, request });
+    if (!rate) continue;
     // Keep the original four-minute demand identical when extending a walk.
     // A Poisson arrival process can restart at the boundary without bias.
     const offer = (start, stop, texts, lengths) => {
       for (let t = start - logSurvival(texts()) / rate; t < stop; t -= logSurvival(texts()) / rate) {
-        const message = routineMessage(c, squad, texts(), lengths, shares);
+        const draw = texts();
+        let sizeDraw;
+        const message = routineMessage(c, squad, draw, () => (sizeDraw = lengths()), shares);
         const choice = texts();
         // Keep all draws through 240 s even in a demand-stop audit. A
         // shorter loop would change the earlier schedule for later radios.
-        if (t < demandEnd) events.add(t, (now) => request(now, message, choice));
+        if (t < demandEnd) events.add(t, (now) => {
+          if (retuned) return;
+          // Changing only the mix preserves the original request times,
+          // senders and payload quantiles, including pending draws.
+          const current = mixChanged
+            ? routineMessage(c, squad, draw, () => sizeDraw ?? lengths(), shares)
+            : message;
+          request(now, current, choice);
+        });
       }
     };
     offer(-60, 240, texts, lengths);
@@ -1615,7 +1636,7 @@ function run(
       const nextText = random(c.seed + 51001 + i),
         nextSize = random(c.seed + 61001 + i);
       const later = (t) => {
-        if (t >= demandEnd) return;
+        if (retuned || t >= demandEnd) return;
         request(t, routineMessage(c, squad, nextText(), nextSize, shares), nextText());
         events.add(t - logSurvival(nextText()) / rate, later);
       };
@@ -1714,8 +1735,56 @@ function run(
         earlier: { active, ...earlier },
       };
     };
+    // After the first rate edit, the independent equal-rate handset
+    // Poisson processes are equivalent to one process with a uniform
+    // writer draw. Integrate the remaining hazard over each second, even
+    // while dragging. Zero freezes this clock only. Never cancel an
+    // existing radio request, relay, retry, GPS fix or manual send.
+    const arrivals = random(c.seed + 99071);
+    const senderDraw = random(c.seed + 99073);
+    const kindDraw = random(c.seed + 99079);
+    const sizeDraw = random(c.seed + 99083);
+    let remaining = -logSurvival(arrivals());
+    function offerSecond() {
+      const intensity = c.messagesPerHour / 3600;
+      if (!intensity) return;
+      while (remaining < intensity) {
+        const t = clock + remaining / intensity;
+        const { squad, request } = writers[Math.floor(senderDraw() * writers.length)];
+        const message = routineMessage(c, squad, kindDraw(), sizeDraw, shares);
+        const choice = senderDraw();
+        events.add(t, (now) => request(now, message, choice));
+        remaining -= logSurvival(arrivals());
+      }
+      remaining -= intensity;
+    }
+    function tune(patch) {
+      if (patch.messagesPerHour != null) {
+        const rate = patch.messagesPerHour;
+        if (!Number.isFinite(rate) || rate < 0 || rate > maxHourly) throw Error('Invalid hourly rate');
+        c.messagesPerHour = rate;
+        retuned = true;
+      }
+      if (patch.textMix) {
+        const split = kinds.map(k => patch.textMix[k]);
+        if (split.some(v => !Number.isInteger(v) || v < 0) || split.reduce((a, b) => a + b) !== 100)
+          throw Error('Invalid text mix');
+        c.textMix = { ...patch.textMix };
+        c.mixedTraffic = true;
+        mixChanged = true;
+      }
+      shares = routineShares(c);
+      if (patch.walking != null) {
+        walked = routeTime(clock);
+        walkAt = clock;
+        walking = !!patch.walking;
+      }
+    }
     const read = () => {
       const sample = load.read(clock);
+      sample.walk = routeTime(clock);
+      sample.row.rate = messageRate(c);
+      sample.row.walking = walking && sample.walk < routeEnd;
       sample.row.observer = observer.read(shared.meters.seconds(source, clock), shared.queues[source].length, clock);
       if (scaling) sample.row.observer.routineHops = scaling.limit(source, 'position', c.hops);
       sample.health = health.sample(clock, shared.queues, messages);
@@ -1727,10 +1796,11 @@ function run(
       initial: read(),
       points: stations.points,
       radius: health.data.radius,
-      advance(seconds = 1, inject = false) {
+      advance(seconds = 1, inject = false, edits) {
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) throw Error('Invalid clock step');
+        if (edits) tune(edits);
         if (inject) {
-          // Live has no scheduled user traffic. The first explicit DM can
+          // Live has no scheduled probes. The first explicit DM can
           // request discovery on this same channel, with normal retries.
           if (requestedAt != null && !probes.length) throw Error('Route discovery in progress');
           if (requestedAt == null && traceFirst) {
@@ -1744,11 +1814,14 @@ function run(
         }
         const samples = [];
         for (let i = 0; i < seconds; i++) {
+          if (retuned) offerSecond();
           events.run(++clock, true);
           // A reply releases the DM at its exact receive time. If discovery
           // fails, fall back at the first tick after its last possible copy.
           if (afterTrace && !tracesOnAir && !hasWork((p) => p.tracing)) afterTrace(clock);
-          samples.push(read());
+          const sample = read();
+          if (i === 0 && edits) sample.row.edits = edits;
+          samples.push(sample);
         }
         return samples;
       },

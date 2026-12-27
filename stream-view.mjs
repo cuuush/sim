@@ -34,11 +34,15 @@ export function streamView(load, pull, sender) {
   load.meter = first.meter;
   const pending = [];
   let requested = false,
+    edits,
+    editing = false,
     send = false,
     sendAt = null,
     horizon = 0,
     shown = 0;
+  let walked = first.walk ?? 0;
   function append(sample) {
+    load.walk = walked = sample.walk ?? 0;
     shown = sample.t;
     load.series.push(sample.row);
     load.meter = sample.meter;
@@ -75,6 +79,19 @@ export function streamView(load, pull, sender) {
   return {
     sender,
     ceiling: () => horizon,
+    // Only affect the next unsimulated second. Multiple pointer events
+    // while one pull is in flight produce a single coherent edit.
+    tune(patch) {
+      edits = { ...edits, ...patch };
+    },
+    get tuning() {
+      return !!edits || pending.some(sample => sample.row.edits) || editing;
+    },
+    motionAt(t) {
+      const to = pending[0];
+      if (to?.walk == null) return walked;
+      return walked + (to.walk - walked) * Math.max(0, Math.min(1, t - shown));
+    },
     inject() {
       send = true;
     },
@@ -82,7 +99,7 @@ export function streamView(load, pull, sender) {
       return send || sendAt != null;
     },
     accept(samples) {
-      requested = false;
+      requested = editing = false;
       horizon = samples.at(-1).t;
       pending.push(...samples);
       load.transmissions = load.transmissions
@@ -94,7 +111,9 @@ export function streamView(load, pull, sender) {
       if (!playing || requested || horizon - time > 0.25 * speed) return;
       requested = true;
       if (send) sendAt = horizon;
-      pull(Math.ceil(speed / 5), send);
+      editing = !!edits;
+      pull(Math.ceil(speed / 5), send, edits);
+      edits = undefined;
       send = false;
     },
   };

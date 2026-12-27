@@ -3,17 +3,24 @@ import { trafficLegend, trafficKind } from './message-type.mjs';
 
 // The simulator can identify an unreadable packet using its transmitter.
 // Keep aggregate buckets for the selected radio and each passive listener.
-const kinds = [...Object.keys(trafficLegend), 'privateFix'];
+const detailed = {
+  privateFix: 'Private GPS', telemetry: 'Telemetry', nodeinfo: 'Node info',
+  beacon: 'Camp ID', trace: 'Trace', traceReply: 'Trace reply',
+};
+const kinds = [...Object.keys(trafficLegend), ...Object.keys(detailed)];
+export function meterEntries(row) {
+  return kinds.map((kind, i) => {
+    const category = trafficKind({ kind });
+    const [color, name] = trafficLegend[category];
+    const label = kind === 'position' ? 'Coarse GPS' : detailed[kind] ?? name;
+    return { kind, category, color, label, ms: row.credits[i] ?? 0, relay: row.forwardedMs?.[i], opaque: row.opaqueMs?.[i] };
+  });
+}
 export function breakdown(row) {
   if (!row.credits) return '';
   const total = row.credits.reduce((a, b) => a + b, 0);
   if (!total) return '<p class="sub">No airtime credited in the current meter window.</p>';
-  const entries = kinds
-    .map((kind, i) => {
-      const [color, name] = trafficLegend[kind] ?? trafficLegend.position;
-      const label = kind === 'privateFix' ? 'Private GPS' : kind === 'position' ? 'Coarse GPS' : name;
-      return { color, label, ms: row.credits[i] };
-    })
+  const entries = meterEntries(row)
     .filter((entry) => entry.ms)
     .sort((a, b) => b.ms - a.ms);
   return (
@@ -54,17 +61,24 @@ const counters = () => ({
 });
 
 export function meterMix(offset) {
-  const ledger = deviceMeters(new Uint32Array(kinds.length + 2).fill(offset), false);
+  const ledger = deviceMeters(new Uint32Array(kinds.length * 3 + 2).fill(offset), false);
   return {
-    credit(kind, audience, relay, t, ms, bad) {
-      const key = kind === 'privateFix' ? kind : trafficKind({ kind, audience });
-      ledger.credit(kinds.indexOf(key), t, ms);
-      if (relay) ledger.credit(kinds.length, t, ms);
+    credit(kind, audience, relay, t, ms, bad, opaque = false) {
+      const key = detailed[kind] ? kind : trafficKind({ kind, audience });
+      const i = kinds.indexOf(key);
+      ledger.credit(i, t, ms);
+      if (relay) {
+        ledger.credit(kinds.length, t, ms);
+        ledger.credit(kinds.length + 2 + i, t, ms);
+        if (opaque) ledger.credit(kinds.length * 2 + 2 + i, t, ms);
+      }
       if (bad) ledger.credit(kinds.length + 1, t, ms);
     },
     read(t) {
       return {
         credits: kinds.map((_, i) => ledger.milliseconds(i, t)),
+        forwardedMs: kinds.map((_, i) => ledger.milliseconds(kinds.length + 2 + i, t)),
+        opaqueMs: kinds.map((_, i) => ledger.milliseconds(kinds.length * 2 + 2 + i, t)),
         relayMs: ledger.milliseconds(kinds.length, t),
         badMs: ledger.milliseconds(kinds.length + 1, t),
       };
@@ -76,9 +90,9 @@ export function localObserver(offset) {
   const mix = meterMix(offset);
   let current = counters();
   return {
-    credit(packet, relay, t, ms, bad) {
+    credit(packet, relay, t, ms, bad, opaque) {
       const { kind, group, pki } = packet;
-      mix.credit(kind, pki ? 'dm' : group ? 'group' : null, relay, t, ms, bad);
+      mix.credit(kind, pki ? 'dm' : group ? 'group' : null, relay, t, ms, bad, opaque);
     },
     receive(failed, repeat, opaque, text) {
       if (failed) current.bad++;
