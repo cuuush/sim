@@ -200,6 +200,7 @@ export function setup(c, id, site) {
     split: [...split],
     focus: 0,
     move: !!c.move || id === 'turnover' || id === 'exit',
+    turnover: !!c.turnover && id !== 'turnover' && id !== 'exit',
     probeText: messages[id] || '',
     departureShare: id === 'exit' ? 20 : 0,
   };

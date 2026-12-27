@@ -12,7 +12,7 @@ import {
 import { createLive, liveTrace } from './live.mjs';
 import { stress } from './stress.mjs';
 import { heatLegend } from './health-map.mjs';
-import { meanQueue, queueValue, queueTrace, queueReport } from './queue-view.mjs';
+import { meanQueue, queueValue, queueTrace, queueReport, airtimeReport } from './queue-view.mjs';
 
 const $ = (id) => document.getElementById(id);
 const key = (hex, label) =>
@@ -132,7 +132,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
   }
   for (const b of $('trafficProfiles').children)
     b.onclick = () => {
-      const { move, burst, burstWindow } = profiles[b.dataset.profile];
+      const { move, turnover, burst, burstWindow } = profiles[b.dataset.profile];
       suspend();
       initial = 0;
       resume = true;
@@ -140,6 +140,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
       // selected audience so demand can change without changing membership.
       apply({
         move,
+        turnover,
         burst,
         burstWindow,
         ...(b.dataset.profile === 'chat' && (c.mixedTraffic || !c.chatSize) &&
@@ -202,7 +203,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
       (c.move
         ? c.departureShare
           ? 'Ranch lets out. Other stages stay put. About one in five departing radios texts in the first minute.'
-          : 'Stage crowds are walking. Camp radios stay put.'
+          : c.turnover
+            ? 'Stagegoers leave at staggered times. Camp radios stay put.'
+            : 'Stage crowds are walking. Camp radios stay put.'
         : 'Radios stay in place. Position updates and texts continue.') +
       '</p>' +
       (c.burst
@@ -321,7 +324,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
             ' queued relays after hearing readable duplicates.</p>' +
             '<p>Send uses the sender and audience selected on the map. The simulator can see who received a copy. A real group sender cannot. The live clock keeps running until you pause, change settings or leave.</p>';
         }
-        open(load.monitors[index].name + ' · Network load', info + report);
+        open(load.monitors[index].name + ' · Network load', airtimeReport(load, index, second) + info + report);
       },
       selected,
       playing: resume && !$('dialog').open,

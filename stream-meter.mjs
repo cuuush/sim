@@ -1,7 +1,8 @@
 // Continuous observation uses the same fixed listeners as a timed run.
 // Integrate the union at each listener independently. A separate decoder
 // estimates which frames could generate a firmware RX or bad-CRC readout.
-// Neither counter participates in forwarding or changes the traffic.
+// All measurements are passive. None affect forwarding or traffic.
+import { listenerAirtime } from './load.mjs';
 import { deviceMeters, uptimeOffsets } from './radio-time.mjs';
 import { decoder, radioReadout } from './reception.mjs';
 
@@ -18,6 +19,7 @@ const blank = () => ({
 });
 export function streamMeter(stations, radio, captureDb, rxInterrupts = false, seed) {
   const n = stations.points.length;
+  const copies = listenerAirtime(n);
   const rx = decoder(n, radio.symbol, (f, i) => f.levels[i], captureDb, rxInterrupts);
   const air = new Set();
   const tails = new Float64Array(n).fill(-60);
@@ -34,6 +36,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     transmissions = [];
   function start(t, end, wave, born, from, kind, scan, opaque, audience) {
     const heard = stations.heard(scan, from, t);
+    copies.record(heard, t, end, wave);
     // Passive listeners are outside the transmitting ID space.
     const frame = { t, end, from: from + n, audible: [], levels: stations.levels(scan, from, t) };
     for (let i = 0; i < n; i++) {
@@ -79,7 +82,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
       return Math.min(100, (seconds * 100) / 60);
     });
     const meter = busy.map((_, i) => meters.milliseconds(i, t) / 600);
-    const result = { t, busy, meter, row, transmissions };
+    const result = { t, busy, meter, row, transmissions, ...copies.read(t) };
     row = blank();
     transmissions = [];
     return result;

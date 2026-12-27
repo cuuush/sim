@@ -48,7 +48,8 @@ export function loadSession(c, base, selection) {
       drafts.clear();
       if (!shared) return { base, ...map.selection };
       return { ...map.selection, ...shared.selection, base: shared.base,
-        changed: true, walkChanged: map.settings.move !== shared.settings.move };
+        changed: true,
+        walkChanged: map.settings.move !== shared.settings.move || !!map.settings.turnover !== !!shared.settings.turnover };
     },
   };
 }

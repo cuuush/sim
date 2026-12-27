@@ -160,6 +160,10 @@ export function auditLoad(c, scans, audit, sender = null) {
     throw Error('Invalid history size');
   // EF27's AdminModule.cpp:977–983 maps ROUTER_LATE back to CLIENT.
   if (audit.lateCamp && c.firmware !== 'stock') throw Error('Late camp relays require stock firmware');
+  // For offline LOCAL_ONLY sensitivity only. NodeDB identity knowledge
+  // isn't modeled, so require an explicit assumption for opaque unicasts.
+  if (audit.localOnly && (audit.localOnly.length !== c.users || typeof audit.knownPeer !== 'boolean'))
+    throw Error('Select handhelds and state the DM endpoint knowledge assumption');
   audit.cancelled = 0;
   audit.relayKinds = {};
   audit.opaqueKinds = {};
@@ -208,6 +212,13 @@ export function openNetwork(c, scans, source = 0, friend = -1, dm = false) {
   );
 }
 
+// Continuous counterpart of auditLoad for the offline relay study. An
+// experiment is never loaded from the UI, saved settings or a scenario.
+export function auditContinuous(c, scans, study) {
+  return run({ ...c, omitProbes: true, collectText: true }, scans, 0, -1, false, true,
+    false, null, null, true, null, study);
+}
+
 function run(
   c,
   scans,
@@ -220,7 +231,9 @@ function run(
   audit,
   rolling = false,
   progress = null,
+  study = audit,
 ) {
+  const experiment = study?.experiment;
   if (!c.omitProbes && (friend === source || (dmProbe && friend < 0)))
     throw Error('Choose a different recipient');
   const radio = modem(c),
@@ -558,6 +571,7 @@ function run(
         }
         if (kind === 'dm') p.message.delivered = p.message.confirmed = false;
         messages.push(p.message);
+        study?.onRequest?.(p.message, group?.ids);
       }
       counts[kind] = (counts[kind] || 0) + 1;
       if (kind === 'text') textPairs += p.targets;
@@ -620,7 +634,7 @@ function run(
       wait: entry ? time - entry.queuedAt : 0,
     });
   }
-  function enqueue(p, from, wave, now, cw = 0, branch = null, replaceHead = false) {
+  function enqueue(p, from, wave, now, cw = 0, branch = null, replaceHead = false, receivedFrom = -1, retry = false) {
     if (p.root) p.root.queueStats.offered++;
     const q = p.channel.queues[from],
       opaque = wave > 0 && opaqueAt(p, from),
@@ -672,6 +686,7 @@ function run(
     for (let i = at; i < q.length; i++) if (q[i].stats) q[i].stats.overtaken++;
     if (p.root) p.root.queueStats.waiting++;
     q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now, stats });
+    if (experiment && opaque && p.to < 0) experiment.queued(q, q[at], from, receivedFrom, hints.byte, retry);
     audit?.onOffer?.(from, q[at], true, removed);
     if (replaceHead) recordHead(q[0], now);
     if (replaceHead || q[0] !== head) arm(from, now, p.channel);
@@ -1057,6 +1072,14 @@ function run(
             for (const queued of state.queues[i])
               if (queued.p === p && queued.opaque) queued.duplicateTx ??= txIndex ?? -1;
           }
+          // The EF27 experiment can withdraw a pending opaque broadcast
+          // only on a good RF decode. A ring miss with hops left still goes
+          // through normal admission. Origin repeats protect pending work.
+          if (experiment && p.to < 0 && p.opaqueStamps?.[i] && state.queues[i].length &&
+              (!wave || wave === p.limit || state.opaqueWrites[i] - p.opaqueStamps[i] < historySize) &&
+              !receptionFailure(frame, i) &&
+              experiment.repeat(state.queues[i], p, i, from, wave, hints.byte, now >= 0 && now < end))
+            cancel(p, i, 'suppressed', now);
           // A prior eligible opaque decode in the FIFO makes the next copy
           // irrelevant to delivery and suppression. Its airtime still counts.
           if (
@@ -1156,6 +1179,11 @@ function run(
             if (i < c.users) p.reached++;
             if (intended) {
               p.hits++;
+              // Passive offline timings. Count each intended recipient once
+              // and retain late deliveries even during the extra drain.
+              if (study?.onDelivery && p.message) study.onDelivery(p.message, now - p.born);
+              if (audit?.onFix && p.kind === 'privateFix' && p.born >= 0 && p.born < end)
+                audit.onFix(p.from, i, now - p.born);
               if (p.root && p.group) p.lastHit = now - p.born;
             }
             if (p.message) {
@@ -1263,7 +1291,11 @@ function run(
             if (first && status) status.reason = 'directed';
             continue;
           }
-          let replaceHead = false, opaqueCause;
+          // EF27 NextHopRouter.cpp:30–51. A LOCAL_ONLY radio still receives
+          // and forwards its own readable squad traffic. A foreign private
+          // broadcast cannot use it. Opaque PKI needs a known endpoint.
+          if (unreadable && audit?.localOnly?.[i] && !(p.pki && audit.knownPeer)) continue;
+          let replaceHead = false, opaqueCause, opaqueRetry = false;
           if (audit?.cancelOpaque && unreadable && !first) {
             // Isolate cancellation on a successfully decoded non-origin
             // duplicate. Keep PKI, keys, packet sizes and priorities intact.
@@ -1284,6 +1316,7 @@ function run(
             const previous = p.opaqueStamps[i];
             const inserted = claimOpaque(state.opaqueWrites, p.opaqueStamps, i, historySize);
             if (!inserted && !originRepeat) continue;
+            opaqueRetry = !inserted;
             // These categories say which rule let this exact copy through.
             // A retry arriving after FIFO turnover would qualify either way.
             if (event) opaqueCause = !previous ? 'first' : inserted ? 'expired' : 'retry';
@@ -1335,7 +1368,7 @@ function run(
                 }
               : null;
           if (status && status.tx < 0) status.reason = 'queued';
-          enqueue(p, i, wave + 1, now, cw, ancestry, replaceHead);
+          enqueue(p, i, wave + 1, now, cw, ancestry, replaceHead, from, opaqueRetry);
         }
         // Redraw backoff after this frame has been credited and any decoded
         // duplicates have cancelled the corresponding queued transmissions.
@@ -1457,6 +1490,8 @@ function run(
         clock.fix(
           t,
           a === b ? a : { x: a.x + (b.x - a.x) * (minute - j), y: a.y + (b.y - a.y) * (minute - j) },
+          audit?.gateFreshFix && (!experiment || experiment.enabled(i)) &&
+            (c.smartEnabled === false || shared.meters.seconds(i, t) >= 15),
         );
         if (t + gpsSeconds < demandEnd) events.add(t + gpsSeconds, fix);
       };

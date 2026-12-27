@@ -919,7 +919,8 @@
 }
 #trafficLab #trafficProfiles {
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 0 0 2px;
   gap: 2px;
 }
