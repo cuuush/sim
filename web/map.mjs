@@ -5,7 +5,7 @@ import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, stages, roads, camps, distribution } from './scene.mjs';
 import { drawStructures } from './structures.mjs';
-import { Festival, drawFootways } from './festival.mjs';
+import { Festival, drawFootways, drawNames } from './festival.mjs';
 import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
@@ -331,11 +331,53 @@ export class MapView {
     }
     if (!this.coverage) return;
     this.coverage.append(patch, performance.now());
-    if (this.showCoverage()) this.requestEffects();
+    if (this.showCoverage()) {
+      // The first batch needs to separate the foreground from the land.
+      if (this.sweep) this.requestEffects();
+      else this.redraw();
+    }
   }
   showCoverage() {
     return this.coverage && !this.live && !this.animation && !this.inbound &&
       !this.drag?.preview && this.signalVisible && this.view === 'signal';
+  }
+  // While the field grows, use a temporary middle layer. Land stays on
+  // #map and the same cars, people, radios and labels that cover the
+  // finished field stay on #waves. Only the field animates per batch.
+  coverageForeground(now) {
+    if (!this.showCoverage()) {
+      if (this.sweep) {
+        this.sweep.canvas.width = 0;
+        this.sweep.canvas.remove();
+        this.sweep = null;
+        this.effect.resetTransform();
+        this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
+      }
+      return this.ctx;
+    }
+    const { w, h, ratio } = this;
+    if (!this.sweep) {
+      const canvas = document.createElement('canvas');
+      canvas.id = 'signalSweep';
+      canvas.setAttribute('aria-hidden', 'true');
+      this.sweep = canvas.getContext('2d');
+      if (!this.sweep) {
+        // No spare canvas. Paint inline in the same order as the final grid.
+        this.paintCoverage(this.ctx, now);
+        return this.ctx;
+      }
+      this.overlay.before(canvas);
+    }
+    // Bound the extra buffer to 6 MiB, leaving text at full resolution.
+    const canvas = this.sweep.canvas;
+    const scale = Math.min(ratio, Math.sqrt(1572864 / (w * h)));
+    const width = Math.floor(w * scale), height = Math.floor(h * scale);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    this.sweep.setTransform(width / w, 0, 0, height / h, 0, 0);
+    this.effect.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.effect.clearRect(0, 0, w, h);
+    return this.effect;
   }
   setHeat(values) {
     if (values) {
@@ -560,8 +602,8 @@ export class MapView {
         ? this.preview
         : null;
     const inbound = !dynamic && this.inbound;
-    const ctx = this.ctx,
-      z = this.zoom,
+    let ctx = this.ctx;
+    const z = this.zoom,
       w = this.w,
       h = this.h;
     const sx = (x) => (x - this.cx) * z + w / 2,
@@ -627,6 +669,7 @@ export class MapView {
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
     if (view === 'crowd') tile((this.cloud ??= this.crowdRaster(this.scene)));
+    ctx = this.coverageForeground(now);
     if (!festival && this.layers.camps) {
       for (const [, l, t, r, b] of camps) {
         ctx.strokeStyle = '#edcf925e';
@@ -685,12 +728,14 @@ export class MapView {
       if (detail > 0) {
         if (!this.peopleTiles) this.indexPeople(this.scene);
         ctx.globalAlpha = detail;
-        this.figures.stationary(this);
+        this.figures.stationary(this, ctx);
         ctx.globalAlpha = 1;
       } else if (z < 3) this.figures.release();
     }
     // Until the packet model returns, the selected endpoints are just
     // markers. A line must identify an actual simulated reception.
+    if (festival && this.layers.labels && this.layers.camps && z <= 8)
+      drawNames(ctx, { sx, sy, z, w, h });
     if (!festival && this.layers.labels) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -882,7 +927,8 @@ export class MapView {
         if (!visible(x, y, 5)) continue;
         const ox = [72, 48, 50, -50, 66, 58, -56][i],
           oy = [-30, -29, 30, -33, -18, 25, -22][i];
-        const nearRight = x > w - 160 && y < 230;
+        // Allow for the full stack of map, zoom and fit controls on phones.
+        const nearRight = x > w - 160 && y < (this.mobile ? 370 : 230);
         label(
           this.c.structures && i === 3 ? 'Center Stage' : s.name,
           x,
@@ -982,20 +1028,21 @@ export class MapView {
     this.effectsDirty = false;
     if (this.live) this.live.draw(this, force);
     else if (this.animation) this.drawReplay();
-    else if (this.coverageDrawn || this.showCoverage()) {
-      const ctx = this.effect, z = this.zoom;
-      ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-      ctx.clearRect(0, 0, this.w, this.h);
-      this.coverageDrawn = !!this.showCoverage();
-      if (!this.coverageDrawn) return;
-      const extent = (HIGH - LOW) * z;
-      this.coverage.draw(ctx, (LOW - this.cx) * z + this.w / 2,
-        (LOW - this.cy) * z + this.h / 2, extent, now ?? performance.now());
-      if (this.coverage.recent.length) this.requestEffects();
-      else if (this.heat) {
-        this.coverage = null;
-        this.redraw();
-      }
+    else if (this.sweep && this.showCoverage()) {
+      this.sweep.clearRect(0, 0, this.w, this.h);
+      this.paintCoverage(this.sweep, now);
+    }
+  }
+  paintCoverage(ctx, now) {
+    const z = this.zoom;
+    this.coverage.draw(ctx, (LOW - this.cx) * z + this.w / 2,
+      (LOW - this.cy) * z + this.h / 2, (HIGH - LOW) * z, now ?? performance.now());
+    if (this.coverage.recent.length) {
+      if (this.sweep) this.requestEffects();
+      else this.redraw();
+    } else if (this.heat) {
+      this.coverage = null;
+      this.redraw();
     }
   }
   drawHopRoute(ctx, nodes, preview, incoming) {

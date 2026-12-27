@@ -361,7 +361,8 @@ function label(ctx, text, size, color, edge) {
     ctx.fillText(line, 0, y);
   }
 }
-function drawNames(ctx, { sx, sy, z, w, h }) {
+export function drawNames(ctx, { sx, sy, z, w, h }) {
+  ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -400,6 +401,7 @@ function drawNames(ctx, { sx, sy, z, w, h }) {
     label(ctx, name.toUpperCase(), clamp(10 * z, 8.7, 13), '#f8ead3', '#232619');
     ctx.restore();
   }
+  ctx.restore();
 }
 
 // Inside an opaque camping or venue polygon the entire ground gradient
@@ -498,7 +500,6 @@ export class Festival {
       for (let i = 0; i < stages.length; i++) drawStage(ctx, i, viewport);
     }
     ctx.restore();
-    if (layers.labels && layers.camps && z <= 8) drawNames(ctx, viewport);
     ctx.restore();
   }
 }

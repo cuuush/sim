@@ -205,6 +205,35 @@ body:not(.monitoring) .map-info {
   min-height: 40px;
   margin-bottom: 16px;
 }
+#notes {
+  min-height: 40px;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.wiki-links {
+  display: grid;
+  margin-top: 16px;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.wiki-links b {
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.wiki-links small {
+  font-weight: 400;
+}
+.wiki-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  text-underline-offset: 3px;
+}
+.wiki-links a span {
+  font-size: 18px;
+}
 #guideText h3 {
   color: var(--lime);
 }

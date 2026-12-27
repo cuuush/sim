@@ -7,6 +7,7 @@ Run 'python3 scripts/check_ui.py'. No remote services or screenshots are used.
 """
 from decimal import Decimal, ROUND_HALF_UP
 import csv
+import json
 import os
 from pathlib import Path
 import re
@@ -31,7 +32,7 @@ def check_width(page):
     problems = page.evaluate("""() => {
         const width = document.documentElement.clientWidth;
         const elements = document.querySelectorAll(
-          'header button, #trafficLab button, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
+          'header button, header a, #trafficLab button, .map-top button, .zoom button, .dock button, .dock select, #panel button, dialog[open]');
         const bad = [];
         if (document.documentElement.scrollWidth > width) bad.push('page');
         const modal = document.querySelector('dialog[open]');
@@ -588,6 +589,12 @@ def check_camp(page):
 
 
 def check_planning(page):
+    # Match the reference test modem even after resetting to Turbo.
+    if page.locator("#sheet").get_attribute("aria-expanded") == "false":
+        page.locator("#sheet").tap()
+    page.locator("#preset").select_option("MediumFast")
+    ready(page)
+    page.locator("#sheet").tap()
     choose_scenario(page, "back40", repeated=True)
     replay_ready(page)
     expect(page.locator(".replay-header")).to_contain_text("Back 40 to GA")
@@ -657,9 +664,11 @@ def mobile(page):
     expect(page.locator('[data-scene="day"]')).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#summary")).to_have_text("500 nodes · 10 beacons")
     expect(page.locator("#beacons")).to_have_value("10")
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
     def night():
         # The published traffic and camp fixtures use the peak-night radio IDs.
         page.locator("#sheet").tap()
+        page.locator("#preset").select_option("MediumFast")
         page.locator('[data-scene="night"]').tap()
         ready(page)
         if page.locator("#sheet").get_attribute("aria-expanded") == "true":
@@ -697,7 +706,7 @@ def check_camp_relays(page):
     # must leave the audience unchanged, even with a destination in focus.
     prompt = page.locator("#mapPickPrompt")
     report = page.locator(".camp-relays")
-    page.goto(URL + "?source=451&inspect=149&quiet=1")
+    page.goto(URL + "?source=451&inspect=149&quiet=1&preset=MediumFast")
     ready(page)
     expect(prompt).to_contain_text("Node 451 → Beacon 1 → Node 149")
     expect(prompt).to_contain_text("Heard in 8 of 8 sends")
@@ -714,7 +723,7 @@ def check_camp_relays(page):
     expect(prompt).to_contain_text("Node 451 → Beacon 1")
     page.locator("#showProfile").tap()
     expect(page.locator(".link-brief")).to_contain_text("Forwarded at 0.75 s")
-    page.goto(URL + "?source=149&inspect=451&quiet=1")
+    page.goto(URL + "?source=149&inspect=451&quiet=1&preset=MediumFast")
     ready(page)
     expect(prompt).to_contain_text("Node 149 → Node 492 → Beacon 7 → Node 451")
     expect(prompt).to_contain_text("3 links · 2 relays")
@@ -736,14 +745,31 @@ def check_camp_relays(page):
 
 
 def check_scenario_link(page):
-    page.locator("#notes").tap()
-    faq = page.locator("#faq")
-    expect(faq).to_contain_text("FAQ")
-    faq.locator("summary").first.tap()
-    expect(faq.locator("details[open]")).to_contain_text("forward")
+    link = page.locator("#notes")
+    expect(link).to_have_attribute("target", "_blank")
+    expect(link).to_have_attribute("rel", "noopener")
     check_width(page)
+    if link.get_attribute("href") == "./wiki/":  # Production build includes the wiki.
+        with page.expect_popup() as popup:
+            link.tap()
+        wiki = popup.value
+        expect(wiki).to_have_url(URL + "wiki/")
+        expect(wiki.locator("a[href='faq.html']").first).to_be_visible()
+        wiki.close()
+        page.bring_to_front()
+    else:
+        expect(link).to_have_attribute("href", "https://cuuush.github.io/sim/wiki/")
+    expect(page.locator("#dialog")).to_be_hidden()
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    if page.locator("#sheet").get_attribute("aria-expanded") == "false":
+        page.locator("#sheet").tap()
+    page.locator("#savedPresets").tap()
+    with page.expect_download() as download:
+        page.locator("#save").tap()
+    scenario = json.loads(download.value.path().read_text())
+    assert scenario["config"]["preset"] == "MediumTurbo" and len(scenario["nodes"]) == 510
     page.locator("#close").tap()
-    page.goto(URL + "?scenario=back40")
+    page.goto(URL + "?scenario=back40&preset=MediumFast")
     replay_ready(page)
     expect(page.locator(".replay-header")).to_contain_text("Back 40 to GA")
     finish_replay(page)
@@ -1127,7 +1153,7 @@ def desktop(page):
     print("Desktop airtime comparison, hop limits and preset selection passed", flush=True)
 
 
-def exercise(browser, test, width, height):
+def exercise(browser, test, width, height, *, reference=False):
     touch = test is not desktop
     page = browser.new_page(viewport={"width": width, "height": height}, is_mobile=touch, has_touch=touch)
     page.set_default_timeout(15_000)
@@ -1136,7 +1162,8 @@ def exercise(browser, test, width, height):
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(URL) else route.abort())
     try:
-        page.goto(URL)
+        # Hold the reference modem fixed for recorded packet timelines.
+        page.goto(URL + ("?preset=MediumFast" if reference else ""))
         ready(page)
         test(page)
         assert not errors, errors
@@ -1156,8 +1183,8 @@ if __name__ == "__main__":
         exercise(browser, desktop, 1440, 900)
         exercise(browser, check_scenario_link, 320, 640)
         exercise(browser, check_camp_relays, 320, 640)
-        exercise(browser, check_single, 393, 852)
+        exercise(browser, check_single, 393, 852, reference=True)
         exercise(browser, check_ack_waves, 320, 640)
-        exercise(browser, check_quick_test, 320, 640)
-        exercise(browser, check_hop_change, 393, 852)
+        exercise(browser, check_quick_test, 320, 640, reference=True)
+        exercise(browser, check_hop_change, 393, 852, reference=True)
         browser.close()

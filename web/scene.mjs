@@ -244,6 +244,8 @@ export const interactiveDefaults = {
 // The app and current planning studies use ten camp clients. Keep the
 // published five-client fixtures reproducible under interactiveDefaults.
 export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
+// The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
+export const webDefaults = { ...planningDefaults, preset: 'MediumTurbo' };
 
 // Largest remainders preserve the exact population, even in small groups.
 function divide(total, weights) {

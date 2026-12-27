@@ -88,7 +88,7 @@ test('A scenario cannot replace manual controls. Further radio and beacon edits 
 test('Shared examples bypass autosave, including reset, and keep their own named copies', () => {
   const { app, base, tab } = browser();
   app.remember({ ...defaults, power: 12 }, base);
-  for (const query of ['?scenario=stages', '?source=461&inspect=145']) {
+  for (const query of ['?scenario=stages', '?source=461&inspect=145', '?preset=MediumFast']) {
     const linked = tab(query);
     assert.equal(linked.current, null);
     linked.remember(defaults, base);
@@ -97,7 +97,8 @@ test('Shared examples bypass autosave, including reset, and keep their own named
     assert.ok(linked.save(query, defaults, base));
     assert.equal(tab().current.settings.power, 12);
   }
-  assert.equal(app.list().length, 2);
+  assert.equal(app.list().length, 3);
+  assert.equal(tab('?preset=other').current.settings.power, 12);
 });
 
 test('Named presets survive reset, require confirmation to replace, and refresh across tabs', () => {

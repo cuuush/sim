@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { campAt } from './camping.mjs';
 import { distribution, festivalScenarios, parked, stages } from './scene.mjs';
 import { presets } from './rf.mjs';
@@ -189,7 +190,7 @@ const scenarioGroups = [
 
 export function settingsStore(params, storage = () => localStorage) {
   const linked = ['scenario', 'source', 'inspect'].some((key) => params.has(key)) ||
-    Object.hasOwn(builds, params.get('firmware'));
+    Object.hasOwn(builds, params.get('firmware')) || Object.hasOwn(presets, params.get('preset'));
   let error = '',
     previous,
     preferred;
@@ -272,7 +273,7 @@ export function settingsStore(params, storage = () => localStorage) {
   };
 }
 
-export function showPresets(store, c, base, open, load) {
+export function showPresets(store, c, base, open, load, download) {
   const $ = (id) => document.getElementById(id);
   const intro = store.linked
     ? 'This shared example opens with fixed settings. Save a preset here to keep edits.'
@@ -285,14 +286,18 @@ export function showPresets(store, c, base, open, load) {
       <button class="accent">Save</button>
     </form>
     <p id="presetNotice" role="status"></p>
-    <div id="presetList"></div>`,
+    <div id="presetList"></div>
+    <button id="save" class="outline">Download scenario and results</button>`,
     false,
     `<h3>What gets saved?</h3>
     <p>A named preset includes radio, crowd and traffic settings, camp beacon positions and individual heights. Loading it starts a fresh simulation. Replay progress and individual handheld moves are temporary.</p>
     <h3>Keeping a setup</h3>
     <p>Use a different name to keep both versions. Saving under an existing name asks before replacing it. Reset clears current settings and keeps named presets.</p>
-    <p>Settings stay in this browser. Clearing site data removes them. A shared example starts with its own settings each time you open it.</p>`,
+    <p>Settings stay in this browser. Clearing site data removes them. A shared example starts with its own settings each time you open it.</p>
+    <p>Download saves a JSON snapshot of the current setup and available results. Keep a named preset if you want to load the setup again here.</p>
+    ${wikiLinks('saving')}`,
   );
+  $('save').onclick = download;
   const name = $('presetName');
   const notice = $('presetNotice');
   function render(message = '') {

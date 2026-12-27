@@ -143,11 +143,11 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <nav><a href="./">← Forest Mesh</a><span>Electric Forest · Simulation</span></nav>
 <main><h1>Can the group get the message?</h1>
 <p>Five friends, one encrypted broadcast, four intended recipients. A relay can repeat the message without anyone else in the group receiving it.</p>
-<section><span class="kicker">Current model · One send</span><h2>Texting from the gate</h2>
+<section><span class="kicker">Five-camp study · One send</span><h2>Texting from the gate</h2>
 <p>Four friends, three relay hops and routine traffic. This layout has 250 T1000-E cards, 250 X1s and five camp radios. Wait and last delivery are measured from the request.</p>
-{private_example()}
-<p>* The run ended with packets pending. Relays count distinct radios that forwarded this message, including encrypted copies. A late relay can send after every friend has received it.</p>
-<p><a href="./?scenario=gate">Try the same group ↗</a> · <a href="https://github.com/cuuush/sim/blob/festival-radio/out/receivers/scenarios.csv">Timing data ↗</a></p>
+""" + private_example() + """
+<p>Relays count distinct radios that forwarded this message, including encrypted copies. A late relay can send after every friend has received it.</p>
+<p><a href="./?scenario=gate">Try the ten-camp scenario →</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/scenarios.csv">Timing data ↗</a></p>
 <p>This single simulated send cannot establish a better preset. The studies below used an earlier receiver model with one sensitivity per modem and pairwise collision checks.</p></section>
 <section><span class="kicker">01 · Earlier stage change study</span><h2>Compare airtime and delivery</h2>
 <p>Across five simulated layouts, 125 of 500 radio users text over one minute as stage crowds move. Each layout has 50,000 people and five 3 m camp beacons. Each sender makes one attempt per channel text. Other radios can relay it.</p>
@@ -158,7 +158,7 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 """ + timing() + """
 <p>In <strong>Network load → Results</strong>, run the timing check for your own layout. Real radios may handle damaged frames and closely spaced notifications differently.</p>
 <p><strong>Phone app retries</strong> are a separate choice in Network load settings. The sender can try again if it hears no relay echo. """ + phone() + """</p>
-<a href="https://github.com/cuuush/sim/blob/festival-radio/RECEIVER.md">Receiver audit and matched tests ↗</a></details>
+<a href="https://cuuush.github.io/sim/wiki/receiver.html">Receiver audit and matched tests ↗</a></details>
 <details><summary>What if all 125 press send at once?</summary>""" + settings('surge') + """
 <p>Timing changes the outcome. Simultaneous requests enter separate radio queues. A collision can suppress later relays, so a sharper burst can sometimes score better in this model.</p></details>
 <small>Fast and Turbo mean MediumFast and MediumTurbo. All 4 counts complete messages out of 625. P95 shows the median across runs of the 95th percentile wait to start for requests that transmitted. Busy is mean handheld median RF occupancy.</small></section>
@@ -173,9 +173,9 @@ strong{font-weight:670}footer{padding-top:20px;border-top:1px solid #33464c}
 <p>The extra site improved the direct path into camp. Under heavy load, group delivery stayed near one in four. Check traffic before adding more relays.</p></section>
 <section><span class="kicker">04 · Receipts</span><h2>What can the sender tell?</h2>
 <p>A direct message can get an acknowledgment from the recipient’s radio. A group broadcast has no individual receipts. Ask for an “OK” and follow up by DM if the meetup matters.</p>
-<p>Choose <strong>Direct</strong>, tap a receiver and reopen Direct to compare automatic next-hop learning with a cold start or a traceroute. In Delivery, look for the difference between a relay echo and a recipient ACK.</p></section></main>
+<p>Choose <strong>Direct</strong>, tap a receiver and reopen Direct to compare automatic next-hop learning with a cold start or a traceroute. In Delivery, look for the difference between a relay echo and a recipient ACK. <a href="https://cuuush.github.io/sim/wiki/faq.html#sending-messages">Messaging FAQ →</a></p></section></main>
 <footer><strong>Simulated estimates</strong><p>Card fit, body loss, forest, vehicles, timing and crowds still need field measurements. Use the locally agreed radio preset at the festival.</p>
-<nav><a href="./">Open simulator</a><a href="https://github.com/cuuush/sim/blob/festival-radio/FESTIVAL.md">Methods and data ↗</a></nav></footer>
+<nav><a href="./">Open simulator</a><a href="https://cuuush.github.io/sim/wiki/festival.html">Methods and data ↗</a></nav></footer>
 </body></html>
 """
 (site / 'study.html').write_text(page, encoding='utf-8')

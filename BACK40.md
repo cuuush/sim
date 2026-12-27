@@ -22,7 +22,7 @@ MediumTurbo cost less airtime here and lost some deliveries. Two hops sometimes 
 
 ## Run the test
 
-1. [Play Back 40 to GA](https://cuuush.github.io/sim/?scenario=back40) or choose it in **Scenarios**. Open **Delivery** or the missed count. The scenario chooses an existing camper in each area before computing the radio paths.
+1. [Play Back 40 to GA](https://cuuush.github.io/sim/?scenario=back40&preset=MediumFast) or choose it in **Scenarios**. Open **Delivery** or the missed count. The scenario chooses an existing camper in each area before computing the radio paths.
 2. Choose **Inspect link → Test settings**. Compare deliveries, ACKs and airtime over the same eight send times. Tap a proposed setting to try it in the simulator.
 3. For a placement test, choose **Inspect link → Test a camp beacon** and tap inside the small gold Back 40 rectangle southeast of the venue. The first row retains your existing network. Selecting a height adds the radio. Pinch to aim more precisely.
 4. For a field test, check the actual mount height and antenna, repeat the trip in both directions, and log sent, received and acknowledged frames. Move the mount between trials. Compare to a period with the beacon off. Use only authorized sites and coordinated channel settings.

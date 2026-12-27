@@ -4,7 +4,7 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
-from check_ui import check_width, exercise, finish_replay, ready, replay_ready
+from check_ui import URL, check_width, exercise, finish_replay, ready, replay_ready
 
 
 def audience(page):
@@ -45,6 +45,7 @@ def audience(page):
     tap("[data-route=trace]")
     tap("#dialogHelp")
     expect(page.locator("#dialogGuide")).to_contain_text("acknowledgment")
+    expect(page.locator("#guideText a[href$='faq.html#sending-messages']")).to_be_visible()
     tap("#guideBack")
     expect(page.locator("[data-route=trace]")).to_have_attribute("aria-pressed", "true")
     tap("#sendNow")
@@ -110,7 +111,7 @@ def preview_matches_send(page):
           }
         };
     """)
-    page.reload()
+    page.goto(URL + "?preset=MediumFast")
     ready(page)
     loc = page.locator
     loc("#recipient").tap()
@@ -128,13 +129,13 @@ def preview_matches_send(page):
     loc("#path").tap()
     # A manual send injects one request at t=130. The eight-trial mode
     # is explicitly selected in Scenarios and tested in check_ui.py.
-    expect(loc(".link-brief")).to_contain_text("Beacon 3 → Node 382 → Node 001")
+    expect(loc(".link-brief")).to_contain_text("Beacon 3 → Node 380 → Node 413 → Node 046 → Node 001")
     trace = loc(".packet-evidence")
     expect(trace).to_contain_text("Test 1 of 1")
     trace.locator("summary").tap()
-    expect(trace.locator("li")).to_have_count(6)  # Two outbound links and four for the ACK.
-    expect(trace.locator("li").nth(1)).to_contain_text("Node 382 → Node 001")
-    expect(trace.locator("li").last).to_contain_text("Node 328 → Beacon 3")
+    expect(trace.locator("li")).to_have_count(7)  # Four outbound links and three for the ACK.
+    expect(trace.locator("li").nth(3)).to_contain_text("Node 046 → Node 001")
+    expect(trace.locator("li").last).to_contain_text("Node 288 → Beacon 3")
     expect(trace).to_contain_text("T1000-E")
     expect(trace).to_contain_text("X1")
     expect(trace).to_contain_text("dBm")
@@ -148,18 +149,21 @@ def preview_matches_send(page):
     expect(loc(".replay-delivery")).to_contain_text("ACK received")
     loc(".replay-close").tap()
     loc("#path").tap()
-    expect(loc(".link-brief")).to_contain_text("Beacon 3 → Node 382 → Node 001")
+    expect(loc(".link-brief")).to_contain_text("Beacon 3 → Node 380 → Node 413 → Node 046 → Node 001")
     expect(trace).to_contain_text("Test 1 of 1")
     expect(trace).to_contain_text("ACK returned")
     loc("#close").tap()
     loc("#sheet").tap()
+    # The ten-camp Turbo trace delivers and confirms at three hops.
+    # One relay still delivers but loses the return ACK.
     loc("#preset").select_option("MediumTurbo")
+    loc("#hops").fill("1")
     ready(page)
     loc("#sheet").tap()
     expect(loc("#outcome")).to_be_hidden()
     loc("#path").tap()
     expect(trace).to_contain_text("Test 1 of 1")
-    expect(loc(".link-brief")).to_contain_text("Beacon 3 → Node 382 → Node 445 → Node 001")
+    expect(loc(".link-brief")).to_contain_text("Beacon 3 → Node 041 → Node 001")
     expect(trace).to_contain_text("No ACK returned")
     loc("#close").tap()
     loc("#pulse").tap()

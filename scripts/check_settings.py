@@ -25,7 +25,8 @@ def settings(page):
     page.on("dialog", lambda dialog: dialog.accept())
     open_panel()
     check_width(page)
-    page.select_option("#preset", "MediumTurbo")
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    page.select_option("#preset", "MediumFast")
     page.fill("#hops", "6")
     tap("#advanced")
     changes = {"users": 32, "attendees": 10000, "handheld": 1.37, "beaconSeed": 74,
@@ -65,7 +66,7 @@ def settings(page):
     page.reload()
     ready(page)
     open_panel()
-    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    expect(page.locator("#preset")).to_have_value("MediumFast")
     expect(page.locator("#hops")).to_have_value("6")
     tap("#advanced")
     for key, value in changes.items():
@@ -84,17 +85,18 @@ def settings(page):
     page.select_option("#preset", "LongFast")
     tap("#savedPresets")
     tap(".preset-item button:first-of-type")
-    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    expect(page.locator("#preset")).to_have_value("MediumFast")
     assert current() == initial
     for query in ("?source=461&inspect=145", "?scenario=day"):
         visit(query)
-        expect(page.locator("#preset")).to_have_value("MediumFast")
+        expect(page.locator("#preset")).to_have_value("MediumTurbo")
         assert current() == initial
     visit()
-    expect(page.locator("#preset")).to_have_value("MediumTurbo")
+    expect(page.locator("#preset")).to_have_value("MediumFast")
     tap("#reset")
     tap("#confirmReset")
     assert current() is None
+    expect(page.locator("#preset")).to_have_value("MediumTurbo")
     open_panel()
     tap("#savedPresets")
     tap(".preset-item button:last-of-type")

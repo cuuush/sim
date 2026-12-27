@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 const $ = (id) => document.getElementById(id);
 const green = '#b6ff91',
   blue = '#61dfff',
@@ -126,7 +127,8 @@ export function incoming({ target, users, group, nodes, radioName, open, dialog,
     const help = `<p>Each handheld sends one separate direct message to ${radioName(target)} in the current snapshot. The target stays fixed. The radios are assumed to have each other's keys.</p>
     <p>Direct means no relay was needed. Relayed means a forwarded copy arrived first. An ACK means confirmation also got back to the sender. It cannot tell you whether someone read a message.</p>
     <p>These tests use the selected modem, hop limit, routing and radio settings. Other traffic is quiet. Retries, overlapping relays and contention within each DM still count. Try a pair with background traffic in Direct to compare. A single simulated result can vary on the next send.</p>
-    <p>Expand an area and tap a sender to trace its actual route. Open DM sets up that conversation for a fresh test. The two arrows return to the original broadcast.</p>`;
+    <p>Expand an area and tap a sender to trace its actual route. Open DM sets up that conversation for a fresh test. The two arrows return to the original broadcast.</p>
+    ${wikiLinks('incoming', 'messages')}`;
     open(
       'Who can reach ' + radioName(target) + '?',
       `<p>${nodes[target].name} · ${total} separate DMs · Propagation only</p>

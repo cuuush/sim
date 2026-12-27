@@ -2,7 +2,7 @@
 
 **Current reference.** The [400-radio comparison](OCCUPANCY.md) checks the EF27 timing model, duplicate suppression, sensor sampling and [2026 structures](STRUCTURES.md). The [updated timing examples](BROADCAST.md) and [web regression cases](out/interactive-reference.csv) use current interactive defaults. The measurements below predate these changes and describe a timed experiment. Continuous Live now runs until paused or closed. The browser now restarts an eligible queued wait on completed receive interrupts. See the [current receiver assumptions](SIMULATION.md#reading-a-route).
 
-[Try the simulator](https://cuuush.github.io/sim/) · [One DM](https://cuuush.github.io/sim/?scenario=stages) · [Group message](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast timing](BROADCAST.md) · [Load data](out/mixed-study.csv) · [RF checks](out/live-rf-check.csv)
+[Try the simulator](https://cuuush.github.io/sim/) · [One DM](https://cuuush.github.io/sim/?scenario=stages&preset=MediumFast) · [Group message](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast) · [Broadcast timing](BROADCAST.md) · [Load data](out/mixed-study.csv) · [RF checks](out/live-rf-check.csv)
 
 **Keep MediumFast at three hops as the configuration to beat. Field-test MediumTurbo at two and three hops under the same traffic, especially at camp edges.** MediumTurbo cut waits in the crowded test below. Even its best run reached every intended friend for only 20 of 125 messages. A faster modem also loses about 3 dB of modeled sensitivity. More relays can improve a weak path and make a busy channel worse at the same time.
 
@@ -67,7 +67,7 @@ The smooth-ground term is a reference for diffraction. Real wet ground, vegetati
 
 ## Playback and mobile checks
 
-An instrumented 393 × 852 Chromium viewport at 2× pixel density played 12.02 simulated seconds in 12.09 wall seconds at 1× during [DM a friend](https://cuuush.github.io/sim/?scenario=stages). In the sampled segment, all 28 transmissions that began appeared in a frame with signal data. We compared the visible transmissions at each painted frame with the send and end times in the event log. Running other heavy tests concurrently, one short transmission fell between painted frames. The event remained available by stepping through the timeline. This checks a desktop browser in a mobile layout. A physical phone can render more slowly.
+An instrumented 393 × 852 Chromium viewport at 2× pixel density played 12.02 simulated seconds in 12.09 wall seconds at 1× during [DM a friend](https://cuuush.github.io/sim/?scenario=stages&preset=MediumFast). In the sampled segment, all 28 transmissions that began appeared in a frame with signal data. We compared the visible transmissions at each painted frame with the send and end times in the event log. Running other heavy tests concurrently, one short transmission fell between painted frames. The event remained available by stepping through the timeline. This checks a desktop browser in a mobile layout. A physical phone can render more slowly.
 
 ## What to measure before committing to settings
 

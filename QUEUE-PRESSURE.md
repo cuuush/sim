@@ -1,6 +1,6 @@
 # Would a group message really take 47 minutes?
 
-**The 47-minute mark is the last rebroadcast.** In the [main gate example](https://cuuush.github.io/sim/?scenario=gate) all four friends got the message within 64 seconds. Two other copies were still queued when the last transmission ended. They were both evicted without transmitting, the last at 67 minutes.
+**The 47-minute mark is the last rebroadcast.** In the [main gate example](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast) all four friends got the message within 64 seconds. Two other copies were still queued when the last transmission ended. They were both evicted without transmitting, the last at 67 minutes.
 
 ![A linear time plot for the gate send. All friends receive the message by 63.39 seconds, and the number of distinct receiving radios stops increasing at 6 minutes 50 seconds. The last of 811 transmissions ends at 47 minutes 10 seconds.](charts/gate-timeline.svg)
 

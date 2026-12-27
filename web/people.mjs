@@ -109,8 +109,8 @@ export class People {
   // one padded image (at most 6 MiB) underneath the interactive radio
   // layers. Translate or scale it while the same crowd covers the viewport.
   // Live walking uses the current interpolated positions directly.
-  stationary(map) {
-    const { ctx, scene, c, cx, cy, zoom: z, w, h, ratio, peopleTiles } = map;
+  stationary(map, ctx = map.ctx) {
+    const { scene, c, cx, cy, zoom: z, w, h, ratio, peopleTiles } = map;
     const cacheable = z <= compactZoom, tile = this.tile;
     if (cacheable && tile && this.scene === scene && this.seed === c.crowdSeed &&
         tile.ratio === ratio && tile.w === w && tile.h === h) {

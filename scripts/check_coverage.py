@@ -14,7 +14,7 @@ def check(browser):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.add_init_script("""
-      window.progressLog = {patches: [], paints: [], finished: false, settled: false};
+      window.progressLog = {patches: [], paints: [], finished: false, settled: false, labels: []};
       window.Worker = class extends Worker {
         constructor(...args) {
           super(...args);
@@ -27,18 +27,30 @@ def check(browser):
           });
         }
       };
+      const text = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function(value, ...args) {
+        if (value === 'Ranch Arena' && ['map', 'waves'].includes(this.canvas.id)) {
+          progressLog.labels.push(this.canvas.id);
+        }
+        return text.call(this, value, ...args);
+      };
       const draw = CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
         if (image.width === 210 && image.height === 210) {
-          if (this.canvas.id === "waves")
-            progressLog.paints.push({legend:document.querySelector("#legend").textContent, strokes:0});
+          if (this.canvas.id === "signalSweep")
+            progressLog.paints.push({
+              legend:document.querySelector("#legend").textContent, strokes:0,
+              foreground:progressLog.labels.at(-1),
+              order:this.canvas.previousElementSibling?.id === "map" && this.canvas.nextElementSibling?.id === "waves",
+              pixels:this.canvas.width * this.canvas.height
+            });
           if (this.canvas.id === "map" && progressLog.finished) progressLog.settled = true;
         }
         return draw.call(this, image, ...args);
       };
       const stroke = CanvasRenderingContext2D.prototype.stroke;
       CanvasRenderingContext2D.prototype.stroke = function(...args) {
-        if (this.canvas.id === "waves" && args[0] instanceof Path2D && progressLog.paints.length)
+        if (this.canvas.id === "signalSweep" && args[0] instanceof Path2D && progressLog.paints.length)
           progressLog.paints.at(-1).strokes++;
         return stroke.apply(this, args);
       };
@@ -56,26 +68,30 @@ def check(browser):
     assert len(legends) > 1, log['paints']
     # Understroke and hairline on every preview, through the last fading band.
     assert all(p['strokes'] == 2 for p in log['paints']), log['paints']
+    assert all(p['foreground'] == 'waves' and p['order'] and 0 < p['pixels'] <= 1572864
+               for p in log['paints']), log['paints']
+    assert log['labels'][-1] == 'map'
+    expect(page.locator("#signalSweep")).to_have_count(0)
     print('PASS coverage sweep', len(patches), 'patches', len(log['paints']), 'outlined paints', flush=True)
-    page.goto(URL + '?source=145&inspect=9')
+    page.goto(URL + '?source=451&inspect=34&preset=MediumTurbo')
     ready(page)
     page.locator("#showProfile").tap()
     trace = page.locator('.packet-evidence')
     trace.locator('summary').tap(timeout=10000)
-    expect(trace).to_contain_text('22 too weak · 1 already receiving')
-    expect(trace).to_contain_text('Node 133 began sending a DM')
-    expect(trace).to_contain_text('overlapped for 86.0 ms')
+    expect(trace).to_contain_text('17 too weak · 1 already receiving')
+    expect(trace).to_contain_text('Node 084 began sending a group message')
+    expect(trace).to_contain_text('overlapped for 51.2 ms')
     check_width(page)
     page.locator('#close').tap()
     if page.locator("#cancelPick").is_visible():
         page.locator("#cancelPick").tap()
     page.locator('#reachCard').tap()
     row = page.locator('[data-area]').filter(has_text='Ranch Arena')
-    expect(row).to_contain_text('92 / 144')
-    expect(row).to_contain_text('23 already receiving · 22 too weak · 7 overlaps')
+    expect(row).to_contain_text('29 / 144')
+    expect(row).to_contain_text('74 overlaps · 39 too weak · 2 already receiving')
     check_width(page)
     assert not errors, errors
-    print('PASS individual DM lock and regional evidence match the offline audit', flush=True)
+    print('PASS group packet lock and regional evidence match the offline audit', flush=True)
     page.close()
 
 

@@ -1,0 +1,129 @@
+# Simulator FAQ
+
+Tap a radio on the map, choose **Everyone**, **Group** or **Direct**, then tap **Transmit**. Open **Delivery** to inspect a receiver. For a ready-made test, pick **Scenarios** and compare the result in **Review**.
+
+## Sending messages
+
+### Why does a group text trigger so many relays?
+
+A group of five includes you and four friends. You send **one encrypted broadcast**. Only members with the key can read it, but other radios can still forward the packet. The number of relays depends on the surrounding mesh.
+
+In both modeled builds, a radio without the key can recognize a duplicate without canceling its first queued copy. Its short history can also forget an older packet. [See how encrypted copies behave in the queue](QUEUE-AUDIT.md).
+
+### How do I know my friend got the message?
+
+A direct message (DM) requests an acknowledgment (ACK) by default. **Delivered** means the receiver decoded it. **Confirmed** means the ACK also made it back. Only your friend can tell you whether they read it.
+
+A broadcast has no receipt for each person. Hearing another radio repeat it can stop a retry even when a friend missed it. The simulator can show each recipient because it models both ends.
+
+### Why does a direct message use relays?
+
+**Direct** means one intended receiver. A DM can still cross several radio links. With **Auto**, a radio can reuse a learned next hop. Without one, it can let nearby radios forward the packet. The reply may find a different route.
+
+The test assumes both friends already have each other’s public keys. Reopen **Direct** to try **Fresh** (forget between sends) or **Trace** (try a traceroute first). [How radios learn a route](SIMULATION.md#reading-a-route)
+
+### Who can reach the radio I selected?
+
+With **Everyone** or **Group** selected, tap the two arrows next to the sender. Each other handheld in the audience tries a separate DM back to that radio on a quiet channel. **By area** shows arrivals and returned ACKs. Choose a sender and **Open DM** to try the pair with background traffic. [How incoming reach is tested](BEACONS.md#who-can-reach-this-radio)
+
+## Reading a replay
+
+### Why does a route appear before the shading finishes?
+
+The simulator calculates links between actual radios first. The line traces the first copy that arrived in the simulated send. The map then samples thousands of other locations to shade the range of a typical wearable. The bright moving edge shows calculation progress.
+
+The finished outline estimates **direct** signal strength. A relay can reach beyond it. [How to read a route](SIMULATION.md#reading-a-route)
+
+### Why did nearby radios miss my message?
+
+Even in the same crowd, one radio may be transmitting, listening to another packet or losing the signal in interference. Bodies, trees and vehicle roofs also affect the signal. Open **Delivery**, select a missed radio and inspect the evidence for that attempt.
+
+For a comparison, try **Propagation only** in the audience menu. This removes background traffic. Your own relays and retries can still collide, and relay timing can change. [See the Ranch Arena example](RANCH.md)
+
+### What do the hop numbers and colors mean?
+
+The original sender starts at **Direct**. A radio marked **1** forwards the first relay copy. Three relay hops allow up to four radio links on a path. Many radios can forward at the same depth. A smaller limit can free airtime, but it can also cut off a distant receiver.
+
+In a message replay, wave colors identify the transmitting hop. In **Network load**, colors identify message types. [Compare hop limits](CONFIGURATION.md)
+
+### Did all those radios really send at once?
+
+**Steps** groups sends at the same hop so you can see which reach they added. **Timeline** shows their individual simulated start times. Relays that hear weaker signals usually choose from a shorter random delay. Two can still pick the same slot.
+
+The timeline cues the first send at half speed. Drag to zero to see the time spent waiting. The animation stretches the wave so you can follow it. Radio energy crosses a kilometer in about 3.3 microseconds. [Packet timing examples](BROADCAST.md#current-model)
+
+### Why are radios still sending after delivery?
+
+Relays have no list of who got the broadcast. Some copies wait in queues, lose access to the channel or get canceled. **Last delivery** marks the final successful arrival. **Last TX** marks the last transmission. **Queue clear** can be later if a waiting copy gets removed.
+
+Very long simulated waits depend on the traffic and queue assumptions. They have yet to be verified at the festival. [Investigate a long group replay](QUEUE-PRESSURE.md)
+
+## Network load
+
+### What does 40% channel use mean?
+
+At the selected location, **Radio est.** counts the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
+
+The **25%** and **40%** lines mark when some routine reports can be held back. A 40% reading does **not** mean 40% of messages failed. Check delivery, queue growth and drops together. [Read the channel meter](CHANNEL-USE.md#read-the-chart)
+
+### Why does a real radio report a different number?
+
+Start with the same location, antenna height, time window and modem. In Live, **Sender radio** includes that radio’s own transmissions. The area meter uses a passive listener. A remote report adds another filter because a busy device can delay a report and the observer can miss it.
+
+When comparing a field recording, check how often the radio received repeats and forwarded packets too. Two simulations can match the same percentage for different reasons. [What to measure in the field](CHANNEL-USE.md#what-to-measure-next)
+
+### Why is the channel busy when people barely text?
+
+**Messages per hour** counts new text requests across all handhelds. One text can cause many transmissions. GPS updates, telemetry and repeat copies can occupy the channel too.
+
+**Baseline** scales text requests with headcount. **Check-ins** requests 150 short texts per hour with an expected split of 10% public, 60% group and 30% DM. Both are estimates.
+
+Keep the layout and text rate fixed. In **Advanced**, vary **Share precise GPS** and compare the same area. The share of festival attendees who enable it is uncertain. [See the matched GPS tests](DEMAND-VALIDATION.md)
+
+### Do map sends use the traffic I see in Live?
+
+Use **Network load → Live → Send** to inject a message into the running queues. A map test uses your Live settings in a separate, repeatable simulation. Scenarios can add their own movement or traffic. They show the chosen exchange while unrelated traffic competes in the background.
+
+**Timed** runs a separate test. Choose **Use for map and Live** to copy its settings. Its clock and queues stay separate. [How the simulation handles traffic](SIMULATION.md#traffic-and-delivery)
+
+### Does a queue drop mean someone missed a text?
+
+A drop counts one queued or refused copy. It might be a relay, a retry or an update. Another copy could still arrive. If queues keep growing, compare how long senders wait and how many intended recipients get their messages. [What the queue records](CHANNEL-USE.md)
+
+## Radios and camp
+
+### Which modem should I use?
+
+New simulations start on **Medium Turbo**. Compared with Medium Fast it halves airtime for the same frame here, with less tolerance for weak signals. Try both on the same layout and compare delivery to distant areas.
+
+The published [EF Mesh settings](https://efmesh.com/docs/recommended-settings.html) specify **MediumFast**. On site, use the modem agreed on by the network. A radio using a different preset may miss the entire mesh.
+
+### What changes when I switch firmware?
+
+The whole simulated fleet restarts on the selected build with the same modem. EF27 allows three relay hops. Values above three test a hypothetical change. The modeled Meshtastic 2.8.4 Alpha build allows seven. Each build remembers its own GPS settings.
+
+EF27’s sample squad starts with sharing off. The simulator assumes active groups provision a private key and enable precise sharing. Check that assumption before attributing an airtime difference to the firmware. [Compare the pinned builds](FIRMWARE.md#which-software-is-modeled)
+
+### Why didn’t a camp beacon forward my message?
+
+Camp beacons use **Client** with rebroadcast **ALL**. A beacon still needs to receive a usable copy with hops remaining. Hearing a readable duplicate can cancel a queued relay. Open **Camp beacons** in **Delivery** or **Reach by area** to see what happened.
+
+[EF Mesh recommends Client](https://efmesh.com/docs/camp-nodes.html) unless organizers coordinate another role. [How Router Late differs](BEACONS.md#router-late-at-camp)
+
+### Why can I hear a beacon that can’t hear me?
+
+Height can clear obstructions in both directions. Transmit power, receiver sensitivity and nearby interference can differ at each end. In **Camp coverage**, check both directions. Select a gold beacon before dragging it to another campground location. [Compare mounting heights and placement](BEACONS.md#choosing-camp-sites-with-optimize-placement)
+
+## The map and your settings
+
+### How closely does the map match the festival?
+
+The map combines a 2025 layout, measured elevation, estimated tree cover and a 2026 layer of buildings and vendor rows. Booth counts, trucks, crowds and where people carry radios are estimates. Use **Advanced** to test those assumptions. Hiding artwork on the map only changes the display.
+
+Use results to choose what to test on site. One simulated send cannot establish a delivery probability. [Map and signal model](SIMULATION.md#ground-trees-and-camps) · [2026 structures](STRUCTURES.md)
+
+### What can I save?
+
+The main map remembers your edits in this browser. **Crowd & radios → Saved presets** keeps named setups including radio settings, traffic choices and camp beacon positions. Reset keeps named presets. Shared examples open with their own settings.
+
+**Download scenario and results** saves the current setup and available results as JSON for analysis. During a load test, use **Network load → Settings** for the same download. To load a setup again in the simulator, save a named preset. Clearing browser site data removes those presets.

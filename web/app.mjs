@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { receivers, sensitivities } from './receivers.mjs';
 import { incoming, inboundMode } from './inbound-view.mjs';
 import { load } from './site-loader.mjs';
@@ -47,7 +48,7 @@ import {
   movement,
   distribution,
   festivalScenarios as scenarios,
-  planningDefaults,
+  webDefaults as night,
   stages,
   clearParking,
   clearSpot,
@@ -63,16 +64,14 @@ const $ = (id) => document.getElementById(id),
   dialog = $('dialog');
 const fmt = (n) => n.toLocaleString('en-US'),
   pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
-// Keep the fixed-frame experiments reproducible. The interactive defaults
-// model phone requests and a mixture of channel texts and direct messages.
-const night = planningDefaults;
 const defaults = { ...night, scene: 'day', ...scenarios.day };
-const saved = settingsStore(new URLSearchParams(location.search));
+const linkParams = new URLSearchParams(location.search);
+const saved = settingsStore(linkParams);
 const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
 const c = { ...freshDefaults(), ...saved.current?.settings };
 // Preserve the original radio IDs and locations in published night examples.
-const linkParams = new URLSearchParams(location.search);
 if (linkParams.has('source') || linkParams.has('inspect')) Object.assign(c, night, { split: [...night.split] });
+if (Object.hasOwn(presets, linkParams.get('preset'))) c.preset = linkParams.get('preset');
 if (linkParams.get('firmware') === 'stock') Object.assign(c, firmwarePatch(c, 'stock'));
 if (linkParams.has('structures')) c.structures = linkParams.get('structures') === '1';
 const pathsDirectory = () => c.structures ? '2026/' : '';
@@ -1602,6 +1601,9 @@ function metrics() {
       '<p class="sub">Extrapolates four minutes of radio activity, 85% usable capacity and ' +
       (c.gpsSeconds ? 'a GPS fix every ' + c.gpsSeconds + ' seconds' : 'GPS off') +
       '. The two models have different batteries and currents. The fleet median may fall between them. Adjust board currents for other hardware or TX power.</p><button id="tune" class="outline">Change assumptions</button>',
+    false,
+    `<p>This report runs its own traffic test. The battery estimate projects four minutes of simulated use over a full charge. GPS, listening current and transmit time all matter.</p>
+    ${wikiLinks('battery', 'meter')}`,
   );
   $('tune').onclick = advanced;
 }
@@ -1915,6 +1917,10 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
         : '') +
       heightTable({ ...site, density: scene.density ?? densityOf(scene.people) }, c, origin, dest) +
       '<p class="sub">Roof crossings count separate obstructed runs. The model uses roof clearance and diffraction, so a row of cars does not incur a fixed penalty per car. The map uses the median signal. The packet engine adds random shadowing. A negative margin indicates that the median signal is below sensitivity.</p>',
+    false,
+    `<p>The graph describes one direct radio link. <b>Packet trace</b> follows the simulated message, including any relays.</p>
+    <p>A positive margin puts the typical signal above the receiver threshold. Another transmission can still prevent a decode.</p>
+    ${wikiLinks('route', 'terrain')}`,
   );
   if ($('backDelivery')) $('backDelivery').onclick = back;
   if ($('linkCamp')) $('linkCamp').onclick = () => startPlacement([id]);
@@ -2158,6 +2164,10 @@ function advanced() {
       input('seed', 'Placement & traffic seed') +
       input('beaconSeed', 'Beacon seed') +
       '<p class="sub">Population edits keep the selected sender and recipients where possible. A new beacon seed moves the camp radios. When a new car covers a radio, the radio shifts beside the car.</p><button class="accent">Apply settings</button></form>',
+    false,
+    `<p>Change one assumption at a time. Keep the seeds fixed to compare the same starting layout and traffic choices.</p>
+    <p>For a busy channel, check how many people share precise GPS. For a weak link, inspect the trees, parked cars and buildings along the path.</p>
+    ${wikiLinks('demand', 'terrain')}`,
   );
   const messageDraft = { ...c }, messageEdits = {};
   const editor = $('messageSettings');
@@ -2377,115 +2387,29 @@ function coverage() {
       worker.postMessage({ id: version, c: packetConfig(), source, friend, quietComparison: ids }) : null,
   });
 }
-function notes() {
-  open(
-    'Help',
-    `
-  <details><summary>Firmware · ${buildOf(c).label}</summary>${firmwareGuide(c)}</details>
-  <section id="faq">
-  <h3>FAQ · Why does that happen?</h3>
-  <details><summary>Why can a group of five trigger hundreds of relays?</summary>
-  <p>You send one broadcast on a shared private channel. Only the four friends with your key can read it. A nearby Client set to ALL can still forward the encrypted packet. Both firmware builds check a short duplicate history for these copies. A relay without the key remembers 32 eligible packet IDs. Hearing a neighbor repeat one can prevent a new send while leaving its first copy queued. A retry from the original sender can add another copy. After 32 other insertions, the original ID falls out of memory. A late copy with hops left can trigger forwarding again. Radios that can read the message use different duplicate rules.</p>
-  <p>Group starts with background traffic. Choose Propagation only for a quiet test. Open Delivery to check each friend. A relay echo can stop retries, but it cannot confirm delivery to the whole group.</p></details>
-  <details><summary>Why are radios still sending after delivery?</summary>
-  <p>Relays estimate signal quality at each receiver. Weaker signals usually get a shorter random delay. Radios can draw identical slots and collide. The timeline uses individual start times. Steps groups sends by hop. See Delivery → Transmission order for the signal estimate, timer and actual simulated start of each copy. They don’t know which friends already received the broadcast. A kilometer of radio travel takes about 3 microseconds. Sending a whole packet takes much longer. A relay can wait behind higher-priority packets and have its send timer restarted by an incoming packet. Neither firmware queue has a general age limit. Extreme simulated waits depend on the assumed traffic, receiver and channel model. We have not verified those durations on festival radios. The animated wave stretches the flight so you can see it.</p>
-  <p>Timeline includes the entire exchange. Tap Last delivery to see when the final successful recipient got a copy, or Last TX to inspect the transmission that finished last. Each hop shows sends and distinct radios. Their counts can differ when the same radio sends again. Late copies can consume airtime even when they reach nobody new.</p>
-  <p>The clock measures time since the request. Playback cues the first send. Drag back to zero to see the initial wait. Ticks above the slider are sends. Amber ticks below mark rejected, evicted or cancelled copies. Queued counts copies of this request and its replies. Queue clear marks the last removal if it comes after the final send. Replay defaults to ½×. Choose 1× for simulated real time or Auto to compress the full exchange. Auto can pass several sends in one screen refresh. Open ••• or Delivery → Transmission order to inspect individual packets.</p></details>
-  <details><summary>Should a camp beacon use Router Late?</summary>
-  <p><a href="https://efmesh.com/docs/camp-nodes.html" target="_blank" rel="noopener">EF Mesh recommends Client</a> for camp nodes unless the organizers coordinate another role. Every simulated camp beacon uses Client with rebroadcast ALL. That makes a packet eligible. Hearing another readable copy can cancel the relay. Open Camp beacons in Delivery to see what happened on your send.</p>
-  <p>On stock firmware, Router Late starts with the usual signal-based delay. Hearing a readable relay while its own copy is waiting can move that copy behind ordinary traffic instead of canceling it. Router uses an earlier random window. Either role still needs a usable packet, forwarding hops and channel access.</p>
-  <p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/AdminModule.cpp#L977-L983" target="_blank" rel="noopener">EF27 event build</a> changes both roles to Client when saving device settings. <a href="https://github.com/cuuush/sim/blob/main/BEACONS.md#router-late-at-camp" target="_blank" rel="noopener">See the stock comparison</a>.</p></details>
-  <details><summary>Why is airtime high when few people are texting?</summary>
-  <p>With 500 handhelds and 65% active group users, Baseline expects 330 new texts per hour across the festival. A single private text or position can prompt many relays. Radios outside the group can forward it without reading it. Hearing a second copy can prevent a new relay while the first stays queued.</p>
-  <p>The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank" rel="noopener">EF Mesh guide</a> turns off GPS on the primary channel and allows it in a squad. The EF27 draft also supports coarse forest-chat updates. The share of people who actually enable private GPS is uncertain.</p>
-  <p>In Network load → Settings, try Check-ins. It models 150 short texts per hour, split 10% public, 60% group and 30% DM. These are assumptions. Drag a slider or enter the total. The last percentage you edited stays fixed while the third absorbs changes whenever possible. A custom total stays fixed as you change the radio count. Baseline restores automatic scaling.</p>
-  <p>Repeat with Private GPS at 0% and Forest-chat GPS off. Check Sender radio for the airtime mix, then look for waiting messages and drops. At 20% the radio has some headroom. A sustained 50% can delay routine traffic. Neither number predicts delivery on its own. <a href="https://cuuush.github.io/sim/wiki/occupancy.html#what-generates-the-load-at-500-handhelds" target="_blank" rel="noopener">See the 500-radio tests</a>.</p></details>
-  <details><summary>How can the map show a route so quickly?</summary>
-  <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
-  <details><summary>Why do some radios at Ranch miss the same broadcast?</summary>
-  <p>A radio can follow one packet at a time. It can miss a strong copy while locked onto a different packet or transmitting. Competing signals can also prevent a lock or corrupt a packet. A nearby radio may have a clear channel or receive a different relay. Local airtime alone cannot tell you which happened.</p>
-  <p>Tap the reach pie for the strongest missed copy per radio. Pick an area, open the radio’s link profile and expand Packet trace to see the failed copies and any competing transmission. After playback, look in Delivery → Signal evidence. The shaded area estimates signal strength. A radio lights up only after decoding a complete packet.</p></details>
-  <details><summary>Why does a message sometimes miss Sherwood Forest?</summary>
-  <p>Trees and people weaken the direct signal. A nearby relay might bridge the gap on one send and be busy or miss the packet on another. Try the same group with Propagation only, then with background traffic. Open Delivery to check who received it. A radio outside your group can forward an encrypted copy without reading it.</p></details>
-  <details><summary>What do the hop numbers mean?</summary>
-  <p>Direct is the sender. A 1 marks the first relay on a path. A 2 marks the next relay. “52 sent” counts all sends at that depth. The radio count underneath counts each sender once. One tap in Steps groups those transmissions together, even if their actual times overlap other hops. The heard count also includes radios that cannot read the message.</p></details>
-  <details><summary>How can fewer hops reach more people?</summary>
-  <p>A higher limit gives distant radios more chances to hear a copy. It also gives more radios permission to transmit. Extra traffic can block or delay the only copy that would reach a friend. Compare several sends at the same locations before choosing a setting.</p></details>
-  <details><summary>Why does my DM take a different route back?</summary>
-  <p>A DM can flood when the sender has no usable next hop. An acknowledgment (ACK) needs its own return path. A weak reply, a collision or a busy receiver can lose the ACK even after delivery. The simulator knows what happened at both ends. Your phone would only know what came back.</p></details>
-  <details><summary>Why can I hear a beacon that can’t hear me?</summary>
-  <p>Height can clear cars and people in both directions. Transmit power and receiver sensitivity can differ. The map edge is a signal estimate. A radio inside it may already be receiving another packet. A beacon can also run out of hops or cancel a public relay after hearing a duplicate. Tap a radio for the evidence.</p></details>
-  </section>
-  <h3>Test a connection</h3>
-  <p>Tap a radio, then tap the two arrows between From and Everyone or Group. Each other handheld in that audience tries a separate DM to the selected radio. By area shows deliveries and acknowledgments. Tap a sender to see its route or open a new DM. Tap the arrows again to return to the broadcast.</p>
-  <p>Radio-to-radio calculations finish first. The map then samples 44,100 points outward from the sender. The bright edge shows which points were just calculated. The percentage tracks calculation progress. This sweep is separate from the packet clock. The thin line follows the sweep, then marks where the direct signal falls below receiver sensitivity. Cached maps can appear immediately. Tap the reach count for a comparison with the same broadcast on a quiet channel.</p>
-  <p>Tap a radio to choose the sender. Tap the recipient button for Everyone, Group or Direct. With Direct, tap a receiver on the map to see the route. Transmit sends immediately. Group messages use one encrypted broadcast. The model assumes each group has set its own private key. Other clients can forward the packet. Tap empty ground to clear the signal. Tap a radio to bring it back.</p>
-  <p>The simulator tests links between radios first. Preview shows the path of the first copy to arrive in the next simulated send. The sender only chooses a next hop if it has evidence for one. Open Link details → Packet trace to see the simulated time and signal at each hop, including a return ACK if one arrived.</p>
-  <p>The colored area is drawn separately. It estimates the median direct signal at points 12 m apart for a typical backpack radio. The blue edge uses T1000-E sensitivity, or X1 if every handheld is an X1. Link details uses the selected receiver in each direction. Green shading is stronger. A receiver can miss inside this line or hear outside it. A red × marks one or more nearby misses. Zoom in to separate them.</p>
-  <p>Open Camp beacons in Reach by area or Delivery for each beacon’s decision on that send. Client mode with rebroadcast ALL lets beacons relay eligible packets. A beacon can hear another copy while it waits and cancel its own transmission. A packet with no hops left stops there.</p>
-  <p>Tap the pie chart for reach by area on the next send. Replay repeats the last send. Link details traces the first copy a receiver decoded and shows terrain, trees, cars and signal strength. A relay forwards a copy. Three relay hops allow up to four radio links. A direct message also requests an acknowledgment.</p>
-  <details><summary>How direct messages find a route</summary>
-  <p>Choose Direct and tap the receiver. Tap Direct again to adjust routing. Both radios must already have each other’s public keys in this test. Automatic selects a next hop from earlier evidence. Without a usable next hop, the message can flood through eligible relays. Other radios can forward an encrypted DM without reading its contents. Public and private group broadcasts always use flooding.</p>
-  <p>Each radio starts with an empty neighbor list. It learns who is nearby from readable packets. A next hop needs a unique matching neighbor last heard directly within two hours. A person may have moved since then. A final retry can flood if a directed send fails.</p>
-  <p>With Test eight send times, the eight sends form one sequence. Only evidence available before a send can guide it. Changing the setup resets route memory. Forget between sends clears that memory for each DM. Traceroute first tries one readable request and reply before the sequence. These comparisons happen in the simulator. They do not change your firmware.</p>
-  <p>Direct requests an acknowledgment (ACK). The ACK confirms that the recipient’s radio decoded the message. Only a reply from the person tells you they read it. Overhearing a relay confirms only that another radio forwarded a copy. Open the radio details to see the first routing choice and what the radios learned.</p></details>
-  <details><summary>Why do the two airtime readings differ?</summary>
-  <p>The chart shows Radio est., an estimate of the selected listener’s channel utilization in six 10-second buckets. Detectable counts all signal time above sensitivity in the last minute, including overlapping packets that never synchronize. A bad payload can count. A lost header does not. Most clients hold routine updates at 25%. A remote report may miss the busiest periods.</p>
-  <p>Tap the area status in Network load for local busy time, overlapping transmissions and the relay share. In Live, open Sender radio to see what this radio actually logged. In long sessions both models can reduce hops for routine reports after an hour of history. Texts and DMs keep the selected budget. <a href="https://cuuush.github.io/sim/wiki/channel-use.html" target="_blank" rel="noopener">See the airtime audit</a>.</p></details>
-  <h3>Plan the network</h3><p><a href="https://cuuush.github.io/sim/wiki/" target="_blank" rel="noopener">Open the research wiki ↗</a> for channel utilization, camp tests and firmware experiments.</p><p><a href="./study.html" target="_blank" rel="noopener">Compare festival-wide test results ↗</a> for private chat, modem settings and camp locations.</p>
-  <p>Network load starts with mixed traffic. Android and Apple clients can request another attempt if they hear no relay echo. Switch Phone app retries off in Settings to repeat the single-attempt study. Under Results, open “How much does radio timing matter?” to compare two receive timer models with identical crowd movement and text demand.</p>
-  <p>Use the reach chart or link details to test modem and hop settings. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L11" target="_blank">EF27 draft</a> limits forwarding to three hops. Stock 2.8.4 allows up to seven. Zero tests direct coverage. A real phone requesting an ACK with zero hops can use the configured hop limit. Four through seven in EF27 model a hypothetical build. A preset change applies to every radio.</p>
-  <p>Select a gold beacon before dragging it. Move beacon also lets you tap a new camp position. Camp coverage checks both directions and tests an outage. Use Test a location to compare three mounting heights before adding a beacon. Changing the overall camp height overrides individual heights.</p>
-  <details><summary>Playback and traffic</summary>
-  <p>Saved presets stores named setups in this browser. The main map also remembers edits after refresh. Shared examples keep their starting values. You can save a named preset from one.</p>
-  <p>Optimize placement searches camp sites for the current crowd and radio heights. Compare direct two-way reach, actual simulated deliveries and airtime before applying. Undo placement lasts until the layout changes or you reload.</p>
-  <p>The timeline and Transmission order cover the whole run. Tap a hop to highlight links. Open ••• to step through transmissions. Pause or seek inside a transmission to see its sampled signal area. The white ring marks the selected transmitter. Choose 1× for real time. Steps shows each hop together across the full run, followed by any replies. Review shows the outcome of the entire send. Use Settings and Play changes to compare. Peach marks handhelds reached only in the earlier run. Mint marks those reached only in the new run.</p>
-  <p>The sweep stretches radio flight over the packet airtime. Brighter areas estimate stronger signals. The crest follows usable samples. Shading between samples is interpolated. The simulation checks reception separately at each radio. Other traffic can delay or block the message.</p>
-  <p>Network load colors each wave by message type. A double arrow marks a relay, which keeps the original color. ACK includes receipts. Other includes telemetry and node announcements. In a single message replay, wave color shows the transmitting hop. Direct starts each attempt, including an ACK on its return path.</p><p>On a phone, tap the radio count to change the load preset. Tap the local reading to collapse or expand the chart. A regular send tests one message with background traffic in a repeatable experiment. To send through the active queues and interference, select your radio and audience on the map, open Network load → Live and tap Send. Live edits carry over to the map and scenarios. Timed tests stay separate unless you choose Use for map and Live. The map reruns the background traffic from a fresh queue. It requests a single send at 2:10, ten seconds after a configured surge begins. The Ranch exit starts ten seconds into its own rush. Propagation only silences background traffic. The same packet engine runs continuously after one minute of warm-up. Changing settings starts a new run. Walks and text surges happen once. Routine traffic continues. Timed test adds a scrubber and results for comparing settings. Gray shows the rest of that test.</p><p>Blue tracks new packet requests per second across the network, including automatic updates. 100% is the busiest second in the visible window. Compare the actual requests per second between runs. TX counts transmissions that started, including relays and retries. A single request can generate many transmissions.</p><p>Airtime charts the selected listener’s radio estimate. Detectable measures all signals above sensitivity over the last minute. At 80%, they occupied 48 seconds. Overlaps count once even if neither packet was readable. The nine passive listeners never transmit. Open the area status and expand Sender radio to compare your own meter, first copies, repeats, queued relays and cancellations. The radio estimate counts completed receptions and estimated bad frames after lock in six 10-second buckets. It can miss energy that kept the air busy. It is an approximation of local firmware telemetry. During walks, listener paths update every 15 seconds and links between radios update every minute.</p><p>Queue map shows packets waiting per radio within 150 m. Pink rings mark recent queue drops. Drops counts local queue losses over the trailing minute. Tap the area status for the split between originals and relays. A dropped relay copy can still reach its destination another way.</p></details>
-  <details><summary>Why can other radios report less activity?</summary>
-  <p>Ordinary clients hold routine telemetry when their meter reaches 25%. Reports heard over the air therefore favor quieter radios and times. The connected radio can keep reporting locally. A meter above 20% alone does not mean texts fail. Check actual waits, drops and deliveries.</p>
-  <p>An ordinary client normally cancels a queued readable relay after hearing a duplicate on a busy channel. A radio without the group key checks a separate 32-packet history. It can ignore the second copy yet still forward its queued first copy. The older firmware in the field trial checked duplicates before decoding, which can produce different results.</p></details>
-  <details><summary>Map layers and assumptions</summary>
-  <p>Tap the folded map on the right to choose Signal, Crowd density or Terrain and switch between the festival map and aerial imagery. The stacked layers button toggles labels, vehicles, radios, people, camps, trees, 2 m contours and relay paths. These display choices leave the radio model unchanged.</p>
-  <h3>Snapshot assumptions</h3>
-  <p>The <a target="_blank" href="https://edmidentity.com/2025/06/16/electric-forest-2025-set-times-essential-info/">2025 map</a> was aligned by hand to <a target="_blank" href="https://www.usgs.gov/media/images/tnmcorps-naip-imagery-layer">USDA NAIP imagery</a>. The <a target="_blank" href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> grid comes from the Oceana project, surveyed in April 2017. The 1.5 m tree layer combines high returns with September 2022 aerial color and near-infrared imagery. Switch to Aerial to inspect it. Trees may have grown or been cleared since then. Stage footprints, paths, attendance, radios and beacons are estimates. A 5 ft scale does not imply survey accuracy.</p>
-  <p>The <a target="_blank" href="https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/">2026 venue, camp and food guides</a> and aerial imagery inform 247 estimated structures. We placed eight adjacent booths at each of 17 vendor and food markers. The guide shows locations, while counts and dimensions per row are assumptions. Center Stage uses the earlier Carousel area. Orange food counters, white trucks, stage equipment and buildings shield signals more than open tents. Zoom in to see service gaps. Actual stall positions, truck locations and materials are unknown. Use Advanced → 2026 buildings and vendors to remove these obstructions from the calculation.</p>
-  <p>Afternoon assumes one in five people in the paths and gates category explore under the trees in Sherwood Forest. Peak night places 90% of the crowd at seven stages, with the largest groups at Ranch, Sherwood and Tripolee. Tap the split to change it. Lone camper isolates one radio while the non-radio crowd stays dispersed. Random camp clients relay and send occasional node information.</p>
-  <p><b>Network load → Gradual</b> spreads departures out. Each stagegoer has a 20% chance to start a walk at a random time in 15 minutes. About 13% start in the ten minutes modeled. With a burst, about 5% start in four minutes. Live traffic continues with the final positions. These are scenario assumptions.</p>
-  <p><b>Network load → Sets end</b> models ten minutes after sets end. Ranch heads toward Sherwood, Sherwood toward Tripolee and Tripolee toward Ranch. Campers, people already on paths and manually placed radios stay put. In Ranch lets out, only the Ranch crowd leaves.</p>
-
-  <p>Vehicles use the <a target="_blank" href="https://electricforest.com/passes/">current 12 × 35 ft plots</a> on the 2025 layout. Paired rows share an estimated 5.5 m aisle. Zoom into GA camping to see cars and RVs. In Advanced, set parking occupancy to zero to compare the same radio locations without vehicle roofs.</p>
-  </details><details><summary>Radio model and limitations</summary>
-  <p>915 MHz smooth-ground two-ray propagation, terrain and roof diffraction, woodland attenuation and adjustable crowd and body losses. A radio wave crosses 1 km in 3.34 μs. The highlight stretches an outward sweep over packet airtime so you can follow the transmission. It cannot show physical wave travel at this timescale. Radio markers change on actual simulated decode or send events, with shadowing and packet overlaps included. Ground interference is included in the link budget.</p>
-  <p>The selected model is ${buildOf(c).label}. The app runs on your device without radio or firmware access. Verify the predictions with measurements before adopting settings.</p>
-  <p>Packet airtime follows the selected modem settings. All presets use a 915 MHz reference. The two cards use boosted chip sensitivity estimates. Values between published T1000-E chip settings are interpolated. Camp sensitivity uses a noise model. These are estimates before field calibration.</p>
-  <p>A receiver needs five consecutive usable preamble symbols. Each overlapping signal adds to the interference, even below sensitivity. This model needs a 6 dB lead over their combined power. If interference corrupts the header the model releases the receiver at the header boundary. After a valid header it waits for the full packet, including a failed payload. Crowd locations, parked cars and body losses are estimates.</p>
-  </details><button class="outline" id="save">Download scenario and results</button>`,
-  );
-  $('save').onclick = () => {
-    const a = document.createElement('a');
-    const object = {
-      config: packetConfig(),
-      firmwareRevision: buildOf(c).ref,
-      source,
-      friend,
-      dm,
-      frame,
-      trial,
-      group,
-      groupSeed,
-      story,
-      nodes: base.nodes,
-      results: latest?.result ?? null,
-      isolated,
-      propagationOnly: latest?.quiet,
-      traffic: latest?.traffic,
-    };
-    a.href = URL.createObjectURL(scenarioBlob(object));
-    a.download = 'forest-mesh-' + c.seed + '.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+function downloadScenario() {
+  const a = document.createElement('a');
+  const object = {
+    config: packetConfig(),
+    firmwareRevision: buildOf(c).ref,
+    source,
+    friend,
+    dm,
+    frame,
+    trial,
+    group,
+    groupSeed,
+    story,
+    nodes: base.nodes,
+    results: latest?.result ?? null,
+    isolated,
+    propagationOnly: latest?.quiet,
+    traffic: latest?.traffic,
   };
+  a.href = URL.createObjectURL(scenarioBlob(object));
+  a.download = 'forest-mesh-' + c.seed + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const loadSelection = () => ({ source, friend, dm, group, frame });
 function exitTraffic() {
@@ -2558,6 +2482,7 @@ function wire() {
       map,
       c,
       base,
+      download: downloadScenario,
       applyTimed() {
         loadVisit.commit(loadSelection());
         saved.remember(c, base);
@@ -2632,7 +2557,6 @@ function wire() {
       mapMenu();
       map.redraw();
     };
-  $('notes').onclick = notes;
   $('metrics').onclick = metrics;
   $('reachCard').onclick = coverage;
   $('placeCamp').onclick = () => startPlacement();
@@ -2688,7 +2612,7 @@ function wire() {
       updateParking();
       populate({ camp: camp ?? null, action: 'load' });
       sheet(true);
-    });
+    }, downloadScenario);
   $('moveBeacon').onclick = () => relocateMode(source);
   $('campReport').onclick = $('checkBeacon').onclick = () => campReport();
   $('sender').onclick = $('select').onclick = () => pick(false);

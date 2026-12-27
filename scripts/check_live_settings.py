@@ -4,6 +4,7 @@ Serve the app as in scripts/check_ui.py and set FOREST_MESH_URL to the root.
 The browser exercises the real worker. The listener observes only compact
 summaries of its requests and results and never supplies synthetic responses.
 """
+import json
 import shutil
 from playwright.sync_api import expect, sync_playwright
 
@@ -121,13 +122,22 @@ def run(page):
     page.reload()
     ready(page)
     before = page.evaluate("packetRuns.at(-1)")
+    assert before["preset"] == "MediumTurbo", before
     assert before["surge"] == 0 and before["users"] == 80, before
 
     el("#loadTest").tap()
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     check_load_layout(page)
     el(".live-settings").tap(timeout=TIMEOUT)
-    el("#stress-preset").select_option("MediumTurbo")
+    expect(el("#stress-preset")).to_have_value("MediumTurbo")
+    with page.expect_download() as export:
+        el("#downloadLoad").tap()
+    snapshot = json.loads(export.value.path().read_text())
+    assert snapshot["config"]["preset"] == "MediumTurbo"
+    assert snapshot["traffic"]["load"]["health"]["stream"]
+    el("#dialogHelp").tap()
+    expect(el("#guideText a[href$='faq.html#network-load']")).to_be_visible()
+    el("#guideBack").tap()
     expect(el("#hourlyTotal")).to_have_value("52.8")
     el("#stress-traffic").fill("60")
     expect(el("#stress-traffic")).to_have_attribute("aria-valuetext", "60 messages per hour across 80 radios")

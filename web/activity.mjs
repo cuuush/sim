@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { observerReport } from './local-observer.mjs';
 import { trafficLegend } from './traffic-layer.mjs';
 import { streamView } from './stream-view.mjs';
@@ -22,7 +23,7 @@ export { profileFor };
 
 // One simulation clock drives the map, the local receivers and the time series.
 // A display listener never becomes a network participant.
-export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed, switchMode, checkTiming, pull, sender }) {
+export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed, switchMode, checkTiming, pull, sender, download }) {
   let player,
     continuous = true,
     timedMinutes = loadMinutes(c),
@@ -152,11 +153,16 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
     resume = false;
     stress({
       c,
+      download,
       open(title, html, wide) {
         const note = continuous
           ? 'Live settings carry over to broadcasts, DMs and scenarios. Send here uses the running queues.'
           : 'Timed changes stay in this test unless you apply them to the map and Live.';
-        open(title, '<p class="sub">' + note + '</p>' + html, wide);
+        open(title, '<p class="sub">' + note + '</p>' + html, wide, `
+          <p><b>Messages per hour</b> counts new texts across all handhelds. Baseline scales with headcount. Check-ins requests 150 short texts per hour. A short run can differ from the selected mix.</p>
+          <p><b>Walking</b> can trigger GPS updates when sharing is on. Routine positions wait behind texts. Packets already on air must finish.</p>
+          <p><b>Firmware</b> changes restart the clock. EF27 allows three hops, stock allows seven. Check each build’s GPS settings before comparing channel use.</p>
+          ${wikiLinks('traffic', 'firmware')}`);
       },
       track,
       apply: (patch) => {
@@ -321,7 +327,14 @@ export function trafficMode({ map, c, base, track, open, exit, apply, applyTimed
             ' queued relays after hearing readable duplicates.</p>' +
             '<p>Send uses the sender and audience selected on the map. The simulator can see who received a copy. A real group sender cannot. The live clock keeps running until you pause, change settings or leave.</p>';
         }
-        open(load.monitors[index].name + ' · Network load', airtimeReport(load, index, second) + info + report);
+        open(
+          load.monitors[index].name + ' · Network load',
+          airtimeReport(load, index, second) + info + report,
+          false,
+          `<p><b>Radio est.</b> counts reception time a passive radio would log here. <b>Detectable</b> includes signals strong enough to hear even if they overlap and never decode.</p>
+          <p>The 25% and 40% lines mark when some routine reports may wait. Check delivery, queue growth and drops to judge the effect on messages.</p>
+          ${wikiLinks('meter', 'demand')}`,
+        );
       },
       selected,
       playing: resume && !$('dialog').open,

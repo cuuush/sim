@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { probeSize } from './frames.mjs';
 import { rateLabel, mixLabel } from './traffic-mix.mjs';
 import { modem } from './rf.mjs';
@@ -78,6 +79,10 @@ export function picker({ open, icons, start }) {
       ${Object.entries(more).map(section).join('')}
     </details>
   </div>`,
+    false,
+    `<p>Pick a sender and destination by choosing a scenario. Watch one message travel through the crowd, then open <b>Review</b> to see who received it.</p>
+    <p>Change one setting and tap <b>Play changes</b> to compare. For more than one attempt, enable <b>Test eight send times</b> under More scenarios.</p>
+    ${wikiLinks('replay', 'traffic')}`,
   );
   icons();
   const root = $('body');
@@ -445,6 +450,10 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
       ${log(history)}
     </section>
   </div>`,
+    false,
+    `<p><b>Last delivery</b> measures when the last successful recipient got a copy. Relays may keep sending afterward.</p>
+    <p>Open <b>Details → Inspect radio paths</b> to check individual misses. For a DM, look for the acknowledgment on the return trip too.</p>
+    ${wikiLinks('replay', 'misses')}`,
   );
   if (r.duration) $('caseReplay').onclick = replay;
   $('caseDetails').onclick = inspect;

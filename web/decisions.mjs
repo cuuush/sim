@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 // Coverage always scores the selected audience. Keep direct reception and
 // end-to-end delivery separate, including when one member is a camp client.
 import { missedRadios } from './miss-reasons.mjs';
@@ -158,7 +159,8 @@ export function areaReport({
     <p>Airtime is the share of the previous minute with detectable signals at the sender. It does not measure delivery probability. Each receiver hears different interference.</p>
     <p>Already receiving means the radio had locked onto a competing packet. Interference means overlapping signals prevented decoding. Transmitting means the radio needed to listen while sending. Too weak means no completed copy reached its sensitivity threshold. Open Packet trace to inspect individual attempts.</p>
     <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
-    <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>`,
+    <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>
+    ${wikiLinks('misses', 'route')}`,
   );
   compare?.(ids);
   $('trySettings').onclick = () => study();
@@ -203,7 +205,8 @@ export function experiment({
     false,
     `<h3>Reading the comparison</h3>
     <p>Received counts deliveries observed before cutoff. ${dm ? 'ACK counts confirmations that made it back to the sender. A message can arrive even if its acknowledgment is lost. ' : ''}</p>
-    <p>Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. A small gain in reach can mean more time on the channel.</p>`,
+    <p>Air / send sums transmission time for the message, forwarded copies and any acknowledgment. Overlapping transmissions count separately. A small gain in reach can mean more time on the channel.</p>
+    ${wikiLinks(candidate ? 'placement' : 'settings')}`,
   );
   request({ plan: true, candidate, scope }, (r) => {
     const row = $('planRows').insertRow();

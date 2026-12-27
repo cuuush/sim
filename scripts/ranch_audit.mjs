@@ -3,18 +3,20 @@
 // request as a map broadcast. Pair with an isolated flood on the same map.
 import assert from 'node:assert/strict';
 import { grid, siteData } from './radio_audit.mjs';
-import { interactiveDefaults, festivalScenarios, generate } from '../web/scene.mjs';
+import { webDefaults, interactiveDefaults, festivalScenarios, generate } from '../web/scene.mjs';
 import { densityOf } from '../web/rf.mjs';
 import { snapshot, siteTag, unpackPaths } from '../web/paths.mjs';
 import { receivers } from '../web/receivers.mjs';
 import { simulate } from '../web/network.mjs';
 
+// --current reproduces a fresh browser session. The original table used five camps.
+const defaults = process.argv.includes('--current') ? webDefaults : interactiveDefaults;
 const site = siteData();
 site.tag = siteTag(site);
 const issue = ['weak', 'locked', 'collision', 'halfDuplex'];
 console.log('scene,sender,sender_area,traffic,tx_count,receiver,outcome,first_rx_s,first_via,best_dbm,best_via,blocker,blocker_kind,same_message,weak_copies,locked_copies,collision_copies,half_duplex_copies,model,sensitivity_dbm,best_start_s,best_end_s,other_start_s,other_end_s,locked_at_s');
 for (const scene of ['day', 'night']) {
-  const c = { ...interactiveDefaults, ...festivalScenarios[scene], scene, probeGroup: [], probeAt: 130 };
+  const c = { ...defaults, ...festivalScenarios[scene], scene, probeGroup: [], probeAt: 130 };
   const { people, nodes } = generate(c, site);
   const hw = receivers(c);
   const data = grid(scene === 'day' ? '2026/afternoon' : '2026/paths');

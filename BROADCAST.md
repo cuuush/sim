@@ -1,6 +1,6 @@
 # How long does a message take at Electric Forest?
 
-[Try a DM](https://cuuush.github.io/sim/?scenario=stages) · [Try a broadcast](https://cuuush.github.io/sim/?scenario=day) · [575 mixed-workload tests](out/broadcast-times.csv) · [575 control tests](out/broadcast-controlled.csv) · [Reproduction script](scripts/broadcast_times.mjs)
+[Try a DM](https://cuuush.github.io/sim/?scenario=stages&preset=MediumFast) · [Try a broadcast](https://cuuush.github.io/sim/?scenario=day&preset=MediumFast) · [575 mixed-workload tests](out/broadcast-times.csv) · [575 control tests](out/broadcast-controlled.csv) · [Reproduction script](scripts/broadcast_times.mjs)
 
 ## Current model
 
@@ -24,7 +24,7 @@ In this run the MediumFast DM reached the friend in 6.12 s without an ACK reachi
 
 ### Why did the group clock show thousands of seconds?
 
-In the [gate scenario](https://cuuush.github.io/sim/?scenario=gate), the four friends decoded the MediumFast send at 6.21, 6.97, 42.55 and 63.39 seconds after the request. The slowest relay on the last delivery path, Node 384, waited **26.11 s**. It joined behind two packets and took 25.55 s to reach the front.
+In the [gate scenario](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast), the four friends decoded the MediumFast send at 6.21, 6.97, 42.55 and 63.39 seconds after the request. The slowest relay on the last delivery path, Node 384, waited **26.11 s**. It joined behind two packets and took 25.55 s to reach the front.
 
 **Delivery, final transmission and queue clearance are separate events.** Of 811 transmissions, 716 started after all four friends received their copies. Of those, 695 reached no new radios. The final transmission ended at 2,830.28 s. Another copy waited until 4,032.27 s before a higher-priority packet displaced it. During that final interval the selected message consumed no airtime. Routine network traffic continued.
 

@@ -1,10 +1,10 @@
 # EF27 and stock Meshtastic at Electric Forest
 
-[EF27 group send](https://cuuush.github.io/sim/?scenario=gate&firmware=ef27) · [Stock group send](https://cuuush.github.io/sim/?scenario=gate&firmware=stock) · [Current comparison](out/receivers/firmware-current.csv) · [Earlier data](out/receivers/firmware-comparison.csv)
+[EF27 group send](https://cuuush.github.io/sim/?scenario=gate&firmware=ef27&preset=MediumFast) · [Stock group send](https://cuuush.github.io/sim/?scenario=gate&firmware=stock&preset=MediumFast) · [Current comparison](out/receivers/firmware-current.csv) · [Earlier data](out/receivers/firmware-comparison.csv)
 
 ## Current ten-camp example
 
-The gate links above use 500 handhelds, ten camp clients and an independent random wait for each radio. One group request in the current default scene gave the following times after the request. Changing the firmware selector also changes the default GPS setup. This is a comparison of two complete configurations.
+The gate links above use 500 handhelds, ten camp clients and an independent random wait for each radio. One group request on the MediumFast reference modem gave the following times after the request. Changing the firmware selector also changes the default GPS setup. This is a comparison of two complete configurations.
 
 | Build | Final friend received | All transmissions | Final TX ended | Final queue exit |
 |---|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ These unusually long simulated waits are visible in full. The last queue exit ca
 
 Use **Crowd & radios → Firmware** to change the whole fleet. In a single-send scenario, **Review → Details → Try** reruns the same request on the other build. Review compares delivery time, transmission count and the time of the last transmission. **Replay** keeps every copy and queue removal. **Network load → Live** edits also apply to the map and scenarios. Timed edits stay separate unless you select **Settings → Use for map and Live**. Switching builds starts fresh packet queues.
 
-<a href="https://cuuush.github.io/sim/?scenario=gate&firmware=ef27"><img src="charts/firmware-mobile.png" width="290" alt="Phone review comparing 811 EF27 transmissions and 595 stock transmissions for the same group send"></a>
+<a href="https://cuuush.github.io/sim/?scenario=gate&firmware=ef27&preset=MediumFast"><img src="charts/firmware-mobile.png" width="290" alt="Phone review comparing 811 EF27 transmissions and 595 stock transmissions for the same group send"></a>
 
 ## Which software is modeled?
 
@@ -38,7 +38,7 @@ Use **Crowd & radios → Firmware** to change the whole fleet. In a single-send 
 
 We selected the newest published upstream release as of December 26, including prereleases. The latest non-prerelease entry was [2.7.26 Beta](https://github.com/meshtastic/firmware/releases/tag/v2.7.26.54e0d8d). Both simulated versions are pinned. A new GitHub release cannot silently change a comparison.
 
-**What the switch holds fixed.** Both fleets use US settings, compatible channels and the same map, modem, power, participants, group membership, message and demand settings. The app starts on EF27 with Medium Fast. Select Long Fast separately to try the upstream US fallback. Private groups have working keys in both models. The switch changes the firmware rules and recalls that build's GPS and report settings. It preserves the selected hop limit through three and lowers four through seven to three on entry to EF27. Moving the EF27 slider above three explicitly tests a hypothetical build. Zero is a direct-only experiment.
+**What the switch holds fixed.** Both fleets use US settings, compatible channels and the same map, modem, power, participants, group membership, message and demand settings. The web app starts on EF27 with Medium Turbo. The pinned comparison above uses Medium Fast to match the EF27 draft. Select Long Fast separately to try the upstream US fallback. Private groups have working keys in both models. The switch changes the firmware rules and recalls that build's GPS and report settings. It preserves the selected hop limit through three and lowers four through seven to three on entry to EF27. Moving the EF27 slider above three explicitly tests a hypothetical build. Zero is a direct-only experiment.
 
 **Provisioning matters.** These are already-running clients with fresh settings and independently phased clocks. The [EF27 sample squad](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/PositionPrecision.cpp#L25-L68) has no precise sharing. The festival experiment assumes active groups replace the placeholder with a private key and enable precise sharing. To test private texting without precise fixes, set **Advanced → Share precise GPS** to zero. To suppress all GPS broadcasts, also turn off the coarse channel. This keeps GPS acquisition and its battery cost separate.
 

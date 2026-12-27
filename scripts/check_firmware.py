@@ -20,6 +20,10 @@ def phone(page):
     expect(el("#firmware")).to_have_value("ef27")
     el("#firmwareHelp").tap()
     expect(el("#dialogTitle")).to_have_text("Firmware models")
+    expect(el("#body .wiki-links a").first).to_have_attribute("target", "_blank")
+    expect(el("#body .wiki-links a").first).to_have_attribute("href", el("#notes").get_attribute("href") + "firmware.html#which-software-is-modeled")
+    expect(el("#body")).to_contain_text("EF Mesh · EF27")
+    check_width(page)
     el("#close").tap()
     el("#firmware").select_option("stock")
     expect(el("#firmwareHint")).to_have_text("GPS sharing off")
@@ -69,7 +73,7 @@ def phone(page):
 
     # Compare against the same source, four recipients and trace in Node.
     # Refresh with node scripts/firmware_compare.mjs --current > out/receivers/firmware-current.csv
-    page.goto(URL + "?firmware=ef27&scenario=gate")
+    page.goto(URL + "?firmware=ef27&scenario=gate&preset=MediumFast")
     replay_ready(page)
     el(".replay-details").tap()
     el("#caseMore").tap()

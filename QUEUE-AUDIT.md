@@ -1,6 +1,6 @@
 # How can a group text still have work queued after an hour?
 
-[Open the main gate replay](https://cuuush.github.io/sim/?scenario=gate) · [Earlier results](out/receivers/group-queues-before.csv) · [Current results](out/receivers/group-queues.csv) · [Reproduce the runs](scripts/group_queues.mjs)
+[Open the main gate replay](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast) · [Earlier results](out/receivers/group-queues-before.csv) · [Current results](out/receivers/group-queues.csv) · [Reproduce the runs](scripts/group_queues.mjs)
 
 **The long interval is present in the packet simulation.** The previous player ended a group replay at the last successful delivery and could compress the clock automatically. That hid late copies. The revised player keeps the entire record. The firmware checks below support several ways for repeated copies to accumulate. Real-world wait times still need a hardware test.
 

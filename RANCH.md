@@ -1,14 +1,24 @@
 # Why a broadcast can split the crowd at Ranch Arena
 
-[Open the peak-night example](https://cuuush.github.io/sim/?source=145&inspect=9) · [Receiver records](out/ranch-reception.csv) · [Reproduction script](scripts/ranch_audit.mjs)
+## Try this on the map
+
+[Open the Medium Turbo example](https://cuuush.github.io/sim/?source=451&inspect=34&preset=MediumTurbo) and tap **Link details → Packet trace**. Node 451 in Terawatt sent a public message during peak night. Of the 144 handhelds at Ranch, 29 received it via relays. The strongest copy overlapped another packet for 74 receivers, was too weak for 39 and reached two while they were already listening. The same sender reached all 144 in the quiet comparison.
+
+**Node 034** missed all 18 copies. Seventeen were too weak. The strongest, from Node 430, cleared its sensitivity threshold by 3.4 dB. By then Node 034 had locked onto a group message from Node 084. The packets overlapped for 51.2 ms. You can see why adding transmitter power alone might fail to resolve a miss.
+
+This example uses 500 handhelds, ten camp clients and independent channel waits. Run `node scripts/ranch_audit.mjs --current` to reproduce it. The web simulator starts on Medium Turbo. These results describe one request in the model.
+
+## Earlier five-camp study
+
+[Receiver records](out/ranch-reception.csv) · [Reproduction script](scripts/ranch_audit.mjs)
 
 **Node 145 at Sherwood Court reached 92 of the 144 handhelds at Ranch.** All 92 first heard a relay. Of the other 52, 23 were already receiving DMs when their strongest copy arrived, 22 never heard a copy above sensitivity, and seven lost their strongest copy to interference. None of the 52 was transmitting during its strongest copy.
 
-This is a modeled broadcast with the default peak-night layout. An individual send depends on its origin, the layout, the time and the traffic. These examples do not establish reception rates at the festival.
+This earlier example uses MediumFast and the five-camp peak-night layout. An individual send depends on its origin, the layout, the time and the traffic. These examples do not establish reception rates at the festival.
 
 ## What happened at one radio
 
-Open the example above, select **Link details** for Node 009 and expand **Packet trace**. Times are relative to the message request. The clock can show a delay before the original sender gets on air.
+The earlier receiver records show the following sequence for Node 009. Times are relative to the message request. The clock can show a delay before the original sender gets on air.
 
 | Time | Receiver event |
 |---|---|

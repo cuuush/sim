@@ -10,7 +10,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const source = join(root, 'web');
 const outdir = join(root, 'out/raw/pages');
 const read = (path) => readFile(join(source, path), 'utf8');
-const html = await read('index.html');
+// Source-only servers lack the generated wiki. Builds keep all help on the same site.
+const localWiki = html => html.replaceAll('href="https://cuuush.github.io/sim/wiki/', 'href="./wiki/');
+const html = localWiki(await read('index.html'));
 const sheets = /^[ \t]*<link rel="stylesheet" href="\.\/([^"]+\.css)" \/>\r?\n/gm;
 const styles = await Promise.all(Array.from(html.matchAll(sheets), ([, path]) => read(path)));
 if (!styles.length) throw Error('No stylesheets found in the page');
@@ -43,5 +45,6 @@ const page = html
     return '    <style>' + css.code.trim() + '</style>\n';
   });
 await writeFile(join(outdir, 'index.html'), page);
+await writeFile(join(outdir, 'study.html'), localWiki(await read('study.html')));
 await buildWiki(root, outdir);
 console.log('Built Forest Mesh in out/raw/pages');

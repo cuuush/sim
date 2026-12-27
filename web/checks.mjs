@@ -1,3 +1,4 @@
+import { wikiLinks } from './wiki.mjs';
 import { carries } from './scene.mjs';
 import { heightStudy } from './sensitivity.mjs';
 import { usKit } from './beacons.mjs';
@@ -96,7 +97,8 @@ export function showChecks({
       '<p class="sub">The ' +
       c.crowdCap +
       ' dB crowd cap and density curve need calibration. A <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/" target="_blank">Tomorrowland study</a> measured about 19 dB peak average change over many fixed links at 868 MHz. That average cannot set a limit on an individual link.</p>' +
-      '<p class="sub">Tree loss and noise changes are stress tests. Roof heights, mast heights, antenna gains, traffic, and the 6 dB collision rule remain uncertain. Try multiple seeds.</p>',
+      '<p class="sub">Tree loss and noise changes are stress tests. Roof heights, mast heights, antenna gains, traffic, and the 6 dB collision rule remain uncertain. Try multiple seeds.</p>' +
+      wikiLinks('terrain', 'buildings'),
   );
   $('backToTest').onclick = back;
   const body = $('checks');
@@ -183,7 +185,8 @@ export function showCamp({
       '<p>Text reach counts deliveries out of all intended recipients across public and group broadcasts. Busy is the median channel utilization at the handhelds. At camp counts distinct public position senders heard by any beacon out of those who tried to queue a public fix. These runs use background traffic only.</p>' +
       '<h3>Hardware and settings</h3>' +
       '<p class="sub"><a href="https://efmesh.com/docs/camp-nodes.html" target="_blank">EF Mesh</a> recommends an elevated PeakMesh RAK High Power camp client. The <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401" target="_blank">US kit</a> lists about 24.5 dBm conducted. The 30 dBm row is a hardware limit test. Actual output, antenna and permitted settings depend on your specific radio and configuration.</p>' +
-      '<p class="sub">The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank">community guide</a> specifies US, MediumFast, 3 hops, slot 0, Client and rebroadcast ALL. Coordinate any special role. Check the installed antenna, feed loss and approved configuration before use.</p>',
+      '<p class="sub">The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank">community guide</a> specifies US, MediumFast, 3 hops, slot 0, Client and rebroadcast ALL. Coordinate any special role. Check the installed antenna, feed loss and approved configuration before use.</p>' +
+      wikiLinks('beacons', 'placement'),
   );
   const height = $('localMast');
   height.value = nodes[beacon].radioHeight ?? c.mast;
