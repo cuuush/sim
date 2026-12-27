@@ -4,6 +4,64 @@ Reviewed [efmesh/sim at eddd302](https://github.com/efmesh/sim/tree/eddd302d2421
 
 Use the Python model for offered airtime and ingest experiments. For a particular sender, recipient or beacon placement, use the [site model](FIELD.md) and verify the links on the ground. Both models generate synthetic traffic.
 
+## What we brought into the web simulator
+
+**Use Gradual for a set in progress and Sets end for a coordinated departure.** Both use the same packet engine. In the [live simulator](https://cuuush.github.io/sim/), open **Network load**. On a phone, tap the radio count to see the presets. Tap the area status next to **Drops** to see what occupied the channel.
+
+The upstream [crowd model](https://github.com/efmesh/sim/blob/eddd302d2421116821b6be3673c7b1b5576fc779/efsim/crowd.py#L137-L178) gives people staggered decisions every 15 minutes. During a regular set 80% stay, or 92% for a headliner. Others can still choose their original stage. **Gradual** tests a busy interpretation. Each stagegoer has a 20% chance to start toward another stage at a uniformly chosen time during one 15-minute window. About 13% leave by minute ten. Peak night changes concentration and keeps this same departure rule. These probabilities are assumptions. We have no festival count of people leaving mid-set.
+
+The [movement model](web/scene.mjs) assigns decisions to people before selecting radio owners. People without radios move too, so bodies, terrain, paths to receivers and GPS triggers all matter. The model holds camps, pre-existing path crowds and manually placed radios still. Walking follows approximate corridors. Routes can cross estimated structure footprints. The map and GPS interpolate between minute snapshots, radio links use the nearest minute and area listeners update every 15 seconds. Live holds the final layout after the modeled walk.
+
+### Does moving less fix congestion?
+
+Five paired Peak night tests used the original EF27 model, 500 handhelds, five camp clients, MediumFast, three hops and a fleet rate of 330 short texts per hour. We held the 50,000-person layout fixed and varied radio assignments and traffic between seeds. Within each seed every movement variant received the same requests, senders and recipients. We allowed a minute of warm-up, ten minutes of traffic even for Still, then a minute for late copies. Timed Still in the browser ordinarily runs for four minutes.
+
+| Movement | Handhelds that left a stage | GPS starts | Radio meter | Detectable busy | Copies waiting at 10 min | Group recipients within 30 s |
+|---|---:|---:|---:|---:|---:|---:|
+| Still | 0 | 17.4 | 41.50% | 52.13% | 6,773 | 353/684 (51.6%) |
+| Gradual | 58.4 | 18.8 | 42.15% | 53.37% | 7,013 | 349/684 (51.0%) |
+| Sets end | 450 | 29.6 | 44.91% | 60.22% | 7,423 | 363/684 (53.1%) |
+
+All 283 text requests started at least once in each variant. The first five numeric columns are means of five runs. The meter takes the median sampled reading per handheld, then the fleet median. Busy uses each handset’s fraction of the ten minutes covered by detectable signals or its own transmissions and reports the lower median. The last column pools 171 private texts with four intended recipients each. All four received the message in time on 27, 21 and 27 occasions respectively.
+
+**Staggering departures reduced busy time and queue depth relative to Sets end in all five runs.** It beat Sets end on timely group delivery in only two. Even in Still the fleet started over 10,000 relays per run on average. The model’s high occupancy persists without a walking surge. Check relay behavior and delivery before attributing a high reading to moving GPS units. These five runs cannot establish field rates.
+
+[Matched results](out/turnover.csv) · [Study script](scripts/turnover_study.mjs) · [EF27 firmware experiments](EF27-TRIAL.md). Reproduce with Node 24 from the repository root.
+
+```sh
+node scripts/turnover_study.mjs > out/turnover.csv
+```
+
+### What if EF27 changes while the same people walk?
+
+We repeated Gradual with the two [experimental policies](EF27-TRIAL.md#the-two-decisions) enabled together on every handheld. Camp clients stayed on the reference model. Each pair starts fresh, with identical movement, per-minute path losses, user text requests and text recipients. Each control matched every shared column of the earlier Gradual runs.
+
+| Five gradual runs | Current EF27 model | Both changes |
+|---|---:|---:|
+| Group recipients by 30 s | 349/684 (51.0%) | 628/684 (91.8%) |
+| Messages reaching all four by 30 s | 21/171 (12.3%) | 137/171 (80.1%) |
+| DMs delivered by 30 s | 72/77 | 77/77 |
+| DMs acknowledged by observation end | 50/77 | 52/77 |
+| Radio meter | 42.15% | 33.01% |
+| Detectable busy | 53.37% | 40.79% |
+| Relay transmissions per run | 10,735 | 7,138 |
+| Original GPS transmissions per run | 18.8 | 80.6 |
+| Waiting copies at minute ten | 7,013 | 307 |
+
+Timely group delivery improved in every pair. More position packets made it onto the air despite the new GPS check. The network had fewer queued relays competing for transmission. The ACK count went down in two layouts and up in two. A separate [sparse test](EF27-TRIAL.md#where-it-fails) lost its only path when a needed relay stood down. This combined test uses a one-job minimum and full handheld adoption. It cannot tell us the impact of either policy by itself, or whether a real deployment would improve. Both changes are offline experiments. The web presets still model the reference firmware.
+
+The [paired results](out/turnover-ef27.csv) also report distinct sender and recipient pairs with at least one private position delivered within 30 seconds (`fixPairs30`). That count does not measure how fresh a friend's last known position is.
+
+```sh
+node scripts/turnover_study.mjs --ef27 > out/turnover-ef27.csv
+```
+
+### How to compare airtime
+
+Upstream adds modeled airtime around grid cells in 15-minute bins. The browser can now add up the lengths of **detectable transmissions that actually started in the simulation** at one listener in the trailing 60 seconds. It counts the portion of each frame inside the window, including warm-up. Waiting jobs contribute zero. Relay share is the percentage of that sum spent forwarding. Origin retries remain origin traffic.
+
+If three radios transmit together for one second, the listener detects one busy second and three signal-seconds. The two extra seconds quantify overlap. They cannot identify lost packets. **Channel busy** counts each instant once. **Radio est.** uses the simulated receiver’s completed packet accounting, which can miss overlapping signals. Compare each measure only with data collected the same way. The [airtime audit](OCCUPANCY.md) covers the field comparison.
+
 ## High priority
 
 ### 1. The grid can reverse which links work

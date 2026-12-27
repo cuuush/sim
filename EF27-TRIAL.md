@@ -4,6 +4,8 @@
 
 [Review the two source patches](experiments/README.md) · [Compare settings alone](CONFIGURATION.md) · [Timed results](out/ef27-summary.csv) · [Continuous results](out/ef27-long-summary.csv)
 
+**Does this depend on everyone walking at once?** A [follow-up with staggered departures](REVIEW.md#what-if-ef27-changes-while-the-same-people-walk) used five of the ten layouts. Timely group delivery rose from 349/684 to 628/684 recipients. Delivery to all four friends rose from 21/171 to 137/171 messages. DM acknowledgments changed little.
+
 ## The two decisions
 
 1. **Back off automatic GPS during congestion.** [EF27's regular position poll](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L741) waits for local channel use below 25% on clients. A [fresh fix](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/gps/GPS.cpp#L1717-L1731) can [send through another path](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L837-L876) that checks distance and time but skips that gate. The proposed callback honors the same busy limit and Smart setting. A skipped fix leaves the next regular check free to evaluate the latest position. An older packet already queued may still leave. Manual responses stay unchanged. All study runs have Smart on. [Upstream discussed making it always on](https://github.com/meshtastic/firmware/pull/7932#issuecomment-3270741812), so the switch behavior is a separate policy decision for maintainers.
@@ -56,7 +58,15 @@ In ten smaller daytime layouts with 100 users and no camp radios, 233/292 intend
 
 ## What to ask the EF Mesh maintainers
 
-**Would you consider an instrumented A/B test on T1000-E and X1 handhelds with camp clients unchanged?** Start with the normal [community modem, three hops and CLIENT / ALL](https://efmesh.com/docs/recommended-settings.html). Use test-only private channels and identical requests across builds. Keep position sharing opt-in. Agree on whether the fresh callback should honor the legacy Smart switch separately from the busy check.
+### Discussion draft
+
+> Would you be open to a small bench test of two EF27 changes on T1000-E and X1 handhelds? In the EF27 code we checked, a fresh GPS fix can skip the usual busy-channel check. A queued broadcast the radio cannot decrypt can also survive later copies. We tried deferring the fix on busy channels and canceling a waiting copy after two qualifying forwards. With gradual crowd movement and 500 simulated handhelds, 80% of group messages reached all four friends in 30 seconds, up from 12%. These are simulations. In a sparse test, the relay rule also silenced the only bridge to one friend.
+>
+> Could we compare each change on its own and together, with camp clients unchanged? I’d start with a dense group and a shielded receiver behind one relay. I’d track queue losses, actual deliveries, DM acknowledgments and GPS freshness. The [source patches and checks](https://github.com/cuuush/sim/tree/main/experiments) are opt-in. The [paired results](https://github.com/cuuush/sim/blob/main/REVIEW.md#what-if-ef27-changes-while-the-same-people-walk) include the failures.
+
+### Bench plan
+
+Start with the normal [community modem, three hops and CLIENT / ALL](https://efmesh.com/docs/recommended-settings.html). Use test-only private channels and identical requests across builds. Keep position sharing opt-in. Agree on whether the fresh callback should honor the legacy Smart switch separately from the busy check.
 
 1. Compare unmodified EF27 against the patched code with flags omitted. Then test the GPS gate alone, relay change alone, both together and both with the four-job guard. Read back settings after reboot. Test simultaneous startup separately from a warmed network.
 2. On the bench, establish a dense set of mutually audible clients. Add one shielded destination reached only by a late relay. Verify that topology using direct sends with other relays off. Repeat at queue depths 1, 3, 4 and 16, under Bluetooth sends, during active reception and with a mix of updated and original radios. Swap devices between roles. Include weak links, returning source retries and changing locations.
