@@ -20,8 +20,8 @@ window.Worker = class extends Worker {
     const jobs = new Map();
     this.observe = m => {
       if (m.live === false && !m.timing && m.c) {
-        const { users, preset, power, traffic, burst, burstWindow, packetSize, hops, mixedTraffic } = m.c;
-        jobs.set(m.id, { dm: m.dm, move: m.c.move, users, preset, power, traffic, burst, burstWindow,
+        const { users, preset, power, messagesPerHour, burst, burstWindow, packetSize, hops, mixedTraffic } = m.c;
+        jobs.set(m.id, { dm: m.dm, move: m.c.move, users, preset, power, messagesPerHour, burst, burstWindow,
                          packetSize, hops, mixedTraffic });
       }
     };
@@ -98,7 +98,7 @@ def run(page):
         assert result, label
         texts = round(80 * burst / 100)
         expected = {
-            "users": 80, "hops": 1, "traffic": 0, "burst": burst, "burstWindow": 0,
+            "users": 80, "hops": 1, "messagesPerHour": 0, "burst": burst, "burstWindow": 0,
             "packetSize": 81, "power": 19, "preset": "MediumTurbo", "mixedTraffic": False,
             "isolated": False, "surge": texts, "texts": texts, "sizes": [81], "public": True,
             "burstAt": [120], "dm": targets == 1, "targets": targets,
@@ -128,8 +128,10 @@ def run(page):
     check_load_layout(page)
     el(".live-settings").tap(timeout=TIMEOUT)
     el("#stress-preset").select_option("MediumTurbo")
-    el("#stress-traffic").fill("0.25")
-    expect(el("#stress-traffic")).to_have_attribute("aria-valuetext", "0.25× · ≈0.22 new texts/min total")
+    expect(el("#hourlyTotal")).to_have_value("52.8")
+    el("#stress-traffic").fill("60")
+    expect(el("#stress-traffic")).to_have_attribute("aria-valuetext", "60 messages per hour across 80 radios")
+    expect(el("#messageCadence")).to_contain_text("1 per radio every 80 min")
     for key, value in [("hops", 1), ("power", 19), ("traffic", 0), ("burst", 25),
                        ("burstWindow", 0), ("packetSize", 81)]:
         el("#stress-" + key).fill(str(value))

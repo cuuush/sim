@@ -156,3 +156,15 @@ test('Auditing per-radio counters is passive', () => {
     audit.cancelled,
   );
 });
+
+test('custom hourly mix has the same demand and radio activity in Live and Timed past minute four', () => {
+  const c = { ...config, loadMinutes: 10, omitProbes: true, collectText: true,
+    messagesPerHour: 600, textMix: { public: 10, group: 60, dm: 30 }, shortTexts: true };
+  const { load } = simulate(c, scans, 0, -1, false, true);
+  const samples = advance(openNetwork(c, scans), 600);
+  assert.equal(load.series.length, samples.length);
+  for (const { t, row } of samples)
+    for (const k of ['demand', 'tx', 'relays']) assert.equal(row[k], load.series[t - 1][k], k + ' at ' + t);
+  assert.ok(load.messages.some(m => m.born >= 240 && m.kind === 'dm'));
+  assert.ok(load.messages.some(m => m.born >= 240 && m.kind === 'text' && m.private));
+});

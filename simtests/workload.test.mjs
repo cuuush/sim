@@ -99,3 +99,26 @@ test('fresh GPS fixes can cancel stale primaries without being counted as overfl
   assert.equal(r.queueDrops, 0);
   assert.equal(r.load.health.network.at(-1).drops, 0);
 });
+
+test('the hourly total fixes request times independently of audience and short text sizing', () => {
+  const requests = (textMix, shortTexts = false) =>
+    run({ traffic: 0, messagesPerHour: 1800, textMix, shortTexts }).load.messages;
+  const all = requests({ public: 100, group: 0, dm: 0 });
+  const group = requests({ public: 0, group: 100, dm: 0 }, true);
+  const dm = requests({ public: 0, group: 0, dm: 100 }, true);
+  assert.ok(all.length > 50);
+  assert.ok(all.every(m => m.kind === 'text' && !m.private && m.targets === c.users - 1));
+  assert.ok(group.every(m => m.kind === 'text' && m.private && m.targets === 4));
+  assert.ok(dm.every(m => m.kind === 'dm' && m.to !== m.from && m.targets === 1));
+  assert.ok(group.some(m => m.bytes === textFrame('where u at')));
+  assert.ok(dm.some(m => m.bytes === textFrame('where u at', true)));
+  const times = messages => messages.map(m => m.born);
+  assert.deepEqual(times(group), times(all));
+  assert.deepEqual(times(dm), times(all));
+});
+
+test('zero new routine texts still allows the independently scheduled group surge', () => {
+  const r = run({ messagesPerHour: 0, burst: 25, textMix: { public: 0, group: 0, dm: 100 } });
+  assert.equal(r.load.messages.length, 10);
+  assert.ok(r.load.messages.every(m => m.burst && m.private && m.targets === 4));
+});

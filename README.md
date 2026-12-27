@@ -33,7 +33,13 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 **[Can we trust that 47-minute result?](QUEUE-PRESSURE.md)** See the [timeline](charts/gate-timeline.svg), [90 controlled runs](out/receivers/group-pressure.csv) and the replay of 251,625 queue offers through EF27's C++ code. Continuing background traffic prolonged relay waits well beyond delivery. The radio timing and private traffic assumptions still need measurements on the intended cards.
 
-**[What generates the load at 500 handhelds?](OCCUPANCY.md#what-generates-the-load-at-500-handhelds)** In Network load → Settings, the text rate shows the expected number of new texts per minute across the festival. Try 0.25×, then turn off both private and forest-chat GPS to separate their effects. The [camp role comparison](BEACONS.md#router-late-at-camp) tests Router Late on stock firmware. The interactive simulator follows EF Mesh's recommendation to use Client.
+**[How much are people texting?](OCCUPANCY.md#short-check-ins-and-hop-limits)** In **Network load → Settings**, slide **Messages per hour** or enter an exact total for the festival. Adjust **Public**, **Group** and **DM** to change who gets those messages. The percentages stay at 100%. The numbers beside each slider show expected requests per hour. Live settings carry over to map sends and scenarios. Timed tests stay separate until you choose **Use for map and Live**.
+
+- **Baseline** scales with handhelds and group activity. At 500 radios it expects 330 texts per hour, about one per person every 91 minutes.
+- **Check-ins** tries 150 short texts per hour with 15 public, 90 group and 45 DMs. Set the total back to 330 to test short private conversations at the original volume. Both traffic patterns are assumptions.
+- **Short texts** uses brief examples such as “where u at”. Even at zero routine messages, [automatic traffic](OCCUPANCY.md#what-generates-the-load-at-500-handhelds), scheduled surges and your own tests can still use the channel.
+
+The [camp role comparison](BEACONS.md#router-late-at-camp) tests Router Late on stock firmware. The interactive simulator follows EF Mesh's recommendation to use Client.
 
 **[Airtime and duplicate cancellation](OCCUPANCY.md)** compares 400 simulated radios across five layouts. The updated model averaged 54.40% detectable airtime and 41.07% on the simulated radio meter. In a separate reporting experiment, busy radios often skipped scheduled telemetry. Remote readings alone can miss congestion. Open **Network load → Live**, tap the area status and expand **Sender radio** to see which message types consumed the meter and how many copies are still waiting.
 
@@ -46,6 +52,7 @@ node scripts/group_pressure.mjs 42 43 44 45 46 > out/receivers/group-pressure.cs
 node scripts/gate_timeline.mjs > charts/gate-timeline.svg
 node scripts/interactive_reference.mjs
 node scripts/paired_broadcast.mjs 42 43 44 45 46 > out/paired-broadcast.csv
+node scripts/load_sources.mjs --check-ins 42 43 44 45 46 > out/check-ins.csv
 node scripts/observer_check.mjs 42 43 44 45 46 > out/observer-400.csv
 node scripts/reporting_bias.mjs --current > out/reporting-current.csv
 # Comparison runs with the previous receiver and layout defaults

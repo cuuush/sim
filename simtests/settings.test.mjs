@@ -121,6 +121,12 @@ test('Corrupt storage and stale geometry never set invalid radio, vehicle or pop
   data.set(key, '{');
   assert.equal(tab().current, null);
   for (const patch of [
+    { messagesPerHour: -1 },
+    { messagesPerHour: 24001 },
+    { messagesPerHour: '500' },
+    { textMix: { public: 30, group: 60, dm: 11 } },
+    { textMix: { public: -10, group: 50, dm: 60 } },
+    { shortTexts: 'true' },
     { users: 1e9 },
     { preset: 'constructor' },
     { split: [0, 0, 0, 0, 0, 0, 0] },
@@ -155,4 +161,24 @@ test('Storage permission and quota failures leave the simulator operational', ()
     assert.equal(app.save('example', defaults, base), false);
     assert.ok(app.error);
   }
+});
+
+test('old multiplier-only saves keep their rate, new hourly totals and splits survive a reload', () => {
+  const { app, base, tab, data } = browser();
+  app.remember({ ...defaults, traffic: 0.25 }, base);
+  const [key] = data.keys();
+  const earlier = JSON.parse(data.get(key));
+  for (const k of ['messagesPerHour', 'textMix', 'shortTexts']) delete earlier.settings[k];
+  data.set(key, JSON.stringify(earlier));
+  const old = tab().current.settings;
+  assert.equal(old.traffic, 0.25);
+  assert.equal(old.messagesPerHour, null);
+  assert.equal(old.textMix, null);
+  assert.equal(old.shortTexts, false);
+  const mix = { public: 0, group: 90, dm: 10 };
+  app.remember({ ...old, traffic: 1, messagesPerHour: 82.5, textMix: mix, shortTexts: true }, base);
+  const updated = tab().current.settings;
+  assert.equal(updated.messagesPerHour, 82.5);
+  assert.deepEqual(updated.textMix, mix);
+  assert.equal(updated.shortTexts, true);
 });

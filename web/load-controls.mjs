@@ -1,4 +1,5 @@
 import { cohort, messageMix, scoreMessages } from './traffic-results.mjs';
+import { rateLabel, mixLabel } from './traffic-mix.mjs';
 import { buildOf, sharingSummary } from './firmware.mjs';
 import { loadVerdict, queueSummary, queueValue } from './queue-view.mjs';
 // Profile names describe offered demand. Channel access and smart GPS
@@ -18,7 +19,7 @@ export function profileFor(c) {
       const p = profiles[id];
       // Only Chat selects an audience. Keep other group sizes, but clear
       // its highlight when the user switches to Public or Mixed.
-      if (id === 'chat' && (!c.chatSize || c.mixedTraffic)) return false;
+      if (id === 'chat' && (!c.chatSize || c.mixedTraffic) && !(c.mixedTraffic && (c.textMix || c.shortTexts))) return false;
       return p.move === c.move && p.burst === c.burst && (!p.burst || p.burstWindow === c.burstWindow);
     }) ?? 'custom'
   );
@@ -48,7 +49,10 @@ export const audiencePatch = (value) => ({
 // Use the message cohort, including requests that never got on air. Reporting
 // waits only for frames that started can otherwise hide a saturated queue.
 export function measureLoad(c, r) {
-  const messages = cohort(r.load.messages);
+  const channel = cohort(r.load.messages);
+  const dmOnly = !channel.length && c.mixedTraffic && c.textMix?.dm === 100;
+  const messages = dmOnly ? r.load.messages.filter(p => p.kind === 'dm')
+    .map(p => ({ ...p, targets: 1, reached: Number(p.delivered) })) : channel;
   const burst = messages[0]?.burst ? messages.length : 0;
   const waits = messages
     .filter((p) => p.start != null)
@@ -80,15 +84,18 @@ export function measureLoad(c, r) {
     power: c.power,
     description: describe(c),
     channel:
-      (c.mixedTraffic
+      (dmOnly ? 'Direct messages' : c.mixedTraffic
         ? burst
           ? 'Mixed · surge in groups of ' + (c.chatSize || 5)
           : 'Mixed'
         : c.chatSize
           ? 'Private groups of ' + c.chatSize
-          : 'Public channel') + (c.broadcastAck ? ' · phone retries' : ' · single broadcast attempt'),
+          : 'Public channel') + (dmOnly ? '' : c.broadcastAck ? ' · phone retries' : ' · single broadcast attempt'),
     chatSize: c.mixedTraffic ? (burst ? c.chatSize || 5 : 0) : c.chatSize || 0,
     mixedTraffic: !!c.mixedTraffic,
+    dmOnly,
+    rate: rateLabel(c),
+    split: mixLabel(c),
     mix: messageMix(r.load.messages),
     areas: r.load.areas ?? [],
     queues: queueSummary(r.load.health),
@@ -110,14 +117,13 @@ export function measureLoad(c, r) {
     index: worst.index,
     end: worst.end,
     busy: r.busy,
-    traffic: c.traffic,
     bytes: c.packetSize,
   };
 }
 
 const $ = (id) => document.getElementById(id);
 export const mixedAssumptions = (c) =>
-  'Mixed assigns every radio a group. About ' + (c.squadShare ?? 65) + '% actively send group texts. ' + sharingSummary(c) + '. Anyone can send in the surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
+  'Every handheld belongs to a group. About ' + (c.squadShare ?? 65) + '% are active group users. ' + sharingSummary(c) + '. Anyone can send in a surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
 const ft = (m) => Math.round(m / 0.3048) + ' ft';
 const wait = (n) => (n == null ? '—' : n < 1 ? Math.round(1000 * n) + ' ms' : n.toFixed(1) + ' s');
@@ -297,7 +303,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
       .filter((x) => x <= c.users)
       .sort((a, b) => a - b);
     channel.replaceChildren(
-      new Option('Mixed', 'mixed'),
+      new Option(c.textMix ? 'Custom mix' : 'Mixed', 'mixed'),
       ...options.map((x) => new Option(x ? 'Group · ' + x : 'Public', x)),
     );
     channel.value = audienceValue(c);
@@ -324,9 +330,9 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
         ' dBm · ' +
         r.description +
         ' · ' +
-        r.channel +
+        r.channel + ' · ' + r.rate + ' · ' + r.split +
         '</p>' +
-        (r.burst ? '<h3>Surge broadcasts</h3>' : '<h3>Channel broadcasts</h3>') +
+        (r.burst ? '<h3>Surge broadcasts</h3>' : r.dmOnly ? '<h3>Direct messages</h3>' : '<h3>Channel broadcasts</h3>') +
         '<p class="load-verdict">' +
         loadVerdict(r) +
         '</p>' +
@@ -334,17 +340,17 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
           ? '<p class="sub">The draft EF27 profile caps forwarding at three hops. This test assumes a higher limit across the whole network.</p>'
           : '') +
         '<div class="power-readout">' +
-        value(pct(r.reach), r.chatSize ? 'Member delivery' : 'Delivery') +
+        value(pct(r.reach), r.dmOnly ? 'DM delivery' : r.chatSize ? 'Member delivery' : 'Delivery') +
         value(wait(r.p95), 'P95 wait') +
         value(r.within + ' / ' + r.attempted, 'Started in 60 s') +
         '</div>' +
         '<p class="sub">' +
-        (r.burst
+        (r.dmOnly ? 'One recipient per DM. Compare delivery and ACKs below.' : r.burst
           ? 'Surge requests only.'
           : r.mixedTraffic
             ? 'Public and group copies combined, excluding DMs. Large audiences weigh more.'
             : 'Ordinary texts, excluding DMs.') +
-        (r.chatSize
+        (r.chatSize && !r.dmOnly
           ? ' Each request is one encrypted broadcast. The group size includes the sender. Nonmembers can forward without reading.'
           : '') +
         ' ' +
@@ -371,7 +377,7 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
             ' of ' +
             r.attempted +
             ' messages reached every intended recipient.</p>' +
-            (r.chatSize
+            (r.chatSize && !r.dmOnly
               ? '<p class="sub">Across all other handhelds, ' +
                 pct(r.rfReach) +
                 ' of radio copies were heard, including encrypted copies outside the group. The last group may differ in size to avoid a group of one.</p>'
@@ -433,9 +439,8 @@ export function loadControls({ c, base, apply, open, track, showPeak, checkTimin
               h.power +
               ' dBm' +
               ' · ' +
-              h.traffic +
-              '× · ' +
-              (h.mixedTraffic ? (h.burst ? h.bytes + ' B surge' : 'varied sizes') : h.bytes + ' B') +
+              h.rate + ' · ' + h.split +
+              (h.mixedTraffic ? (h.burst ? ' · ' + h.bytes + ' B surge' : '') : ' · ' + h.bytes + ' B') +
               '</small></td><td>' +
               pct(h.reach) +
               '</td><td>' +

@@ -18,6 +18,8 @@ import {
 } from './scenarios.mjs';
 import { WaveWindow } from './wave-window.mjs';
 import { trafficHistory } from './traffic-results.mjs';
+import { messageControls } from './message-controls.mjs';
+import { rateLabel } from './traffic-mix.mjs';
 import { scenarioBlob } from './export.mjs';
 import { loadMinutes } from './load-controls.mjs';
 import { explainReason } from './network.mjs';
@@ -2112,7 +2114,8 @@ function advanced() {
       '></label>' +
       input('telemetrySeconds', 'Base telemetry interval (s)') +
       input('packetSize', 'Text frame size (B)') +
-      input('traffic', 'Text rate multiplier') +
+      '<details id="messageSettings"><summary>Messages · ' + rateLabel(c) + '</summary>' +
+        '<section class="message-controls" aria-label="Routine messages"></section></details>' +
       input('squadShare', 'Active private groups (% of handhelds)') +
       input('privatePositionShare', 'Share precise GPS (% of group users)') +
       '<label>' + (stock ? 'Share on public primary (15 bits)' : 'Share coarse GPS on forest-chat (19 bits)') +
@@ -2142,6 +2145,25 @@ function advanced() {
       input('beaconSeed', 'Beacon seed') +
       '<p class="sub">Population edits keep the selected sender and recipients where possible. A new beacon seed moves the camp radios. When a new car covers a radio, the radio shifts beside the car.</p><button class="accent">Apply settings</button></form>',
   );
+  const messageDraft = { ...c }, messageEdits = {};
+  const editor = $('messageSettings');
+  const refreshRate = () => {
+    editor.querySelector('summary').textContent = 'Messages · ' + rateLabel(messageDraft);
+  };
+  const paintMessages = messageControls(editor.querySelector('section'), messageDraft, track, patch => {
+    Object.assign(messageDraft, patch);
+    Object.assign(messageEdits, patch);
+    refreshRate();
+  });
+  for (const k of ['users', 'squadShare']) {
+    const el = $('tuning').elements[k];
+    el.oninput = () => {
+      if (!el.validity.valid) return;
+      messageDraft[k] = el.valueAsNumber;
+      refreshRate();
+      paintMessages();
+    };
+  }
   $('tuning').onsubmit = (e) => {
     e.preventDefault();
     const data = new FormData(e.target);
@@ -2155,6 +2177,7 @@ function advanced() {
     data.delete('structures');
     const restore = isScenario();
     const before = restore ? baseline() : null;
+    Object.assign(c, messageEdits);
     for (const k of ['forestPositions', 'forestFirst']) {
       c[k] = data.has(k);
       data.delete(k);
@@ -2359,9 +2382,10 @@ function notes() {
   <p>On stock firmware, Router Late starts with the usual signal-based delay. Hearing a readable relay while its own copy is waiting can move that copy behind ordinary traffic instead of canceling it. Router uses an earlier random window. Either role still needs a usable packet, forwarding hops and channel access.</p>
   <p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/AdminModule.cpp#L977-L983" target="_blank" rel="noopener">EF27 event build</a> changes both roles to Client when saving device settings. <a href="https://github.com/cuuush/sim/blob/main/BEACONS.md#router-late-at-camp" target="_blank" rel="noopener">See the stock comparison</a>.</p></details>
   <details><summary>Why is airtime high when few people are texting?</summary>
-  <p>At 1× with 500 handhelds and 65% active group users, the model expects 5.5 new texts per minute across the festival. A single private text or position can prompt many relays. Radios outside the group can forward it without reading it. Hearing a second copy can prevent a new relay while the first stays queued.</p>
+  <p>With 500 handhelds and 65% active group users, Baseline expects 330 new texts per hour across the festival. A single private text or position can prompt many relays. Radios outside the group can forward it without reading it. Hearing a second copy can prevent a new relay while the first stays queued.</p>
   <p>The <a href="https://efmesh.com/docs/recommended-settings.html" target="_blank" rel="noopener">EF Mesh guide</a> turns off GPS on the primary channel and allows it in a squad. The EF27 draft also supports coarse forest-chat updates. The share of people who actually enable private GPS is uncertain.</p>
-  <p>In Network load, try Still at 0.25×. Compare the same setup with Private GPS at 0% and Forest-chat GPS off. Check Sender radio for the airtime mix, then look for waiting messages and drops. At 20% the radio has some headroom. A sustained 50% can delay routine traffic. Neither number predicts delivery on its own. <a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md#what-generates-the-load-at-500-handhelds" target="_blank" rel="noopener">See the 500-radio tests</a>.</p></details>
+  <p>In Network load → Settings, try Check-ins. It models 150 short texts per hour, split 10% public, 60% group and 30% DM. These are assumptions. Drag a slider or enter the total. The last percentage you edited stays fixed while the third absorbs changes whenever possible. A custom total stays fixed as you change the radio count. Baseline restores automatic scaling.</p>
+  <p>Repeat with Private GPS at 0% and Forest-chat GPS off. Check Sender radio for the airtime mix, then look for waiting messages and drops. At 20% the radio has some headroom. A sustained 50% can delay routine traffic. Neither number predicts delivery on its own. <a href="https://github.com/cuuush/sim/blob/main/OCCUPANCY.md#what-generates-the-load-at-500-handhelds" target="_blank" rel="noopener">See the 500-radio tests</a>.</p></details>
   <details><summary>How can the map show a route so quickly?</summary>
   <p>The simulator reuses signal losses between radios when the terrain, crowd and radio positions match. It then simulates the packet timing, including channel waits, overlapping transmissions and relay decisions. The highlighted path follows the first copy that reached the receiver in that trial. Real radios don’t know the whole route in advance.</p></details>
   <details><summary>Why do some radios at Ranch miss the same broadcast?</summary>

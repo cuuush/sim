@@ -87,7 +87,7 @@ export function queueSummary(health) {
 // The one-minute access check is an explicit planning question. Delivery is
 // assessed separately and includes every intended copy, even unsent texts.
 export function loadVerdict(r) {
-  if (!r.attempted) return 'No channel texts were requested in this run.';
+  if (!r.attempted) return r.dmOnly ? 'No DMs were requested in this run.' : 'No channel texts were requested in this run.';
   const label = r.burst ? 'surge ' : '';
   const late =
     r.attempted === 1 ? `The ${label}text` : `${r.attempted - r.within} of ${r.attempted} ${label}texts`;

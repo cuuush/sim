@@ -8,22 +8,22 @@ In **Network load → Live**, tap the area status and open **Sender radio**. Tha
 
 ## What generates the load at 500 handhelds?
 
-**Forwarded copies dominate the simulated meter.** At 1× the model expects 5.5 new texts per minute across 500 handhelds. The five runs averaged 5.86. They also started 2.02 original position transmissions and 1,147 relay transmissions of all types per minute across the site. Many can overlap or be out of range of a given receiver. Dividing fleet-wide transmissions by elapsed time cannot tell you the airtime at a stage.
+**Forwarded copies dominate the simulated meter.** At the Baseline setting, the model expects 5.5 new texts per minute across 500 handhelds. The five runs averaged 5.86. They also started 2.02 original position transmissions and 1,147 relay transmissions of all types per minute across the site. Many can overlap or be out of range of a given receiver. Dividing fleet-wide transmissions by elapsed time cannot tell you the airtime at a stage.
 
 The [experiment](scripts/load_sources.mjs) holds 50,000 people still in Afternoon, with five camp Clients, MediumFast and three hops. Each row averages the same five seeds, 42–46, with one minute of warm-up and ten measured minutes per run. Within a seed, cases at the same text rate use identical text requests. No test packet, surge, stage movement or device telemetry is added. These are simulated values. The [individual runs](out/load-sources.csv) include the Ranch listener, packet types, relay activity and cancellations.
 
 | Setup | New texts/min | Position starts/min | Detectable airtime | Radio meter |
 |---|---:|---:|---:|---:|
 | EF27 default | 5.86 | 2.02 | 59.66% | 44.09% |
-| 0.5× texts | 3.10 | 2.86 | 57.08% | 43.27% |
-| 0.25× texts | 1.86 | 3.38 | 54.58% | 42.11% |
+| Half rate (165/h) | 3.10 | 2.86 | 57.08% | 43.27% |
+| Quarter rate (82.5/h) | 1.86 | 3.38 | 54.58% | 42.11% |
 | No texts | 0 | 5.42 | 50.33% | 38.96% |
 | Private GPS off | 5.86 | 0.22 | 55.95% | 42.01% |
 | All GPS sharing off | 5.86 | 0 | 55.61% | 42.06% |
-| 0.25× texts, all GPS sharing off | 1.86 | 0 | 33.89% | 27.65% |
+| Quarter rate (82.5/h), all GPS sharing off | 1.86 | 0 | 33.89% | 27.65% |
 | No texts or GPS sharing | 0 | 0 | 4.57% | 2.90% |
 | Stock with community GPS settings | 5.86 | 0.48 | 56.42% | 42.18% |
-| Stock with those settings, 0.25× texts | 1.86 | 1.00 | 49.57% | 38.45% |
+| Stock with those settings, quarter rate (82.5/h) | 1.86 | 1.00 | 49.57% | 38.45% |
 
 The first two columns are totals across the site. Texts count requests once, including DMs. Positions count transmissions started by the original sender. Detectable airtime is the median handheld's fraction of time with at least one detectable transmission. The meter is the median across handhelds of their median once-per-second firmware estimates. The meter counts packet airtime when the radio finishes a send or a qualifying receive.
 
@@ -33,9 +33,38 @@ The first two columns are totals across the site. Texts count requests once, inc
 
 The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41) blocks positions on the event channel. It has a 900-second base interval, a 200 m and 300-second smart threshold, and a separate coarse forest-chat option. The sample squad key cannot share positions. Both test setups assume that the 65% of users active in squads have configured their own keys and enabled precise sharing. That fraction, the private text rate and the fraction of radios able to hear one another need field measurements.
 
-To isolate the effect in **Network load → Still**, set **Text rate** to 0.25×. Check **Sender radio**. Repeat with **Private GPS** at 0% and **Forest-chat GPS** off. Compare reach, wait times and drops at the same locations. The 25% and 40% firmware checks apply to each radio's own counter. A reading of 20% leaves some headroom for scheduled traffic. A sustained 50% can delay it, but neither number implies a specific delivery rate.
+In **Network load → Still**, try entering **82.5** in **Messages per hour**. This gives the same expected volume as the historical quarter-rate experiment. The individual request times will differ. Check **Sender radio**. Repeat with **Private GPS** at 0% and **Forest-chat GPS** off. Compare reach, wait times and drops at the same locations. The 25% and 40% firmware checks apply to each radio's own counter. A reading of 20% leaves some headroom for scheduled traffic. A sustained 50% can delay it, but neither number implies a specific delivery rate.
 
 Run `node scripts/load_sources.mjs 42 43 44 45 46 > out/load-sources.csv` to reproduce the table.
+
+## Short check-ins and hop limits
+
+**How often does one person text?** Baseline assumes each person sends 0.25 public texts and 0.15 DMs per hour. An active squad member sends an additional 0.4 group texts per hour. At 65% active membership, 500 handhelds average 125 public, 130 group and 75 direct messages per hour. That comes to one text every 91 minutes per handheld on average. A single receiver cannot establish how often attendees send private messages across the festival.
+
+**How to use the controls.** The default scales with headcount. Entering or sliding to a total fixes the expected number of new messages across all handhelds, even when the population changes. Select **Baseline** to restore scaling. The ratio sliders adjust probabilities, so a short run can differ from the expected split. After you change one percentage, adjusting another holds the first steady as far as possible. Automatic packets, retries, relays, scheduled surges and manually triggered tests sit outside this budget.
+
+**What the simulator sends.** A fixed total uses random arrivals at equal rates per handheld. Group requests go to active squad senders when available. If nobody is active, an explicit group mix draws from assigned members. Active members DM groupmates and others pick a peer. Each group text uses one encrypted channel broadcast. Each DM targets one radio and can trigger replies and retries. A short “where u at” is 32 bytes in the group and 44 bytes in a DM, including modeled headers and overhead. On MediumFast one transmission takes about 140 ms or 160 ms respectively. Channel access, forwarding and retries take additional time.
+
+**The [50 runs](out/check-ins.csv)** use the same stationary EF27 setup, seeds and time windows as above. Baseline retains its original per-member arrival rates. Fixed rates reuse the same arrival times across mix, length and hop changes. The private-heavy mix is 10% public, 60% group and 30% DM. **Check-ins** combines this mix with short texts at 150 per hour. The sliders and these examples are planning assumptions. No observed utilization was used as a target.
+
+| Expected messages/h | Mix and length | Hops | Detectable airtime | Radio meter | Group recipients reached | DMs delivered | DM ACKs returned |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Baseline (330) | Baseline, varied | 3 | 59.66% | 44.09% | 359/420 | 56/57 | 37/57 |
+| 330 | Baseline, varied | 3 | 60.07% | 44.51% | 348/388 | 65/66 | 44/66 |
+| 330 | Private-heavy, varied | 3 | 61.81% | 45.13% | 521/680 | 72/76 | 47/76 |
+| 330 | Private-heavy, short | 3 | 56.22% | 42.02% | 560/680 | 73/76 | 49/76 |
+| 150 | Baseline, varied | 3 | 57.08% | 43.17% | 206/208 | 40/40 | 27/40 |
+| 150 | Private-heavy, varied | 3 | 58.60% | 43.68% | 355/380 | 42/42 | 27/42 |
+| 150 | Check-ins | 3 | 54.46% | 41.42% | 365/380 | 41/42 | 29/42 |
+| 150 | Check-ins | 2 | 49.41% | 38.37% | 344/380 | 40/42 | 19/42 |
+| 150 | Check-ins | 1 | 34.26% | 27.96% | 246/380 | 28/42 | 10/42 |
+| 150 | Check-ins, GPS sharing off | 3 | 44.75% | 35.67% | 379/380 | 42/42 | 31/42 |
+
+Airtime and meter values average the five runs. Delivery counts pool requests from the five ten-minute windows and allow one extra minute for outstanding packets. Each group request targets four other people. The 150/h Check-ins runs actually generated 11 public, 95 group and 42 direct requests over the 50 minutes. An undelivered ACK can leave the sender uncertain even when the friend received the DM.
+
+**Why is the meter still high?** In the three-hop Check-ins runs, 94% of credited radio time came from relays forwarding packets they could not read. That includes positions. Shorter messages lowered the meter from 43.68% to 41.42% at the same demand, while allowing more relays to transmit. One hop reduced the meter further but group delivery fell from 96% to 65%. Disabling GPS also lowered the meter and improved delivery here, at the cost of automatic location sharing. Movement, stage crowds and real sender behavior could change the tradeoff. These small stationary samples cannot predict festival-wide delivery.
+
+Run `node scripts/load_sources.mjs --check-ins 42 43 44 45 46 > out/check-ins.csv` to reproduce this comparison.
 
 ## Matched 400-radio experiment
 

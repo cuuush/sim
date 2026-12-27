@@ -19,7 +19,7 @@ import { modem, shadowSlots, txPower } from './rf.mjs';
 import { positionClock } from './position.mjs';
 import { positionFingerprint, publicPositionHistory } from './position-history.mjs';
 import { buildOf, intervalScale } from './firmware.mjs';
-import { hourlyTexts, routineMessage, peer } from './traffic-mix.mjs';
+import { hourlyTexts, routineMessage, peer, routineShares } from './traffic-mix.mjs';
 import { random, clamp, distance } from './scene.mjs';
 
 const reasons = {
@@ -1376,6 +1376,11 @@ function run(
   // Existing audit inputs use a fraction. The adjustable fleet settings are
   // percentages. Keep the original squad and traffic draws exactly in place.
   const squadShare = audit?.squadShare ?? (c.squadShare ?? 65) / 100;
+  // An explicit total is the Poisson intensity across all handhelds.
+  // Changing the audience or text length keeps the arrival clock intact.
+  // Without edits preserve the original per-member process and seeded runs.
+  const shares = routineShares(c);
+  const groupSenders = [];
   const privateShare = audit?.publicFixOnly ? 0 : (c.privatePositionShare ?? buildOf(c).defaults.privatePositionShare) / 100;
   const privateOptIn = random(c.seed + 78289);
   const gpsPhases = random(c.seed + 68311);
@@ -1405,6 +1410,7 @@ function run(
     demand(); // Keep the historical demand phases after removing the ESP32 mix.
     const scale = intervalScale(c, radio, neighbours[i]);
     const squad = demand() < squadShare;
+    if (shares && squad && keys.squads[i].targets) groupSenders.push(i);
     // EF27 PositionPrecision.cpp:25–56. The published sample squad key
     // cannot send fixes. A provisioned member can text without enabling
     // precise positions. Draw once per handset on a separate stream.
@@ -1494,17 +1500,30 @@ function run(
       // Poll again in 3 h even when a successful send would defer longer.
       if (c.firmware) return 10800;
     });
-    const rate = (hourlyTexts(Number(squad)) * c.traffic) / 3600;
+    const rate = (c.messagesPerHour == null
+      ? hourlyTexts(Number(squad)) * c.traffic
+      : c.messagesPerHour / c.users) / 3600;
     if (rate === 0) continue;
+    // Source selection happens at the request, after all squad memberships
+    // are known. Reuse the peer draw for group senders so neither the next
+    // arrival nor the GPS stream depends on message type. If no users are
+    // active, an explicit group request can come from any assigned member.
+    const request = (t, { kind, size }, choice) => {
+      const from = kind === 'group' && groupSenders.length && (!squad || !keys.squads[i].targets)
+        ? groupSenders[Math.floor(choice * groupSenders.length)] : i;
+      const to = kind === 'dm'
+        ? peer(c.users, i, choice, c.mixedTraffic && squad ? keys.squads[i].ids : null) : -1;
+      send(t, from, kind, size, to);
+    };
     // Keep the original four-minute demand identical when extending a walk.
     // A Poisson arrival process can restart at the boundary without bias.
     const offer = (start, stop, texts, lengths) => {
       for (let t = start - logSurvival(texts()) / rate; t < stop; t -= logSurvival(texts()) / rate) {
-        const { kind, size } = routineMessage(c, squad, texts(), lengths);
-        const to = peer(c.users, i, texts(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
+        const message = routineMessage(c, squad, texts(), lengths, shares);
+        const choice = texts();
         // Keep all draws through 240 s even in a demand-stop audit. A
         // shorter loop would change the earlier schedule for later radios.
-        if (t < demandEnd) events.add(t, (now) => send(now, i, kind, size, kind === 'dm' ? to : -1));
+        if (t < demandEnd) events.add(t, (now) => request(now, message, choice));
       }
     };
     offer(-60, 240, texts, lengths);
@@ -1514,9 +1533,7 @@ function run(
         nextSize = random(c.seed + 61001 + i);
       const later = (t) => {
         if (t >= demandEnd) return;
-        const { kind, size } = routineMessage(c, squad, nextText(), nextSize);
-        const to = peer(c.users, i, nextText(), c.mixedTraffic && squad ? keys.squads[i].ids : null);
-        send(t, i, kind, size, kind === 'dm' ? to : -1);
+        request(t, routineMessage(c, squad, nextText(), nextSize, shares), nextText());
         events.add(t - logSurvival(nextText()) / rate, later);
       };
       events.add(240 - logSurvival(nextText()) / rate, later);

@@ -29,9 +29,16 @@ def settings(page):
     page.fill("#hops", "6")
     tap("#advanced")
     changes = {"users": 32, "attendees": 10000, "handheld": 1.37, "beaconSeed": 74,
-               "forest": 1.8, "x1Idle": 12.32, "occupancy": 25, "traffic": 2.5}
+               "forest": 1.8, "x1Idle": 12.32, "occupancy": 25}
     for key, value in changes.items():
         page.fill(f"#tuning [name={key}]", str(value))
+    tap("#messageSettings summary")
+    tap("#quickMessages")
+    page.fill("#stress-traffic", "70")
+    page.fill("#share-public", "15")
+    page.fill("#share-group", "65")
+    expect(page.locator("#share-dm")).to_have_value("20")
+    check_width(page)
     tap("#tuning [name=telemetry]")
     tap("#tuning .accent")
     ready(page)
@@ -41,6 +48,9 @@ def settings(page):
     page.wait_for_selector("#localMast")
     tap("#close")
     initial = current()
+    assert initial["settings"]["messagesPerHour"] == 70
+    assert initial["settings"]["textMix"] == {"public": 15, "group": 65, "dm": 20}
+    assert initial["settings"]["shortTexts"]
     assert any(x.get("radioHeight") == 5.4 for x in initial["camp"])
 
     tap("#savedPresets")
@@ -61,6 +71,11 @@ def settings(page):
     for key, value in changes.items():
         expect(page.locator(f"#tuning [name={key}]")).to_have_value(str(value))
     expect(page.locator("#tuning [name=telemetry]")).to_be_checked()
+    tap("#messageSettings summary")
+    expect(page.locator("#hourlyTotal")).to_have_value("70")
+    expect(page.locator("#share-group")).to_have_value("65")
+    expect(page.locator("#share-dm")).to_have_value("20")
+    expect(page.locator("#shortTexts")).to_be_checked()
     tap("#close")
     tap("#campReport")
     expect(page.locator("#localMast")).to_have_value("5.4")
