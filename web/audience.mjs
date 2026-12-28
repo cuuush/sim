@@ -18,7 +18,7 @@ const audienceHelp = `
   <p><b>Group</b> sends one encrypted broadcast. Size includes you. Only members with the key can read it, but other radios can forward it. Tap a member to replace them.</p>
   <p><b>Direct</b> targets one radio. An acknowledgment (ACK) confirms the radio decoded the DM. It can get lost on the way back. Auto uses learned routes, Fresh forgets them between sends, and Trace tries a traceroute first.</p>
   <p><b>Propagation only</b> removes background traffic. Copies of this message, retries and replies still compete for airtime.</p>
-  ${wikiLinks('messages', 'route')}`;
+  ${wikiLinks('messages', 'squads', 'route')}`;
 
 // Sample chat members from the people actually carrying radios. Do not generate
 // another crowd or change packet timing to fake a larger audience.
@@ -59,6 +59,7 @@ export function compose({
   routing = 'auto',
   broadcastAck = false,
   group,
+  initialSquad,
   seed,
   isolated,
   radioName,
@@ -75,7 +76,7 @@ export function compose({
     ack = friend < 0 || dm,
     retry = broadcastAck,
     selectedRoute = routing;
-  let members = group.length ? [...group] : groupMembers(users, source, 5, seed);
+  let members = group.length ? [...group] : initialSquad ?? groupMembers(users, source, 5, seed);
   function commit() {
     const direct = mode === 'one' && ack;
     apply({

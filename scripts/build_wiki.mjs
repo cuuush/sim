@@ -9,6 +9,7 @@ const sections = [
     ['FAQ','Simulator FAQ'], ['README','Simulator guide'],
   ]],
   ['Current research', [
+    ['SQUADS', 'Squad sizes and radio placement', 'See how group membership, private GPS and where radios are carried affect a broadcast.'],
     ['SHERWOOD', 'Broadcasting from Sherwood Court', 'Compare 250 and 500 handhelds at the rail, follow individual misses and test the 40% theory.'],
     ['SHERWOOD-FIRMWARE', 'What fills the channel?', 'Check EF27 forwarding, private GPS, radio power and the local airtime meter against source and paired runs.'],
     ['CHANNEL-USE', 'Why utilization looks high', 'Compare a radio’s counter, detectable signal time and reports received from other radios.'],

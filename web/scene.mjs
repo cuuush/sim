@@ -191,6 +191,7 @@ export const defaults = {
   forest: 1,
   structures: false,
   squadShare: 65,
+  variedSquads: false, // Historic trials partitioned the fleet into groups of five.
   privatePositionShare: 100,
   forestPositions: true,
   forestFirst: false,
@@ -249,7 +250,10 @@ export const interactiveDefaults = {
 // published five-client fixtures reproducible under interactiveDefaults.
 export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
 // The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
-export const webDefaults = { ...planningDefaults, preset: 'MediumTurbo', venue2026: true, carryMix: { clip: 80, pack: 20, pocket: 0 } };
+export const webDefaults = {
+  ...planningDefaults, preset: 'MediumTurbo', venue2026: true,
+  carryMix: { clip: 80, pack: 20, pocket: 0 }, squadShare: 100, variedSquads: true,
+};
 
 // Largest remainders preserve the exact population, even in small groups.
 function divide(total, weights) {

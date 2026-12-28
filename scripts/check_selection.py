@@ -83,15 +83,21 @@ def check(browser):
     page.goto(URL + '?scene=day&source=71')
     ready(page)
     sample = page.evaluate('latestSelection')
-    assert (sample['source'], sample['hits']) == (70, 380), sample
+    assert (sample['source'], sample['hits']) == (70, 235), sample
     sheet(True)
     element('.fleet-stops [value="250"]').tap()
     ready(page)
     resized = page.evaluate('latestSelection')
-    assert (resized['pose'], resized['users'], resized['hits']) == (sample['pose'], 250, 165), resized
+    assert (resized['pose'], resized['users'], resized['hits']) == (sample['pose'], 250, 145), resized
     element('.fleet-stops [value="500"]').tap()
     ready(page)
-    assert page.evaluate('latestSelection.hits') == 380
+    assert page.evaluate('latestSelection.hits') == 235
+    sheet(False)
+    element("#recipient").tap()
+    element('[data-send="group"]').tap()
+    expect(element('#groupSize')).to_have_value('2')
+    expect(element('#roster button')).to_have_attribute("data-member", "450")
+    element('#close').tap()
     sender(274)
     result(500, 10)
     sheet(True)

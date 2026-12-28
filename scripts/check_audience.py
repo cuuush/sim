@@ -76,6 +76,7 @@ def audience(page):
 
     tap("#recipient")
     tap("[data-send=group]")
+    page.locator("#groupSize").fill("5")
     tap("#more")
     tap("#newGroup")
     tap("#broadcastAck")

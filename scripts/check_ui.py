@@ -223,6 +223,8 @@ def check_group(page):
     page.locator("#recipient").click()
     expect(page.locator("#isolate")).not_to_be_checked()
     page.locator('[data-send="group"]').click()
+    # Exercise explicit recipient edits, independent of the seeded default squad.
+    page.locator("#groupSize").fill("5")
     expect(page.locator("#groupSize")).to_have_value("5")
     expect(page.locator("#isolate")).not_to_be_checked()
     expect(page.locator("#broadcastAck")).to_be_checked()
@@ -849,18 +851,18 @@ def check_quick_test(page):
     page.locator(".replay-live").tap()
     slider = page.locator(".replay-seek")
     end = float(slider.get_attribute("max"))
-    assert abs(end - 5948.6568) < 0.001, end
+    assert abs(end - 3744.5312) < 0.001, end
     expect(page.locator(".replay-speed")).to_have_value("0.5")
-    expect(page.locator(".replay-landmarks")).to_contain_text("723 TX · 607 after delivery")
-    expect(page.locator(".replay-ticks i")).to_have_count(723)
-    expect(page.locator(".replay-ticks em")).to_have_count(487)
+    expect(page.locator(".replay-landmarks")).to_contain_text("541 TX · 322 after delivery")
+    expect(page.locator(".replay-ticks i")).to_have_count(541)
+    expect(page.locator(".replay-ticks em")).to_have_count(805)
     page.locator(".replay-arrival").tap()
-    assert abs(float(slider.input_value()) - 101.2441) < .001
+    assert abs(float(slider.input_value()) - 464.4346) < .001
     expect(page.locator(".replay-progress")).to_contain_text("4 of 4 friends reached")
     expect(page.locator(".replay-play")).to_have_text("Play")
     # The landmark names the end, but seeking shows this packet from its start.
     page.locator(".replay-final").tap()
-    assert abs(float(slider.input_value()) - 4258.8821) < .001, slider.input_value()
+    assert abs(float(slider.input_value()) - 3152.7323) < .001, slider.input_value()
     assert int(page.locator(".replay-waiting").inner_text().split()[0]) > 0
     page.locator(".replay-clear").tap()
     expect(page.locator(".replay-waiting")).to_have_text("0 queued")
@@ -873,12 +875,12 @@ def check_quick_test(page):
     slider.press("End")
     page.locator(".replay-details").tap()
     expect(page.locator("#dialog")).not_to_contain_text("Unresolved at cutoff")
-    expect(page.locator(".case-clock").first).to_contain_text("Last TX 4259.10 s")
-    expect(page.locator(".case-review")).to_contain_text("607 started after delivery")
-    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 5948.66 s")
-    expect(page.locator(".queue-counts summary")).to_contain_text("287 rejected · 198 evicted · 2 cancelled")
+    expect(page.locator(".case-clock").first).to_contain_text("Last TX 3152.95 s")
+    expect(page.locator(".case-review")).to_contain_text("322 started after delivery")
+    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 3744.53 s")
+    expect(page.locator(".queue-counts summary")).to_contain_text("556 rejected · 248 evicted · 1 cancelled")
     page.locator(".queue-counts summary").tap()
-    expect(page.locator(".queue-counts")).to_contain_text("341 followed the ID leaving")
+    expect(page.locator(".queue-counts")).to_contain_text("256 followed the ID leaving")
     page.locator(".queue-counts summary").tap()
     people = page.locator(".case-friends li span")
     expect(people).to_have_count(4)
@@ -917,7 +919,7 @@ def check_quick_test(page):
     assert slider.evaluate("el => Math.abs(el.valueAsNumber - Number(el.max)) < 1e-6")
     times = page.locator(".case-friends li b").all_text_contents()
     last = max(float(t.split()[0]) / (1000 if t.endswith(" ms") else 1) for t in times)
-    assert abs(last - 49.09) < 0.01 and abs(float(slider.get_attribute("max")) - 3155.8673) < 0.001
+    assert abs(last - 476.64) < 0.01 and abs(float(slider.get_attribute("max")) - 4521.2389) < 0.001
     expect(page.locator(".case-clock").first).to_contain_text("Last delivery")
     page.locator("#caseChoose").tap()
     page.locator('[data-story="lone"]').tap()
@@ -939,9 +941,9 @@ def check_quick_test(page):
     replay_ready(page)
     # The population change also scales the offered message rate. Check
     # both full-run totals and the two settings in this short run's Review.
-    expect(pair.locator("span > small")).to_have_text(["498", "98"])
+    expect(pair.locator("span > small")).to_have_text(["499", "99"])
     expect(page.locator(".case-change")).to_contain_text("500 handhelds → 100 handhelds")
-    expect(page.locator(".case-change")).to_contain_text("330 messages/h → 66 messages/h")
+    expect(page.locator(".case-change")).to_contain_text("400 messages/h → 80 messages/h")
     expect(page.locator(".case-name")).to_contain_text("Camp AC")
     page.locator("#caseAdjust").tap()
     page.locator("#leaveStory").tap()
@@ -969,7 +971,7 @@ def check_hop_change(page):
     # The faster run can be over while the earlier message is still queued.
     # Both recorded totals must remain visible alongside the equal-time counts.
     before, after = map(int, pair.locator("span > small").all_text_contents())
-    assert before == 440 and after == 219
+    assert before == 293 and after == 253
     assert int(pair.locator("b").first.inner_text()) <= before
     assert int(pair.locator("b").last.inner_text()) == after
     page.locator(".replay-details").tap()

@@ -2,6 +2,8 @@
 
 **[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · **[Web wiki](https://cuuush.github.io/sim/wiki/)** · [FAQ](FAQ.md) · [Read the mobile results](https://cuuush.github.io/sim/study.html) · [Contribute](#contributing)
 
+**[How big is a squad?](SQUADS.md)** New sessions put every handheld in an active squad. See how the festival survey translates to radios and compare [108 sends at Sherwood](out/squad-broadcasts.csv).
+
 **[Can a broadcast get out of Sherwood Court?](SHERWOOD.md)** Compare the same sender at 250 and 500 handhelds. See how [forwarding, GPS participation and radio power](SHERWOOD-FIRMWARE.md) affect the local meter.
 
 **[Why does channel utilization look high?](CHANNEL-USE.md)** Compare the chart with the firmware counter, test precise GPS participation and see how repeat receptions affect local readings. The [interactive camp study](https://cuuush.github.io/sim/wiki/camp-audit.html) compares delivery and airtime at 100–800 handhelds. [View the trial data](out/camp-summary.csv).
@@ -47,8 +49,8 @@ In 35 paired afternoon broadcasts, a typical sender reached 497 of 499 other han
 
 Find these starting values in **Crowd & radios → Advanced**.
 
-- **Baseline** scales with handhelds and group activity. At 500 radios it expects 330 texts per hour, about one per person every 91 minutes.
-- **Check-ins** tries 150 short texts per hour with 15 public, 90 group and 45 DMs. Set the total back to 330 to test short private conversations at the original volume. Both traffic patterns are assumptions.
+- **Baseline** scales with handhelds and group activity. At 500 radios it expects 400 texts per hour, about one per person every 75 minutes. Precise squad GPS participation is a separate control.
+- **Check-ins** tries 150 short texts per hour with 15 public, 90 group and 45 DMs. Set the total back to 400 to test short private conversations at the original volume. Both traffic patterns are assumptions.
 - **Short texts** uses brief examples such as “where u at”. Even at zero routine messages, [automatic traffic](OCCUPANCY.md#what-generates-the-load-at-500-handhelds), scheduled surges and your own tests can still use the channel.
 
 The [camp role comparison](BEACONS.md#router-late-at-camp) tests Router Late on stock firmware. The interactive simulator follows EF Mesh's recommendation to use Client.
@@ -168,7 +170,7 @@ Incoming reach tests freeze the crowd and silence unrelated traffic. To test a s
 
 Choose **Direct** and tap a receiver. DMs request an acknowledgment (ACK) by default. Reopen the audience button to change routing. **Auto** uses route evidence learned earlier in the simulation. **Fresh** forgets it between sends. **Trace** first tries a traceroute. The radios are assumed to have exchanged keys. Try [eight sends](https://cuuush.github.io/sim/?scenario=stages&series=8&preset=MediumFast). Delivery shows the chosen next hop, relay echo and returning ACK. An ACK confirms the recipient’s radio replied. Only a human response confirms someone saw it.
 
-Everyone and Group use broadcasts. **Track one radio** scores a public broadcast at one chosen receiver. A private group sends one encrypted broadcast that other radios can relay. This assumes a group secret has replaced the public EF27 squad placeholder. The optional retry setting tries again after silence, up to three attempts. An eligible echo received during the retry window can stop further attempts. The simulator can show which members decoded a packet, information a real group sender does not have.
+Everyone and Group use broadcasts. Choosing Group starts with the handheld’s assigned squad. You can edit or shuffle the recipients. **Track one radio** scores a public broadcast at one chosen receiver. A private group sends one encrypted broadcast that other radios can relay. This assumes a group secret has replaced the public EF27 squad placeholder. The optional retry setting tries again after silence, up to three attempts. An eligible echo received during the retry window can stop further attempts. The simulator can show which members decoded a packet, information a real group sender does not have.
 
 ## Check a camp beacon
 

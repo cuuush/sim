@@ -4,13 +4,15 @@
 
 [Open the afternoon sender](https://cuuush.github.io/sim/?scene=day&source=71) · [Peak night](https://cuuush.github.io/sim/?source=234) · [Firmware and utilization checks](SHERWOOD-FIRMWARE.md) · [All 206 paired sends](out/sherwood.csv)
 
+**Updated defaults.** The [current squad study](SQUADS.md) uses 100% participation and varied group sizes. At the standard request time Node 71 now reaches 235 of 499 other handhelds. The 250-handheld run reaches 145 of 249. The historical comparisons below used 65% active participation and groups of five. To reproduce them on this map, set **Handhelds active in squads** to 65 and turn off **Vary squad sizes** under **Advanced settings**.
+
 ## Try the same sender
 
 1. Open the afternoon example. **Node 71** is the closest Sherwood handheld to the modeled stage-front marker, about 21 m away. At peak night, the closest is **Node 234**, about 15 m away. The exact radio in the original report is unknown.
 2. Use **Everyone** and **Transmit**. Compare who heard the first copy with who ultimately received the message. Tap a missed radio to inspect the best copy it could hear.
 3. In **Crowd & radios**, tap **250** under **Handhelds**. The map updates even if you previously dismissed the signal. The same afternoon sender becomes **Node 45**. Tap **500** to return. A change starts a new run. Keeping a wearer in place does not freeze the radio model, squad memberships or other traffic assignments as the fleet is resized.
 
-At the standard afternoon send time, **380 of 499** other handhelds received the message. Only 47 first heard the sender directly. 339 recipients were outside the Sherwood Court audience. The other 119 missed it. In this trace, 75 had a collision, five were locked onto another signal, and 39 never got a sufficiently strong copy from any radio that actually transmitted. In the quiet comparison **all 499** received it. A weak best copy can therefore be an indirect consequence of congestion. A closer relay might never have sent.
+In the earlier study at the standard afternoon send time, **380 of 499** other handhelds received the message. Only 47 first heard the sender directly. 339 recipients were outside the Sherwood Court audience. The other 119 missed it. In this trace, 75 had a collision, five were locked onto another signal, and 39 never got a sufficiently strong copy from any radio that actually transmitted. In the quiet comparison **all 499** received it. A weak best copy can therefore be an indirect consequence of congestion. A closer relay might never have sent.
 
 ## How much does timing matter?
 
@@ -18,10 +20,10 @@ Each row uses the same sender at twelve different instants in one stationary lay
 
 | Map and crowd | Handhelds | Delivered at 130 s | Delivery range | Mean reach | Mean stage meter |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Current afternoon | 500 | 380/499 | 238–487 | 69.8% | 37.56% |
-| Current afternoon | 250 | 165/249 | 106–245 | 74.0% | 31.09% |
-| Current peak night | 500 | 333/499 | 216–499 | 70.0% | 35.31% |
-| Current peak night | 250 | 176/249 | 102–249 | 70.9% | 32.10% |
+| Updated map · afternoon | 500 | 380/499 | 238–487 | 69.8% | 37.56% |
+| Updated map · afternoon | 250 | 165/249 | 106–245 | 74.0% | 31.09% |
+| Updated map · peak night | 500 | 333/499 | 216–499 | 70.0% | 35.31% |
+| Updated map · peak night | 250 | 176/249 | 102–249 | 70.9% | 32.10% |
 | Original afternoon | 500 | 455/499 | 161–455 | 58.3% | 38.26% |
 | Original afternoon | 250 | 241/249 | 138–246 | 77.5% | 33.08% |
 | Original peak night | 500 | 444/499 | 207–496 | 66.3% | 36.62% |
@@ -33,11 +35,11 @@ EF27 widens the random wait for **originating** a packet when the sender's meter
 
 ## Which change is worth testing?
 
-We repeated the twelve **current afternoon** sends with one setting changed at a time. Each cell gives mean delivery to the other handhelds and the mean Sherwood meter just before sending. Compare within a column.
+We repeated the twelve **updated map afternoon** sends with one setting changed at a time. Each cell gives mean delivery to the other handhelds and the mean Sherwood meter just before sending. Compare within a column.
 
 | Setting | 500 handhelds · reach / meter | 250 handhelds · reach / meter |
 | --- | ---: | ---: |
-| Default EF27 · Medium Turbo | 69.8% / 37.56% | 74.0% / 31.09% |
+| Reference EF27 · Medium Turbo | 69.8% / 37.56% | 74.0% / 31.09% |
 | Medium Fast | 56.3% / 45.29% | 75.4% / 38.06% |
 | No precise private GPS | 59.4% / 36.31% | 92.8% / 15.12% |
 | Experimental relay and GPS patches | 77.0% / 27.27% | 89.6% / 17.27% |
@@ -57,12 +59,12 @@ The [EF Mesh community site](https://efmesh.com/) reports 400+ nodes for the pri
 ### Three different checks
 
 - **Counter arithmetic.** We fed 95,049 simulated readout and transmit credits through the pinned EF27 C++ airtime counter. Across 19,280 readings from 14 passive listeners, 16 cards and ten camps in two runs, the difference was under 0.000005 percentage points. The on-device estimate sums six ten-second buckets, including the current partial bucket. Incorrect payloads with a valid header can consume meter time.
-- **Physical activity.** Over four minutes in the current default afternoon, the Sherwood meter averaged 37.79%. The union of detectable transmissions averaged 49.41%. At peak night these were 35.66% and 47.06%. Simultaneous signals can occupy the air even when the receiver cannot decode a header. The percentages answer different questions.
+- **Physical activity.** Over four minutes in the earlier afternoon test, the Sherwood meter averaged 37.79%. The union of detectable transmissions averaged 49.41%. At peak night these were 35.66% and 47.06%. Simultaneous signals can occupy the air even when the receiver cannot decode a header. The percentages answer different questions.
 - **Consistency.** All 206 map broadcasts matched the delivered handheld count from an independent run of the live engine at the same instant. Both use the same RF and firmware model. The map replays a fresh, repeatable traffic history. It does not continue the queues from a previously viewed live session. Neither this agreement nor the counter test validates the radio input against field conditions.
 
 ## Assumptions to decide together
 
-| Choice | Current assumption | What would change the decision |
+| Choice | Study assumption | What would change the decision |
 | --- | --- | --- |
 | Radios active at once | 500 handhelds and ten elevated CLIENT camp radios | Simultaneous unique transmitters and silent listeners by hour. Repeat the 250 and 500 tests at both stage and camp. |
 | How radios are carried | 80% exterior clip or sleeve, 20% inside a backpack, no clothing pockets. Earlier studies used 40/40/20. | A sample of actual wearers. Use **Crowd & radios → Outside pack**. Clip height is 1.22 m with 5.5 dB reference body loss. Bag and pocket offsets, facing, crowd loss and their interaction are [estimates](SIMULATION.md#hardware-and-battery). |
@@ -82,7 +84,7 @@ Use Node 24, Python 3 and a local checkout including the earlier revision. The f
 python3 scripts/check_sherwood.py --verify
 python3 scripts/check_sherwood.py > /tmp/sherwood.csv
 diff -u out/sherwood.csv /tmp/sherwood.csv
-node scripts/check_ef_meter.mjs ../firmware --current
+node scripts/check_ef_meter.mjs ../firmware --current --reference
 ```
 
 The 128 original and updated map tests use seed 42. Each map has two scenes and two fleet sizes. Each scene has twelve independent replays from the closest wearer at 10, 30, …, 230 seconds after warm-up per fleet size. At 130 seconds we additionally test the next seven nearest wearers in the 500 roster and the one of those seven retained in the smaller roster. There are 72 additional afternoon sends in the modem, experimental and private GPS series and six single-time sensitivity checks for 22 dBm, the earlier carrying mix and all outside.

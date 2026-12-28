@@ -8,8 +8,8 @@ The gate links above use 500 handhelds, ten camp clients and an independent rand
 
 | Build | Final friend received | All transmissions | Final TX ended | Final queue exit |
 |---|---:|---:|---:|---:|
-| EF27 | 465.38 s | 569 | 3,586.10 s | 4,823.51 s |
-| Meshtastic 2.8.4 alpha | 315.91 s | 555 | 3,990.66 s | 4,294.38 s |
+| EF27 | 464.43 s | 541 | 3,152.95 s | 3,744.53 s |
+| Meshtastic 2.8.4 alpha | 181.17 s | 497 | 3,043.29 s | 3,146.75 s |
 
 These unusually long simulated waits are visible in full. The last queue exit can represent an eviction. They have not been verified on radios. Run `node scripts/firmware_compare.mjs --current` to repeat this example. For a different question, the [channel utilization audit](CHANNEL-USE.md) isolates one earlier duplicate-cancellation behavior under the same traffic.
 

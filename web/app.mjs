@@ -33,6 +33,7 @@ import { siteCandidate } from './planning.mjs';
 import { showPlacement } from './placement-view.mjs';
 import { canopyStats } from './trees.mjs';
 import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './preview.mjs';
+import { squadRosters } from './forwarding.mjs';
 import { compose, groupMembers, changeSpeaker } from './audience.mjs';
 import { copyEvidence } from './miss-reasons.mjs';
 import { deliveryReport } from './delivery.mjs';
@@ -1337,6 +1338,9 @@ function editAudience() {
     routing: c.routing,
     broadcastAck: c.broadcastAck,
     group,
+    initialSquad: !group.length && c.variedSquads && source < c.users
+      ? squadRosters(c).find(ids => ids.includes(source)).filter(id => id !== source)
+      : null,
     seed: groupSeed,
     isolated,
     radioName,
@@ -2146,7 +2150,10 @@ function advanced() {
       input('packetSize', 'Text frame size (B)') +
       '<details id="messageSettings"><summary>Messages · ' + rateLabel(c) + '</summary>' +
         '<section class="message-controls" aria-label="Routine messages"></section></details>' +
-      input('squadShare', 'Active private groups (% of handhelds)') +
+      '<label>Vary squad sizes<input type="checkbox" name="variedSquads" ' +
+      (c.variedSquads ? 'checked' : '') + '></label>' +
+      '<p class="sub">In mixed traffic, use a festival survey mix or turn this off for groups of five. A group sends one encrypted broadcast, whatever its size.</p>' +
+      input('squadShare', 'Handhelds active in squads (%)') +
       input('privatePositionShare', 'Share precise GPS (% of group users)') +
       '<label>' + (stock ? 'Share on public primary (15 bits)' : 'Share coarse GPS on forest-chat (19 bits)') +
       '<input type="checkbox" name="forestPositions" ' + (c.forestPositions ? 'checked' : '') + '></label>' +
@@ -2177,7 +2184,7 @@ function advanced() {
     false,
     `<p>Change one assumption at a time. Keep the seeds fixed to compare the same starting layout and traffic choices.</p>
     <p>For a busy channel, check how many people share precise GPS. For a weak link, inspect the trees, parked cars and buildings along the path.</p>
-    ${wikiLinks('demand', 'terrain')}`,
+    ${wikiLinks('squads', 'demand', 'terrain')}`,
   );
   const messageDraft = { ...c }, messageEdits = {};
   const editor = $('messageSettings');
@@ -2210,7 +2217,7 @@ function advanced() {
     const restore = isScenario();
     const before = restore ? baseline() : null;
     Object.assign(c, messageEdits);
-    for (const k of ['forestPositions', 'forestFirst']) {
+    for (const k of ['forestPositions', 'forestFirst', 'variedSquads']) {
       c[k] = data.has(k);
       data.delete(k);
     }

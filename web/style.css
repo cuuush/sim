@@ -348,7 +348,7 @@ label,
 }
 #carryForm label { margin: 12px 0 0; }
 #carryForm input[type="range"] { height: 38px; touch-action: pan-y; }
-#carryForm .segments { margin: 12px 0; }
+#carryForm .segments { margin: 12px 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 #carryForm .segments button { white-space: normal; min-height: 42px; }
 #carryForm small { display: block; line-height: 1.5; color: var(--muted); }
 #carryForm .accent { margin-top: 16px; }

@@ -118,6 +118,7 @@ function run(scene, binary, log) {
   site.tag = siteTag(site);
   const c = {
     ...(current ? webDefaults : { ...interactiveDefaults, ...checkIns }),
+    ...(current && process.argv.includes('--reference') ? { squadShare: 65, variedSquads: false } : {}),
     ...festivalScenarios[scene], scene, campListeners: current,
     users: 500, beacons: 10, seed: 42, independentBackoff: true, messagesPerHour: current ? null : 330,
     omitProbes: true, collectText: true, move: false, loadMinutes: 4,

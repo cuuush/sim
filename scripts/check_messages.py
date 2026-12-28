@@ -21,10 +21,12 @@ def check(page):
         el("#sheet").tap()
     el("#advanced").tap()
     el("#messageSettings summary").tap()
-    expect(el("#hourlyTotal")).to_have_value("330")
-    expect(el("#messageCadence")).to_contain_text("91 min")
-    assert mix() == [38, 39, 23]
-    assert el(".message-split small").all_text_contents() == ["125/h", "130/h", "75/h"]
+    expect(el("[name=squadShare]")).to_have_value("100")
+    expect(el("[name=variedSquads]")).to_be_checked()
+    expect(el("#hourlyTotal")).to_have_value("400")
+    expect(el("#messageCadence")).to_contain_text("75 min")
+    assert mix() == [31, 50, 19]
+    assert el(".message-split small").all_text_contents() == ["125/h", "200/h", "75/h"]
     screenshot("baseline")
     el("#quickMessages").tap()
     assert mix() == [10, 60, 30]

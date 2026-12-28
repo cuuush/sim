@@ -1,4 +1,6 @@
 // From the repo root: node scripts/sherwood.mjs --probe > day.csv
+// --reference reproduces the 65% / fixed-five study. --more-inside uses 60/40/0.
+// --sender-inside moves only the closest radio into the wearer’s pack.
 // --probe tests the time and front-row sender series. --power checks 22 dBm.
 // No archived path matrices or private observations are needed.
 import assert from 'node:assert/strict';
@@ -20,6 +22,9 @@ const efExperiment = process.argv.includes('--experimental');
 const preset = process.argv.includes('--fast') ? 'MediumFast' : 'MediumTurbo';
 const cache = unpackPaths(grid('2026/' + (scene === 'day' ? 'afternoon' : 'paths')));
 const start = { ...webDefaults, ...festivalScenarios[scene], scene, probeGroup: [], power, preset, efExperiment };
+if (process.argv.includes('--reference')) Object.assign(start, { squadShare: 65, variedSquads: false });
+if (process.argv.includes('--more-inside')) start.carryMix = { clip: 60, pack: 40, pocket: 0 };
+if (process.argv.includes('--fixed')) start.variedSquads = false;
 if (process.argv.includes('--no-private-gps')) start.privatePositionShare = 0;
 if (process.argv.includes('--old-carry')) start.carryMix = { clip: 40, pack: 40, pocket: 20 };
 if (process.argv.includes('--outside')) start.carryMix = { clip: 100, pack: 0, pocket: 0 };
@@ -27,13 +32,14 @@ const base = generate(start, site);
 const [x,y] = stages[1].front;
 const distance = p => 1.5 * Math.hypot(p.x - x, p.y - y);
 const front = base.nodes.filter(p => p.group === 1).sort((a,b) => distance(a) - distance(b));
+if (process.argv.includes('--sender-inside')) front[0].carry = 1;
 const terrain = { ...site, density: densityOf(base.people) };
 const times = series ? [130, 10, 30, 50, 70, 90, 110, 150, 170, 190, 210, 230] : [130];
 const locations = full ? front.slice(0, 8) : front.slice(0, 1);
 const metric = v => v.toFixed(3);
 console.log('scene,users,power,person,node,carry,distance_m,at,stage_meter,stage_detectable,sender_meter,queued,stage_relay_pct,stage_opaque_pct,tx,first_tx_s,direct,outside,received,quiet,queue_rejected,queue_evicted,weak,locked,collision,half_duplex,live_received');
 let previous;
-for (const users of [500, 250]) {
+for (const users of process.argv.includes('--500') ? [500] : [500, 250]) {
   const c = { ...start, users };
   // Subset the same 500-card roster, keeping the original sender and all ten masts.
   const { nodes } = users === 500 ? base : grow(base, start, site, users, [front[0]]);

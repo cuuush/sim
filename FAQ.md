@@ -18,6 +18,10 @@ A group of five includes you and four friends. You send **one encrypted broadcas
 
 In both modeled builds, a radio without the key can recognize a duplicate without canceling its first queued copy. Its short history can also forget an older packet. [See how encrypted copies behave in the queue](QUEUE-AUDIT.md).
 
+### Why does each radio have a different group?
+
+In Mixed traffic every handheld starts in one active squad. The [festival survey and assumptions](SQUADS.md) give most people small groups and a few much larger ones. The Group button opens the sender’s own squad. You can edit it, shuffle it or set **Advanced settings → Vary squad sizes** off for groups of five. Private GPS sharing has its own setting.
+
 ### How do I know my friend got the message?
 
 A direct message (DM) requests an acknowledgment (ACK) by default. **Delivered** means the receiver decoded it. **Confirmed** means the ACK also made it back. Only your friend can tell you whether they read it.

@@ -1502,7 +1502,7 @@ function run(
     }
     demand(); // Keep the historical demand phases after removing the ESP32 mix.
     const scale = intervalScale(c, radio, neighbours[i]);
-    const squad = demand() < squadShare;
+    const squad = demand() < squadShare && (!c.variedSquads || keys.squads[i].targets > 0);
     if ((rolling || shares) && squad && keys.squads[i].targets) groupSenders.push(i);
     // EF27 PositionPrecision.cpp:25–56. The published sample squad key
     // cannot send fixes. A provisioned member can text without enabling

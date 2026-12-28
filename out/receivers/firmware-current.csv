@@ -1,3 +1,3 @@
 seed,firmware,sharing,users,camps,independent,targets,reached,last_delivery_s,tx,origin_tx,opaque_tx,last_tx_end_s,queue_clear_s,rejected,evicted,cancelled
-42,ef27,profile,500,10,true,4,4,465.3807,569,1,568,3586.1029,4823.5146,293,254,2
-42,stock,profile,500,10,true,4,4,315.9064,555,2,552,3990.6648,4294.3828,185,187,1
+42,ef27,profile,500,10,true,4,4,464.4346,541,1,539,3152.954,3744.5312,556,248,1
+42,stock,profile,500,10,true,4,4,181.1712,497,1,495,3043.2855,3146.7539,386,291,2
