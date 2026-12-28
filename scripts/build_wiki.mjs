@@ -9,6 +9,8 @@ const sections = [
     ['FAQ','Simulator FAQ'], ['README','Simulator guide'],
   ]],
   ['Current research', [
+    ['SHERWOOD', 'Broadcasting from Sherwood Court', 'Compare 250 and 500 handhelds at the rail, follow individual misses and test the 40% theory.'],
+    ['SHERWOOD-FIRMWARE', 'What fills the channel?', 'Check EF27 forwarding, private GPS, radio power and the local airtime meter against source and paired runs.'],
     ['CHANNEL-USE', 'Why utilization looks high', 'Compare a radio’s counter, detectable signal time and reports received from other radios.'],
     ['CAMP-AUDIT', 'Ten camp radios', 'Try the paired results for different crowds, camp layouts and EF27 experiments.'],
     ['DEMAND-VALIDATION', 'Traffic and GPS checks', 'Check what changes when a camp radio joins or a phone requests a text.'],

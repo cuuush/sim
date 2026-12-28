@@ -140,6 +140,8 @@ export function listeners(c, scans, threshold, routeTime = t => t) {
     c.bodies,
     c.forest,
     !!c.structures,
+    !!c.venue2026,
+    c.carryMix,
     c.crowdSlope,
     c.crowdCap,
   ]);

@@ -147,7 +147,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
     dy = b.y - ay;
   const za = ground[index(ax, ay)] + ha,
     zb = ground[index(b.x, b.y)] + hb;
-  const screens = c.structures ? structureGrid() : null;
+  const screens = c.structures ? structureGrid(c.venue2026) : null;
   let peaks, dominant;
   // Clear central venue has no camp parcels. Use the finer roof grid only
   // where the segment's bounding box can intersect parking.

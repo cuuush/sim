@@ -7,8 +7,8 @@ const mixOf = c => splitTotals(100, textShares(c));
 
 // Keep the previously edited share steady while the third one absorbs
 // the change. With no prior edit, preserve the other two in proportion.
-export function changeShare(mix, key, value, previous) {
-  const [a, b] = kinds.filter(k => k !== key);
+export function changeShare(mix, key, value, previous, keys = kinds) {
+  const [a, b] = keys.filter(k => k !== key);
   const remaining = 100 - value;
   const first = previous === a ? Math.min(remaining, mix[a])
     : previous === b ? Math.max(0, remaining - mix[b])

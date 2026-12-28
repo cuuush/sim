@@ -2,13 +2,15 @@
 
 **[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · **[Web wiki](https://cuuush.github.io/sim/wiki/)** · [FAQ](FAQ.md) · [Read the mobile results](https://cuuush.github.io/sim/study.html) · [Contribute](#contributing)
 
+**[Can a broadcast get out of Sherwood Court?](SHERWOOD.md)** Compare the same sender at 250 and 500 handhelds. See how [forwarding, GPS participation and radio power](SHERWOOD-FIRMWARE.md) affect the local meter.
+
 **[Why does channel utilization look high?](CHANNEL-USE.md)** Compare the chart with the firmware counter, test precise GPS participation and see how repeat receptions affect local readings. The [interactive camp study](https://cuuush.github.io/sim/wiki/camp-audit.html) compares delivery and airtime at 100–800 handhelds. [View the trial data](out/camp-summary.csv).
 
 **[DM a friend](https://cuuush.github.io/sim/?scenario=stages)** · [Text a group](https://cuuush.github.io/sim/?scenario=gate) · [Broadcast to everyone](https://cuuush.github.io/sim/?scenario=day) · [Reach a lone camper](https://cuuush.github.io/sim/?scenario=lone) · [Timing tests](BROADCAST.md) · [Meshtastic 2.8 and RF audit](LIVE-AUDIT.md)
 
 **[Which settings reduce congestion?](CONFIGURATION.md)** Keep the shared MediumFast preset, three hops and Client/ALL. Compare smaller squad GPS packets, selective forwarding, five modem presets and a 125-person check-in rush. The [two-hour tests](CONFIGURATION.md#what-the-shorter-tests-missed) show why delivery and queues matter alongside airtime.
 
-**[Could an EF27 firmware change help?](EF27-TRIAL.md)** Compare GPS deferral and duplicate relay cancellation, including patch files, compile checks and a hidden-receiver failure. Both experiments are off by default.
+**[Could an EF27 firmware change help?](EF27-TRIAL.md)** Compare GPS deferral and duplicate relay cancellation, including patch files, compile checks and a hidden-receiver failure. Use **Crowd & radios → Experimental patches** with EF27 to try both together. They are off by default.
 
 **Compare firmware** · [EF Mesh EF27](https://cuuush.github.io/sim/?firmware=ef27) · [Meshtastic 2.8.4 Alpha](https://cuuush.github.io/sim/?firmware=stock) · [Source checks and paired results](FIRMWARE.md)
 
@@ -27,7 +29,7 @@ To see what the hop limit changes, run **Broadcast to everyone**, open **Review 
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 radios on backpack clips, inside packs and in clothing pockets among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 247 estimated obstructions, including 136 individual booths in rows of eight. Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
+The starting scenario puts 500 handhelds (assumed 80% outside a pack, 20% inside, 0% in clothing pockets) among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 266 estimated obstructions, including market rows and service vehicles. Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
 
 ### Receiver and timing studies
 
@@ -201,7 +203,7 @@ To compare synchronized surges, set **2:00 surge** and **Surge spread** under **
 
 Wave colors show public texts, group texts, DMs, positions, ACKs and other traffic. A double arrow marks a relay in the original message color. Tap **Channel use** to see how many copies radios canceled and how many they transmitted after hearing a duplicate. Expand **Sender radio** for its own meter, successful and failed frames, repeats, relays, queue and drops.
 
-**Crowd & radios** puts modem, hop limit and handheld TX first. Use **Advanced** for model assumptions including parking. Open the network and battery report for fleet statistics. Use **Saved presets → Download scenario and results** to export the current setup and available results as JSON.
+**Crowd & radios** includes modem, hop limit, handheld TX and a handheld count slider with quick picks and exact entry. Tap **Outside pack** to set the carrying mix. Use **Advanced settings** for assumptions including parking and GPS participation. Open the network and battery report for fleet statistics. Use **Saved presets → Download scenario and results** to export the current setup and available results as JSON.
 
 All results are simulated. The map uses physical path estimates and packet events. The animated sweep stretches propagation across packet airtime for visibility. Individual reflections and actual delivery remain uncertain without field measurements.
 
@@ -232,7 +234,7 @@ The final two commands check the paired totals and rebuild the standalone result
 
 The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 
-After changing geometry or radio paths, run `node scripts/build_paths.mjs` followed by `node scripts/build_extensions.mjs` to regenerate the optional path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
+After changing geometry or radio paths, run `EF_STRUCTURES=1 node scripts/build_paths.mjs` followed by `EF_STRUCTURES=1 node scripts/build_extensions.mjs` to regenerate the current path caches. Omit the environment variable for historical fixtures. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
 
 For focused phone checks, run `python3 scripts/check_audience.py` for receiver selection and `python3 scripts/check_incoming.py` for incoming DMs and direction changes. [Saved presets](scripts/check_settings.py) and [beacon placement](scripts/check_placement.py) have separate checks on the same server.
 

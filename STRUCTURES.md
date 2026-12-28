@@ -1,6 +1,6 @@
 # Electric Forest 2026 structure estimates
 
-The map and radio model share **247 estimated footprints** covering 16,414 m². The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
+The web map and radio model share **266 estimated footprints** covering 18,233 m². Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
 
 ## What the map shows
 
@@ -8,18 +8,22 @@ The map and radio model share **247 estimated footprints** covering 16,414 m². 
 | --- | --- | ---: | ---: | ---: |
 | Blue-gray | `building` | 21 | 5,171 m² | 4–7 m |
 | Red | `stage` | 8 | 2,982 m² | 5–11 m |
-| Amber, teal awnings | `vendor` | 88 | 2,736 m² | 3–4 m |
+| Amber, teal awnings | `vendor` | 98 | 4,169 m² | 3–4 m |
 | Orange, red awnings | `food` | 75 | 1,915 m² | 3.4–4 m |
-| White | `truck` | 17 | 323 m² | 3.6 m |
-| Cream | `tent` | 38 | 3,286 m² | 3–5 m |
+| White | `truck` | 23 | 437 m² | 3.6 m |
+| Cream | `tent` | 41 | 3,559 m² | 3–5 m |
 
 [The registry and drawing code](web/structures.mjs) use one center, width, depth, orientation and height per object. The vendor category includes retail booths, bars, lockers and stores. Food rows include kitchen equipment and steel prep counters. Tents include lighter covers, service points and four apparently open horse arena stands. Personal camping tents are outside this inventory.
 
-Zoom in on **Main Street** to see food on the north side and market stalls to the south. The aisle stays open. Each vendor or food symbol on the guides anchors one row of eight adjoining booths. The venue guide has five retail and six food symbols. The campground guide has three of each. This gives 64 retail and 72 food booths, each with its own RF footprint. The other 24 vendor and three food footprints are separate facilities. The registry records the source pixel of each icon on the 960 × 1,200 venue and 1,638 × 2,048 campground guides. We assume 10 × 20 ft retail and 12 × 20 ft food booths. Neither the count per symbol nor the dimensions are surveyed. Individual burners, tables, seams, shadows and truck details have no separate radio effect.
+Zoom in on **Main Street** to see food on the north side and market stalls to the south. The aisle stays open. Each vendor or food symbol on the guides anchors one row of eight adjoining booths. The venue guide has five retail and six food symbols. The campground guide has three of each. This gives 64 retail and 72 food booths, each with its own RF footprint. The other 34 vendor footprints include 24 separate facilities and ten blocks of adjoining Main Street shopfronts. Three food facilities stand alone. The registry records the source pixel of each icon on the 960 × 1,200 venue and 1,638 × 2,048 campground guides. We assume 10 × 20 ft retail and 12 × 20 ft food booths. Neither the count per symbol nor the dimensions are surveyed. Individual burners, tables, seams, shadows and truck details have no separate radio effect.
+
+### Canopies and Lucky Lake
+
+Zoom into occupied car pitches for fabric shelters. Each car and shelter shares one cached image. The two dry tent strips at Lucky Lake have 301 illustrative pitches with aisle breaks. The [pass options](https://electricforest.com/pass-types/) allow several camping arrangements. The number and locations of car or RV passes at Lucky Lake remain unknown, so those strips have no extra vehicle losses. Fabric shelters add no blockage to the metal roof model. The vehicle layer controls both cars and these tents.
 
 ## What the trucks represent
 
-For this scenario, ten food locations and seven other vendors have a parked metal box truck behind them. Each truck measures 7.6 × 2.5 m and leaves a 2.4 m service gap behind the row. Its long side runs parallel to the booths. The loading side, setback, dimensions and number of trucks are assumptions. The guides give no verified vehicle locations.
+For this scenario, ten food locations and seven other vendors have a parked metal box truck behind them. Each truck measures 7.6 × 2.5 m and leaves a 2.4 m service gap behind the row. Its long side runs parallel to the booths. The loading side, setback, dimensions and number of trucks are assumptions. The guides give no verified vehicle locations. In addition to the vendor vehicles listed below, the web model places two production trucks and a service tent behind each of Ranch Arena, Sherwood Court and Tripolee.
 
 | Area | Food locations | Trucks | Placement in the model |
 | --- | ---: | ---: | --- |
@@ -39,6 +43,7 @@ For each object, let `D` be its positive excess diffraction in dB and `f` the sc
 * [Electric Forest 2026 maps and food guides, June 22](https://edmidentity.com/2026/06/22/electric-forest-2026-set-times-essential-info-and-maps/) includes the [venue map](https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Venue-Map.jpg) and [campground map](https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Camping-Map.jpg). These guides show which side of a path or stage contains a cluster. Their icon sizes and spacing vary for legibility.
 * The [food roster](https://edmidentity.com/wp-content/uploads/2026/06/EForest-Food.jpeg), [immersive food and drink roster](https://edmidentity.com/wp-content/uploads/2026/06/EForest-Immersive-Food.jpeg) and [festival prep guide](https://www.electricforest.com/forest-prep-guide/) support food and beverage activity in the venue and campgrounds. The roster lists names alphabetically. It supplies neither stall locations nor dimensions. Named sites such as Gingerbread Haus use map symbols.
 * The [September 2022 USDA NAIP aerial](web/data/aerial.jpg) supplies positions and approximate extents for likely permanent roofs. The [terrain builder](scripts/build_site.py) records the National Map export bounds. [USGS 3DEP returns from April 2017](TREES.md) provide an older, independent height check. Both surveys predate the festival layout.
+* The [festival aerial photos](https://www.electricforest.com/) illustrate the clearings and wooded perimeter. The [festival pass comparison](https://www.electricforest.com/compare/) confirms dedicated Good Life entry. A [2026 attendee account](https://exronmusic.com/2026/07/04/electric-forest-2026-magic-festival/) describes Main Street shops and food. These are qualitative references for the type of activity in each area.
 
 ## Registration
 
@@ -68,12 +73,13 @@ The campground map places sponsor clusters 1–3 along Main Street. The venue gu
 
 The [2026 trails](web/footways.mjs) follow the concourse from Main Street through Tripolee to the southern Ranch market. Narrower paths pass the forest stages, continue around the edges of Sherwood Court and reach three Good Life entrances. The illustrated guide obscures some junctions with trees and icons, so the exact curves, gate positions and widths are estimates. Both map styles use the same geometry. The [trail test](simtests/footways.test.mjs) checks that the drawn aisles clear the structure footprints.
 
-The crowd sampler still spreads visitors around the broader [walking corridors](web/scene.mjs). The trails are a visual guide. They do not move simulated people, remove canopy or change radio paths. The clearance measurements below refer to the crowd model’s centerlines.
+The [web crowd sampler](web/venue-crowd.mjs) leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The Ranch audience faces east. Its area widens away from the stage, bounded by the paths to the north and south. These are estimates of usable space. Walking routes during stage changes remain approximate and may cross obstacles.
+
+The afternoon snapshot puts one in five path visitors in forest clearings. It assigns up to 4% of the path population to ten GA entry lanes and 0.4% to each of the three smaller Good Life entrances. Late at night these shares fall to 0.5% and 0.05%. GA lines can extend 51 m and Good Life lines 17 m. Each lane is 1.25 m wide. The remaining visitors spread along trails in proportion to length and width. Lane dimensions, crowd shares and timing are assumed. The simulator does not model security throughput.
 
 ## Checks and limitations
 
-* All 247 rectangles have nonoverlapping interiors and are represented on the radio grid. Their rotated edges clear the road and footpath centerlines, center routes for stage changes and the camping interiors used for beacon placement. The narrowest footpath gaps are about 2.8 m at the horse arena gatehouse and Grand Artique. A decorative access lane ends at the Sherwood Court stage.
-* The 218 booths, tents and trucks clear the seven audience ellipses. Their nearest edges are at least 5.49 m from a modeled footpath centerline. The trucks alone clear those lines by at least 11.23 m. The model spreads walkers around centerlines, so some people may still overlap an estimated footprint.
+* The [structure tests](simtests/structures.test.mjs) verify each footprint on the radio grid and rule out overlapping interiors. The [crowd tests](simtests/crowd.test.mjs) check the initial 50,000 attendees in the afternoon and peak night snapshots for clearance from cars, stage rails and other structures. Extreme custom crowd densities can exhaust the placement retries.
 * To repeat a roof check, sample the final byte grid in `web/data/site.bin.gz` on a 3 m lattice centered on the rectangle and rotated along its axes. Include offsets up to half each side. Use column `floor((x − 60) / 2)` and row `floor((y − 60) / 2)`. The Back 40 main roof had 116 positive samples out of 117 with a median height of 5 m. The pool wing had 41 of 45 with a median of 5 m. The Clay Road long roof had 47 of 55 with a median of 6 m. Nearby trees can raise these values. The grid filters out returns below 4 m. For some bright roofs, including both northeast and south roofs by the horse arena, the older grid supplies no positive height evidence. Low-confidence estimates generally use 4 m.
 * The photographs cannot establish which sidewalls were open, which vehicles served food, or which material blocked a signal. Canopy classification may include roof edges. Small location errors matter most for a path grazing a corner or passing through a narrow gap. Crowd placement and walking routes are approximate.
 * A missed delivery alone cannot identify a blocking wall. Check competing traffic, elevation and tree cover. For a critical link, measure signal level and delivery on both sides of the suspected obstruction at the intended radio heights. A current site plan, field observations of materials and matched link readings would improve these estimates.

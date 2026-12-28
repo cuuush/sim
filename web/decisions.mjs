@@ -3,7 +3,7 @@ import { wikiLinks } from './wiki.mjs';
 // end-to-end delivery separate, including when one member is a camp client.
 import { missedRadios } from './miss-reasons.mjs';
 import { recipients } from './audience.mjs';
-import { buildOf } from './firmware.mjs';
+import { firmwareLabel } from './firmware.mjs';
 import { hopColors } from './hops.mjs';
 const $ = (id) => document.getElementById(id);
 const miss = hopColors.length;
@@ -197,7 +197,7 @@ export function experiment({
   const timing = oneSend ? 'one request at ' + c.probeAt + ' s' : 'the same eight send times';
   open(
     title,
-    `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'} · ${buildOf(c).short}</p>
+    `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'} · ${firmwareLabel(c, true)}</p>
     <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : c.firmware === 'stock' ? 'Stock allows up to seven relay hops.' : 'EF27 limits forwarding to three hops. Higher limits are hypothetical.'} Each row runs ${timing}. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
     <table class="checks plan"><thead><tr><th>${candidate ? 'Height' : 'Preset · hops'}</th><th>Received</th>${dm ? '<th>ACK</th>' : ''}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
     <p id="checkStatus" role="status">Running test…</p>

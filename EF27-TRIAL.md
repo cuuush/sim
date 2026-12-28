@@ -2,6 +2,8 @@
 
 **Test two changes together on a small, instrumented mesh. Keep the festival build unchanged for now.** When 450 of 500 simulated handhelds changed stages, the share of intended group recipients reached in 30 seconds rose from **52.8% to 92.4%**. The benefit held in all ten layouts. In a one-minute rush, only **6.4% of group messages** reached all four friends that quickly, even with both changes. A relay that sounds redundant can also be the only way across a coverage gap.
 
+To try both together, choose **Crowd & radios → Firmware → EF Mesh · EF27** and enable **Experimental patches**. The same switch appears under Network load settings. A firmware change starts fresh queues. Keep the same map and traffic settings when comparing. The experiment changes simulated handhelds only. Camp clients retain EF27 behavior.
+
 [Review the two source patches](experiments/README.md) · [Compare settings alone](CONFIGURATION.md) · [Timed results](out/ef27-summary.csv) · [Continuous results](out/ef27-long-summary.csv)
 
 **Does this depend on everyone walking at once?** A [follow-up with staggered departures](REVIEW.md#what-if-ef27-changes-while-the-same-people-walk) used five of the ten layouts. Timely group delivery rose from 349/684 to 628/684 recipients. Delivery to all four friends rose from 21/171 to 137/171 messages. DM acknowledgments changed little.
@@ -81,7 +83,7 @@ Start with the normal [community modem, three hops and CLIENT / ALL](https://efm
 
 ## How to read the evidence
 
-[Raw timed runs](out/ef27-pressure.csv) · [Raw two-hour sessions](out/ef27-long.csv) · [Decision rule](scripts/ef_airtime.mjs) · [C++ host checks](experiments/README.md)
+[Raw timed runs](out/ef27-pressure.csv) · [Raw two-hour sessions](out/ef27-long.csv) · [Decision rule](web/ef-experiment.mjs) · [C++ host checks](experiments/README.md)
 
 - Timed tests use ten widely spaced seeds, a fixed 50,000-person festival model, separate radio placements, synthetic short texts and the [EF27 source profile](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc). The model assumes roughly equal T1000-E and X1 use, five 3 m camp clients unless stated, mixed private squads with 65% active senders, and permission for those senders to share precise fixes on real squad keys. The placeholder squad cannot share positions. No personal field records are used.
 - The offered mix is 10% public, 60% private group and 30% DM. Expected routine totals are 150 texts/h across 500 users in the afternoon, 330/h on the walk or in the rush, and 66/h across 100 users in small layouts. The 125 extra rush requests start two minutes into the four-minute window. Only those extras count toward the rush group score. The longer walk and stationary tests each last ten minutes. After one minute of warm-up, each fixed test scores requests in its window and allows another minute after new demand stops. Late-window outcomes can therefore be optimistic. Work can remain after observation ends.

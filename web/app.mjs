@@ -18,6 +18,8 @@ import {
   redistribute,
 } from './scenarios.mjs';
 import { WaveWindow } from './wave-window.mjs';
+import { applyCarry } from './growth.mjs';
+import { editCarry } from './carry-controls.mjs';
 import { messageControls } from './message-controls.mjs';
 import { rateLabel } from './traffic-mix.mjs';
 import { scenarioBlob } from './export.mjs';
@@ -57,7 +59,7 @@ import { MapView } from './map.mjs';
 import { setup, journeys, relocate } from './journeys.mjs';
 import { campAt } from './camping.mjs';
 import { ranges, campLayout, restoreCamp, settingsStore, showPresets } from './settings.mjs';
-import { buildOf, firmwareGuide, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
+import { buildOf, firmwareLabel, firmwareGuide, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
 
 const $ = (id) => document.getElementById(id),
   dialog = $('dialog');
@@ -69,7 +71,8 @@ const saved = settingsStore(linkParams);
 const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
 const c = { ...freshDefaults(), ...saved.current?.settings };
 // Preserve the original radio IDs and locations in published night examples.
-if (linkParams.has('source') || linkParams.has('inspect')) Object.assign(c, night, { split: [...night.split] });
+if ((linkParams.has('source') || linkParams.has('inspect')) && linkParams.get('scene') !== 'day')
+  Object.assign(c, night, { split: [...night.split] });
 if (Object.hasOwn(presets, linkParams.get('preset'))) c.preset = linkParams.get('preset');
 if (linkParams.get('firmware') === 'stock') Object.assign(c, firmwarePatch(c, 'stock'));
 if (linkParams.has('structures')) c.structures = linkParams.get('structures') === '1';
@@ -514,6 +517,14 @@ function hopHint(n) {
           : 'Up to ' + n + ' relay' + (n === 1 ? '' : 's') + ' per path';
   $('hopHint').classList.toggle('gap', n > buildOf(c).maxHops);
 }
+function showHandhelds(n) {
+  $('users').value = n;
+  $('usersExact').value = n;
+  track($('users'));
+  for (const button of document.querySelectorAll('.fleet-stops button')) {
+    button.setAttribute('aria-pressed', +button.value === n);
+  }
+}
 function controls() {
   $('presetHint').textContent = saved.error ? 'Storage unavailable' : 'Save & load';
   const sc = scenarios[c.scene],
@@ -524,7 +535,8 @@ function controls() {
   $('time').textContent = sc.time;
   if ($('layer-structures')) $('layer-structures').parentElement.hidden = !c.structures;
   $('peopleVal').textContent = fmt(c.attendees);
-  $('usersVal').textContent = fmt(c.users);
+  showHandhelds(c.users);
+  $('carryVal').textContent = c.carryMix.clip + '%';
   pressed('#scenes button', document.querySelector('[data-scene="' + c.scene + '"]'));
   $('stageRow').hidden = solo;
   $('focusRow').hidden = !solo;
@@ -545,6 +557,11 @@ function controls() {
   $('preset').value = c.preset;
   $('firmware').value = c.firmware;
   $('firmwareHint').textContent = sharingSummary(c);
+  $('experimentRow').hidden = $('experimentHint').hidden = c.firmware !== 'ef27';
+  $('efExperiment').checked = c.firmware === 'ef27' && !!c.efExperiment;
+  $('experimentHint').textContent = $('efExperiment').checked
+    ? 'Active · experimental handheld relays and GPS'
+    : 'Simulator only · unshipped EF27 changes';
   $('hops').value = c.hops;
   hopHint(c.hops);
   $('placeCamp').disabled = c.beacons >= 20 || !latest;
@@ -759,6 +776,9 @@ function run(reset = false, play = false, compare = null, restoring = false) {
   endIncoming(false);
   // Freeze the request time even if a queue moves TX into a later waypoint.
   if (!restoring && !live) {
+    // Tapping blank ground hides the signal without discarding the sender.
+    // An edit explicitly requests a fresh preview for that sender.
+    if (map.view === 'signal') map.signalVisible = true;
     // Match the warm channel used in scenarios, including a walking
     // surge at 120 s. Keep the displayed RF snapshot at request time.
     manualSendAt = 130;
@@ -1513,7 +1533,7 @@ function metrics() {
       radioName(source) +
       '. RF reception counts other handhelds that demodulated each packet, including those without the key.</p>' +
       rows([
-        ['Firmware', buildOf(c).label],
+        ['Firmware', firmwareLabel(c)],
         ['Position sharing', sharingSummary(c)],
         [
           'Direct RF reach · current snapshot',
@@ -1890,7 +1910,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
     false,
     `<p>The graph describes one direct radio link. <b>Packet trace</b> follows the simulated message, including any relays.</p>
     <p>A positive margin puts the typical signal above the receiver threshold. Another transmission can still prevent a decode.</p>
-    ${wikiLinks('route', 'terrain')}`,
+    ${wikiLinks('route', 'terrain', 'sherwood')}`,
   );
   if ($('backDelivery')) $('backDelivery').onclick = back;
   if ($('linkCamp')) $('linkCamp').onclick = () => startPlacement([id]);
@@ -2044,32 +2064,51 @@ function input(key, label, value = c[key] ?? c.seed) {
     '" required></label>'
   );
 }
-// The two population buttons should edit just the count that was tapped.
-function population(key) {
-  if (!isScenario()) return advanced();
-  const radios = key === 'users';
+function editAttendees() {
   open(
-    radios ? 'Mesh nodes' : 'People on site',
+    'People on site',
     '<form id="casePopulation">' +
-      input(key, radios ? 'Handhelds' : 'Attendees') +
+      input('attendees', 'Attendees') +
       '<button class="accent">Update</button></form>',
   );
-  $('casePopulation').onsubmit = (event) => {
+  $('casePopulation').onsubmit = event => {
     event.preventDefault();
-    const count = Number(new FormData(event.target).get(key));
+    const attendees = event.target.elements.attendees.valueAsNumber;
     dialog.close();
-    if (count !== c[key]) (radios ? changeSettings : changeCrowd)({ [key]: count });
+    if (attendees !== c.attendees) changeCrowd({ attendees });
   };
+}
+function editHandhelds() {
+  const slider = $('users'), exact = $('usersExact');
+  const commit = n => {
+    if (n !== c.users) changeSettings({ users: n });
+    else showHandhelds(c.users);
+  };
+  for (const button of document.querySelectorAll('.fleet-stops button'))
+    button.onclick = () => commit(+button.value);
+  slider.oninput = () => showHandhelds(slider.valueAsNumber);
+  slider.onchange = () => commit(slider.valueAsNumber);
+  exact.oninput = () => {
+    if (exact.validity.valid) {
+      slider.value = exact.value;
+      track(slider);
+    }
+  };
+  exact.onkeydown = event => {
+    if (event.key === 'Enter') exact.blur();
+    if (event.key === 'Escape') {
+      showHandhelds(c.users);
+      exact.blur();
+    }
+  };
+  exact.onchange = () => commit(exact.validity.valid ? exact.valueAsNumber : c.users);
 }
 function advanced() {
   const stock = c.firmware === 'stock';
   open(
-    'Simulation settings',
-    '<form id="tuning"><h3>Population</h3>' +
-      input('attendees', 'People on site') +
-      input('users', 'Handhelds') +
-      '<h3>Radio & propagation</h3>' +
-      '<p>We assume 40% clip a radio to a backpack, 40% carry it inside the pack and 20% use clothing pockets. Height and body loss below refer to the clip. Other placements sit lower. Turning toward the stage can shield a radio on your back.</p>' +
+    'Advanced settings',
+    '<form id="tuning"><h3>Radio & propagation</h3>' +
+      '<p>Adjust how people carry radios under Crowd layout. Height and body loss below refer to a radio outside a backpack. Other placements sit lower.</p>' +
       '<label>2026 buildings and vendors<input type="checkbox" name="structures" ' +
       (c.structures ? 'checked' : '') +
       '></label><p class="sub">Test estimated roofs, stages, vendor rows and tents. Uses the 2026 map and aerial photos. Recalculating paths can take longer on a phone.</p>' +
@@ -2096,9 +2135,10 @@ function advanced() {
       input('campBattery', 'Camp battery at 3.7 V (mAh)') +
       input('campIdle', 'Whole camp node listening at 5 V (mA)') +
       input('beaconInterval', 'Camp node info interval (s)') +
-      '<h3>Packet load · ' + buildOf(c).label + '</h3>' +
-      (stock ? '' : '<label>Event scaling (off for test)<input type="checkbox" name="event" ' +
-        (c.eventMode ? 'checked' : '') + '></label>') +
+      '<h3>Packet load · ' + firmwareLabel(c) + '</h3>' +
+      (stock ? '' : '<label>EF27 event scaling<input type="checkbox" name="event" ' +
+        (c.eventMode ? 'checked' : '') + '></label>' +
+        '<p class="sub">On by default. Above 40 estimated neighbors, EF27 stretches routine report intervals more aggressively. It also enforces a five-minute smart GPS minimum. Turn off to compare the standard scaling rule.</p>') +
       '<label>Send device telemetry<input type="checkbox" name="telemetry" ' +
       (c.deviceTelemetry ? 'checked' : '') +
       '></label>' +
@@ -2149,15 +2189,13 @@ function advanced() {
     Object.assign(messageEdits, patch);
     refreshRate();
   });
-  for (const k of ['users', 'squadShare']) {
-    const el = $('tuning').elements[k];
-    el.oninput = () => {
-      if (!el.validity.valid) return;
-      messageDraft[k] = el.valueAsNumber;
-      refreshRate();
-      paintMessages();
-    };
-  }
+  const share = $('tuning').elements.squadShare;
+  share.oninput = () => {
+    if (!share.validity.valid) return;
+    messageDraft.squadShare = share.valueAsNumber;
+    refreshRate();
+    paintMessages();
+  };
   $('tuning').onsubmit = (e) => {
     e.preventDefault();
     const data = new FormData(e.target);
@@ -2188,14 +2226,13 @@ function advanced() {
       geo++;
     }
     if (change.includes('mast')) clearHeights();
-    if (change.includes('users')) resizeRadios({ ...c, users: +data.get('users') });
     c.eventMode = !stock && data.has('event');
     for (const [k, v] of data) if (k !== 'event') c[k] = +v;
     c.chatSize = Math.min(c.chatSize, c.users);
     dialog.close();
     sheet(restore);
     updateParking();
-    if (change.includes('attendees') || change.includes('seed')) {
+    if (change.includes('seed')) {
       base = redistribute(base, c, site, [source, friend, ...group]);
       geo++;
     }
@@ -2228,7 +2265,7 @@ function adjust() {
       input('stage', 'Stages (%)') +
       input('camp', 'Campgrounds (%)') +
       '<h3>Stage weights</h3><p>Higher weights draw a larger share of stagegoers. Weights are normalized automatically.</p>' +
-      stages.map((s, i) => input('s' + i, s.name, c.split[i])).join('') +
+      stages.map((s, i) => input('s' + i, c.structures && i === 3 ? 'Center Stage' : s.name, c.split[i])).join('') +
       '<p id="warning" class="sub"></p><button class="accent">Redistribute</button></form>',
   );
   $('weights').onsubmit = (e) => {
@@ -2559,8 +2596,19 @@ function wire() {
       populate({ camp: null, action: 'reset' });
     };
   };
-  $('users').onclick = () => population('users');
-  $('people').onclick = () => population('attendees');
+  editHandhelds();
+  $('people').onclick = editAttendees;
+  $('carry').onclick = () => editCarry({
+    c, base, source, track, open,
+    apply(carryMix) {
+      dialog.close();
+      const before = isScenario() ? baseline() : null;
+      c.carryMix = carryMix;
+      applyCarry(base, c);
+      geo++;
+      run(false, false, before);
+    },
+  });
   $('advanced').onclick = advanced;
   $('savedPresets').onclick = () =>
     showPresets(saved, c, base, open, ({ settings, camp }) => {
@@ -2603,6 +2651,7 @@ function wire() {
   $('preset').onchange = (e) => changeSettings({ preset: e.target.value });
   $('firmware').innerHTML = firmwareOptions(c);
   $('firmware').onchange = (e) => changeSettings(firmwarePatch(c, e.target.value));
+  $('efExperiment').onchange = e => changeSettings({ efExperiment: e.target.checked });
   $('firmwareHelp').onclick = () => open('Firmware models', firmwareGuide(c));
   $('caseUpdate').onclick = () => {
     dismiss();
@@ -2645,7 +2694,7 @@ function wire() {
     };
   for (const [k, v] of Object.entries({
     labels: 'Venue labels',
-    cars: 'Vehicles',
+    cars: 'Vehicles & tents',
     structures: 'Buildings & vendors',
     users: 'Handhelds',
     people: 'People',

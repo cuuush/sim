@@ -24,7 +24,7 @@ test('street-scale culling keeps every roof and skips all vectors far from the v
     assert.equal(fills, 0);
     for (const { x, y, name } of structures) {
       fills = 0;
-      drawStructures(ctx, 65, view(x, y, 65));
+      drawStructures(ctx, 65, view(x, y, 65), true);
       assert.ok(fills > 0, name);
     }
     fills = 0;

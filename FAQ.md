@@ -4,6 +4,14 @@ Tap a radio on the map, choose **Everyone**, **Group** or **Direct**, then tap *
 
 ## Sending messages
 
+### Does 40% channel use block a broadcast from Sherwood Court?
+
+No. At 40% on the sender’s own meter the random wait for a local message can double in range. Other radios may already be receiving a packet, two copies can overlap, or the only relay out of the crowd can miss the message. The nearby stage label is a separate listener. [See the same sender tested at twelve times](SHERWOOD.md).
+
+### How can I try the experimental firmware?
+
+Select **EF Mesh · EF27** under **Crowd & radios → Firmware** and turn on **Experimental patches**. The same switch is available in Network load settings. It changes how handhelds handle duplicate private broadcasts and fresh GPS fixes. It can also remove the only relay to a distant friend. **EF27 event scaling** in Advanced settings is a separate feature, enabled by default on EF27. [Read the trial and its risks](EF27-TRIAL.md).
+
 ### Why does a group text trigger so many relays?
 
 A group of five includes you and four friends. You send **one encrypted broadcast**. Only members with the key can read it, but other radios can still forward the packet. The number of relays depends on the surrounding mesh.
@@ -132,7 +140,7 @@ Height can clear obstructions in both directions. Transmit power, receiver sensi
 
 ### How closely does the map match the festival?
 
-The map combines a 2025 layout, measured elevation, estimated tree cover and a 2026 layer of buildings and vendor rows. Booth counts, trucks, crowds and where people carry radios are estimates. Use **Advanced** to test those assumptions. Hiding artwork on the map only changes the display.
+The map combines a 2025 layout, measured elevation, estimated tree cover and a 2026 layer of buildings and vendor rows. Booth counts, trucks, crowds and where people carry radios are estimates. Use **Crowd & radios → Outside pack** to vary carrying positions and **Advanced settings** for other assumptions. Hiding artwork on the map only changes the display.
 
 Use results to choose what to test on site. One simulated send cannot establish a delivery probability. [Map and signal model](SIMULATION.md#ground-trees-and-camps) · [2026 structures](STRUCTURES.md)
 

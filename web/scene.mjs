@@ -1,11 +1,14 @@
+import { visitor } from './footways.mjs';
+import { M } from './map-scale.mjs';
+import { obstructed, ranchPoint } from './venue-crowd.mjs';
 import { energyDefaults } from './energy.mjs';
 import { builds } from './firmware.mjs';
 import { sampleCamp, campAt } from './camping.mjs';
 export { camps } from './camping.mjs';
 // Coordinate frame of the 2025 layout over the National Map orthophoto.
 // One map unit is 1.5 m. (0,0) is E 549500 N 4820200, NAD83 / UTM 16N.
-export const M = 1.5,
-  LOW = 60,
+export { M };
+export const LOW = 60,
   HIGH = 1740,
   W = 840;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -172,6 +175,7 @@ export const defaults = {
   handheld: 1.22,
   cardGain: -2,
   wear: 5.5,
+  carryMix: { clip: 40, pack: 40, pocket: 20 },
   crowdSlope: 1.7,
   crowdCap: 24,
   positionProfile: 'full',
@@ -245,7 +249,7 @@ export const interactiveDefaults = {
 // published five-client fixtures reproducible under interactiveDefaults.
 export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
 // The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
-export const webDefaults = { ...planningDefaults, preset: 'MediumTurbo' };
+export const webDefaults = { ...planningDefaults, preset: 'MediumTurbo', venue2026: true, carryMix: { clip: 80, pack: 20, pocket: 0 } };
 
 // Largest remainders preserve the exact population, even in small groups.
 function divide(total, weights) {
@@ -333,31 +337,36 @@ export const carries = [
   { name: 'Front pocket', offset: -0.37, wear: 1.5, facing: -0.4 },
   { name: 'Side pocket', offset: -0.32, wear: 1.35, facing: 0.1 },
 ];
-function carryFor(person, seed) {
-  const u = random(seed ^ Math.imul(person + 1, 0x45d9f3b))();
-  return u < 0.4 ? 0 : u < 0.8 ? 1 : u < 0.95 ? 2 : 3;
+// A fixed quantile per owner keeps fleet resizing and carrying assumptions
+// independent of the crowd RNG. Exterior sleeves share the clip model.
+// The historical split within clothing pockets is 3:1 front to side.
+export function carryFor(person, seed, mix = defaults.carryMix) {
+  const u = 100 * random(seed ^ Math.imul(person + 1, 0x45d9f3b))();
+  if (u < mix.clip) return 0;
+  if (u < mix.clip + mix.pack) return 1;
+  return u < 100 - 0.25 * mix.pocket ? 2 : 3;
 }
 
-// Keep
-// about 7.5 m around the stage itself clear. Tree crowns over the forest
-// stages shade the crowd, so filtering them out would force 2,700 people
-// into just the small gaps between trees at Honeycomb.
-function festivalPoint(i, rng, site, occupied, lone, population, explore) {
+// The legacy layout clears 7.5 m around each stage marker. The updated
+// layout checks the entire stage footprint and rail. Tree crowns over
+// forest stages can shade people, so only the main stages reject canopy.
+function festivalPoint(i, rng, site, occupied, lone, population, explore, venue, k) {
   const stage = stages[i];
   const spacing = 0.4 / M; // Assumed torso separation in the starting snapshot.
   const attempts = stage && population > 2 * Math.PI * stage.rx * stage.ry * M * M ? 24 : 192;
   let fallback;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const p = explore
-      ? forestPoint(rng, site.canopy)
+    const p = explore ? forestPoint(rng, site.canopy)
+      : venue && i === 0 ? ranchPoint(rng)
+      : venue && i === 8 ? visitor(rng, attempt < 4 ? k : -1, venue.scene === 'day')
       : lone ? { x: 175, y: 796, name: 'Camp AC' } : stage ? inStage(i, rng, true) : sample(i, rng);
     if (!p) continue;
     p.x = Math.fround(p.x);
     p.y = Math.fround(p.y);
-    if (parked(site, p)) continue;
+    if (parked(site, p) || (venue && obstructed(p))) continue;
     if (stage) {
       const [x, y] = stage.front;
-      if ((p.x - x) ** 2 + (p.y - y) ** 2 < 25) continue;
+      if (!venue && (p.x - x) ** 2 + (p.y - y) ** 2 < 25) continue;
       const dx = x - stage.x,
         dy = y - stage.y;
       const depth = ((p.x - stage.x) * dx + (p.y - stage.y) * dy) / (dx * dx + dy * dy);
@@ -463,6 +472,28 @@ export function generate(c, site) {
       p.person = start + k;
       group.push(p);
     }
+    if (c.venue2026 && occupied) {
+      // Finish the historical draws first. Keep conflict repairs and the
+      // new Ranch and path geometry on their own stream per audience.
+      const adjust = random(c.crowdSeed + 104729 + 8191 * i);
+      const moved = [];
+      for (let k = 0; k < group.length; k++) {
+        const p = group[k];
+        const explore = p.name === 'Sherwood Forest';
+        if (i !== 0 && (i !== 8 || explore) && !obstructed(p)) continue;
+        const spacing = 0.4 / M;
+        occupied.delete(Math.floor(p.x / spacing) + 8192 * Math.floor(p.y / spacing));
+        moved.push(k);
+      }
+      for (const k of moved) {
+        const explore = group[k].name === 'Sherwood Forest';
+        const p = festivalPoint(i, adjust, site, occupied, false, pop[i], explore, c, k);
+        p.person = start + k;
+        people[2 * p.person] = p.x;
+        people[2 * p.person + 1] = p.y;
+        group[k] = p;
+      }
+    }
     for (let k = 0; k < counts[i]; k++) {
       const solo = c.scene === 'solo' && i === 7;
       const r = solo ? 0 : k + Math.floor(placements() * (group.length - k));
@@ -472,7 +503,7 @@ export function generate(c, site) {
       const angle = f ? Math.atan2(f[1] - p.y, f[0] - p.x) + (yaw() + yaw() - 1) * 1.4 : yaw() * 2 * Math.PI;
       nodes.push({
         ...p,
-        ...(occupied && { carry: carryFor(p.person, c.crowdSeed) }),
+        ...(occupied && { carry: carryFor(p.person, c.crowdSeed, c.carryMix) }),
         radioId: nodes.length,
         group: i,
         camper: solo,

@@ -6,6 +6,7 @@ import {
   defaults,
   scenarios,
   festivalDefaults,
+  webDefaults,
   festivalScenarios,
   generate,
   movement,
@@ -19,6 +20,8 @@ import {
   M,
 } from '../web/scene.mjs';
 import { densityOf, antennaHeight, index } from '../web/rf.mjs';
+import { entries } from '../web/footways.mjs';
+import { obstructed } from '../web/venue-crowd.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 
 const site = {
@@ -52,6 +55,30 @@ function checkSpacing(xy) {
 }
 
 for (const scene of ['day', 'night']) {
+  test(scene + ' venue layout clears stages, booths and cars, with lines at the four entrances', () => {
+    const c = { ...webDefaults, ...festivalScenarios[scene], scene };
+    const { people } = generate(c, site);
+    checkSpacing(people);
+    const firstPath = c.attendees - distribution(c, false)[8];
+    const queues = entries.map(() => 0);
+    for (let i = 0; i < c.attendees; i++) {
+      const x = people[2 * i], y = people[2 * i + 1];
+      if (obstructed({ x, y })) assert.fail('In structure or stage rail at ' + x + ', ' + y);
+      if (i < firstPath) continue;
+      for (const [j, gate] of entries.entries()) {
+        const dx = x - gate.x, dy = y - gate.y;
+        const cos = Math.cos(gate.angle), sin = Math.sin(gate.angle);
+        const back = -dx * cos - dy * sin;
+        if (back > 0 && back <= gate.length && Math.abs(dy * cos - dx * sin) < gate.lanes * gate.pitch / 2)
+          queues[j]++;
+      }
+    }
+    if (scene === 'day') {
+      assert.ok(queues[0] > 400, String(queues));
+      assert.ok(queues.slice(1).every(n => n > 25), String(queues));
+    }
+  });
+
   test(scene + ' fills both forest stages and keeps handhelds attached through turnover', () => {
     const c = { ...festivalDefaults, ...festivalScenarios[scene], scene };
     const crowd = distribution(c, false),

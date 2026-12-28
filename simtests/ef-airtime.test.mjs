@@ -73,6 +73,11 @@ test('a hidden group member can lose its sole bridge, even after two good final-
   assert.deepEqual(cut.events.map(e => e.from), [0, 2, 1]);
   assert.equal(guarded.messageHits, 1);
   assert.equal(result(broadcastStudy(c, { minQueue: 2, singleAtQueue: 8 })).messageHits, 1);
+  const optIn = simulate({ ...c, efExperiment: true }, scans, 0, -1, false, true).trials[0];
+  assert.deepEqual(optIn.events.map(e => e.from), cut.events.map(e => e.from));
+  assert.equal(optIn.messageHits, 0);
+  const stock = enabled => simulate({ ...c, firmware: 'stock', efExperiment: enabled }, scans, 0, -1, false, true);
+  assert.deepEqual(stock(true).trials, stock(false).trials);
   // Even attaching the experimental object to a saved configuration cannot
   // activate it through the simulator's public entry point.
   assert.equal(simulate({ ...c, experiment }, scans, 0, -1, false, true).trials[0].messageHits, 1);

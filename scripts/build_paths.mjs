@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { festivalDefaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
+import { festivalDefaults, webDefaults, festivalScenarios, generate, movement } from '../web/scene.mjs';
 import { readSite, densityOf, field } from '../web/rf.mjs';
 import { grow } from '../web/growth.mjs';
 import { setup } from '../web/journeys.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, packPaths, unpackPaths } from '../web/paths.mjs';
-const defaults = { ...festivalDefaults, structures: process.env.EF_STRUCTURES === '1' };
+const defaults = process.env.EF_STRUCTURES === '1' ? webDefaults : festivalDefaults;
 const root = new URL('../web/data/', import.meta.url);
 const output = defaults.structures ? new URL('2026/', root) : root;
 if (defaults.structures) mkdirSync(output, { recursive: true });
@@ -70,7 +70,7 @@ for (const kind of sets) {
   for (let minute = first; minute <= last; minute++) {
     if (!minute && process.argv.includes('--walk-only')) continue;
     const name = minute || kind === 'growth' ? kind + '-' + minute : 'paths';
-    if (!include(name)) continue;
+    if (!include(name) && !include(kind)) continue;
     const { people, nodes } = movement(base, c, minute * 60);
     const terrain = { ...site, density: densityOf(people) };
     const { tag, loss } = snapshot(terrain, c, nodes);

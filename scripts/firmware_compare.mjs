@@ -5,7 +5,7 @@
 // CHECK_TIMERS=1 also checks a synthetic control, without adding CSV rows.
 import assert from 'node:assert/strict';
 import { grid, siteData } from './radio_audit.mjs';
-import { planningDefaults, generate } from '../web/scene.mjs';
+import { webDefaults, generate } from '../web/scene.mjs';
 import { setup } from '../web/journeys.mjs';
 import { storyConfig, scenarioMessage } from '../web/scenarios.mjs';
 import { campLayout, restoreCamp } from '../web/settings.mjs';
@@ -20,8 +20,10 @@ import { channelKeys, trialEnd } from '../web/forwarding.mjs';
 function currentGate() {
   const site = siteData();
   site.tag = siteTag(site);
-  const { base, config, source, friend, dm, group } = setup(storyConfig(planningDefaults), 'gate', site);
-  restoreCamp(base, site, campLayout(generate(planningDefaults, site)));
+  // The browser regression uses the explicitly linked MediumFast profile.
+  const defaults = { ...webDefaults, preset: 'MediumFast' };
+  const { base, config, source, friend, dm, group } = setup(storyConfig(defaults), 'gate', site);
+  restoreCamp(base, site, campLayout(generate(defaults, site)));
   const scenario = {
     ...config, probeText: scenarioMessage('gate', config), probeGroup: group, probeAt: 130, burstStart: 120,
   };

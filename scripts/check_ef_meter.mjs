@@ -1,5 +1,6 @@
 // Node 24, Git and a host C++17 compiler. Run from the simulation repository:
 //   node scripts/check_ef_meter.mjs ../firmware
+// Pass --current for the 14-listener live festival layout and MediumTurbo.
 // Replay simulator credits through the pinned EF27 AirTime::Windows methods.
 // Only uptime, the lock token and the caller are stubs. No radio or network
 // connection is used. This checks accounting given the simulated RF outcomes.
@@ -13,7 +14,7 @@ import { builds } from '../web/firmware.mjs';
 import { siteTag, snapshot, unpackPaths } from '../web/paths.mjs';
 import { uptimeOffsets } from '../web/radio-time.mjs';
 import { densityOf, shadowSlots } from '../web/rf.mjs';
-import { generate, interactiveDefaults, festivalScenarios } from '../web/scene.mjs';
+import { generate, interactiveDefaults, webDefaults, festivalScenarios } from '../web/scene.mjs';
 import { checkIns } from '../web/traffic-mix.mjs';
 
 const repo = process.argv[2];
@@ -102,6 +103,7 @@ function instrument() {
   return hooks;
 }
 
+const current = process.argv.includes("--current");
 const cards = [0, 1, 2, 3, 20, 51, 84, 120, 149, 199, 249, 300, 358, 423, 481, 499];
 const camps = Array.from({ length: 10 }, (_, i) => 500 + i);
 const selected = [...cards, ...camps];
@@ -115,14 +117,15 @@ function run(scene, binary, log) {
   const site = siteData();
   site.tag = siteTag(site);
   const c = {
-    ...interactiveDefaults, ...festivalScenarios[scene], ...checkIns, scene,
-    users: 500, beacons: 10, seed: 42, independentBackoff: true, messagesPerHour: 330,
+    ...(current ? webDefaults : { ...interactiveDefaults, ...checkIns }),
+    ...festivalScenarios[scene], scene, campListeners: current,
+    users: 500, beacons: 10, seed: 42, independentBackoff: true, messagesPerHour: current ? null : 330,
     omitProbes: true, collectText: true, move: false, loadMinutes: 4,
   };
   const { nodes, people } = generate(c, site);
   const cache = unpackPaths(grid(scene === 'day' ? '2026/afternoon' : '2026/paths'));
   const scans = [snapshot({ ...site, density: densityOf(people) }, c, nodes, null, cache)];
-  const passive = Array.from({ length: 9 }, (_, i) => 1000 + i);
+  const passive = Array.from({ length: current ? 14 : 9 }, (_, i) => 1000 + i);
   const offsets = Array.from(uptimeOffsets(c.seed, shadowSlots(nodes)));
   const phases = uptimeOffsets(c.seed, passive.map((_, i) => -1 - i));
   passive.forEach((id, index) => { offsets[id] = phases[index]; });
@@ -193,6 +196,7 @@ function run(scene, binary, log) {
   const location = rows[passive[ranch]];
   console.log(JSON.stringify({ scene, credits, tx, bad, reads, maxDiff,
     ranchBusy: location.busy, ranchMeter: location.meter,
+    sherwoodMeter: rows[passive[1]].meter, sherwoodBusy: rows[passive[1]].busy,
     cardMeter: sum('meter') / cards.length, cardRepeatShare: share('repeats'),
     cardBadShare: share('bad'), cardTxShare: share('tx') }, null, 2));
 }

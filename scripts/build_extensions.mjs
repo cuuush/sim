@@ -6,13 +6,13 @@ import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { grid, siteData } from './radio_audit.mjs';
-import { festivalDefaults, generate, movement } from '../web/scene.mjs';
+import { festivalDefaults, webDefaults, generate, movement } from '../web/scene.mjs';
 import { densityOf } from '../web/rf.mjs';
 import { grow } from '../web/growth.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, unpackPaths } from '../web/paths.mjs';
 
-const defaults = { ...festivalDefaults, structures: process.env.EF_STRUCTURES === '1' };
+const defaults = process.env.EF_STRUCTURES === '1' ? webDefaults : festivalDefaults;
 const folder = defaults.structures ? '2026/' : '';
 const site = siteData();
 site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;

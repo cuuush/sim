@@ -162,7 +162,7 @@
           <div class="block">
             <div class="heading">
               <h2>Radio settings</h2>
-              <button id="advanced">Advanced<i data-icon="adjust"></i></button>
+              <button id="advanced">Advanced settings<i data-icon="adjust"></i></button>
             </div>
             <div class="row firmware-row">
               <div><label for="firmware">Firmware</label>
@@ -173,6 +173,11 @@
               <select id="firmware" aria-describedby="firmwareHint"></select>
             </div>
             <p id="firmwareHint"></p>
+            <label id="experimentRow" for="efExperiment">
+              <span>Experimental patches</span>
+              <input type="checkbox" id="efExperiment" aria-describedby="experimentHint" />
+            </label>
+            <small id="experimentHint">Simulator only · unshipped EF27 changes</small>
             <div class="row">
               <label for="preset">Modem preset</label
               ><select id="preset"></select>
@@ -195,6 +200,15 @@
               <h2>Crowd layout</h2>
               <span class="time" id="time"></span>
             </div>
+            <div class="row fleet-value">
+              <label for="users"><i data-icon="nodes"></i>Handhelds</label>
+              <input id="usersExact" aria-label="Exact handheld count" type="number" inputmode="numeric" step="1" min="10" max="1000" required />
+            </div>
+            <input id="users" type="range" min="10" max="1000" step="1" />
+            <div class="fleet-stops" role="group" aria-label="Set handheld count">
+              <button value="100">100</button><button value="250">250</button><button value="500">500</button>
+              <button value="750">750</button><button value="1000">1,000</button>
+            </div>
             <div id="scenes" class="segments">
               <button data-scene="day" aria-pressed="true"><i data-icon="sun"></i>Afternoon</button>
               <button data-scene="night"><i data-icon="moon"></i>Peak night</button>
@@ -204,8 +218,8 @@
               <button id="people">
                 <i data-icon="people"></i><span><b id="peopleVal">50,000</b>Attendees</span>
               </button>
-              <button id="users">
-                <i data-icon="nodes"></i><span><b id="usersVal">500</b>Mesh nodes</span>
+              <button id="carry" aria-haspopup="dialog" title="Change how people carry their radios">
+                <i data-icon="adjust"></i><span><b id="carryVal"></b>Outside pack</span>
               </button>
             </div>
             <div id="stageRow">

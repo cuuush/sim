@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { structures } from '../web/structures.mjs';
+import { legacyStructures, structures } from '../web/structures.mjs';
 import { structureGrid, screening, partialLoss } from '../web/structure-loss.mjs';
-import { LOW, W, M, interactiveDefaults as c } from '../web/scene.mjs';
+import { LOW, W, M, webDefaults as c } from '../web/scene.mjs';
 import { geometryTag, rasterKey } from '../web/paths.mjs';
 import { index, pathLoss } from '../web/rf.mjs';
 
@@ -19,18 +19,41 @@ const endpoints = (s, h = 1.22) => [-1, 1].map((side) => {
 });
 
 test('all mapped 2026 structures are represented in the RF grid, including food equipment and trucks', () => {
-  const grid = structureGrid();
+  const grid = structureGrid(c.venue2026), old = structureGrid();
+  assert.equal(legacyStructures.length, 247);
+  assert.equal(grid.BYTES_PER_ELEMENT, 2);
+  assert.equal(old.BYTES_PER_ELEMENT, 1);
   const counts = {};
   for (const [i, s] of structures.entries()) {
     const x = Math.floor(s.x - LOW), y = Math.floor(s.y - LOW);
     assert.equal(grid[y * 2 * W + x], i + 1, s.name);
+    assert.equal(old[y * 2 * W + x], i < legacyStructures.length ? i + 1 : 0, s.name);
     assert.ok(s.width > 0 && s.depth > 0 && s.height > 0 && screening[s.kind] > 0);
     counts[s.kind] = (counts[s.kind] ?? 0) + 1;
   }
-  assert.deepEqual(counts, { building: 21, stage: 8, vendor: 88, food: 75, truck: 17, tent: 38 });
+  assert.deepEqual(counts, { building: 21, stage: 8, vendor: 98, food: 75, truck: 23, tent: 41 });
   const ranked = ['tent','vendor','food','stage','building','truck'].map((k) => partialLoss(12, k));
   for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i] > ranked[i-1]);
   assert.ok(ranked.at(-1) < 12);
+});
+
+test('adjacent shopfronts and backstage vehicles have disjoint interiors', () => {
+  // A shared edge is fine. An overlap lets a later roof replace an earlier
+  // one in the grid, potentially changing the loss on either side of it.
+  function projectedRadius(s, axis) {
+    const a = (s.angle - axis) * Math.PI / 180;
+    return (s.width * Math.abs(Math.cos(a)) + s.depth * Math.abs(Math.sin(a))) / 2;
+  }
+  for (const [i, a] of structures.entries()) {
+    for (const b of structures.slice(0, i)) {
+      const separate = [a.angle, b.angle, a.angle + 90, b.angle + 90].some(axis => {
+        const t = axis * Math.PI / 180;
+        const d = (a.x - b.x) * Math.cos(t) + (a.y - b.y) * Math.sin(t);
+        return M * Math.abs(d) + 1e-6 >= projectedRadius(a, axis) + projectedRadius(b, axis);
+      });
+      if (!separate) assert.fail(a.name + ' overlaps ' + b.name);
+    }
+  }
 });
 
 test('each vendor and food icon anchors eight adjacent RF screens along the mapped row', () => {

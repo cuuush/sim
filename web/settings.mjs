@@ -1,9 +1,9 @@
 import { wikiLinks } from './wiki.mjs';
 import { campAt } from './camping.mjs';
-import { distribution, festivalScenarios, parked, stages } from './scene.mjs';
+import { defaults, distribution, festivalScenarios, parked, stages } from './scene.mjs';
 import { presets } from './rf.mjs';
 import { routingModes } from './audience.mjs';
-import { builds, buildOf, firmwareKeys } from './firmware.mjs';
+import { builds, firmwareLabel, firmwareKeys } from './firmware.mjs';
 import { kinds, maxHourly, rateLabel } from './traffic-mix.mjs';
 
 // Share bounds with the advanced settings form. Treat local storage as
@@ -87,6 +87,7 @@ function inRange(n, [min, max, step = 1]) {
 
 // Whitelist settings only. Never persist message contents, scenario
 // overrides, packet traces, or the crowd itself.
+const carryKeys = Object.keys(defaults.carryMix);
 function settingsFrom(c) {
   if (!c || typeof c !== 'object') return null;
   // Upgrade older presets without changing placement, rates or groups.
@@ -94,6 +95,15 @@ function settingsFrom(c) {
     messagesPerHour: null, textMix: null, shortTexts: false, turnover: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
+  if (c.venue2026 !== undefined) {
+    if (typeof c.venue2026 !== 'boolean') return null;
+    settings.venue2026 = c.venue2026;
+  }
+  if (c.carryMix !== undefined) {
+    if (!carryKeys.every(k => inRange(c.carryMix?.[k], [0, 100])) ||
+        carryKeys.reduce((sum, k) => sum + c.carryMix[k], 0) !== 100) return null;
+    settings.carryMix = Object.fromEntries(carryKeys.map(k => [k, c.carryMix[k]]));
+  }
   if (c.messagesPerHour !== null && !inRange(c.messagesPerHour, [0, maxHourly, 0.01])) return null;
   settings.messagesPerHour = c.messagesPerHour;
   settings.textMix = null;
@@ -105,17 +115,19 @@ function settingsFrom(c) {
   // An unversioned setup predates the selector and uses the EF model.
   if (c.firmware !== undefined) {
     if (typeof c.firmware !== 'string' || !Object.hasOwn(builds, c.firmware)) return null;
-    if (c.firmware === 'stock' && c.eventMode) return null;
+    if (c.efExperiment !== undefined && typeof c.efExperiment !== 'boolean') return null;
+    if (c.firmware === 'stock' && (c.eventMode || c.efExperiment)) return null;
+    settings.efExperiment = c.efExperiment ?? false;
     settings.firmware = c.firmware;
     settings.otherFirmware = null;
     if (c.otherFirmware != null) {
       const alternate = {};
       for (const key of firmwareKeys) {
-        const value = c.otherFirmware[key];
+        const value = key === 'efExperiment' && c.otherFirmware[key] === undefined ? false : c.otherFirmware[key];
         if (ranges[key] ? !inRange(value, ranges[key]) : typeof value !== 'boolean') return null;
         alternate[key] = value;
       }
-      if (c.firmware === 'ef27' && alternate.eventMode) return null;
+      if (c.firmware === 'ef27' && (alternate.eventMode || alternate.efExperiment)) return null;
       settings.otherFirmware = alternate;
     }
   }
@@ -218,7 +230,12 @@ export function settingsStore(params, storage = () => localStorage) {
     if (!Array.isArray(data)) return [];
     return data.flatMap((row) => {
       const settings = validName(row?.name) && settingsFrom(row.settings);
-      return settings ? [{ name: row.name, settings, camp: row.camp }] : [];
+      if (!settings) return [];
+      // Named snapshots pre-dating these controls retain their historical
+      // assumptions. Autosave instead inherits the app's current defaults.
+      settings.carryMix ??= { ...defaults.carryMix };
+      settings.venue2026 ??= false;
+      return [{ name: row.name, settings, camp: row.camp }];
     });
   }
   const recent = !linked && read(recentKey);
@@ -310,7 +327,7 @@ export function showPresets(store, c, base, open, load, download) {
       item.querySelector('b').textContent = row.name;
       const { preset, users, hops, beacons } = row.settings;
       item.querySelector('small').textContent =
-        `${buildOf(row.settings).short} · ${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'} · ${rateLabel(row.settings)}`;
+        `${firmwareLabel(row.settings, true)} · ${preset} · ${hops} hop${hops === 1 ? '' : 's'} · ${users} radios · ${beacons} beacon${beacons === 1 ? '' : 's'} · ${rateLabel(row.settings)}`;
       const [apply, remove] = item.querySelectorAll('button');
       apply.setAttribute('aria-label', 'Load ' + row.name);
       remove.setAttribute('aria-label', 'Delete ' + row.name);

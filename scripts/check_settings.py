@@ -28,8 +28,18 @@ def settings(page):
     expect(page.locator("#preset")).to_have_value("MediumTurbo")
     page.select_option("#preset", "MediumFast")
     page.fill("#hops", "6")
+    page.fill("#users", "32")
+    tap("#people")
+    expect(page.locator("#casePopulation input")).to_have_count(1)
+    page.fill("#casePopulation input", "10000")
+    tap("#casePopulation .accent")
+    tap("#carry")
+    page.fill("#carry-pack", "100")
+    tap("#carryForm .accent")
     tap("#advanced")
-    changes = {"users": 32, "attendees": 10000, "handheld": 1.37, "beaconSeed": 74,
+    expect(page.locator("#dialogTitle")).to_have_text("Advanced settings")
+    expect(page.locator("#tuning [name=users]")).to_have_count(0)
+    changes = {"handheld": 1.37, "beaconSeed": 74,
                "forest": 1.8, "x1Idle": 12.32, "occupancy": 25}
     for key, value in changes.items():
         page.fill(f"#tuning [name={key}]", str(value))
@@ -50,6 +60,7 @@ def settings(page):
     tap("#close")
     initial = current()
     assert initial["settings"]["messagesPerHour"] == 70
+    assert initial["settings"]["carryMix"] == {"clip": 0, "pack": 100, "pocket": 0}
     assert initial["settings"]["textMix"] == {"public": 15, "group": 65, "dm": 20}
     assert initial["settings"]["shortTexts"]
     assert any(x.get("radioHeight") == 5.4 for x in initial["camp"])
@@ -68,6 +79,9 @@ def settings(page):
     open_panel()
     expect(page.locator("#preset")).to_have_value("MediumFast")
     expect(page.locator("#hops")).to_have_value("6")
+    expect(page.locator("#users")).to_have_value("32")
+    expect(page.locator("#peopleVal")).to_have_text("10,000")
+    expect(page.locator("#carryVal")).to_have_text("0%")
     tap("#advanced")
     for key, value in changes.items():
         expect(page.locator(f"#tuning [name={key}]")).to_have_value(str(value))

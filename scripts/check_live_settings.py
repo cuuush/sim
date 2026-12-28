@@ -171,9 +171,8 @@ def run(page):
     # Keep the fixture small while using the real site, radio and channel model.
     if el("#sheet").get_attribute("aria-expanded") == "false":
         el("#sheet").tap()
-    el("#advanced").tap()
-    el("#tuning [name=users]").fill("80")
-    el("#tuning .accent").tap()
+    el("#users").fill("80")
+    el("#sheet").tap()
     ready(page)
     page.add_init_script(OBSERVE)
     page.reload()

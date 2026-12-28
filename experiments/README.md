@@ -1,6 +1,6 @@
 # EF27 review patches
 
-These source diffs are for a controlled experiment on [efmesh/firmware at 5741a58](https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146). Both behaviors default to off. No radio image or provisioning data is included. The simulator only runs these changes in offline studies. See [results and rollout risks](../EF27-TRIAL.md).
+These source diffs are for a controlled experiment on [efmesh/firmware at 5741a58](https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146). Both behaviors default to off. No radio image or provisioning data is included. The simulator can apply both to EF27 handhelds under **Crowd & radios → Experimental patches**. The offline studies also test them separately. See [results and rollout risks](../EF27-TRIAL.md).
 
 | Source diff | Flag for an EF27 event build | Behavior |
 |---|---|---|

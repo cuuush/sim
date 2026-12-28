@@ -1,17 +1,18 @@
 // Footprints are hand-registered scenario inputs. Keep the numerical model
 // separate from the map renderer so both workers and the CLI use it.
 import { LOW, W, M } from './scene.mjs';
-import { structures } from './structures.mjs';
+import { structures as extended, legacyStructures } from './structures.mjs';
 
 // Coarse sensitivity assumptions, not measured wall transmission. Fractions
 // describe how much of the power encounters a screen instead of passing
 // gaps and light cover. Even a grazing ray cannot collect a loss per pixel.
 export const screening = { building: 0.95, stage: 0.85, vendor: 0.5, tent: 0.15, food: 0.8, truck: 0.97 };
-export const structureRevision = 'EF26-markets-3';
+export const structureRevision = venue2026 => venue2026 ? 'EF26-venue-4' : 'EF26-markets-3';
 
-let grid;
-export function structureGrid() {
-  if (grid) return grid;
+const grids = new Map();
+export function structureGrid(venue2026 = false) {
+  const structures = venue2026 ? extended : legacyStructures;
+  if (grids.has(structures)) return grids.get(structures);
   if (structures.length > 65535) throw Error('Structure grid needs wider indices');
   const size = 2 * W;
   const Index = structures.length <= 255 ? Uint8Array : Uint16Array;
@@ -29,7 +30,8 @@ export function structureGrid() {
           cells[y * size + x] = i + 1;
       }
   }
-  return (grid = cells);
+  grids.set(structures, cells);
+  return cells;
 }
 
 // Incoherent power sum for a partial screen. Only the strongest excess
