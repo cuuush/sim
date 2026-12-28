@@ -2,7 +2,7 @@
 // These outlines and landmarks are decorative. Only scene.mjs controls where
 // people are placed, and the RF model always uses the measured site grid.
 import { camps, clamp, LOW, random, stages, W } from './scene.mjs';
-import { traceFootways, venueGates, avenueWidth, trailWidth } from './footways.mjs';
+import { traceFootways, entries, venueGates, avenueWidth, trailWidth } from './footways.mjs';
 
 const ink = '#172923';
 const path = (d) => new Path2D(d);
@@ -59,7 +59,7 @@ const avenues = new Path2D();
 const trails = new Path2D();
 traceFootways(avenues, trails);
 
-export function drawFootways(ctx, z, aerial = false) {
+export function drawFootways(ctx, z, aerial = false, gates) {
   ctx.save();
   ctx.lineCap = ctx.lineJoin = 'round';
   // Keep the aerial readable at street zoom. On the festival map use
@@ -72,6 +72,40 @@ export function drawFootways(ctx, z, aerial = false) {
   stroke(ctx, trails, '#26341977', forest + edge);
   stroke(ctx, avenues, aerial ? '#ffe6ab96' : '#c4d675', main);
   stroke(ctx, trails, aerial ? '#ffe6ab96' : '#c4d675', forest);
+  if (gates && z >= 1.55) for (const gate of entries) drawEntrance(ctx, gate, gates);
+  ctx.restore();
+}
+
+// Keep the arch legible at overview scale. At walking scale show the
+// individual entries parallel to the actual waiting lines. The open
+// dividers have no separate radio screen.
+function drawEntrance(ctx, { x, y, angle, pitch, lanes, length }, { sx, sy, z, w, h }) {
+  const radius = (length + 8) * z;
+  if (sx(x) < -radius || sy(y) < -radius || sx(x) > w + radius || sy(y) > h + radius) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const half = pitch * lanes / 2;
+  ctx.fillStyle = '#bfa5568a';
+  ctx.fillRect(-length, -half, length, half * 2);
+  ctx.fillStyle = '#282d34';
+  ctx.fillRect(-1.4, -half - 0.6, 2.8, 2 * half + 1.2);
+  ctx.fillStyle = lanes > 2 ? '#f7cc68' : '#78f0d2';
+  ctx.fillRect(-1.3, -half - 0.45, 0.35, 2 * half + 0.9);
+  ctx.fillRect(0.95, -half - 0.45, 0.35, 2 * half + 0.9);
+  for (let k = 0; k <= lanes; k++) {
+    const y = k * pitch - half;
+    const outer = !k || k === lanes;
+    ctx.fillStyle = '#393f40';
+    ctx.fillRect(-length, y - 0.055, length - 1, 0.11);
+    ctx.fillStyle = outer ? '#fcda84' : '#ecefcd';
+    ctx.fillRect(-length, y - 0.05, length - 1, 0.05);
+    ctx.fillRect(-0.8, y - 0.14, 1.6, 0.28);
+    if (k && z >= 4) {
+      ctx.fillStyle = '#95fcb8';
+      ctx.fillRect(-0.13, y - pitch * 0.69, 0.26, pitch * 0.38);
+    }
+  }
   ctx.restore();
 }
 
@@ -104,6 +138,10 @@ const names = [
   [780, 1556, 'LUCKY LAKE', 0, 5, 175],
   [1312, 985, 'WILDWOOD LAKE', 0.38, 5, 179],
   [1209, 658, 'SHERWOOD\nFOREST', 0.3, 3.5, 158],
+  [905, 954, 'GA ENTRY', 1.3, 9, 43],
+  [1334, 495, 'GOOD LIFE · SHERWOOD', 1.5, 9, 71],
+  [1339, 611, 'GOOD LIFE · HONEYCOMB', 1.5, 9, 74],
+  [1343, 752, 'GOOD LIFE · RANCH', 1.5, 9, 60],
   [1200, 1390, 'SOUTH\nENTRANCE', 0.45, 4, 116],
   [1640, 842, 'GOOD LIFE\nENTRANCE', 0.68, 4, 106],
   [607, 714, 'GA RV', 0.4, 5, 72],
@@ -202,9 +240,11 @@ function pine(i) {
 
 function forest(site) {
   const icons = Array.from({ length: 4 }, (_, i) => pine(i));
-  const ctx = canvas(2 * W),
+  const ctx = canvas(2 * W), rows = [],
     rng = random(1897);
   for (let y = 8; y < 2 * W; y += 15) {
+    const row = [];
+    rows.push({ y: LOW + y, row });
     for (let x = 8; x < 2 * W; x += 14) {
       const ix = x + rng() * 14 - 7,
         iy = y + rng() * 15 - 7;
@@ -217,10 +257,34 @@ function forest(site) {
       // Feather near the outer scan boundary. The venue stays at full density.
       const edge = ix < 160 || iy < 190 || ix > 1540 || iy > 1540;
       if (margin < 26 || (edge && rng() ** 0.65 > margin / 190)) continue;
+      row.push({ image, x: LOW + ix, y: LOW + iy, size });
       ctx.drawImage(image, ix - 0.375 * size, iy - 0.92 * size, size, size);
     }
   }
-  return ctx.canvas;
+  return { overview: ctx.canvas, rows };
+}
+
+// Reuse four pine stamps on visible rows. The zoomed symbols keep the
+// registered anchors while leaving room for the paths and radios above.
+function drawPines(ctx, trees, { w, h, sx, sy, z }) {
+  if (z <= 1.1) {
+    ctx.drawImage(trees.overview, LOW, LOW);
+    return;
+  }
+  const scale = Math.max(0.43, 1 / (1 + (z - 1.1) * 0.4));
+  const margin = 48 * z;
+  for (const { row, y } of trees.rows) {
+    const py = sy(y);
+    if (py < -margin) continue;
+    if (py > h + margin) break;
+    for (const tree of row) {
+      const px = sx(tree.x);
+      if (px < -margin) continue;
+      if (px > w + margin) break;
+      const size = tree.size * scale;
+      ctx.drawImage(tree.image, tree.x - size * 0.375, tree.y - size * 0.92, size, size);
+    }
+  }
 }
 
 const ripple = path('M-6 0q3 3 6 0q3 3 6 0');
@@ -321,12 +385,19 @@ function drawGate(ctx, x, y, { sx, sy, w, h, z }) {
 }
 const tent = path('M-9 4L-3 -5L4 -6L9 3L3 5Z');
 const fly = path('M-3 -5L-1 4L4 4Z');
-function drawTents(ctx, { sx, sy, z, w, h }) {
-  for (const [, l, t, r, b] of camps) {
+function drawTents(ctx, { sx, sy, z, w, h, layers }) {
+  // These oversized guide symbols mark camping areas on the overview.
+  // At street scale let the actual pitch sprites take over, except in
+  // walk-in areas without individual shelters in the parking layer.
+  const fade = layers.cars ? clamp((1.4 - z) / 0.8, 0, 1) : 1;
+  for (const [name, l, t, r, b] of camps) {
     if (sx(r) < 0 || sy(b) < 0 || sx(l) > w || sy(t) > h) continue;
+    const pitches = name !== 'Maplewoods' && name !== 'Effortless' && name !== 'Sherwood Tent Only';
+    if (pitches && !fade) continue;
     const rows = Math.floor((b - t) / 32),
       cols = Math.floor((r - l) / 25);
     ctx.save();
+    if (pitches) ctx.globalAlpha *= fade;
     ctx.translate(l + (r - l) / 2, t + (b - t) / 2);
     for (let j = 0; j < rows; j++) {
       const y = 32 * (j - (rows - 1) / 2), py = sy(y + (t + b) / 2);
@@ -470,17 +541,13 @@ export class Festival {
     ctx.translate(x, y);
     ctx.scale(z, z);
     if (layers.trees) {
-      // Fade decorative grove symbols away before they can look like
-      // individual trees. The surveyed canopy stays on the same map grid.
-      const symbols = clamp((1.32 - z) / 0.76, 0, 1);
+      // Surveyed canopy remains the RF boundary at every zoom.
       if (viewport.canopy) {
-        ctx.globalAlpha = 1 - 0.34 * symbols;
+        ctx.globalAlpha = 0.66;
         ctx.drawImage(viewport.canopy, LOW, LOW, W * 2, W * 2);
       }
-      if (symbols) {
-        ctx.globalAlpha = symbols;
-        ctx.drawImage(this.forest, LOW, LOW);
-      }
+      ctx.globalAlpha = clamp(1.18 - z * 0.14, 0.64, 1);
+      drawPines(ctx, this.forest, viewport);
       ctx.globalAlpha = 1;
     }
     if (layers.camps) {
@@ -491,14 +558,22 @@ export class Festival {
       stroke(ctx, road, '#27251f', 8);
       stroke(ctx, lanes, '#482d28ad', 5);
       stroke(ctx, lanes, '#f6cf83ac', 2.8);
-      drawFootways(ctx, z);
+      drawFootways(ctx, z, false, viewport.venue2026 && viewport);
       if (z > 0.34) {
         ctx.globalAlpha = clamp(z * 0.3, 0.17, 0.45);
         drawTents(ctx, viewport);
         ctx.globalAlpha = 1;
       }
-      for (const [x, y] of gates) drawGate(ctx, x, y, viewport);
-      for (let i = 0; i < stages.length; i++) drawStage(ctx, i, viewport);
+      for (const [i, [x, y]] of gates.entries()) {
+        if (viewport.venue2026 && i < entries.length && z >= 1.55) continue;
+        drawGate(ctx, x, y, viewport);
+      }
+      // At street zoom the rotated production roof replaces the guide icon.
+      const roofs = viewport.stageRoofs && layers.structures;
+      if (z < 1.6 || !roofs) {
+        ctx.globalAlpha = roofs ? clamp((1.6 - z) * 2, 0, 1) : 1;
+        for (let i = 0; i < stages.length; i++) drawStage(ctx, i, viewport);
+      }
     }
     ctx.restore();
     ctx.restore();

@@ -581,7 +581,7 @@ export class MapView {
       ctx.save();
       ctx.translate(sx(0), sy(0));
       ctx.scale(z, z);
-      drawStructures(ctx, z, { sx, sy, w, h });
+      drawStructures(ctx, z, { sx, sy, w, h }, this.c.venue2026);
       ctx.restore();
     }
     if (this.layers.lines && this.lines?.width) {
@@ -629,7 +629,7 @@ export class MapView {
     if (festival) {
       const land = (g, viewport) => {
         const { w, h } = viewport;
-        this.festival.draw(g, { ...viewport, canopy: view === 'terrain' ? null : canopy });
+        this.festival.draw(g, { ...viewport, venue2026: this.c.venue2026, stageRoofs: this.c.structures, canopy: view === 'terrain' ? null : canopy });
         g.fillStyle = view === 'terrain' ? '#0b191eb0' : '#081d3355';
         g.fillRect(0, 0, w, h);
         if (view !== 'terrain') this.foreground(g, viewport, 0.16);
@@ -660,7 +660,7 @@ export class MapView {
       ctx.save();
       ctx.translate(sx(0), sy(0));
       ctx.scale(z, z);
-      drawFootways(ctx, z, true);
+      drawFootways(ctx, z, true, this.c.venue2026 && { sx, sy, z, w, h });
       ctx.restore();
     }
     if (!festival || view === 'terrain')

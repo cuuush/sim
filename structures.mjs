@@ -1,7 +1,7 @@
 // See STRUCTURES.md for registration, sources and uncertainty. Positions
 // are centers in the same 1.5 m map units as scene.mjs. Dimensions and
 // heights are meters. Angles are clockwise from east along the width.
-import { M } from './scene.mjs';
+import { M } from './map-scale.mjs';
 
 const roof = (kind) => (name, x, y, width, depth, angle, height) => ({
   name,
@@ -62,7 +62,7 @@ function market(kind, name, guide, pixel, x, y, angle, serviceShift) {
 
 const venue = 'venue', camp = 'camp';
 
-export const structures = [
+export const legacyStructures = [
   // Likely permanent roofs from NAIP. Use separate wings and leave
   // courtyards, lanes, the pool and the horse arena itself open.
   building('Back 40 · main roof', 1440, 1169, 38, 24, -20, 5),
@@ -193,6 +193,43 @@ export const structures = [
   tent('Lucky Lake · medical', 953, 1402, 9, 6, 87, 3),
 ];
 
+// Keep the original indices for published studies. Extend the shop fronts
+// between guide icons, leaving breaks for access and the Brainery.
+function arcade(name, left, right, north, y) {
+  return vendor('Main Street · ' + name, (left + right) / 2, y, (right - left) * M, 6.1,
+    north ? 1 : 181, 3);
+}
+
+// Approximate loading apron behind each main stage. Neither the trucks
+// nor their precise positions can be inferred from the public guide.
+const mainStages = legacyStructures.filter(s => s.kind === 'stage').slice(0, 3);
+function backstage(s) {
+  const angle = s.angle + (s.name === 'Tripolee' ? 180 : 0);
+  const a = angle * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+  function behind(along, back) {
+    return [s.x + (along * cos + back * sin) / M, s.y + (along * sin - back * cos) / M];
+  }
+  return [
+    tent(s.name + ' · production', ...behind(-10, 18), 13, 7, angle, 4),
+    truck(s.name + ' · loading 1', ...behind(6, 19), 7.6, 2.5, angle - 90, 3.6),
+    truck(s.name + ' · loading 2', ...behind(11, 19), 7.6, 2.5, angle - 90, 3.6),
+  ];
+}
+export const structures = [
+  ...legacyStructures,
+  arcade('storefronts', 699.4, 711.8, true, 981),
+  arcade('northwest arcade', 732.05, 740.7, true, 982),
+  arcade('salon arcade', 747.3, 758.4, true, 982),
+  arcade('north arcade', 767.7, 779.9, true, 982.5),
+  arcade('merchandise arcade', 800.1, 805.7, true, 983),
+  arcade('northeast arcade', 816.3, 826, true, 983.5),
+  arcade('southwest arcade', 718.5, 741, false, 1021.4),
+  arcade('south arcade', 741.4, 762, false, 1021.8),
+  arcade('south central arcade', 766.5, 793.5, false, 1022.4),
+  arcade('southeast arcade', 810.5, 837.3, false, 1023.5),
+  ...mainStages.flatMap(backstage),
+];
+
 // All finer details stay inside the RF footprint. They illustrate a type
 // of structure without adding extra obstacles to the propagation model.
 const colors = {
@@ -212,7 +249,10 @@ function layer(batch, color) {
 // geometry once per zoom band and batch all booths of each color together.
 function paint(s, batch, level) {
   const { kind, width: w, depth: d } = s;
-  const a = (s.angle * Math.PI) / 180;
+  // The footprint is unchanged by a half turn. Aim the fascia at the
+  // audience for the two stages whose local +depth side faces backstage.
+  const reverse = s.name === 'Tripolee' || s.name === 'Good Life Stage';
+  const a = ((s.angle + (reverse ? 180 : 0)) * Math.PI) / 180;
   const c = Math.cos(a) / M, t = Math.sin(a) / M;
   const x = s.x - (w * c - d * t) / 2;
   const y = s.y - (w * t + d * c) / 2;
@@ -237,7 +277,38 @@ function paint(s, batch, level) {
   }
   if (!level) return box(colors[kind], 0, 0, w, d);
 
-  if (kind === 'truck') {
+  if (kind === 'stage') {
+    const ranch = s.name === 'Ranch Arena';
+    const sherwood = s.name === 'Sherwood Court';
+    const shell = ranch ? '#ac4235' : sherwood ? '#70467d' : '#287985';
+    const accent = ranch ? '#ffbc67' : sherwood ? '#eac0ff' : '#74f6dc';
+    const top = sherwood ? 0.18 : 0.13;
+    if (level === 1) {
+      // Central production deck, screen wings and a folded roof. The
+      // apron is inside the RF footprint, ahead of the equipment.
+      box('#192635', 0, 0, w, d);
+      box('#45414e', w * 0.18, 0, w * 0.64, d * 0.94);
+      polygon(shell, w * 0.16, d * top, w * 0.5, 0, w * 0.84, d * top,
+        w * 0.88, d * 0.76, w * 0.5, d * 0.83, w * 0.12, d * 0.76);
+      polygon('#fef0cf51', w * 0.16, d * top, w * 0.5, 0, w * 0.5, d * 0.83, w * 0.12, d * 0.76);
+      for (const u of [w * 0.025, w * 0.875]) {
+        box(shell, u, d * 0.18, w * 0.1, d * 0.57);
+        box(accent, u, d * 0.76, w * 0.1, d * 0.065);
+      }
+      box(accent, w * 0.19, d * 0.84, w * 0.62, d * 0.036);
+    } else {
+      const beams = sherwood ? 7 : ranch ? 5 : 4;
+      for (let i = 0; i < beams; i++) {
+        const u = (i + 0.5) / beams - 0.5;
+        polygon('#fbf7d477', w * (0.5 + u * 0.62), d * 0.16, w * (0.5 + u * 0.62) + 0.13, d * 0.16,
+          w * (0.5 + u * 0.73) + 0.13, d * 0.76, w * (0.5 + u * 0.73), d * 0.76);
+      }
+      for (let i = 0; i < 10; i++) disc('#fffbd2', w * (0.23 + 0.06 * i), d * 0.92, Math.min(d * 0.02, 0.22));
+      for (const u of [w * 0.025, w * 0.875]) {
+        for (let j = 0; j < 3; j++) box('#080d1a', u, d * (0.4 + j * 0.11), w * 0.1, d * 0.09);
+      }
+    }
+  } else if (kind === 'truck') {
     if (level === 1) {
       // Cargo body, narrower cab and a wraparound windshield facing +width.
       box('#425464', 5.3, 0, w - 5.3, d);
@@ -268,12 +339,17 @@ function paint(s, batch, level) {
       if (level === 1) {
         // Draw adjacent fabric panels without overlaps so batching by
         // color preserves the stripe order for both types of stall.
-        const stripe = kitchen ? '#b84131' : '#226e70';
+        const variation = (s.booth ?? i) % 3;
+        const stripe = kitchen ? ['#b84131', '#cb622f', '#b54752'][variation]
+          : ['#226e70', '#237c7f', '#275973'][variation];
         const panel = (bay - 0.2) / 7;
         box('#532f2f7a', left, 0, 0.16, d);
         box('#5b403982', left + 0.08, d * 0.68, bay - 0.16, d * 0.12);
-        for (let j = 0; j < 7; j++)
-          box(j % 2 ? '#fff1ca' : stripe, left + 0.1 + j * panel, d * 0.35, panel, d * 0.37);
+        box(stripe, left + 0.1, d * 0.35, bay - 0.2, d * 0.37);
+        polygon('#fff5cb55', left + 0.1, d * 0.35, left + bay - 0.1, d * 0.35,
+          left + bay * 0.5, d * 0.53, left + 0.1, d * 0.72);
+        for (let j = 1; j < 7; j += 2)
+          box('#fff1ca', left + 0.1 + j * panel, d * 0.59, panel, d * 0.13);
       } else {
         box('#ffedd078', left + 0.1, d * 0.35, bay - 0.2, d * 0.08);
         box('#54272b49', left + 0.1, d * 0.64, bay - 0.2, d * 0.08);
@@ -302,18 +378,19 @@ function paint(s, batch, level) {
       }
     }
   } else {
-    // Hipped canvas, gabled permanent roofs and darker stage fascia.
+    // Hipped canvas and gabled permanent roofs.
     const inset = kind === 'tent' ? Math.min(d * 0.42, w * 0.4) : 0;
     if (level === 1) {
       polygon('#fff7df50', 0, 0, w, 0, w - inset, d / 2, inset, d / 2);
       polygon('#341e3939', 0, d, inset, d / 2, w - inset, d / 2, w, d);
       if (inset) polygon('#4d354734', w - inset, d / 2, w, 0, w, d);
-      if (kind === 'stage') box('#512e40', 0, d * 0.81, w, d * 0.19);
     } else {
       box('#fbf2d58a', inset, d / 2 - 0.09, w - 2 * inset, 0.18);
-      if (kind === 'stage') {
-        for (let i = 1; i <= 8; i++) disc('#ffdf8f', (w * i) / 9, d * 0.9, 0.26);
-      } else if (kind === 'building') {
+      if (kind === 'building') {
+        box('#516276', w * 0.67, d * 0.15, 2.2, 1.8);
+        box('#d7e1e7', w * 0.67 + 0.1, d * 0.15, 1.95, 1.57);
+        disc('#4b5962', w * 0.67 + 1.04, d * 0.15 + 0.77, 0.57);
+        disc('#9ba5ac', w * 0.67 + 1.04, d * 0.15 + 0.77, 0.18);
         for (let u = 2; u < w - 0.5; u += 2) box('#35446345', u, 0, 0.11, d);
       }
     }
@@ -323,9 +400,10 @@ function paint(s, batch, level) {
 // Keep the registry usable in workers without a DOM. The overview uses
 // one batch per color. At street scale only submit nearby groups of roofs,
 // retaining each contiguous market row in a single path.
-const overview = [{ members: structures, batches: [] }];
-let clusters;
-function groupStructures() {
+const layouts = [legacyStructures, structures].map(members => ({
+  overview: [{ members, batches: [] }],
+}));
+function groupStructures(structures) {
   const tiles = new Map();
   for (const s of structures) {
     const { x, y } = s.row ?? s;
@@ -353,12 +431,13 @@ function paths({ members, batches }, level) {
   }
   return batches[level];
 }
-export function drawStructures(ctx, z = 1, viewport) {
-  let groups = overview;
+export function drawStructures(ctx, z = 1, viewport, venue2026 = false) {
+  const layout = layouts[venue2026 ? 1 : 0];
+  let groups = layout.overview;
   if (viewport && z >= 1.6) {
     const { sx, sy, w, h } = viewport;
-    clusters ??= groupStructures();
-    groups = clusters.filter(({ l, t, r, b }) => sx(r) >= 0 && sy(b) >= 0 && sx(l) <= w && sy(t) <= h);
+    layout.clusters ??= groupStructures(layout.overview[0].members);
+    groups = layout.clusters.filter(({ l, t, r, b }) => sx(r) >= 0 && sy(b) >= 0 && sx(l) <= w && sy(t) <= h);
     if (!groups.length) return;
   }
   ctx.save();

@@ -1,8 +1,16 @@
-import { distribution, generate } from './scene.mjs';
+import { carryFor, distribution, generate } from './scene.mjs';
 
 // Keep a short history per physical crowd. Moving a retained radio updates
 // its object in all sizes. Starting a new crowd releases the old history.
 const histories = new WeakMap();
+
+// A previous fleet size can bring back wearers that were temporarily
+// absent while the carry mix changed. Update their physical profiles too.
+export function applyCarry(base, c) {
+  const assign = p => { p.carry = carryFor(p.carryOwner ?? p.person, c.crowdSeed, c.carryMix); };
+  for (const p of base.nodes) if (!p.beacon) assign(p);
+  histories.get(base.people)?.radios.forEach(assign);
+}
 
 // Resize only the handheld fleet. Keep the attendees and mast locations,
 // including edits. The old size comes from base, so c.users can be either

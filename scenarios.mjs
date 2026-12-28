@@ -8,7 +8,7 @@ import { recipients } from './audience.mjs';
 import { receptionPath, trialEnd } from './forwarding.mjs';
 import { grow } from './growth.mjs';
 import { generate } from './scene.mjs';
-import { builds, buildOf, sharingSummary } from './firmware.mjs';
+import { builds, firmwareLabel, sharingSummary } from './firmware.mjs';
 
 const $ = (id) => document.getElementById(id);
 const nameOf = (preset) => preset.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -139,7 +139,9 @@ export function redistribute(base, c, site, participants) {
     }
     const owner = next.nodes[best];
     next.nodes[best] = next.nodes[id];
-    const p = (next.nodes[id] = { ...old, person: owner.person });
+    // The new attendee index binds movement to the new crowd. Keep the
+    // original carry draw so changing back to a previous mix is reversible.
+    const p = (next.nodes[id] = { ...old, person: owner.person, carryOwner: old.carryOwner ?? old.person });
     if (owner.group !== old.group) {
       // No assignment at this stage in the new layout. Treat this
       // participant like a manually placed wearer during a walk.
@@ -216,10 +218,12 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
   const campName = route.map((leg) => nodes[leg.from]).find((n) => n.beacon)?.name;
   const via = camp ? (friend >= 0 ? ' via ' + (campName || 'camp') : camp + ' via camp') : '';
   const changes = {
-    firmware: buildOf(c).label,
+    firmware: firmwareLabel(c),
     positions: sharingSummary(c),
     preset: nameOf(c.preset),
     users: c.users + ' handhelds',
+    ...(c.carryMix && { carry: c.carryMix.clip + '% outside · ' + c.carryMix.pack +
+      '% in packs · ' + c.carryMix.pocket + '% in pockets' }),
     beacons: c.beacons + (c.beacons === 1 ? ' beacon' : ' beacons'),
     hops: c.hops + (c.hops === 1 ? ' hop' : ' hops'),
     burst: activityName(c.burst, c.burstWindow),

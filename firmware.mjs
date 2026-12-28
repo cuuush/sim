@@ -11,7 +11,7 @@ export const builds = {
     // The public squad placeholder is ineligible for position sharing.
     defaults: {
       positionSeconds: 900, telemetrySeconds: 1800,
-      eventMode: true, smartTime: 300, smartDistance: 200,
+      eventMode: true, efExperiment: false, smartTime: 300, smartDistance: 200,
       privatePositionShare: 100, forestPositions: true, forestFirst: false, keepalive: 1800,
     },
   },
@@ -24,13 +24,15 @@ export const builds = {
     defaults: {
       // Opt-in telemetry uses the upstream zero-config interval.
       positionSeconds: 3600, telemetrySeconds: 3600,
-      eventMode: false, smartTime: 300, smartDistance: 100,
+      eventMode: false, efExperiment: false, smartTime: 300, smartDistance: 100,
       privatePositionShare: 0, forestPositions: false, forestFirst: false, keepalive: 1800,
     },
   },
 };
 
 export const buildOf = c => c.firmware === 'stock' ? builds.stock : builds.ef27;
+export const firmwareLabel = (c, short = false) =>
+  buildOf(c)[short ? 'short' : 'label'] + (c.firmware === 'ef27' && c.efExperiment ? ' · Experimental' : '');
 export const firmwareKeys = Object.keys(builds.ef27.defaults);
 export const firmwareOptions = c => Object.entries(builds).map(([key, build]) =>
   `<option value="${key}"${buildOf(c) === build ? ' selected' : ''}>${build.label}</option>`).join('');
@@ -45,7 +47,7 @@ export function firmwareConfig(c, firmware) {
   const destination = c.otherFirmware ?? builds[firmware].defaults;
   return {
     ...c, firmware, otherFirmware,
-    ...Object.fromEntries(firmwareKeys.map(k => [k, destination[k]])),
+    ...Object.fromEntries(firmwareKeys.map(k => [k, destination[k] ?? builds[firmware].defaults[k]])),
     // Enter a supported range. Users may deliberately test a hypothetical
     // higher EF hop cap using the existing slider after switching.
     hops: Math.min(c.hops, builds[firmware].maxHops),
@@ -79,9 +81,11 @@ export function sharingSummary(c) {
 }
 
 export function firmwareGuide(c) {
-  return `<p><b>${buildOf(c).label}</b><br>${sharingSummary(c)}</p>
+  return `<p><b>${firmwareLabel(c)}</b><br>${sharingSummary(c)}</p>
   <p><b>EF27</b> models the festival build with a three-hop limit. The simulator assumes active groups enable private GPS. The sample squad in the actual draft starts with sharing off.</p>
   <p><b>Meshtastic 2.8.4 Alpha</b> allows up to seven hops. Sharing starts off and uses one eligible channel when enabled.</p>
   <p>Switching restarts the simulation for every radio. The modem stays the same. Each build remembers its GPS settings, so check those before comparing airtime.</p>
-  ${wikiLinks('firmware', 'gps')}`;
+  <p>The <b>Experimental patches</b> switch simulates two unshipped EF27 changes on handhelds only. Two qualifying relays can cancel a queued unreadable broadcast. Fresh GPS fixes also respect the smart update and channel checks. Camp radios keep the original behavior.</p>
+  <p>Use the same sender and crowd to compare delivery as well as airtime. Less forwarding can leave distant recipients out.</p>
+  ${wikiLinks('firmware', 'gps', 'experiments')}`;
 }

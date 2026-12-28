@@ -1,7 +1,8 @@
 // Approximate public walkways from the 2026 venue guide, registered to
 // the stage fronts and booth rows in this simulation (1.5 m / map unit).
-// These are drawing coordinates. scene.mjs samples *areas* around broader
-// corridors and retains separate walking routes for the turnover experiment.
+// The current crowd sampler uses the same corridors. Turnover still
+// follows its own broader set-change routes.
+import { M } from './map-scale.mjs';
 export const venueGates = [
   [904, 968], // Main Street
   [1351, 485], // Sherwood Court
@@ -20,7 +21,10 @@ const avenues = [
     1027,893, 1057,868, 1086,837, 1115,824, 1147,815, 1181,817, 1226,811],
   [943,957, 959,966, 980,984],
   // West approach past Ranch merchandise and the general store.
-  [1086,837, 1092,814, 1103,777, 1113,747, 1117,720, 1115,700],
+  [1086,837, 1092,814, 1096,798, 1103,777, 1113,747, 1117,720, 1115,700],
+  // Approach through the back of the Ranch clearing and its north rim.
+  [1096,798, 1105,782, 1121,778, 1130,769, 1138,753],
+  [1130,769, 1154,756, 1190,746, 1231,720],
   // South clearing, Gingerbread Haus to the fork below the Memorial Trees.
   [1115,700, 1135,701, 1146,699, 1160,692, 1199,690],
 ];
@@ -41,6 +45,9 @@ const trails = [
   [1266,465, 1270,443, 1280,411, 1283,380],
   // Honeycomb and Good Life. Pass the audience area and
   // continue to the middle gate, with a second entrance north of Ranch.
+  [1351,485, 1362,489, 1379,489],
+  [1355,623, 1365,620, 1378,620],
+  [1358,740, 1376,740, 1386,744],
   [1240,576, 1262,580, 1280,600, 1297,618, 1321,625, 1355,623],
   [1218,683, 1260,675, 1297,658, 1302,642, 1297,618],
   [1113,747, 1138,753, 1170,746, 1190,734, 1231,720, 1270,718, 1302,731, 1358,740],
@@ -67,4 +74,50 @@ function drawLine(path, line) {
 export function traceFootways(main, forest) {
   for (const line of avenues) drawLine(main, line);
   for (const line of trails) drawLine(forest, line);
+}
+
+// The queue and its rails share an origin and heading. The illustrated guide
+// shows the entrances, not their capacity. Assume ten GA lanes and two per
+// Good Life gate. The waiting line is part of the paths population.
+export const entries = venueGates.map(([x, y], i) => {
+  const angle = [-27, 200, 165, 180][i] * Math.PI / 180;
+  return { x, y, angle, lanes: i ? 2 : 10, pitch: 1.25 / M, length: (i ? 17 : 51) / M };
+});
+
+function waitingAt(gate, slot, rng) {
+  const { x, y, angle, lanes, pitch, length } = entries[gate];
+  const along = (3 + 0.87 * Math.floor(slot / lanes) + rng() * 0.1) / M;
+  if (along > length) return null;
+  const across = (slot % lanes - (lanes - 1) / 2 + (rng() - 0.5) * 0.2) * pitch;
+  return { x: x - along * Math.cos(angle) - across * Math.sin(angle),
+    y: y - along * Math.sin(angle) + across * Math.cos(angle), name: 'Paths & gates' };
+}
+
+// Sample a corridor in proportion to walkable area, so adding a vertex
+// to round a bend doesn't create an artificial concentration of people.
+let area = 0;
+const segments = [];
+for (const [lines, width] of [[avenues, avenueWidth], [trails, trailWidth]]) {
+  for (const line of lines) for (let i = 2; i < line.length; i += 2) {
+    const x = line[i - 2], y = line[i - 1], dx = line[i] - x, dy = line[i + 1] - y;
+    const length = Math.hypot(dx, dy);
+    area += width * length;
+    segments.push({ x, y, dx, dy, area, spread: width / length });
+  }
+}
+
+export function visitor(rng, k, afternoon) {
+  // Every fifth daytime visitor explores the forest separately. Stagger
+  // queue slots to keep those same visitors out of all four lines.
+  const cadence = afternoon ? 25 : 200;
+  const index = k % (cadence * 10);
+  const gate = index % cadence === 1 ? 0 : index === 2 ? 1 : index === 3 ? 2 : index === 4 ? 3 : -1;
+  if (gate >= 0) {
+    const person = waitingAt(gate, Math.floor(k / (gate ? cadence * 10 : cadence)), rng);
+    if (person) return person;
+  }
+  const pick = rng() * area;
+  const s = segments.find(s => pick < s.area);
+  const distance = rng(), side = (rng() - 0.5) * s.spread;
+  return { x: s.x + distance * s.dx - side * s.dy, y: s.y + distance * s.dy + side * s.dx, name: 'Paths & gates' };
 }

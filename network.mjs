@@ -4,6 +4,7 @@ import { reliability } from './reliability.mjs';
 import { nextHops } from './next-hop.mjs';
 import { traceFrame } from './trace-frame.mjs';
 import { loadMonitor } from './load.mjs';
+import { broadcastStudy } from './ef-experiment.mjs';
 import { listenerMeter, streamMeter } from './stream-meter.mjs';
 import { queueCapacity, queueHealth } from './health.mjs';
 import { listeners } from './monitors.mjs';
@@ -164,8 +165,7 @@ export function isolatedDMs(c, scan, target) {
   return (sender) => run(settings, [scan], sender, target, true, false, true, batch);
 }
 
-// Offline paired experiments only. Keep counterfactual firmware rules out
-// of the selectable radio settings and live/packet experiment paths.
+// The offline audit accepts additional controls unavailable to the UI.
 export function auditLoad(c, scans, audit, sender = null) {
   const groupSource = sender ?? audit.groupSource ?? 0;
   if (!Number.isInteger(groupSource) || groupSource < 0 || groupSource >= scans[0].nodes.length)
@@ -233,8 +233,7 @@ export function openNetwork(c, scans, source = 0, friend = -1, dm = false) {
   );
 }
 
-// Continuous counterpart of auditLoad for the offline relay study. An
-// experiment is never loaded from the UI, saved settings or a scenario.
+// Continuous counterpart of auditLoad for the offline relay study.
 export function auditContinuous(c, scans, study) {
   return run({ ...c, omitProbes: true, collectText: true }, scans, 0, -1, false, true,
     false, null, null, true, null, study);
@@ -254,6 +253,10 @@ function run(
   progress = null,
   study = audit,
 ) {
+  // Only a boolean can opt the simulator into the two published review
+  // patches. Never use callbacks or a pending relay ledger from a preset.
+  if (!study && c.firmware === 'ef27' && c.efExperiment === true && c.routing)
+    study = { experiment: broadcastStudy(c), gateFreshFix: true };
   const experiment = study?.experiment;
   if (!c.omitProbes && (friend === source || (dmProbe && friend < 0)))
     throw Error('Choose a different recipient');

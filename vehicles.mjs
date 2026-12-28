@@ -139,14 +139,20 @@ export function vehicles(occupancy = 85, seed = 2025, visual = true) {
       }
       if (cars.length) rows.push({ across, sign, edge, cars });
     }
+  // Walk-in camping has no car stamp. Keep tents and open-sided canopies
+  // out of the metal roof grid. Dry fabric loss is not calibrated.
+  const tents = visual ? lakePitches(seed) : [];
   let parking;
   return {
     heights,
     count,
     capacity,
+    tentCount: tents.length,
     draw(ctx, viewport) {
       const { z, gesturing, overview } = viewport;
-      if (z <= 0.6 || !rows.length) return;
+      if (z <= 0.6) return;
+      if (tents.length) drawLake(ctx, viewport, tents);
+      if (!rows.length) return;
       // The first overview already needs every vehicle. Preserve that
       // drawing to reuse when a finger crosses into street-level detail.
       if (overview || (gesturing && z <= 4)) {
@@ -158,6 +164,80 @@ export function vehicles(occupancy = 85, seed = 2025, visual = true) {
   };
 }
 
+// Stylized roofs, with triangular panels and a stitched ridge. The
+// footprint of each car stays unchanged even in the combined sprite.
+const cloth = ['#e7d6b0', '#5d9da2', '#819164', '#dd9867', '#6b90c0', '#846b95', '#b6c7cf'];
+function roof(ctx, kind, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.fillStyle = '#09172b55';
+  ctx.fillRect(0.04, 0.05, 0.96, 0.95);
+  const tent = kind % 3 === 0;
+  ctx.fillStyle = cloth[kind % cloth.length];
+  ctx.strokeStyle = '#172938b0';
+  ctx.lineWidth = 0.02;
+  ctx.beginPath();
+  roundedRect(ctx, 0.02, 0.02, 0.92, 0.92, tent ? 0.19 : 0.02);
+  ctx.fill();
+  ctx.stroke();
+  const tip = tent ? 0.15 : 0.48;
+  for (const [edge, peak, shade] of [[0.03, tip, '#ffffff58'], [0.93, 0.96 - tip, '#0e25364f']]) {
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.moveTo(0.03, edge);
+    ctx.lineTo(0.93, edge);
+    ctx.lineTo(0.48, peak);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = '#142f4344';
+  ctx.beginPath();
+  ctx.moveTo(0.93, 0.03);
+  ctx.lineTo(0.93, 0.93);
+  ctx.lineTo(0.48, 0.96 - tip);
+  ctx.lineTo(0.48, tip);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffffff66';
+  ctx.fillRect(0.46, tip, 0.035, 1 - 2 * tip);
+  ctx.restore();
+}
+
+// Use only the existing conservative Lucky Lake dry interiors, leaving
+// breaks for cross aisles. These positions are illustrative tent pitches.
+export function lakePitches(seed) {
+  const rng = random(seed + 9204), result = [];
+  for (const [name, l, t, r, b] of camps) {
+    if (name !== 'Lucky Lake') continue;
+    for (let y = t + 2; y <= b - 2; y += 4.4) {
+      for (let x = l + 2; x <= r - 2; x += 3.4) {
+        if (Math.floor((x - l) / 3.4) % 9 === 8 || Math.floor((y - t) / 4.4) % 6 === 5) continue;
+        result.push({ x: x + rng() - 0.5, y: y + rng() - 0.5, kind: Math.floor(rng() * 12) });
+      }
+    }
+  }
+  return result;
+}
+const shelters = new Map();
+function drawLake(ctx, {sx, sy, z, w, h}, tents) {
+  if (sx(950) < 0 || sx(832) > w || sy(1493) < 0 || sy(1344) > h) return;
+  ctx.save();
+  ctx.globalAlpha *= carOpacity(z);
+  for (const p of tents) {
+    const x = sx(p.x), y = sy(p.y);
+    if (x < -2*z || x > w+2*z || y < -2*z || y > h+2*z) continue;
+    if (!shelters.has(p.kind)) {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 80;
+      roof(tile.getContext('2d'), p.kind, 0, 0, 80);
+      shelters.set(p.kind, tile);
+    }
+    ctx.drawImage(shelters.get(p.kind), x-z, y-z, 2*z, 2*z);
+  }
+  ctx.restore();
+}
+
 // Bake bodywork and glass once. The worker and Node use only the height grid.
 const sprites = new Map();
 function sprite(color, rv, backedIn, miniature) {
@@ -165,10 +245,14 @@ function sprite(color, rv, backedIn, miniature) {
   if (sprites.has(id)) return sprites.get(id);
   const canvas = document.createElement('canvas');
   const scale = miniature ? 8 : 1;
-  canvas.width = 96 / scale;
-  canvas.height = (rv ? 336 : 224) / scale;
+  canvas.width = (rv ? 96 : 144) / scale;
+  canvas.height = (rv ? 336 : 392) / scale;
   const ctx = canvas.getContext('2d');
-  ctx.scale(canvas.width / 96, canvas.height / 224);
+  ctx.scale(1 / scale, (rv ? 1.5 : 1) / scale);
+  if (!rv) {
+    roof(ctx, (color * 5 + Number(backedIn)) % 12, 0, 240, 144);
+    ctx.translate(24, 0);
+  }
   if (backedIn) {
     ctx.translate(96, 224);
     ctx.rotate(Math.PI);
@@ -282,24 +366,25 @@ function drawRows(rows, ctx, { sx, sy, z, w, h }, miniature = false) {
   for (const { across, sign, edge, cars } of rows) {
     // Reject entire rows outside the view. Transform per row, not per vehicle.
     const cross = across ? sx(edge) : sy(edge);
-    if (cross < -8 * z || cross > (across ? w : h) + 8 * z) continue;
+    if (cross < -9 * z || cross > (across ? w : h) + 9 * z) continue;
     // Pitches are ordered along each aisle, even with the small offset
     // within a pitch. Reject entire rows before a transform or sprite call.
     const last = cars[cars.length - 1];
-    const end = (across ? h : w) + z;
-    if ((across ? sy(last.y) : sx(last.x)) < -z ||
+    const margin = 1.01 * z; // Up to 1.005 map units each side for an attached canopy.
+    const end = (across ? h : w) + margin;
+    if ((across ? sy(last.y) : sx(last.x)) < -margin ||
         (across ? sy(cars[0].y) : sx(cars[0].x)) > end) continue;
     ctx.save();
     if (across) ctx.transform(0, 1, sign, 0, 0, 0);
     else ctx.scale(1, sign);
     for (const car of cars) {
       const u = across ? sy(car.y) : sx(car.x);
-      if (u < -z) continue;
+      if (u < -margin) continue;
       if (u > end) break;
       const v = sign * (across ? sx(car.x) : sy(car.y));
-      const width = car.width * z,
-        length = car.length * z;
-      ctx.drawImage(sprite(car.color, car.rv, car.backedIn, miniature), u - width / 2, v - length / 2, width, length);
+      const width = car.width * z * (car.rv ? 1 : 1.5), length = car.length * z;
+      ctx.drawImage(sprite(car.color, car.rv, car.backedIn, miniature),
+        u - width / 2, v - length / 2, width, car.rv ? length : 1.75 * length);
     }
     ctx.restore();
   }

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What fills the channel? · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html" aria-current="page">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-the-model-predicts">What the model predicts</a><a href="#where-firmware-actually-makes-a-decision">Where firmware actually makes a decision</a><a href="#which-settings-need-field-confirmation">Which settings need field confirmation</a><a href="#cross-checks-and-remaining-gaps">Cross-checks and remaining gaps</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/SHERWOOD-FIRMWARE.md">Markdown →</a></div>
+
+      <h1 id="what-40-at-sherwood-court-means">What 40% at Sherwood Court means</h1>
+<p><strong>There is no 40% cutoff for sending or forwarding a chat.</strong> A particular radio can be transmitting, locked onto another packet, out of range or waiting through repeated channel checks. Several radios near the stage can fail for different reasons in the same second. The stage label is a passive listener, separate from the friend&#39;s radio and the sender. Use a transmission trace to diagnose a specific miss.</p>
+<p>The biggest question to resolve with the festival team is <strong>how many attendees set up a private channel and enable precise location sharing</strong>. It changes how many packets are sent, how many radios can read them, and which duplicates suppress an already queued relay.</p>
+<h2 id="what-the-model-predicts">What the model predicts</h2>
+<p>These are controlled tests of the <a href="https://github.com/cuuush/sim/tree/57c7725">simulator at 57c7725</a>, before subsequent map or default changes. They test network load with no injected foreground messages. They do not measure the probability that a particular broadcast reaches its destination.</p>
+<p>Each row summarizes five seeded runs at the passive listener at Sherwood Court. Each run has a 60-second warmup and five measured minutes. The meter estimates what an on-site radio would display. Detectable airtime is the union of above-threshold transmissions over a trailing minute, counting overlaps once. The threshold column counts how many of the 1,500 one-second readings reached 40% on that meter. Adjacent readings share most of a window.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Case</th>
+<th align="right">Handhelds</th>
+<th align="right">Meter</th>
+<th align="right">Detectable</th>
+<th align="right">Seconds ≥40%</th>
+<th align="right">Queued copies nearby</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>All squad members share precise GPS</td>
+<td align="right">250</td>
+<td align="right">32.68%</td>
+<td align="right">40.61%</td>
+<td align="right">5</td>
+<td align="right">85</td>
+</tr>
+<tr>
+<td>Half of squad members share precise GPS</td>
+<td align="right">250</td>
+<td align="right">29.84%</td>
+<td align="right">36.69%</td>
+<td align="right">0</td>
+<td align="right">39</td>
+</tr>
+<tr>
+<td>Only forest-chat GPS</td>
+<td align="right">250</td>
+<td align="right">12.45%</td>
+<td align="right">15.12%</td>
+<td align="right">0</td>
+<td align="right">6</td>
+</tr>
+<tr>
+<td>No GPS sent over the mesh</td>
+<td align="right">250</td>
+<td align="right">12.75%</td>
+<td align="right">15.49%</td>
+<td align="right">0</td>
+<td align="right">9</td>
+</tr>
+<tr>
+<td>Full squad GPS, aligned clocks</td>
+<td align="right">250</td>
+<td align="right">32.44%</td>
+<td align="right">40.23%</td>
+<td align="right">5</td>
+<td align="right">63</td>
+</tr>
+<tr>
+<td>Full squad GPS, X1 at 10.86 dBm</td>
+<td align="right">250</td>
+<td align="right">32.07%</td>
+<td align="right">40.26%</td>
+<td align="right">19</td>
+<td align="right">66</td>
+</tr>
+<tr>
+<td>All squad members share precise GPS</td>
+<td align="right">500</td>
+<td align="right">37.60%</td>
+<td align="right">48.54%</td>
+<td align="right">347</td>
+<td align="right">312</td>
+</tr>
+<tr>
+<td>Half of squad members share precise GPS</td>
+<td align="right">500</td>
+<td align="right">37.06%</td>
+<td align="right">48.25%</td>
+<td align="right">236</td>
+<td align="right">239</td>
+</tr>
+<tr>
+<td>Only forest-chat GPS</td>
+<td align="right">500</td>
+<td align="right">32.90%</td>
+<td align="right">41.81%</td>
+<td align="right">106</td>
+<td align="right">133</td>
+</tr>
+<tr>
+<td>No GPS sent over the mesh</td>
+<td align="right">500</td>
+<td align="right">31.69%</td>
+<td align="right">40.00%</td>
+<td align="right">51</td>
+<td align="right">99</td>
+</tr>
+<tr>
+<td>Full squad GPS, aligned clocks</td>
+<td align="right">500</td>
+<td align="right">36.55%</td>
+<td align="right">47.57%</td>
+<td align="right">235</td>
+<td align="right">255</td>
+</tr>
+<tr>
+<td>Full squad GPS, X1 at 10.86 dBm</td>
+<td align="right">500</td>
+<td align="right">37.03%</td>
+<td align="right">48.82%</td>
+<td align="right">233</td>
+<td align="right">290</td>
+</tr>
+</tbody></table>
+</div><p>The active case assumes 65% of attendees <strong>with radios</strong> have a squad, and all those members enable precise sharing. Half uptake means half of those members. The no-private case still includes forest-chat. The no-mesh case disables both types of position sharing. All cases retain the same per-second text request counts by type within each seed and population. Placements, crew assignments and offered traffic vary between seeds. Both fleets include ten additional camp radios. The 250-handheld fleet is generated separately from the 500-handheld fleet.</p>
+<p>With 500 handhelds plus ten camp radios, the baseline fleet requested <strong>5.88 texts per minute</strong> on average. It started <strong>1,781 transmissions per minute</strong> across the site including all message types, of which 1,767 were relays. Many of these overlap or are too far away to hear. At Sherwood the baseline meter averaged <strong>37.60%</strong>. Relays that the forwarding device could not read accounted for 34.74 percentage points, private location reports for 16.28 points and failed payload checks for 4.17 points. These classifications overlap. Real radios cannot identify the contents of unreadable frames.</p>
+<p>Removing private sharing cut the 500-handheld meter by <strong>4.70 percentage points</strong> despite the larger amount of airtime tagged as private location. Other transmissions competed for the freed capacity. At 250 handhelds the reduction was <strong>20.23 points</strong>. Turning off forest-chat as well did not always produce an additional reduction. Five short runs cannot establish that such a small difference is repeatable. All of these comparisons change the radio workload, including retries and the times when other reports become eligible.</p>
+<p><strong>Clock sensitivity.</strong> Aligning the uptime windows of the active fleet and passive listeners changed the mean 500-handheld meter from 37.60% to 36.55%. This deliberately unrealistic control changes bucket rotation for the radios making decisions. It retains independent random backoff and message requests. Under the normal staggered clocks the five seed means ranged from 36.3% to 38.7%, and the average across seeds moved from 38.2% in the first minute to 39.0% in the fifth. These are short windows into an evolving network. The queue column averages pending copies near Sherwood at each minute boundary. It includes relays, so a high count does not imply that many people are waiting to send.</p>
+<h2 id="where-firmware-actually-makes-a-decision">Where firmware actually makes a decision</h2>
+<p>The <a href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27 draft</a> and <a href="https://github.com/meshtastic/firmware/tree/24904d026546b3cab49344010a1948474e725d2f">Meshtastic 2.8.4 Alpha</a> have byte-identical source for RadioInterface.cpp, MeshPacketQueue.cpp, Router.cpp, NextHopRouter.cpp, Default.h and RepeatScalingModule.cpp. Compile-time options and configuration still differ.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Source and simulator behavior</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Measure local use</td>
+<td><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L112-L206">AirTime</a> sums six ten-second buckets and divides by 60,000 ms. The current bucket is partial. A 24,000 ms total reads 40%. Each card uses its own clock. The <a href="https://github.com/cuuush/sim/blob/main/web/stream-meter.mjs">passive listeners</a> model radio readouts separately from detectable RF. EF27&#39;s remote meter override is used by Portduino&#39;s TransparentRadio, outside this fleet.</td>
+</tr>
+<tr>
+<td>Start a local message</td>
+<td><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L872-L893">RadioInterface</a> converts local utilization to an integer contention window. At 39.99% the random delay spans 0–15 slots. At 40% it spans 0–31. Medium Turbo uses 12 ms slots, so these ranges end at 180 and 372 ms before channel assessment. Further deferrals are possible.</td>
+</tr>
+<tr>
+<td>Forward a packet</td>
+<td><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L930-L947">CLIENT delay</a> uses received SNR and a random draw after a 16-slot offset. Weak decodable copies tend to go earlier. Independent radios can tie. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioLibInterface.cpp#L613-L795">radio timer</a> can be rescheduled after reception or a busy check.</td>
+</tr>
+<tr>
+<td>Suppress redundant copies</td>
+<td>For <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/RepeatScalingModule.cpp#L18-L83">readable chat</a>, the usual cancellation threshold falls from two duplicates to one above 10% local meter, above 4% own TX or above ten active direct neighbors when that feature is built. For <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">unreadable traffic</a>, a 32-entry history rejects another relay copy while leaving an existing queued copy intact. A genuine origin retry can qualify again. This matters for private groups and their GPS traffic, even if everyone is standing still.</td>
+</tr>
+<tr>
+<td>Share a queue</td>
+<td>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L17-L91">16-slot priority queue</a> lets higher-priority traffic displace lower priority work. An unreadable relay lacks the inner app priority. See <a href="queue-audit.html">queue tests</a>.</td>
+</tr>
+<tr>
+<td>Postpone routine updates</td>
+<td>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L334-L347">utilization gate</a> requires less than 25% for ordinary CLIENT <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L745">position polls</a> and less than 40% for <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/NodeInfoModule.cpp#L154-L175">NodeInfo</a>. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L837-L876">Fresh-fix smart movement</a> takes a different path. EF27 does not apply the periodic check to every fix.</td>
+</tr>
+</tbody></table>
+</div><p>In <a href="https://github.com/cuuush/sim/blob/57c7725/web/network.mjs">the frozen network implementation</a>, see lines 759–815 for timers, 1350–1428 for relay handling and 1474–1595 for position and NodeInfo clocks. The timer estimates SNR from link power and a noise floor and clips it to the nominal −20 to +10 dB mapping range. Firmware reads the chip&#39;s reported SNR. The model approximates channel detection, radio capture and interrupt timing. Real chip readouts, external interference and individual obstructions could all change the result.</p>
+<h2 id="which-settings-need-field-confirmation">Which settings need field confirmation</h2>
+<ol>
+<li><strong>Provisioning.</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L8-L41">EF27 configuration</a> selects US, Medium Fast, event mode and three hops. Public channel 0 suppresses positions. The sample squad on channel 1 starts at zero precision and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/PositionPrecision.cpp#L25-L56">cannot use the sample key for positions</a>. Setup must provision a real private key and enable sharing to reach the 32-bit case. The <a href="https://efmesh.com/docs/recommended-settings.html">public guide</a> recommends precise squad sharing. Actual uptake is unknown. Forest-chat on channel 2 has a 19-bit ceiling. This experiment uses the simulator&#39;s Medium Turbo what-if preset throughout. All participants would need matching RF settings.</li>
+<li><strong>Local history.</strong> EF event scaling depends on <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L119-L158">more than 40 online nodes</a>, a count distinct from 40% airtime. At 120 online the multiplier for Medium Turbo is 4.2768, stretching a 900-second primary interval to about 64 minutes before other gates. A coarse first channel can impose a stationary floor of 6 h 06 min. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L3899-L3912">Firmware</a> uses two hours of recently heard NodeDB entries. The <a href="https://github.com/cuuush/sim/blob/main/web/firmware.mjs">simulator</a> estimates this count from viable inbound links capped at the nRF52840&#39;s 120 hot entries. A potential direct link need not have carried traffic and recently heard peers can be relayed. A minute of warmup cannot supply this history.</li>
+<li><strong>Power at the antenna.</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L123">US region</a> permits a higher firmware request than either card driver accepts. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.cpp#L103-L109">LR1110</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp#L51-L55">LR2021</a> use a 22 dBm sub-GHz maximum. A command is insufficient evidence of output. The 20 dBm planning value remains an assumption.</li>
+</ol>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Device</th>
+<th>Evidence for the US sub-GHz band</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>T1000-E</td>
+<td><a href="https://fccid.io/Z4TT1000E">FCC ID Z4T-T1000-E</a>, model T1000-E for Meshtastic. Part 15C digital 902.5–926.5 MHz lists 120 mW conducted and spread spectrum 902.2–927.8 MHz lists 110 mW.</td>
+<td>About 20.8 and 20.4 dBm respectively, near the planning value.</td>
+</tr>
+<tr>
+<td>MeshTracker X1</td>
+<td><a href="https://wiki.seeedstudio.com/meshtracker_x1_intro/">Seeed&#39;s specification</a> gives 22 dBm maximum. A <a href="https://fccid.io/Z4T-TRACKER-X1">grant listing for FCC ID Z4T-TRACKER-X1</a>, model TRACKER-X1, dated December 3, 2026, lists Part 15C digital 902.5–926.5 MHz at 12.2 mW conducted and spread spectrum 902.2–927.8 MHz at 12 mW. The separate Bluetooth row is irrelevant.</td>
+<td>The digital row gives 10.86 dBm. The emission designator is blank. The listing postdates the festival and does not establish the same hardware revision or a specific LoRa bandwidth, spreading factor, channel or firmware setting.</td>
+</tr>
+</tbody></table>
+</div><p>As a sensitivity test only, assigning 10.86 dBm to the X1 half while keeping T1000-E at 20 dBm moved the 500-handheld mean from 37.60% to 37.03%. Fleet transmission starts rose from 1,781 to 1,977 per minute. Changing TX power also changes who detects other transmitters, defers, decodes duplicates and forwards. A similar meter reading does not imply similar reach. This test does not establish that any deployed unit uses 10.86 dBm.</p>
+<h3 id="receiver-thresholds">Receiver thresholds</h3>
+<p>A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L1208-L1212">fresh EF27 configuration</a> enables boosted reception. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.cpp#L348-L355">LR1110 driver</a> reads that flag. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp#L244-L250">LR2021 driver</a> requests boost level seven by default. Previously configured units may differ.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Assumed sensitivity</th>
+<th align="right">Medium Turbo, SF9 at 500 kHz</th>
+<th align="right">Medium Fast, SF9 at 250 kHz</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>T1000-E</td>
+<td align="right">−126.2 dBm</td>
+<td align="right">−129.6 dBm</td>
+<td><a href="https://download.mikroe.com/documents/datasheets/LR1110_datasheet.pdf#page=16">LR1110 table 3-12</a> lists boosted SF7 and SF12. Linear interpolation in dB between those endpoints estimates SF9.</td>
+</tr>
+<tr>
+<td>X1</td>
+<td align="right">−127.5 dBm</td>
+<td align="right">−130 dBm</td>
+<td><a href="https://mesh101.com/LR2021-V1-datasheet.pdf#page=55">LR2021 table 3-17</a> gives these typical values directly at coding rate 4/5, boosted, for 1% packet error under test conditions.</td>
+</tr>
+<tr>
+<td>Camp</td>
+<td align="right">−123.51 dBm</td>
+<td align="right">−126.52 dBm</td>
+<td>Generic noise figure and minimum SNR. The chosen camp hardware still needs a measured profile.</td>
+</tr>
+</tbody></table>
+</div><p>These are inputs to <a href="https://github.com/cuuush/sim/blob/main/web/receivers.mjs">receiver selection</a> with no extra noise. A hard eligibility threshold and a separate collision test approximate reception. Real packet error changes continuously with signal, interference, payload length and installation. The mixed-fleet stage listener uses the T1000-E threshold. The model separately assumes −2 dBi per handheld antenna and adds wearer and crowd loss. Avoid folding all of those effects into a single conducted TX number.</p>
+<p>For both units, verify the actual label, configuration and antenna orientation, then measure paired hops at a range of distances with each card transmitting in turn. Include failures. A connector power rating alone cannot tell us the radiated signal from a worn tracker. Keep the assumed 50/50 card mix separate from GPS adoption and from how many radios are inside packs.</p>
+<h2 id="cross-checks-and-remaining-gaps">Cross-checks and remaining gaps</h2>
+<ul>
+<li><a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef27_queue.py">Firmware queue and timing replay</a> passed for both pinned builds. Each covered 36 readable-duplicate cases, unreadable relay admission and history rollover, ten presets and slot lengths, 50 interval multipliers, 2,400 frame durations and 800 retry timers. The adapter supplies admission and scheduling inputs. It cannot validate how frequently real radios get service.</li>
+<li><a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef_meter.mjs">Firmware meter replay</a> fed simulated credits into the original EF27 C++ window logic. Across the separate day and night reference fixtures, 61,414 credits and 16,870 reads agreed within 0.000005 percentage points. The same simulated frame readouts enter both calculations. Agreement validates arithmetic while leaving the physical rate of those readouts uncertain.</li>
+<li>The original EF Mesh <a href="https://github.com/cuuush/sim/blob/main/efsim/sim.py">zone model</a> estimates relay traffic near zone centers. It cannot independently validate per-radio suppression. Meshtasticator&#39;s <a href="https://github.com/meshtastic/Meshtasticator/blob/master/DISCRETE_EVENT_SIM.md">discrete-event simulator</a> separates offered traffic from completion. Its <a href="https://github.com/meshtastic/Meshtasticator/blob/master/INTERACTIVE_SIM.md">interactive simulator</a> can run multiple native firmware instances. These are useful references for controlled topology checks. Neither provides independent measurements from Sherwood Court.</li>
+<li>The next field comparison should record local channel utilization, original sends by type, queued and canceled relays, actual forwards, failed radio reads, queue age and successful deliveries on the <strong>same radios over the same windows</strong>. Compare a stage edge, the middle of the crowd and a camp site. One historical observer&#39;s roughly 20% cannot determine the festival-wide utilization. <a href="occupancy.html">Remote reports</a> can also underrepresent busy radios.</li>
+</ul>
+<h2 id="reproduce">Reproduce</h2>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/sherwood-airtime.csv">Minute-level CSV</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/sherwood_airtime.mjs">Scenario script</a></p>
+<p>Use Node 24, seeds 42–46, the stationary afternoon crowd of 50,000, ten CLIENT camp radios and default text rates. The expected fleet request rates are 165 and 330 per hour. The CSV reports local percentage points in columns ending in <code>_pp</code>, fleet totals for requests and transmissions, and pending queue entries summed over radios within 150 m at the end of each minute. It samples a live load run. The final queue depth is work still pending.</p>
+<p>Run in a temporary checkout to keep the hypothetical X1 split out of the production model. The script checks that only the X1 transmitters receive the lower diagnostic power. It also verifies text counts by second and type, meter composition and transmission counts. Omit the substitution and TEST_X1 to run the other cases alone.</p>
+<pre><code class="language-sh">fixture=$(mktemp -d)
+git archive 57c7725 web scripts | tar -x -C &quot;$fixture&quot;
+cp scripts/sherwood_airtime.mjs &quot;$fixture/scripts/&quot;
+sed -i &#39;s/node.beacon ? c.beaconPower : c.power/node.beacon ? c.beaconPower : (node.testPower ?? c.power)/&#39; &quot;$fixture/web/rf.mjs&quot;
+TEST_X1=1 node &quot;$fixture/scripts/sherwood_airtime.mjs&quot; &gt; &quot;$fixture/results.csv&quot;
+diff -u out/sherwood-airtime.csv &quot;$fixture/results.csv&quot;
+</code></pre>
+<p>For the C++ checks use firmware repositories containing the two pinned commits. The meter adapter&#39;s default fixtures are independent of the Sherwood study.</p>
+<pre><code class="language-sh">python3 scripts/check_ef27_queue.py ../firmware --stock ../scratch/stock-284
+node scripts/check_ef_meter.mjs ../firmware
+</code></pre>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/SHERWOOD-FIRMWARE.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

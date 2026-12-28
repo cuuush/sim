@@ -122,6 +122,10 @@ export function stress({ c, open, track, apply, download }) {
         <div class="stress-range firmware-choice">
           <label for="stress-firmware">Firmware<select id="stress-firmware" name="firmware">${firmwareOptions(c)}</select></label>
           <small id="stress-sharing"></small>
+          <div id="stress-experiment-row">
+            <label for="stress-experiment">Experimental patches<input type="checkbox" id="stress-experiment" name="efExperiment" aria-describedby="stress-experiment-note"></label>
+            <small id="stress-experiment-note">Simulator only · unshipped EF27 relay and GPS changes on handhelds</small>
+          </div>
         </div>
         <select name="preset" id="stress-preset" aria-label="Modem preset">${options}</select>
         <div class="stress-range firmware-choice">
@@ -139,11 +143,11 @@ export function stress({ c, open, track, apply, download }) {
         </div>
         <div class="stress-range">
           <label for="stress-smart">Smart position checks<input type="checkbox" id="stress-smart" name="smartEnabled" aria-describedby="smartHelp" ${c.smartEnabled !== false ? 'checked' : ''}></label>
-          <small id="smartHelp">Check movement every 5 s. When sharing is on, a fresh fix can trigger an update even with polling off.</small>
+          <small id="smartHelp"></small>
         </div>
         <div class="stress-range">
           <label for="stress-gate">Hold GPS on busy channels<input type="checkbox" id="stress-gate" name="positionGate" aria-describedby="gateHelp" ${c.positionGate !== false ? 'checked' : ''}></label>
-          <small id="gateHelp">Hold scheduled updates at 25% local airtime. Turning this off tests a firmware change. Fresh fixes and texts follow separate rules.</small>
+          <small id="gateHelp"></small>
         </div>
         <div class="stress-range">
           <label for="stress-retry">Phone app retries<input type="checkbox" id="stress-retry" name="broadcastAck" aria-describedby="retryHelp" ${c.broadcastAck ? 'checked' : ''}></label>
@@ -197,12 +201,21 @@ export function stress({ c, open, track, apply, download }) {
   }
   function firmwareControls() {
     const stock = c.firmware === 'stock';
+    const experiment = !stock && !!c.efExperiment;
+    root.querySelector('#stress-experiment-row').hidden = stock;
+    root.querySelector('#stress-experiment').checked = experiment;
+    root.querySelector('#smartHelp').textContent = experiment
+      ? 'Experimental · turning off smart checks also disables fresh-fix movement triggers.'
+      : 'Check movement every 5 s. When sharing is on, a fresh fix can trigger an update even with polling off.';
+    root.querySelector('#gateHelp').textContent = experiment
+      ? 'Experimental · check local channel use for scheduled and fresh GPS updates.'
+      : 'Hold scheduled updates at 25% local airtime. Turning this off tests a firmware change. Fresh fixes and texts follow separate rules.';
     const coarse = root.querySelector('#stress-coarse');
     coarse.checked = c.forestPositions;
     root.querySelector('#stress-coarse-label').textContent = stock ? 'Public GPS' : 'Forest-chat GPS';
     root.querySelector('#stress-coarse-note').textContent = stock
       ? '15 bits · overrides private GPS' : '19 bits · can accompany private GPS';
-    root.querySelector('#stress-sharing').textContent = sharingSummary(c);
+    root.querySelector('#stress-sharing').textContent = (experiment ? 'Experimental · ' : '') + sharingSummary(c);
     root.querySelector('#stress-privatePositionShare').disabled = stock && c.forestPositions;
     const mix = root.querySelector('#stress-mix');
     mix.textContent = c.mixedTraffic ? mixedAssumptions(c) : 'Single-channel tests use the selected frame size. Use Edit mix on the map to return to mixed traffic.';
@@ -238,7 +251,7 @@ export function stress({ c, open, track, apply, download }) {
     if (c[el.name] === value) return;
     apply(el.name === 'firmware' ? firmwarePatch(c, value) : { [el.name]: value });
     if (['users', 'move', 'turnover'].includes(el.name)) channelOptions();
-    if (['firmware', 'forestPositions', 'privatePositionShare', 'users'].includes(el.name)) firmwareControls();
+    if (['firmware', 'efExperiment', 'forestPositions', 'privatePositionShare', 'users'].includes(el.name)) firmwareControls();
   };
   updateStress(c);
 }
