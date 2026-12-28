@@ -2,7 +2,7 @@
 // people carrying radios. No placement or simulator randomness is consumed.
 import { compactZoom, CrowdRaster } from './crowd-raster.mjs';
 import { looks } from './attendee-art.mjs';
-import { clamp, distribution, stages } from './scene.mjs';
+import { clamp, distribution, stages, LOW, HIGH } from './scene.mjs';
 import { index } from './rf.mjs';
 
 // Geometry in CSS pixels. A dense dance floor needs smaller figures than
@@ -18,6 +18,39 @@ function mix(n) {
   return (n ^ (n >>> 16)) >>> 0;
 }
 
+// At venue scale a pixel covers 1.5–3 m. Preserve the texture of the
+// wardrobe instead of filling an audience with one color like a path.
+// Three variations of the eight outfits, including hair and sunlit hats.
+const colors = [
+  0xf68650, 0x58c5c8, 0xa486dc, 0xf9d053, 0xf4789e, 0x6a99df, 0xf4ede1, 0x437272,
+  0xffc84e, 0x245266, 0xf3b0d2, 0xfff8d6, 0xffd873, 0x91ead1, 0xe75e4f, 0xe6de8a,
+  0x433046, 0xf5c977, 0x6a4c80, 0xffdb97, 0xd05d89, 0x354664, 0xfdecd4, 0x74bbae,
+];
+
+// One raster per static scene, or reuse the walking layer's ImageData on
+// each quarter-second update. No per-attendee canvas calls or allocations.
+export function paintPopulation(g, people, size, {
+  next = people, fraction = 0, colorAt, seed = 0, buffer = g.createImageData(size, size),
+} = {}) {
+  const data = buffer.data, scale = size / (HIGH - LOW);
+  // Scale each attendee's ink by pixel area so mobile and desktop show
+  // comparable population densities. Coincident people build opacity.
+  const ink = Math.round(220 * scale * scale);
+  data.fill(0);
+  for (let i = 0; i < people.length; i += 2) {
+    const x = Math.floor((people[i] + (next[i] - people[i]) * fraction - LOW) * scale);
+    const y = Math.floor((people[i + 1] + (next[i + 1] - people[i + 1]) * fraction - LOW) * scale);
+    if (x < 0 || y < 0 || x >= size || y >= size) continue;
+    const k = 4 * (x + y * size);
+    const rgb = colorAt?.(i) ?? colors[mix((i / 2 + 1) ^ seed) % colors.length];
+    data[k] = rgb >>> 16;
+    data[k + 1] = (rgb >>> 8) & 255;
+    data[k + 2] = rgb & 255;
+    data[k + 3] = Math.min(250, data[k + 3] + ink);
+  }
+  g.putImageData(buffer, 0, 0);
+}
+
 // Front, profile, back, with a left and right view of each.
 export function facing(x, y) {
   const threshold = Math.abs(x) * 0.55;
@@ -27,7 +60,9 @@ export function facing(x, y) {
 // Blend between the whole-crowd raster and the depth-sorted symbols.
 // Both use the same coordinates. No step replaces thousands of dots at once.
 export function figureOpacity(z) {
-  const t = clamp((z - 4.5) / 4, 0, 1);
+  // At a zoom of 5 a 400 px phone spans about 120 m. The overview
+  // alone would stretch one density pixel across 7–10 screen pixels.
+  const t = clamp((z - 1.25) / 3.75, 0, 1);
   return t * t * (3 - 2 * t);
 }
 
@@ -229,7 +264,7 @@ export class People {
     const batch = this.z <= compactZoom && this.count >= 128 && raster?.start(this.width, this.height);
     const painter = batch ? raster : this.wardrobe;
     ctx.save();
-    const opacity = clamp(0.54 + this.z / 42, 0.61, 1);
+    const opacity = clamp(0.54 + this.z / 42, 0.84, 1);
     ctx.globalAlpha *= opacity;
     for (let j = 0; j < this.rows; j++)
       for (let k = this.head[j]; k >= 0; k = this.next[k]) {

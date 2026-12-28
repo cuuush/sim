@@ -7,12 +7,18 @@ import { traceFootways, entries, venueGates, avenueWidth, trailWidth } from './f
 const ink = '#172923';
 const path = (d) => new Path2D(d);
 
-// Broad zones follow the 2025 guide's colors. Lane centerlines below divide
+// Median open-grass swatches from the 960×1200 2026 venue guide, sampled
+// left of Sherwood Forest, west of Ranch and in the northeast meadow.
+// The lighter swatch is the concourse from Tripolee to Ranch.
+const grass = ['#5b8a01', '#508701', '#4e8901', '#498401'];
+const lawn = '#74c102';
+
+// Camp colors follow the 2025 and 2026 guides. Lane centerlines below divide
 // contiguous sections. Full resolution paths stay crisp through pinch zoom.
 const zones = [
   [
-    '#89ad32',
-    'M670 974L863 973Q903 968 941 924L1055 842L1089 744L1095 524L1112 267L1325 268L1350 532L1340 739Q1322 790 1250 816L1111 847L1068 917L1060 1030L680 1030Z',
+    grass[1],
+    'M670 974L863 973Q891 971 904 953L947 929Q992 906 1050 848Q1092 784 1085 704L1101 601Q1087 560 1109 477L1080 379Q1067 307 1115 286L1232 275Q1312 275 1322 342L1331 453L1353 485L1337 552L1345 647L1333 731Q1297 815 1233 826L1162 828Q1105 842 1077 885L1041 925L1060 1030L680 1030Z',
   ],
   [
     '#c14c29',
@@ -59,6 +65,28 @@ const avenues = new Path2D();
 const trails = new Path2D();
 traceFootways(avenues, trails);
 
+// The illustrated guide links successive lawns with a broad strip of
+// lighter grass. Separate that wash from the actual walkable route widths.
+const lawns = path(
+  // Tripolee, its north vendor row and the slope up to Ranch.
+  'M902 969Q919 946 949 940Q990 917 1044 865L1081 830L1096 847Q1027 902 1022 930L1057 1017L1039 1029L931 1021Q901 1011 902 969Z' +
+    // Ranch, open to the west between the two approaches.
+    'M1074 846Q1091 791 1115 752L1171 742L1227 727Q1259 716 1269 761L1261 803Q1248 827 1198 826L1143 824Q1111 827 1074 846Z' +
+    // Sherwood Court and the field beside it.
+    'M1090 378Q1074 332 1097 309Q1134 283 1191 290L1261 295Q1292 307 1286 367Q1265 413 1271 456Q1247 482 1195 476L1139 453Z',
+);
+const fields = path(
+  'M938 963Q978 944 1007 925L1047 1002Q1022 1024 969 1022L933 1006Z' +
+    'M1114 787Q1180 744 1238 741L1248 791L1220 811L1147 813Q1111 812 1114 787Z' +
+    'M1144 403Q1154 350 1193 315L1242 309L1274 342L1257 383Q1239 439 1190 456Q1146 454 1144 403Z',
+);
+function drawLawns(ctx) {
+  fill(ctx, lawns, lawn);
+  stroke(ctx, lawns, '#74c10242', 6);
+  fill(ctx, fields, '#afcc1522');
+  stroke(ctx, avenues, '#95d7355c', avenueWidth + 17);
+}
+
 export function drawFootways(ctx, z, aerial = false, gates) {
   ctx.save();
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -67,11 +95,18 @@ export function drawFootways(ctx, z, aerial = false, gates) {
   const main = aerial ? Math.min(6, 5 / z) : avenueWidth;
   const forest = aerial ? Math.min(4, 3 / z) : trailWidth;
   const edge = Math.min(1.6, 1.8 / z);
-  if (!aerial) stroke(ctx, avenues, '#d4e87740', main + 7);
-  stroke(ctx, avenues, '#26341977', main + edge);
-  stroke(ctx, trails, '#26341977', forest + edge);
-  stroke(ctx, avenues, aerial ? '#ffe6ab96' : '#c4d675', main);
-  stroke(ctx, trails, aerial ? '#ffe6ab96' : '#c4d675', forest);
+  if (!aerial) {
+    stroke(ctx, avenues, '#d4e87759', main + 6);
+    stroke(ctx, trails, '#b2df6759', forest + 4);
+  }
+  stroke(ctx, avenues, '#4d482674', main + edge);
+  stroke(ctx, trails, '#4d482674', forest + edge);
+  stroke(ctx, avenues, aerial ? '#ffe6ab96' : '#bfdf6e', main);
+  stroke(ctx, trails, aerial ? '#ffe6ab96' : '#cbe983', forest);
+  if (!aerial && z > 1) {
+    stroke(ctx, avenues, '#ffe9b360', main * 0.65);
+    stroke(ctx, trails, '#fff2be47', forest * 0.6);
+  }
   if (gates && z >= 1.55) for (const gate of entries) drawEntrance(ctx, gate, gates);
   ctx.restore();
 }
@@ -137,11 +172,6 @@ const names = [
   [770, 1001, 'MAIN STREET', 0.54, 3.4, 150],
   [780, 1556, 'LUCKY LAKE', 0, 5, 175],
   [1312, 985, 'WILDWOOD LAKE', 0.38, 5, 179],
-  [1209, 658, 'SHERWOOD\nFOREST', 0.3, 3.5, 158],
-  [905, 954, 'GA ENTRY', 1.3, 9, 43],
-  [1334, 495, 'GOOD LIFE · SHERWOOD', 1.5, 9, 71],
-  [1339, 611, 'GOOD LIFE · HONEYCOMB', 1.5, 9, 74],
-  [1343, 752, 'GOOD LIFE · RANCH', 1.5, 9, 60],
   [1200, 1390, 'SOUTH\nENTRANCE', 0.45, 4, 116],
   [1640, 842, 'GOOD LIFE\nENTRANCE', 0.68, 4, 106],
   [607, 714, 'GA RV', 0.4, 5, 72],
@@ -177,17 +207,17 @@ function paper() {
     const bright = rng() > 0.47;
     im.data[i] = bright ? 245 : 30;
     im.data[i + 1] = bright ? 238 : 16;
-    im.data[i + 2] = bright ? 139 : 40;
-    im.data[i + 3] = Math.floor(32 * rng() ** 2);
+    im.data[i + 2] = bright ? 39 : 5;
+    im.data[i + 3] = Math.floor(19 * rng() ** 2);
   }
   ctx.putImageData(im, 0, 0);
   for (let i = 0; i < 2400; i++) {
     const x = rng() * 512,
       y = rng() * 512,
       r = 2 + 27 * rng();
-    const color = rng() < 0.5 ? '#131c39' : '#ffe381';
+    const color = rng() < 0.5 ? '#131f04' : '#d0e833';
     const wash = ctx.createRadialGradient(x, y, 0, x, y, r);
-    wash.addColorStop(0, color + '0c');
+    wash.addColorStop(0, color + '09');
     wash.addColorStop(1, color + '00');
     ctx.fillStyle = wash;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -198,43 +228,32 @@ function paper() {
 // Four evergreen plates, lit from the northwest. Heights and sites are
 // sampled from LiDAR. Symbols represent groves rather than individual trees.
 function pine(i) {
-  const ctx = canvas(96);
-  ctx.scale(3, 3);
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = '#17341661';
-  ctx.beginPath();
-  ctx.ellipse(16, 23, 15, 10, -0.62, 0, Math.PI * 2);
-  ctx.fill();
-  fill(ctx, path('M12 30L21 24L20 28L31 30L23 31Z'), '#18251595');
-  const trunk = path('M11 30L12 15L13 30Z');
-  stroke(ctx, trunk, '#222a1a', 1.4);
-  fill(ctx, trunk, '#d5a15a');
-  const colors = ['#54843f', '#3f7e57', '#83a445', '#659746'];
-  for (let n = 0; n < 4; n++) {
-    const r = 7 - n * 1.3,
-      y = 24 - n * 5;
-    const edge = path(
-      'M12 ' +
-        (y - r * 1.8 - 2) +
-        'l' +
-        -r +
-        ' ' +
-        r * 2 +
-        'l2 -0.7l-2 2q' +
-        r +
-        ' 2 ' +
-        r * 2 +
-        ' 0l-2 -2l2 .7Z',
-    );
-    stroke(ctx, edge, '#142d20', 1.8);
-    fill(ctx, edge, colors[i]);
-    fill(
-      ctx,
-      path('M12 ' + (y - r * 1.8 - 2) + 'l' + r + ' ' + r * 2 + 'l-2 -.7l2 2l' + -r + ' .3Z'),
-      '#184936c5',
-    );
-    stroke(ctx, path('M' + (12 - r + 1) + ' ' + y + 'l' + r * 0.66 + ' ' + -r * 1.4), '#eaf392', 0.75);
-  }
+  const ctx = canvas(192);
+  ctx.scale(6, 6);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  // Long, broken shadow beyond the trunk, like the painted guide.
+  fill(ctx, path('M8 30L15 25L20 26L24 24L23 26L31 27L26 29L24 28L19 31Z'), '#11392483');
+  const trunk = path('M11 30L11.7 13L12.7 13L13 30L14 31L10 31Z');
+  stroke(ctx, trunk, '#162d20', 1.1);
+  fill(ctx, trunk, '#a96234');
+  stroke(ctx, path('M11.6 30L12 21'), '#ffd88b', 0.7);
+  const colors = ['#549c53', '#4e9775', '#8eb34c', '#69a444'];
+  const lights = ['#bcde78', '#a9dead', '#e2e88a', '#c8eb8a'];
+  const foliage = path(
+    'M12 0L14 7L13.4 6.6L15.7 12L14.6 11.7L17.4 17L15.8 16.7L18.6 21L17 20.6L19.6 25.3' +
+    'L16.4 24.5L16.8 26L13.7 25L12.1 26.8L10.4 25L7 26L7.6 24.4L4.3 25L7.5 19.7L5.3 20.6L8.6 15.7L6.6 16.3L9.3 11.8L8.3 12L10.8 6.5L10.1 7Z',
+  );
+  stroke(ctx, foliage, '#102c20', 1.45);
+  fill(ctx, foliage, colors[i]);
+  fill(ctx, path(
+    'M12 1L14 7L13 6.6L15.7 12L14.6 11.7L17.4 17L15.8 16.7L18.6 21L17 20.6L19.6 25.3' +
+    'L16 24L16.8 26L13.7 25L12.1 26.8L10 25L7 26L7.6 24.4L4.3 25L9.8 21L9.4 23L12.9 19.2L10 20L13.3 15L11 16L13.2 12.2L11.3 12.8L12.5 9.6Z',
+  ), '#104d37');
+  stroke(ctx, path(
+    'M9.6 10L11.5 8L10.8 10.2M8.2 14.4L10.7 12.5L10.4 14M7.5 18.5L10.3 16L9.7 17.8L11.2 16.9' +
+    'M6.7 22.5L9.6 19.4L9 21.5M11 23L12.7 21L13.8 22M13.6 16L15 18M12.6 7L13.2 8',
+  ), lights[i], 0.9);
+  stroke(ctx, path('M11 5.7L12 2.6M10.7 8.8L11.6 7.3M9 14L10.6 11.7M7.3 18.5L8.9 16.6'), '#fffad4', 0.68);
   return ctx.canvas;
 }
 
@@ -272,6 +291,9 @@ function drawPines(ctx, trees, { w, h, sx, sy, z }) {
     return;
   }
   const scale = Math.max(0.43, 1 / (1 + (z - 1.1) * 0.4));
+  // A grove sign should stay crisp without covering a whole phone at
+  // individual-radio zoom. The canopy tint retains the real ground scale.
+  const limit = 192 / z;
   const margin = 48 * z;
   for (const { row, y } of trees.rows) {
     const py = sy(y);
@@ -281,13 +303,122 @@ function drawPines(ctx, trees, { w, h, sx, sy, z }) {
       const px = sx(tree.x);
       if (px < -margin) continue;
       if (px > w + margin) break;
-      const size = tree.size * scale;
+      const size = Math.min(tree.size * scale, limit);
       ctx.drawImage(tree.image, tree.x - size * 0.375, tree.y - size * 0.92, size, size);
     }
   }
 }
 
-const ripple = path('M-6 0q3 3 6 0q3 3 6 0');
+// Guide art, not additional RF obstacles. Like the overlaid stage signs,
+// the wheel and compass are enlarged for a legible park-wide view.
+// Paint once at close-up resolution so gestures cost one blit per symbol.
+function plate(paint) {
+  const ctx = canvas(288);
+  ctx.translate(144, 144);
+  ctx.scale(3, 3);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  paint(ctx);
+  return ctx.canvas;
+}
+function ring(radius) {
+  const p = new Path2D();
+  p.arc(0, 0, radius, 0, Math.PI * 2);
+  return p;
+}
+
+function compass(ctx) {
+  const point = path('M-5 -6L0 -37L5 -6L0 0Z');
+  const side = path('M0 0L5 -6L0 -37Z');
+  fill(ctx, ring(17), '#efcc56');
+  stroke(ctx, ring(17), ink, 1.4);
+  stroke(ctx, ring(14), '#754427', 1.1);
+  for (let i = 0; i < 8; i++) {
+    ctx.save();
+    if (i % 2) ctx.scale(0.8, 0.8);
+    stroke(ctx, point, ink, 2.4);
+    fill(ctx, point, '#fff29b');
+    fill(ctx, side, '#cf8d2e');
+    ctx.restore();
+    ctx.rotate(Math.PI / 4);
+  }
+  fill(ctx, ring(4.6), '#84432e');
+  stroke(ctx, ring(4.6), ink, 1);
+  fill(ctx, ring(2.5), '#ffe184');
+  ctx.font = 'bold 10px serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 2;
+  ctx.fillStyle = '#fff4c1';
+  for (const [name, x, y] of [['N', 0, -42], ['E', 42, 0], ['S', 0, 43], ['W', -42, 0]]) {
+    ctx.strokeText(name, x, y);
+    ctx.fillText(name, x, y);
+  }
+}
+
+function ferrisWheel(ctx) {
+  fill(ctx, path('M-23 39L7 30L41 33L27 40Z'), '#11231973');
+  const rim = ring(32);
+  stroke(ctx, rim, ink, 6);
+  fill(ctx, rim, '#d84c3599');
+  stroke(ctx, rim, '#ffbd42', 3.5);
+  stroke(ctx, ring(24), '#ffea8c', 1.6);
+  const beam = path('M0 -32L0 0L12 -30');
+  const cabin = path('M-4 -35H4L3 -29H-3Z');
+  for (let i = 0; i < 16; i++) {
+    stroke(ctx, beam, '#652c3d', 2.1);
+    stroke(ctx, beam, '#ffeea7', 0.8);
+    stroke(ctx, cabin, ink, 2.2);
+    fill(ctx, cabin, ['#ff604a', '#56d4bf', '#ffb231', '#ce6899'][i % 4]);
+    ctx.rotate(Math.PI / 8);
+  }
+  const legs = path('M-20 38L0 0L20 38M-24 38H24');
+  stroke(ctx, legs, ink, 6.2);
+  stroke(ctx, legs, '#ffd464', 2.6);
+  fill(ctx, ring(7), '#de3438');
+  stroke(ctx, ring(7), ink, 2);
+  fill(ctx, ring(3), '#fff0b4');
+}
+
+// The north lawn's hedge motif is schematic, based on the 2026 guide.
+// No new paths or walkable barriers are implied by the internal pattern.
+function wanderWhirled(ctx) {
+  ctx.rotate(-Math.PI / 6);
+  const hedge = path(
+    'M-36 -1V-20H29M37 -13V20H-30M-37 13V7H-26V-12H-8V3H-16V-5' +
+    'M-18 20V11H1V-12H26V11H11V-2H16M9 11H6M-6 -20V-14M-29 -1H-38',
+  );
+  stroke(ctx, hedge, '#1a582f', 4.4);
+  ctx.translate(-0.2, -0.6);
+  stroke(ctx, hedge, '#3e943e', 3.4);
+  ctx.setLineDash([0.8, 1.6]);
+  stroke(ctx, hedge, '#8ccc52', 1.8);
+}
+const art = [
+  { x: 1118, y: 346, width: 78, paint: wanderWhirled },
+  { x: 1124, y: 962, width: 84, paint: compass },
+  { x: 917, y: 1000, width: 44, paint: ferrisWheel },
+];
+function drawGuideArt(ctx, { sx, sy, w, h, z, venue2026 }) {
+  for (const icon of art) {
+    if (icon.paint === wanderWhirled && !venue2026) continue;
+    let width = icon.width;
+    if (icon.paint === ferrisWheel) width = clamp(40 / z, 21, width);
+    if (icon.paint === compass) width = Math.min(100 / z, width);
+    const half = width * 0.5;
+    if (sx(icon.x + half) < 0 || sy(icon.y + half) < 0 || sx(icon.x - half) > w || sy(icon.y - half) > h) continue;
+    // The compass and maze are guide symbols. At walking scale let the
+    // underlying path geometry, people, and surveyed canopy take over.
+    if (icon.paint !== ferrisWheel && z > 3) {
+      if (z >= 5) continue;
+      ctx.globalAlpha = (5 - z) / 2;
+    }
+    icon.image ??= plate(icon.paint);
+    ctx.drawImage(icon.image, icon.x - half, icon.y - half, width, width);
+    ctx.globalAlpha = 1;
+  }
+}
+
+const ripple = path('M-6 0q3 -3 6 0q3 -3 6 0');
 const waterMarks = new Path2D(),
   water = new Path2D();
 for (const lake of lakes) water.addPath(lake);
@@ -311,31 +442,55 @@ function drawLakes(ctx, { sx, sy, w, h }) {
   if (!nearby(580, 1340, 930, 1680) && !nearby(1180, 820, 1460, 1070) && !nearby(1070, -190, 1310, 190))
     return;
   for (const p of lakes) {
-    stroke(ctx, p, '#eff4a170', 10);
-    stroke(ctx, p, '#20381f', 6);
-    fill(ctx, p, '#1e8290');
+    stroke(ctx, p, '#f5e69b9e', 8);
+    stroke(ctx, p, '#184843', 5.5);
+    fill(ctx, p, '#11547a');
     ctx.save();
     ctx.clip(p);
-    stroke(ctx, p, '#58c9ba', 14);
-    stroke(ctx, p, '#b6f1c7', 3);
+    stroke(ctx, p, '#092a5466', 66);
+    stroke(ctx, p, '#0a305b', 28);
+    stroke(ctx, p, '#2e918e', 10);
+    stroke(ctx, p, '#9de0c1', 2);
     ctx.restore();
   }
   ctx.save();
   ctx.clip(water);
-  fill(ctx, water, '#13376277');
-  stroke(ctx, waterMarks, '#8ee3ec73', 1.6);
+  stroke(ctx, waterMarks, '#071f4773', 1.65);
+  ctx.translate(0, 1.3);
+  stroke(ctx, waterMarks, '#abf1dc57', 0.95);
   ctx.restore();
-  // A little lake resident behind Ranch Arena.
-  ctx.save();
-  ctx.translate(1326, 939);
-  const creature = path(
-    'M-26 12Q-30 -2 -39 3Q-33 -8 -24 -3Q-15 -10 -8 1C5 14 -5 -31 9 -35C24 -44 33 -25 29 -23Q26 -18 10 -23C3 -14 22 9 7 12Q-7 17 -26 12Z',
+  if (nearby(1278, 891, 1374, 987)) {
+    lakeArt ??= plate(lakeResident);
+    ctx.drawImage(lakeArt, 1278, 891, 96, 96);
+  }
+}
+
+// A smiling lake resident, tucked into the marsh southeast of Ranch Arena.
+let lakeArt;
+function lakeResident(ctx) {
+  const wake = path(
+    'M-36 16Q-45 21 -29 25M-20 27Q-5 31 11 27M17 26Q39 21 31 18M-28 11Q-41 10 -39 13M29 12Q39 13 40 17',
   );
-  stroke(ctx, creature, '#092c47', 4);
-  fill(ctx, creature, '#b7e6da');
-  stroke(ctx, path('M-34 13Q-20 8 -10 13Q0 16 12 12T31 14M-23 21Q-10 19 1 22'), '#81cec1', 2.4);
-  fill(ctx, path('M15 -31a2.6 2.6 0 1 0 .1 0'), '#082c38');
-  ctx.restore();
+  stroke(ctx, wake, '#062747', 1.6);
+  stroke(ctx, path('M-30 19Q-12 25 23 19M-14 32Q5 34 14 31'), '#65c4bd', 1);
+  const creature = path(
+    'M-12 -12C-25 -11 -30 -21 -20 -27C-16 -40 0 -41 8 -32Q16 -26 11 -14' +
+    'C7 -5 -6 2 5 12Q18 18 19 6Q23 -2 27 8Q30 25 -10 20C-37 15 -3 -5 -4 -14Q-7 -12 -12 -12Z',
+  );
+  stroke(ctx, creature, '#092c47', 3.6);
+  fill(ctx, creature, '#a6decb');
+  fill(ctx, path('M-13 18Q-19 14 -12 6Q0 -6 -3 -14L3 -16Q3 -8 -5 5Q-10 13 -2 19Z'), '#fff4bb');
+  stroke(ctx, path('M-2 17Q8 23 19 17M-21 -18Q-9 -12 3 -20M-27 20Q-10 18 2 21T27 18'), '#1a5c69', 1.45);
+  stroke(ctx, path('M-20 -21H-19M-15 -21H-14'), ink, 1.6);
+  for (const x of [-14, -2]) {
+    ctx.save();
+    ctx.translate(x, -29.5);
+    fill(ctx, ring(5.9), '#fff8db');
+    stroke(ctx, ring(5.9), ink, 1.15);
+    ctx.translate(-1.5, 0.5);
+    fill(ctx, ring(2.5), '#062633');
+    ctx.restore();
+  }
 }
 
 const arch = path('M-25 14V-8L0 -23L25 -8V14Z');
@@ -368,19 +523,19 @@ function drawStage(ctx, i, { sx, sy, w, h, z }) {
   ctx.restore();
 }
 
-const gateFrame = path('M-15 9V-8L0 -14L15 -8V9M-15 -4H15');
+const gateFrame = path('M-15 9V-5Q0 -23 15 -5V9M-15 -4Q0 -14 15 -4');
 const gateFlags = path('M-16 -10L-16 -21L-27 -16ZM16 -10L16 -21L27 -16Z');
 function drawGate(ctx, x, y, { sx, sy, w, h, z }) {
-  const size = clamp(0.53 / z, 0.7, 1.4);
+  const size = Math.min(0.77 / z, 1.4);
   const radius = 30 * size * z;
   if (sx(x) < -radius || sy(y) < -radius || sx(x) > w + radius || sy(y) > h + radius) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
   stroke(ctx, gateFrame, ink, 7);
-  stroke(ctx, gateFrame, '#fcda84', 3.5);
+  stroke(ctx, gateFrame, '#ffda7d', 3.5);
   stroke(ctx, gateFlags, ink, 3);
-  fill(ctx, gateFlags, '#ed5b46');
+  fill(ctx, gateFlags, '#ef7350');
   ctx.restore();
 }
 const tent = path('M-9 4L-3 -5L4 -6L9 3L3 5Z');
@@ -443,10 +598,12 @@ export function drawNames(ctx, { sx, sy, z, w, h, skip }) {
     if (z < min || z > max || !visible(x, y)) continue;
     const chars = Math.max(...name.split('\n').map((s) => s.length));
     const size = clamp((width * z) / (chars * 0.76), z < 0.3 ? 8.6 : 9.7, 15);
+    const half = chars * size * 0.34;
+    if (sx(x) < half || sx(x) > w - half) continue;
     ctx.save();
     ctx.translate(sx(x), sy(y));
-    const type = name.includes('LAKE') ? '#d1f7ff' : name.includes('ENTRANCE') ? '#ffdf86' : '#f2ffb3';
-    label(ctx, name, size, type, '#142414f2');
+    const type = name.includes('LAKE') ? '#cdf9f5' : name.includes('ENTRANCE') ? '#ffdc84' : '#fff1cb';
+    label(ctx, name, size, type, '#112e29f7');
     ctx.restore();
   }
   if (z > 0.26 && z < 6 && visible(57, 600)) {
@@ -464,14 +621,15 @@ export function drawNames(ctx, { sx, sy, z, w, h, skip }) {
     label(ctx, '31', clamp(16 * z, 9, 15), '#253125', '#faf0ba');
     ctx.restore();
   }
-  if (z < 0.48 || z > 7) return;
-  for (const [i, [x, y, angle, name]] of roadNames.entries()) {
-    if (!visible(x, y) || (i > 5 && z < 0.95)) continue;
-    ctx.save();
-    ctx.translate(sx(x), sy(y));
-    ctx.rotate(angle);
-    label(ctx, name.toUpperCase(), clamp(10 * z, 8.7, 13), '#f8ead3', '#232619');
-    ctx.restore();
+  if (z >= 0.48 && z <= 7) {
+    for (const [i, [x, y, angle, name]] of roadNames.entries()) {
+      if (!visible(x, y) || (i > 5 && z < 0.95)) continue;
+      ctx.save();
+      ctx.translate(sx(x), sy(y));
+      ctx.rotate(angle);
+      label(ctx, name.toUpperCase(), clamp(10 * z, 8.7, 13), '#fff1d3', '#263325');
+      ctx.restore();
+    }
   }
   ctx.restore();
 }
@@ -512,10 +670,10 @@ export class Festival {
     const solid = solidGround(ctx, viewport);
     if (solid < 0) {
       const meadow = ctx.createRadialGradient(sx(960), sy(810), 0, sx(960), sy(810), z * 1600);
-      meadow.addColorStop(0, '#859d27');
-      meadow.addColorStop(0.52, '#688728');
-      meadow.addColorStop(0.78, '#405f2b');
-      meadow.addColorStop(1, '#25462e');
+      meadow.addColorStop(0, grass[0]);
+      meadow.addColorStop(0.52, grass[1]);
+      meadow.addColorStop(0.78, grass[2]);
+      meadow.addColorStop(1, grass[3]);
       ctx.fillStyle = meadow;
     } else ctx.fillStyle = zones[solid][0];
     ctx.fillRect(0, 0, w, h);
@@ -526,9 +684,11 @@ export class Festival {
       for (let i = solid + 1; i < zones.length; i++) {
         const [color, p] = zones[i];
         fill(ctx, p, color);
+        if (i === 0) continue;
         stroke(ctx, p, '#35232880', 3);
         stroke(ctx, p, '#fff2a14f', 1.2);
       }
+      if (sx(1380) > 0 && sx(650) < w && sy(1040) > 0 && sy(260) < h) drawLawns(ctx);
     }
     drawLakes(ctx, viewport);
     ctx.restore();
@@ -546,18 +706,19 @@ export class Festival {
         ctx.globalAlpha = 0.66;
         ctx.drawImage(viewport.canopy, LOW, LOW, W * 2, W * 2);
       }
-      ctx.globalAlpha = clamp(1.18 - z * 0.14, 0.64, 1);
-      drawPines(ctx, this.forest, viewport);
       ctx.globalAlpha = 1;
+      drawPines(ctx, this.forest, viewport);
     }
     if (layers.camps) {
       stroke(ctx, highway, '#4a452c', 23);
       stroke(ctx, highway, '#a19a58', 15);
       stroke(ctx, highway, '#443d2f', 5);
-      stroke(ctx, road, '#dbcb813f', 13);
-      stroke(ctx, road, '#27251f', 8);
+      stroke(ctx, road, '#e8dc9b78', 11);
+      stroke(ctx, road, '#383f2d', 8);
+      stroke(ctx, road, '#544f3a', 5);
       stroke(ctx, lanes, '#482d28ad', 5);
       stroke(ctx, lanes, '#f6cf83ac', 2.8);
+      drawGuideArt(ctx, viewport);
       drawFootways(ctx, z, false, viewport.venue2026 && viewport);
       if (z > 0.34) {
         ctx.globalAlpha = clamp(z * 0.3, 0.17, 0.45);
@@ -565,13 +726,12 @@ export class Festival {
         ctx.globalAlpha = 1;
       }
       for (const [i, [x, y]] of gates.entries()) {
-        if (viewport.venue2026 && i < entries.length && z >= 1.55) continue;
+        if (viewport.venue2026 && i < entries.length && z >= 5) continue;
         drawGate(ctx, x, y, viewport);
       }
-      // At street zoom the rotated production roof replaces the guide icon.
+      // The structures layer owns the landmarks at every zoom.
       const roofs = viewport.stageRoofs && layers.structures;
-      if (z < 1.6 || !roofs) {
-        ctx.globalAlpha = roofs ? clamp((1.6 - z) * 2, 0, 1) : 1;
+      if (!roofs) {
         for (let i = 0; i < stages.length; i++) drawStage(ctx, i, viewport);
       }
     }

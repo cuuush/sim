@@ -2,7 +2,7 @@ import { distribution, stages, slowdown, maxCount } from './audiences.mjs';
 import { avenues, trails } from './footways.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
-import { obstructed, ranchPoint, walkable } from './venue-crowd.mjs';
+import { obstructed, floorPoint, walkable } from './venue-crowd.mjs';
 
 export function motionCell(p) {
   return Math.floor(p.x * M / 10) + 1024 * Math.floor(p.y * M / 10);
@@ -114,7 +114,7 @@ function floor(stage, rng) {
   const s = stages[stage];
   for (let i = 0; i < 12; i++) {
     let p;
-    if (!stage) p = ranchPoint(rng);
+    if (stage < 3) p = floorPoint(stage, rng);
     else {
       const a = 2 * Math.PI * rng(), r = 0.8 * Math.sqrt(rng());
       const x = Math.cos(a) * r * s.rx, y = Math.sin(a) * r * s.ry;

@@ -99,8 +99,8 @@ function settingsFrom(c) {
     messagesPerHour: null, textMix: null, shortTexts: false, turnover: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
-  // The original saved walks used all stages. Never reinterpret an active
-  // stress test as a quiet set on upgrade.
+  // Preserve explicit movement choices. Older snapshots lack this field
+  // and are migrated separately for autosave and named tests.
   if (c.setMotion !== undefined) {
     if (!['during', 'change', 'all'].includes(c.setMotion)) return null;
     settings.setMotion = c.setMotion;
@@ -257,6 +257,10 @@ export function settingsStore(params, storage = () => localStorage) {
   const settings = settingsFrom(recent?.settings);
   // Migrate the previous automatic baseline once. Keep deliberately tuned
   // shares, explicit message targets and all named historical runs intact.
+  // The old checkbox recorded motion, without a choice of how many sets
+  // were ending. Reserve a site-wide exodus for an explicit stress test.
+  if (settings?.move && settings.setMotion === undefined && !settings.turnover)
+    settings.setMotion = 'during';
   if (settings && recent.settings.variedSquads === undefined) {
     settings.variedSquads = true;
     if (settings.squadShare === 65) settings.squadShare = 100;
