@@ -4,7 +4,7 @@ import { receivers } from './receivers.mjs';
 import { recipients } from './audience.mjs';
 import { camps } from './camping.mjs';
 import { simulate } from './network.mjs';
-import { snapshot } from './paths.mjs';
+import { snapshot, studyScans } from './paths.mjs';
 import { scorePlan, siteCandidate } from './planning.mjs';
 import { antennaHeight, pathLoss } from './rf.mjs';
 
@@ -13,7 +13,7 @@ import { antennaHeight, pathLoss } from './rf.mjs';
 // that firmware will forward a message or have enough hops left.
 export function placementCoverage(c, { loss, nodes }) {
   const n = nodes.length,
-    hardware = receivers(c, n);
+    hardware = receivers(c, nodes);
   let covered = 0,
     redundant = 0,
     connected = 0;
@@ -140,7 +140,7 @@ export function* optimizePlacement(
   // Share the costly rays across equal-height beacons. On larger fleets
   // stratify across the group-ordered roster. Finalists use every person.
   const count = Math.min(c.users, Math.max(32, Math.floor(26000 / (sites.length * heights.length))));
-  const hardware = receivers(c, nodes.length);
+  const hardware = receivers(c, nodes);
   const sample = Array.from({ length: count }, (_, i) => {
     const id = Math.floor(((i + 0.5) * c.users) / count);
     const budget = Math.min(c.power - hardware.camp, c.beaconPower - hardware.levels[id]);
@@ -213,23 +213,17 @@ export function* optimizePlacement(
   for (const [i, plan] of plans.entries()) {
     if (i >= fullPlans && after !== before) break;
     const status = 'Testing layout ' + (i + 1) + ' of ' + plans.length;
-    const updated = [];
-    const progress = (j) => 0.65 + (0.34 * (i + j / (scans.length + 1))) / plans.length;
+    const progress = (part) => 0.65 + (0.34 * (i + part)) / plans.length;
     const retrace = (old) => snapshot(old.terrain, c, old.nodes.slice(0, c.users).concat(plan), old);
     yield { progress: progress(0), status };
-    updated[frame] = retrace(scan);
-    const coverage = placementCoverage(c, updated[frame]);
+    const tested = retrace(scan);
+    const coverage = placementCoverage(c, tested);
     if (!better(coverage, after)) continue;
-    let tracedFrames = 1;
-    for (const [j, old] of scans.entries()) {
-      if (j === frame) continue;
-      yield { progress: progress(tracedFrames++), status };
-      updated[j] = retrace(old);
-    }
     yield {
-      progress: progress(scans.length),
+      progress: progress(0.5),
       status: 'Replaying the same messages',
     };
+    const updated = studyScans(scans, (old, j) => j === frame ? tested : retrace(old));
     const candidate = evaluate(coverage, run(updated));
     if (
       candidate.connected < before.connected ||

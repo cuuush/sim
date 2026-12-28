@@ -54,7 +54,7 @@ function changes(reference, density, nodes, base) {
 // only the last intermediate crowd grid in memory. Received-path losses
 // survive a preset change but are invalidated by new motion geometry.
 export const monitorSeconds = 15;
-export function listeners(c, scans, threshold, routeTime = t => t) {
+export function listeners(c, scans, threshold, routeTime = t => t, rolling = false) {
   if (scans.some((scan) => !('terrain' in scan))) return null;
   // Use one independent shadow draw per transmitter and listener. Matching
   // the matrix model, keep each pair's draw fixed across all waypoints.
@@ -99,8 +99,12 @@ export function listeners(c, scans, threshold, routeTime = t => t) {
       } else {
         const { nodes, people } = movement(base, c, tick * monitorSeconds);
         const density = densityOf(people);
-        key.reference = reference;
-        key.patch = changes(reference, density, nodes, base);
+        // A rolling run never seeks backwards or repeats an earlier
+        // geometry. Avoid pinning every minute grid for a long walk.
+        if (!rolling) {
+          key.reference = reference;
+          key.patch = changes(reference, density, nodes, base);
+        }
         moving = { nodes, terrain: { ...scans[0].terrain, density } };
       }
       lastTick = tick;
@@ -112,6 +116,10 @@ export function listeners(c, scans, threshold, routeTime = t => t) {
     const motion = JSON.stringify([
       c.flow,
       !!c.turnover,
+      c.setMotion,
+      c.moveShare,
+      c.departShare,
+      c.setStage,
       c.scene,
       c.split,
       c.crowdSeed,

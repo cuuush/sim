@@ -1,3 +1,6 @@
+import { linkTime, movingLinks } from './moving-links.mjs';
+import { marginCode } from './pulse.mjs';
+import { wearerAt, isSetMotion, radioMovement } from './set-motion.mjs';
 import { logSurvival } from './poisson.mjs';
 import { localObserver } from './local-observer.mjs';
 import { reliability } from './reliability.mjs';
@@ -275,12 +278,12 @@ function run(
   const senderAir = isolated ? null : new Float64Array(probeTimes.length);
   // Silence test packets without changing who shares the selected squad
   // key for routine group messages and position reports in the mixed load.
-  const keys = channelKeys(c, n, source, !dmProbe && friend < 0);
+  const keys = channelKeys(c, n, source, !dmProbe && friend < 0, scans[0].nodes);
   const demand = random(c.seed + 803),
     roles = random(c.seed + 15),
     texts = random(c.seed + 301),
     lengths = random(c.seed + 41081);
-  const hardware = batch?.hardware ?? receiverFleet(c, n, radio);
+  const hardware = batch?.hardware ?? receiverFleet(c, scans[0].nodes, radio);
   if (batch) batch.hardware = hardware;
   // Archived command-line studies use synchronized buckets. Stable IDs
   // preserve a device's phase across placement, fleet and modem changes.
@@ -297,7 +300,14 @@ function run(
   const routeTime = rolling
     ? (t) => Math.min(routeEnd, walked + (walking ? Math.max(0, t - walkAt) : 0))
     : (t) => t;
-  const stations = monitor ? listeners(c, scans, hardware.reference, routeTime) : null;
+  // A live session may begin stationary, then walk or hold without changing
+  // the firmware clock. All three consumers use the same movement model.
+  const mapBase = scans.length > 1 && scans[0].movementBase;
+  const motionConfig = mapBase && !c.move ? { ...c, move: true } : c;
+  const routed = mapBase && isSetMotion(mapBase, motionConfig);
+  const location = routed ? (index, seconds) => wearerAt(mapBase, motionConfig, index, seconds) : null;
+  const routedLinks = routed ? movingLinks(motionConfig, mapBase) : null;
+  const stations = monitor ? listeners(motionConfig, scans, hardware.reference, routeTime, rolling) : null;
   if (rolling && !stations) throw Error('Live listeners require terrain data');
   // Timed network load uses exactly the same passive radio as Live.
   // Do not pay for a second decoder on single-message replays.
@@ -311,7 +321,7 @@ function run(
       : null;
   const health =
     load && c.omitProbes && c.collectText && !isolated
-      ? queueHealth(scans, stations?.points ?? [], end, routeTime)
+      ? queueHealth(scans, stations?.points ?? [], end, routeTime, location)
       : null;
   // An optional diagnostic trace can account for unrelated packets around
   // a probe. The player only needs the probe's own event log.
@@ -324,7 +334,7 @@ function run(
   const events = new Events(),
     tail = new Float64Array(n).fill(-1000);
   const signal = (frame, i) =>
-    powers[i] === -Infinity ? -Infinity : powers[frame.from] - frame.loss[frame.from * n + i];
+    powers[i] === -Infinity ? -Infinity : powers[frame.from] - frame.loss[frame.offset + i];
   // One shared channel for ordinary traffic. In propagation tests each probe
   // and its ACK use a fresh channel so even floods longer than 30 s cannot
   // disturb the next trial. Relative motion still follows the festival clock.
@@ -411,6 +421,13 @@ function run(
   if (batch) batch.reachable = reachable;
   const scratch = new Uint16Array(n);
   function receiversAt(scan, from, frame) {
+    // A moving link can cross sensitivity between two packets in the
+    // same minute. Rebuild that sender mask from its corrected loss row.
+    if (frame.dynamic) {
+      let count = 0;
+      for (let i = 0; i < n; i++) if (capable(frame, i)) scratch[count++] = i;
+      return scratch.slice(0, count);
+    }
     const rows = reachable[scan];
     if (!rows[from]) {
       let count = 0;
@@ -532,6 +549,9 @@ function run(
     if (audit && text) p.auditKind = pki ? 'dm' : (privateChat || group) ? 'group' : 'public';
     p.seen[from] = 2;
     if (kind === 'probe') {
+      // Read the same six uptime buckets as Live at the request, before
+      // any queue delay. senderBusy remains the separate RF time union.
+      p.senderMeter = isolated ? null : shared.meters.milliseconds(from, t) / 600;
       if (audit) {
         audit.atRequest = shared.queues.map(q => ({
           waiting: q.length,
@@ -661,7 +681,13 @@ function run(
   const telemetrySeconds = c.telemetrySeconds ?? buildOf(c).defaults.telemetrySeconds;
   let queueDrops = 0,
     sourceDrops = 0;
+  let pendingGPS = 0;
+  const positionOrigin = (p, wave) => !wave && (p.kind === 'position' || p.kind === 'privateFix');
   function removedCopy(p, from, wave, time, reason, entry) {
+    if (rolling && positionOrigin(p, wave)) {
+      if (reason !== 'rejected') pendingGPS--;
+      if (time >= 0) load.positionRemoval(reason);
+    }
     if (audit?.onRemoval && reason !== 'evicted' && reason !== 'rejected') audit.onRemoval(from, entry);
     const root = p.root;
     if (!root) return;
@@ -728,6 +754,7 @@ function run(
       stats.alreadyQueued = q.some((entry) => entry.p === p);
     }
     for (let i = at; i < q.length; i++) if (q[i].stats) q[i].stats.overtaken++;
+    if (rolling && positionOrigin(p, wave)) pendingGPS++;
     if (p.root) p.root.queueStats.waiting++;
     q.splice(at, 0, { p, wave, rank, cw, priority, branch, opaque, dupes: 0, queuedAt: now, stats });
     if (experiment && opaque && p.to < 0) experiment.queued(q, q[at], from, receivedFrom, hints.byte, retry);
@@ -821,6 +848,7 @@ function run(
       if (entry.p.root) entry.p.root.queueStats.waiting--;
       recordHead(q[0], t);
       const { p, wave, branch, opaque } = entry;
+      if (rolling && positionOrigin(p, wave)) pendingGPS--;
       waiting[from] = 1;
       const legacyCredit = audit?.energyGate ? new Uint16Array(n) : null;
       const air =
@@ -840,12 +868,15 @@ function run(
       if (!wave) p.tries++;
       const finish = t + air,
         scan = snapshot(t),
+        links = routedLinks?.(from, routeTime(t), scans[scan]),
         frame = {
           t,
           from,
           wave,
           end: finish,
-          loss: scans[scan].loss,
+          loss: links?.loss ?? scans[scan].loss,
+          offset: links ? 0 : from * n,
+          dynamic: links?.dynamic,
           packet: p,
           diagnostics: !!p.details && !batch && !rolling,
           resume: [from],
@@ -860,6 +891,19 @@ function run(
         // The final minute of queue draining is outside the chart.
         onAirPos++;
         if (t < end) positionStartsInWindow++;
+      }
+      // Preserve the exact packet's receiver margins for replay. The
+      // coverage illustration must not substitute a stationary row when a
+      // particular transmitter or receiver has walked around a corner.
+      let correction;
+      if (frame.dynamic && (rolling || p.root)) {
+        const walk = linkTime(routeTime(t));
+        const margins = new Int8Array(n);
+        for (let i = 0; i < n; i++) margins[i] = marginCode(signal(frame, i) - hardware.levels[i]);
+        correction = { walk, margins };
+        const point = location(from, walk), prior = scans[scan].nodes[from];
+        if (point.x !== prior.x || point.y !== prior.y || point.fx !== prior.fx || point.fy !== prior.fy)
+          correction.senderPose = { x: point.x, y: point.y, fx: point.fx, fy: point.fy };
       }
       let event, txIndex;
       if (p.tracing) tracesOnAir++;
@@ -894,7 +938,7 @@ function run(
         if (entry.duplicateTx != null) tx.duplicateTx = entry.duplicateTx;
         if (branch) tx.snr = Math.trunc(clamp(branch.dbm - timerNoise, -20, 10));
         txIndex = root.events.length;
-        event = { ...tx, end: finish - root.born, received: [], snapshot: scan };
+        event = { ...tx, end: finish - root.born, received: [], snapshot: scan, ...correction };
         const sender = p.details?.[from];
         if (sender) {
           if (sender.tx < 0) sender.tx = txIndex;
@@ -934,6 +978,7 @@ function run(
         scan,
         opaque,
         audience,
+        correction,
       );
       const listened = timedMeter && t < end
         ? timedMeter.start(t, finish, from, scan, stations.heard(scan, from, t), p.kind, wave, audience, opaque) : null;
@@ -1523,6 +1568,11 @@ function run(
         primaryPhase,
         copyPhase,
         initial: scans[0].nodes[i],
+        onPosition: rolling ? (t, kind, reason) => {
+          if (t < 0) return;
+          load.position(reason);
+          study?.onPosition?.(t, i, kind, reason);
+        } : undefined,
         send: (t, kind) => {
           // EF27 PositionModule.cpp:439–465,498–500. A fresh primary
           // supersedes its own unsent predecessor. A coarse secondary
@@ -1540,22 +1590,27 @@ function run(
       });
     if (clock) {
       positionClocks[i] = clock;
-      // No stage movement before t=0. The independent GPS clock samples
-      // the interpolated route, then the radio retains that fix between polls.
+      // GPS callbacks are independent of the five-second polling timer.
+      // Set routes sample the actual path at this fix, including bends,
+      // departure delays and arrivals between RF waypoints.
       const fix = (t) => {
-        const minute = routeTime(t) / 60,
-          j = Math.min(Math.floor(minute), scans.length - 1);
-        const a = scans[j].nodes[i],
-          b = minute === j ? a : scans[Math.min(j + 1, scans.length - 1)].nodes[i];
+        const seconds = routeTime(t);
+        let point;
+        if (location) point = location(i, seconds);
+        else {
+          const minute = Math.min(seconds / 60, scans.length - 1), j = Math.floor(minute);
+          const a = scans[j].nodes[i], b = minute === j ? a : scans[j + 1].nodes[i];
+          point = a === b ? a : { x: a.x + (b.x - a.x) * (minute - j), y: a.y + (b.y - a.y) * (minute - j) };
+        }
+        if (t >= 0 && rolling) load.fix();
         clock.fix(
-          t,
-          a === b ? a : { x: a.x + (b.x - a.x) * (minute - j), y: a.y + (b.y - a.y) * (minute - j) },
+          t, point,
           study?.gateFreshFix && (!experiment || experiment.enabled(i)) &&
             (c.smartEnabled === false || shared.meters.seconds(i, t) >= 15),
         );
         if (t + gpsSeconds < demandEnd) events.add(t + gpsSeconds, fix);
       };
-      if (scans.length > 1 && firstFix < demandEnd) events.add(firstFix, fix);
+      if ((c.firmware || scans.length > 1) && firstFix < demandEnd) events.add(firstFix, fix);
       // Keep just the next poll in the heap. All polls of this clock
       // originally occupied one contiguous block in the insertion order.
       // Preserve its place on exact ties, even with a packet at that time.
@@ -1787,7 +1842,9 @@ function run(
       const sample = load.read(clock);
       sample.walk = routeTime(clock);
       sample.row.rate = messageRate(c);
+      sample.row.pendingGPS = pendingGPS;
       sample.row.walking = walking && sample.walk < routeEnd;
+      if (routed) sample.row.movement = radioMovement(mapBase, motionConfig, sample.walk);
       sample.row.observer = observer.read(shared.meters.seconds(source, clock), shared.queues[source].length, clock);
       if (scaling) sample.row.observer.routineHops = scaling.limit(source, 'position', c.hops);
       sample.health = health.sample(clock, shared.queues, messages);
@@ -1889,11 +1946,13 @@ function run(
   // on air. Use the same coordinates that supplied that first link budget.
   function distanceAtSend(first) {
     if (!first || friend < 0) return undefined;
+    if (first.walk != null) return distance(location(source, first.walk), location(friend, first.walk));
     const { nodes } = scans[first.snapshot];
     return distance(nodes[source], nodes[friend]);
   }
   const trials = probes.map((p, i) => ({
     at: p.born,
+    senderMeter: p.senderMeter,
     senderBusy: senderAir ? clamp((senderAir[i] * 100) / 60, 0, 100) : null,
     busyDeferrals: p.busyDeferrals,
     routing: p.routeInfo,
@@ -1989,6 +2048,6 @@ function run(
     counts,
     busy: percentile(utilization, 0.5),
     busy95: percentile(utilization, 0.95),
-    ...fleet(c, txTime, end),
+    ...fleet(c, txTime, end, hardware.isX1),
   };
 }

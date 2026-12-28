@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which movement triggers a position? · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html" aria-current="page">Which movement triggers a position?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#which-settings-are-in-use">Which settings are in use?</a><a href="#why-updates-still-appear-on-a-busy-channel">Why updates still appear on a busy channel</a><a href="#which-percentage-controls-the-gate">Which percentage controls the gate?</a><a href="#controlled-ten-minute-check">Controlled ten-minute check</a><a href="#what-still-needs-field-evidence">What still needs field evidence</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/GPS-DYNAMICS.md">Markdown →</a></div>
+
+      <h1 id="gps-traffic-during-sets-and-departures">GPS traffic during sets and departures</h1>
+<p><strong>Walking does not generate one packet per walker.</strong> A radio samples a position, compares it with its last accepted update, then decides whether to ask for airtime. A group update is one broadcast to the squad&#39;s channel, regardless of group size. Other radios can spend airtime relaying a packet they cannot read.</p>
+<h2 id="which-settings-are-in-use">Which settings are in use?</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Handheld setting</th>
+<th align="right"><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L12-L41">EF27 draft</a></th>
+<th align="right"><a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Default.h#L17-L28">Stock 2.8.4 α</a></th>
+<th align="right"><a href="https://efmesh.com/docs/recommended-settings.html#position">EF community setup guide</a></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GPS sampling target</td>
+<td align="right">120 s</td>
+<td align="right">120 s</td>
+<td align="right">30 s</td>
+</tr>
+<tr>
+<td>Base broadcast interval</td>
+<td align="right">900 s</td>
+<td align="right">3,600 s</td>
+<td align="right">3,600 s</td>
+</tr>
+<tr>
+<td>Smart distance</td>
+<td align="right">200 m</td>
+<td align="right">100 m</td>
+<td align="right">100 m</td>
+</tr>
+<tr>
+<td>Smart minimum</td>
+<td align="right">300 s</td>
+<td align="right">300 s</td>
+<td align="right">30 s requested</td>
+</tr>
+<tr>
+<td>Position flags</td>
+<td align="right">Default fields</td>
+<td align="right">Default fields</td>
+<td align="right">Off</td>
+</tr>
+</tbody></table>
+</div><p>The guide describes manual settings. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.h#L141-L150">EF27 event mode</a> still enforces 300 s. <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Channels.cpp#L169-L181">Stock sharing starts off</a>. EF27 blocks the everyone channel and sample squad key. The web scenario assumes each group configured its own key and enabled precise sharing. Membership alone cannot verify that choice. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/PositionPrecision.cpp#L22-L68">EF27 precision policy</a></p>
+<h2 id="why-updates-still-appear-on-a-busy-channel">Why updates still appear on a busy channel</h2>
+<ul>
+<li><strong>Scheduled</strong> updates and <strong>movement</strong> detected on the five-second poll wait while the local radio meter is at least 25%. That threshold applies to ordinary CLIENT position scheduling. It is not a network failure threshold. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L745">EF27 polling</a></li>
+<li><strong>Fresh</strong> hardware fixes can trigger a smart send outside that gate, even when smart polling is switched off. Both time and displacement must qualify. Returning to the same spot after walking a loop may produce no smart send. Coordinates can be rounded to the last readable or allocated channel&#39;s precision before comparison. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L801-L877">EF27 callback</a> · <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/modules/PositionModule.cpp#L679-L755">Stock callback</a></li>
+<li><strong>Secondary</strong> EF27 forest-chat copies require a changed 19-bit cell and at least 900 s since the last copy, or a 1,800 s keepalive. They can follow a successful fresh send even while the scheduled path is blocked. Stock sends on one channel. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L377-L468">Secondary timer</a></li>
+</ul>
+<h2 id="which-percentage-controls-the-gate">Which percentage controls the gate?</h2>
+<p><strong>Sender radio meter</strong> in the map and scenario review samples the same counter as Live at the request, before queueing. Each radio credits its own transmissions and qualifying receptions in six rotating ten-second buckets. The newest bucket is usually partial. <strong>Detectable airtime</strong> instead counts the union of above-sensitivity signals and own transmissions over exactly 60 seconds, including overlaps the radio may never lock onto. A stage label samples another receiver. These three percentages can differ even in the same run. <a href="https://github.com/cuuush/sim/blob/main/web/radio-time.mjs">Meter implementation</a> · <a href="https://github.com/cuuush/sim/blob/main/simtests/stream.test.mjs">Live and map checks</a></p>
+<h2 id="controlled-ten-minute-check">Controlled ten-minute check</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/simtests/gps-dynamics.test.mjs">reproducible test</a> isolates 500 running EF27 radios with independent clock phases, seed 42, Medium Turbo and 120 online entries each. Walkers move 434 m in six minutes along a straight test line, then stop. Every queue accepts every request. No other radio updates their precision, and the meter is held fixed. These counts measure original <strong>queue attempts</strong> before interference, relays and delivery.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th align="right">Walkers</th>
+<th align="right">Local meter</th>
+<th align="right">Scheduled</th>
+<th align="right">Fresh</th>
+<th align="right">Movement on poll</th>
+<th align="right">Secondary</th>
+<th align="right">Total</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">0</td>
+<td align="right">0%</td>
+<td align="right">75</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">166</td>
+<td align="right">241</td>
+</tr>
+<tr>
+<td align="right">25</td>
+<td align="right">0%</td>
+<td align="right">73</td>
+<td align="right">23</td>
+<td align="right">3</td>
+<td align="right">176</td>
+<td align="right">275</td>
+</tr>
+<tr>
+<td align="right">250</td>
+<td align="right">0%</td>
+<td align="right">55</td>
+<td align="right">228</td>
+<td align="right">33</td>
+<td align="right">292</td>
+<td align="right">608</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td align="right">0%</td>
+<td align="right">37</td>
+<td align="right">459</td>
+<td align="right">61</td>
+<td align="right">423</td>
+<td align="right">980</td>
+</tr>
+<tr>
+<td align="right">0</td>
+<td align="right">25%</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">25</td>
+<td align="right">25%</td>
+<td align="right">0</td>
+<td align="right">30</td>
+<td align="right">0</td>
+<td align="right">17</td>
+<td align="right">47</td>
+</tr>
+<tr>
+<td align="right">250</td>
+<td align="right">25%</td>
+<td align="right">0</td>
+<td align="right">296</td>
+<td align="right">0</td>
+<td align="right">178</td>
+<td align="right">474</td>
+</tr>
+<tr>
+<td align="right">500</td>
+<td align="right">25%</td>
+<td align="right">0</td>
+<td align="right">584</td>
+<td align="right">0</td>
+<td align="right">333</td>
+<td align="right">917</td>
+</tr>
+</tbody></table>
+</div><p>When a scheduled update is withheld, displacement continues accumulating relative to the earlier accepted point. That can make <strong>more fresh attempts</strong> eligible in the busy test. A real radio may reject a request, which leaves it eligible to retry.</p>
+<h2 id="what-still-needs-field-evidence">What still needs field evidence</h2>
+<ul>
+<li>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L119-L156">periodic multiplier</a> stretches the 900 s base to 3,849 s at 120 online entries on Medium Turbo. The simulator estimates this count from initial inbound links. Radios use <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L3899-L3912">two hours of recent NodeDB history</a>, including decoded origins reached through relays. An unchanged coarse first channel imposes a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L575-L631">6 h 6 min floor</a>. A full-precision squad first does not.</li>
+<li>The <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">frame model</a> gives <strong>59 bytes / 100.608 ms</strong> on Medium Turbo for the example full fix and <strong>42 bytes / 80.128 ms</strong> with flags off. Both include the 16-byte radio header. Actual course, altitude, time availability and optional fields affect size. Do not multiply by squad size or equate summed transmit time with one listener&#39;s occupancy.</li>
+<li>The clock handles a reported lost fix. The festival runs assume successful, accurate samples. Actual <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/gps/GPSUpdateScheduling.cpp#L79-L134">GPS search and recovery</a> can alter timing. Check fix intervals, channel order, sharing opt-in, online counts and queue admissions on both card models during a set and a departure before interpreting the numbers as festival predictions.</li>
+</ul>
+<p>Run <code>node --test --test-isolation=none simtests/gps-dynamics.test.mjs simtests/*position*.test.mjs simtests/frames.test.mjs</code>. With the pinned firmware checkout, <code>python3 -B scripts/check_ef_position.py /path/to/ef27</code> exercises the actual C++ callback and optional experimental gate with simulated inputs.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/GPS-DYNAMICS.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

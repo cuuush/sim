@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What happens when a set ends? · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="dynamics.html" aria-current="page">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">Which movement triggers a position?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#try-it-on-the-map">Try it on the map</a><a href="#what-did-the-test-show">What did the test show?</a><a href="#follow-the-packets">Follow the packets</a><a href="#what-comes-from-evidence">What comes from evidence?</a><a href="#reproduce-the-comparison">Reproduce the comparison</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/DYNAMICS.md">Markdown →</a></div>
+
+      <h1 id="what-happens-when-a-set-ends">What happens when a set ends?</h1>
+<p><strong>In the peak-night test, ending a set at Sherwood Court nearly quadrupled requests for position updates triggered by movement. Only one extra original GPS packet per ten minutes made it onto the air on average.</strong> Radios were already waiting to forward other people&#39;s messages. Check the queue alongside the channel meter when deciding whether a setting helped.</p>
+<h2 id="try-it-on-the-map">Try it on the map</h2>
+<ol>
+<li>Open <strong>Network load → Traffic settings → Movement</strong>. Choose <strong>During sets</strong> to spread departures over ten minutes. At 5%, one in twenty people at each stage starts a trip during that window.</li>
+<li>Choose <strong>One set ends</strong>, pick the stage and set how many leave in five minutes. This replaces that stage&#39;s ordinary rate. At 40%, the other 60% stay. Other stages keep their own slower rate. <strong>All stages</strong> is a separate stress test.</li>
+<li>Tap <strong>Watch traffic</strong>. Start with <strong>Walk</strong> if movement is off. <strong>Hold walk</strong> freezes people while the radios keep running. Walkers still on the trail after minute ten finish their trips.</li>
+<li>Tap the stage percentage, then <strong>Channel use → GPS activity</strong>. This shows movement since the walk started and GPS activity from the rolling window. Compare requests, original transmissions, rejections and evictions. Use <strong>Mix</strong> for relays. Press <strong>Send</strong> to inject your own test into those same queues.</li>
+</ol>
+<p>A fresh map starts stationary. Settings persist, but the running queues stay with the live session. Changing the starting conditions runs a new simulation. To isolate movement, keep the texts per hour, surge settings, placement, firmware and modem unchanged.</p>
+<h2 id="what-did-the-test-show">What did the test show?</h2>
+<p>Each row averages three ten-minute windows. The configured demand is 400 routine text requests per hour across all 500 handhelds. <strong>Moved</strong> counts handhelds away from their starting point at minute ten. <strong>Smart requests</strong> counts attempts caused by movement, including repeated attempts after rejection. <strong>GPS sent</strong> counts all original GPS transmissions, including scheduled fixes, coarse copies and earlier requests. Relays are separate. <strong>Sherwood</strong> is the mean radio meter of a listener at that stage.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Crowd</th>
+<th>Movement</th>
+<th align="right">Moved</th>
+<th align="right">Smart requests</th>
+<th align="right">GPS sent</th>
+<th align="right">Sherwood</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td>Still</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">19.7</td>
+<td align="right">39.3%</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td>During sets</td>
+<td align="right">7</td>
+<td align="right">2.0</td>
+<td align="right">20.3</td>
+<td align="right">39.5%</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td>Sherwood ends</td>
+<td align="right">25</td>
+<td align="right">21.0</td>
+<td align="right">21.0</td>
+<td align="right">39.3%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>Still</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">19.0</td>
+<td align="right">37.0%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>During sets</td>
+<td align="right">28</td>
+<td align="right">20.7</td>
+<td align="right">21.0</td>
+<td align="right">37.1%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td>Sherwood ends</td>
+<td align="right">67</td>
+<td align="right">80.3</td>
+<td align="right">22.0</td>
+<td align="right">37.6%</td>
+</tr>
+</tbody></table>
+</div><p>At night, the Ranch Arena meter went from 32.9% during sets to 33.5% when Sherwood ended. Tripolee went from 32.1% to 32.7%. One broadcast from near the front of Sherwood reached <strong>291, 499 and 351 of 499</strong> other handhelds in the three departure runs. Similar meter readings can hide very different outcomes. None of these readings establishes a percentage above which messages always fail.</p>
+<h2 id="follow-the-packets">Follow the packets</h2>
+<p>In the first peak-night departure run, 500 radios took 2,500 fixes. The EF27 model normally checks for 200 m of displacement and 300 seconds since the last accepted send. A GPS sample can qualify on its own callback even while a high local meter defers the ordinary five-second check. See <a href="gps-dynamics.html">GPS timing and firmware sources</a> for the differences between EF27, the manual setup guide and stock Meshtastic.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Original GPS packets entering the window</th>
+<th align="right">Count</th>
+<th>Outcome</th>
+<th align="right">Count</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Already queued</td>
+<td align="right">9</td>
+<td>Started transmitting</td>
+<td align="right">18</td>
+</tr>
+<tr>
+<td>Triggered by fresh fixes</td>
+<td align="right">71</td>
+<td>Refused at a full queue</td>
+<td align="right">44</td>
+</tr>
+<tr>
+<td>Scheduled</td>
+<td align="right">12</td>
+<td>Evicted by another packet</td>
+<td align="right">62</td>
+</tr>
+<tr>
+<td>Secondary coarse copies</td>
+<td align="right">33</td>
+<td>Still waiting</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>Total</td>
+<td align="right">125</td>
+<td>Total</td>
+<td align="right">125</td>
+</tr>
+</tbody></table>
+</div><p>Separately, radios transmitted 1,885 GPS relay copies. The 18 original transmissions and these relays can concern different packets because a window starts with traffic already in progress. Dropping a relay does not establish that a recipient missed the message.</p>
+<p>In a <a href="squad-dynamics.html#where-does-the-backlog-come-from">separate stationary test</a>, 13,863 of 14,788 transmissions were forwards by radios unable to read the payload. Private group texts accounted for 8,893 of those forwards. Disabling precise private GPS reduced queue drops but did little to clear the backlog. <strong>The first field check should be how often a radio forwards an encrypted packet after hearing another copy.</strong> Record original transmissions, relay transmissions, duplicate cancellations, queue drops and channel use at the same time and location. The earlier observer reading near 20% alone cannot validate this mix of firmware, private channels and load.</p>
+<h2 id="what-comes-from-evidence">What comes from evidence?</h2>
+<p>The <a href="https://electricforest.com/set-times/">2026 timetable</a> shows overlapping sets. On Friday, Sherwood Court&#39;s set ended at 10:15 pm while Tripolee and Ranch continued playing. <a href="https://research.tudelft.nl/en/publications/monitoring-visitor-flow-and-behavior-during-a-festival-mysterylan/">Mysteryland tracking</a>, <a href="https://doi.org/10.1140/epjds/s13688-021-00292-9">Amsterdam event data</a> and <a href="https://doi.org/10.1145/2509352.2509399">Roskilde proximity data</a> support investigating uneven movement and nearby groups. They do not give Electric Forest departure rates.</p>
+<ul>
+<li><strong>Crowds.</strong> The 5% and 40% settings are adjustable hypotheses. Across <a href="movement.html#is-5-walking-at-once">20 radio layouts</a>, the average share of handhelds walking at the same instant at night rose from 2.4% to 8.9% when Sherwood ended. This models a single departure window. It omits later waves, incoming fans, detours to food and restrooms, queues at intersections and individual steering.</li>
+<li><strong>Friends.</strong> <a href="squad-dynamics.html">Squads</a> can have nearby members and can split up. The user population assumes everyone has a group. This run also assumes everyone enabled private GPS. A group text is one encrypted broadcast. Other radios may forward it without reading it.</li>
+<li><strong>Demand.</strong> Walking changes links and GPS eligibility. It does not automatically add replies, lost-friend texts or a synchronized texting rush. To test that separately, raise the live text rate or set a surge.</li>
+<li><strong>Radio model.</strong> Positions on the path, five-second radio link samples, minute crowd density and estimates of phone and card behavior have different precision. Actual GPS loss, nearby bodies, antenna orientation, firmware version and recent neighbor history could all change the result.</li>
+</ul>
+<h2 id="reproduce-the-comparison">Reproduce the comparison</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/set_dynamics.mjs">experiment</a> uses the web packet engine with 50,000 attendees, 500 handhelds, 10 camp clients, draft EF27 logic, Medium Turbo, three relay hops and 20 dBm handheld settings. It keeps the same layout and radios, using crowd seed 2025 and radio seed 42. The simulator warms up for 60 seconds, then starts the experiment at 0, 120 or 240 seconds on the live clock. These are overlapping, correlated tests of timing sensitivity. They do not give independent odds of delivery.</p>
+<p>The three windows contain 83, 85 and 80 text requests respectively, including a public broadcast at minute five from the nearest stationary Sherwood handheld to the stage front. Within a window the program checks identical text requests by type and second, accounts for every original position request, and checks the precomputed radio geometry. All 18 probes finished within the observation window.</p>
+<p>Run <code>node scripts/set_dynamics.mjs</code> for the <a href="https://github.com/cuuush/sim/blob/main/out/set-dynamics.csv">18 raw rows</a>, or <code>node scripts/set_dynamics.mjs night 0</code> for the three matched peak-night runs at the first offset. Use <code>node scripts/set_queue.mjs 42</code> for the separate queue experiment.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/DYNAMICS.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where friends stand · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">Which movement triggers a position?</a></li><li><a href="squad-dynamics.html" aria-current="page">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-needed-fixing">What needed fixing?</a><a href="#which-group-gets-a-text">Which group gets a text?</a><a href="#what-supports-nearby-crews">What supports nearby crews?</a><a href="#paired-results">Paired results</a><a href="#where-does-the-backlog-come-from">Where does the backlog come from?</a><a href="#do-people-keep-the-same-hardware">Do people keep the same hardware?</a><a href="#remaining-uncertainties">Remaining uncertainties</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/SQUAD-DYNAMICS.md">Markdown →</a></div>
+
+      <h1 id="where-friends-stand">Where friends stand</h1>
+<p><strong>Putting some friends together had a small effect on the simulated Sherwood Court meter.</strong> Across six paired four-minute windows it moved from 38.02% to 38.24% on average. That change cannot account for a field reading near 20%. The six comparisons also gave different answers about delivery. Use a range of placements when evaluating a change.</p>
+<h2 id="what-needed-fixing">What needed fixing?</h2>
+<p>The earlier simulator already assigned private groups before sending traffic. It started with groups of five and later introduced <a href="squads.html">a mix of squad sizes</a>. The assignments were independent of location. Resizing the fleet also shuffled friends, even for people who kept their radios.</p>
+<p>For example, with seed 42, increasing from 500 to 501 handhelds left <strong>456 of the original 500 without any of their previous friends</strong>. With the new crew assignments, all 500 kept every original friend. On a reduction to 250, all pairs whose members both stayed on the network kept their original link. Some people lose their last friend when shrinking the fleet. The simulation temporarily groups those people so they can still send private texts. The original memberships return with the missing radios.</p>
+<p>Those continuity rules apply to the default varied crews when resizing the existing crowd. A new layout or a page reload casts a new crowd from settings. A saved preset stores the settings. A fixed-size test deliberately partitions the current population into groups of the selected size.</p>
+<h2 id="which-group-gets-a-text">Which group gets a text?</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Modeled behavior</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Select a handheld, then choose Group</td>
+<td>Its existing peers appear on the map. Choosing another sender follows that person&#39;s crew unless the audience was customized.</td>
+</tr>
+<tr>
+<td>Find your group after dark</td>
+<td>The Ranch sender texts their assigned squad.</td>
+</tr>
+<tr>
+<td>Text my group at the gate, shuffle friends or edit recipients</td>
+<td>This creates a controlled audience. With mixed traffic, it replaces the participants&#39; ordinary channel for the run, including private positions. Other members of affected crews can be reassigned.</td>
+</tr>
+<tr>
+<td>Send a direct message</td>
+<td>The chosen radio is the sole target. An automatic DM from an active squad user chooses a squadmate. This assumes that the contact&#39;s public key is available.</td>
+</tr>
+<tr>
+<td>Open Network Load</td>
+<td>Routine messages, live sends and ordinary tests use the same group logic. Changing who carries a radio can still change interference, DM choices and packet timing.</td>
+</tr>
+</tbody></table>
+</div><p>A group text creates <strong>one encrypted broadcast</strong>. The recipient count tells us how many other handhelds have the key. Radios outside the group can hear and forward the packet. Group delivery here counts the recipients that decoded it. A real sender lacks a read receipt for each person. Camp radios stay outside routine squads.</p>
+<h2 id="what-supports-nearby-crews">What supports nearby crews?</h2>
+<p>At Roskilde Festival, researchers found repeated proximity links involving 574 of 5,339 retained Bluetooth devices, versus an average of 5 with randomized observations. Their test required repeated co-occurrence across at least three locations, roughly 10 m spatial proximity and 10-minute time bins. This supports persistent social ties. Bluetooth sampling and a repeated-contact classifier cannot tell us the fraction of Electric Forest radio users standing together. <a href="https://doi.org/10.1145/2509352.2509399">Larsen and colleagues, 2013</a></p>
+<p>Mysteryland data also describe both roaming visitors and visitors who spent long periods at a preferred stage. Groups often moved together. These observations support a mixture of behaviors. The percentages leaving a specific Electric Forest set remain uncertain. <a href="https://repository.tudelft.nl/record/uuid:17ba7101-30fa-4dee-be68-53f54f134e6c">Mysteryland GPS and survey study</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6358800/">2017 festival case study, section 4.1</a></p>
+<p>The simulator gives each newly generated squad a <strong>50% chance to seek one nearby partner</strong>. This is a hypothesis. It tries to pair two existing wearers from the same audience or area within 10 m, preferring a shared movement cell. If no candidate is available the group keeps its shuffled membership. The remaining friends can be spread across the festival. This preserves every attendee&#39;s coordinates, the exact squad-size distribution and the RF geometry.</p>
+<p>Nearby attendees can share movement choices regardless of radio ownership. The simulator allows friends to split up. It does not force a private radio channel to walk together. Dance steps and GPS displacement are distinct. A Glastonbury study saw substantial physical activity at stages, including dancing. Using step counts as distance from the last transmitted position would overstate movement. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6616469/">Glastonbury field study</a></p>
+<h2 id="paired-results">Paired results</h2>
+<p>Each row combines three 500-handheld layouts with ten camp radios and 50,000 attendees. The radio settings were EF27, Medium Turbo, 20 dBm handheld power and three relay hops. We held the crowd stationary to isolate crew assignment. Each matched pair shared the same RF matrix, text times, senders, types and frame sizes. Changing crews can change each sender&#39;s recipient count and DM target.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scene and assignment</th>
+<th align="right">Same-crew pairs within 10 m</th>
+<th align="right">Sherwood mean meter</th>
+<th align="right">Group recipients reached</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon, shuffled</td>
+<td align="right">6 / 2,644</td>
+<td align="right">39.32%</td>
+<td align="right">142 / 174</td>
+</tr>
+<tr>
+<td>Afternoon, nearby</td>
+<td align="right">61 / 2,644</td>
+<td align="right">39.93%</td>
+<td align="right">137 / 175</td>
+</tr>
+<tr>
+<td>Peak night, shuffled</td>
+<td align="right">13 / 2,644</td>
+<td align="right">36.72%</td>
+<td align="right">160 / 174</td>
+</tr>
+<tr>
+<td>Peak night, nearby</td>
+<td align="right">147 / 2,644</td>
+<td align="right">36.55%</td>
+<td align="right">159 / 170</td>
+</tr>
+</tbody></table>
+</div><p>The meter is a passive local listener&#39;s simulated radio estimate, averaged over 240 one-second readings per run following 60 seconds of warm-up. The paired change ranged from −1.15 to +1.64 percentage points. Each row contained 89 requests, including 53 private group texts. The delivery denominator counts intended recipient and message combinations. It allows an additional minute for queued packets after the request window. A packet still waiting then contributes no delivery. These are sensitivity checks with three seeds, separate from field measurements.</p>
+<h2 id="where-does-the-backlog-come-from">Where does the backlog come from?</h2>
+<p><strong>A single private message can leave copies waiting on hundreds of other radios.</strong> In one ten-minute peak-night test, 13,863 of 14,788 transmissions were relays by radios unable to read the payload. These included 8,893 group-text forwards, 2,937 DM forwards and 2,033 private GPS forwards. Those are physical transmissions across the fleet. Overlapping transmissions and distant radios mean the local meter can show much less than their combined airtime.</p>
+<p>We used the same stationary crowd and radio settings as above with seed 42, a one-minute warm-up and no injected broadcast. All 500 handhelds had a squad and enabled private GPS, a particularly demanding assumption. The configured rate was 400 new texts per hour across the fleet, averaging one per person every 75 minutes. This draw produced 82 requests in ten minutes, including 31 public messages, 39 group messages and 12 DMs. Timers, retransmissions and location updates ran separately.</p>
+<p>EF27 gives each radio <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.h#L19">16 transmit slots</a>. Across 510 radios, 4,266 of 8,160 slots were occupied at minute one, 6,627 at minute five and 7,478 at minute ten. Of 17,477 queue drops, <strong>17,437 were rejected or displaced relay copies</strong> and 40 were origin attempts. A drop need not mean a lost user message. A retry can succeed and other relays can deliver the same message. The baseline agreed with the continuous simulator on transmission counts, relay counts, queued copies, relay and origin drops and the Sherwood meter at all 600 one-second observations.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Diagnostic change</th>
+<th align="right">Waiting at 10 min</th>
+<th align="right">Queue drops</th>
+<th align="right">TX starts</th>
+<th align="right">Sherwood mean meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mixed traffic</td>
+<td align="right">7,478</td>
+<td align="right">17,477</td>
+<td align="right">14,788</td>
+<td align="right">37.21%</td>
+</tr>
+<tr>
+<td>Private GPS off, forest-chat GPS on</td>
+<td align="right">7,023</td>
+<td align="right">10,065</td>
+<td align="right">13,693</td>
+<td align="right">38.42%</td>
+</tr>
+<tr>
+<td>No broadcast retries, DM reliability unchanged</td>
+<td align="right">7,136</td>
+<td align="right">11,200</td>
+<td align="right">14,692</td>
+<td align="right">38.90%</td>
+</tr>
+<tr>
+<td>Hypothetical 4,096-entry duplicate history</td>
+<td align="right">6,422</td>
+<td align="right">9,824</td>
+<td align="right">13,921</td>
+<td align="right">38.18%</td>
+</tr>
+<tr>
+<td>Hypothetical shared access to group texts and private GPS</td>
+<td align="right">91</td>
+<td align="right">0</td>
+<td align="right">8,180</td>
+<td align="right">28.76%</td>
+</tr>
+<tr>
+<td>Public texts only, all GPS off</td>
+<td align="right">2</td>
+<td align="right">0</td>
+<td align="right">2,868</td>
+<td align="right">8.73%</td>
+</tr>
+</tbody></table>
+</div><p>Each row reused the same text senders and request times. In the final row the same people requested 82 public texts instead, changing frame sizes and removing DM acknowledgments. The other five rows preserved the original application message types and lengths. GPS timing responds to local conditions in every row. Turning off precise positions reduced drops but the local meter rose slightly as more queued group relays got through. A single meter cannot tell us whether queues have cleared.</p>
+<p>EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1979-L1995">routes unreadable packets separately</a>. Its <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">32-entry history</a> can suppress another enqueue while leaving an earlier copy waiting. Originator retries qualify again, and old entries eventually roll out. Giving everyone access in the diagnostic sends those broadcasts down the readable path where duplicate cancellation can remove a waiting relay. DMs retain their separate behavior. This deliberately changes privacy, the audience and the way duplicates are handled. It is a diagnostic only. The 4,096-entry table is likewise a hypothetical firmware change.</p>
+<p>The earlier observer&#39;s roughly 20% was a local measurement under different conditions. These data cannot establish its firmware mix, private GPS participation, or how many requests stayed hidden from its radio. <a href="channel-use.html">Earlier firmware could also handle duplicates differently</a>. Compare actual queue depth, origin and relay drops, receive rates and forwards at the same location and time before recommending a configuration. This short run starts without an hour of neighbor history and cannot test the eventual hop adjustment.</p>
+<h2 id="do-people-keep-the-same-hardware">Do people keep the same hardware?</h2>
+<p>Yes, when resizing an existing scene. Previously, changing 500 handhelds to 501 switched the hardware model for 166 existing wearers at seed 42. The simulator picked each receiver by its current list position. That also changed its weak-signal reception and battery life.</p>
+<p>Now each wearer keeps a position in the initial random hardware draw. A new scene still starts with the requested proportion of X1 and T1000-E cards, rounded to a whole number. Increasing the X1 slider deliberately switches more radios to X1. Changing the handheld count keeps each returning wearer&#39;s model. At peak night with seed 42, reducing 500 handhelds to 250 with no pinned users retained 128 X1s and 122 T1000-Es. The link tests, map and battery estimates use that actual mix. A named preset stores the requested share, so reloading it at 250 creates a fresh 125 / 125 split.</p>
+<p>The identities help isolate a change in network size. They cannot hold every variable constant. Removing users also changes the interference field, the people available to relay, and the set of friends who can respond. Some random draws, including request timing and position update phases, can change as users move to different positions in the radio list.</p>
+<h2 id="remaining-uncertainties">Remaining uncertainties</h2>
+<ul>
+<li>Full squad participation and universal private GPS consent are separate assumptions. Real users may join a channel and disable location sharing. Lowering squad participation currently changes who originates routine squad traffic. It does not remove every inactive sender from the key lists.</li>
+<li>Ordinary text requests use independent random clocks. Set changes affect movement and GPS. Outside explicit surge scenarios, the model has no automatic conversation threads, replies to friends, or extra check-ins when a crew splits up.</li>
+<li>Crews have a single private channel each. Overlapping channels, late joiners, device sharing, stale keys, partial provisioning and intermittent power could change both the readable audience and forwarding load.</li>
+<li>Radio owners are sampled from attendees. If entire groups buy radios together, the actual network could have more tightly clustered devices than this experiment permits. Real group members can also intentionally separate before messaging.</li>
+<li>A useful field check would record anonymous counts per stage of radios with a friend nearby, active private GPS users and people leaving in each minute around a set ending. Matching those intervals to local channel counters and original versus forwarded packet counts would help distinguish changes in demand from changes in reception.</li>
+</ul>
+<h2 id="reproduce">Reproduce</h2>
+<p>Run the <a href="https://github.com/cuuush/sim/blob/main/scripts/squad_dynamics.mjs">paired experiment</a>, <a href="https://github.com/cuuush/sim/blob/main/scripts/set_queue.mjs">queue diagnostics</a>, <a href="https://github.com/cuuush/sim/blob/main/simtests/squad-dynamics.test.mjs">crew consistency tests</a> and <a href="https://github.com/cuuush/sim/blob/main/simtests/device-identity.test.mjs">hardware checks</a> from the repository root.</p>
+<pre><code class="language-sh">node scripts/squad_dynamics.mjs 42 43 44
+node scripts/set_queue.mjs 42
+node --test --test-isolation=none simtests/squad-dynamics.test.mjs simtests/squad-rosters.test.mjs simtests/device-identity.test.mjs
+</code></pre>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/SQUAD-DYNAMICS.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

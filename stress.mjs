@@ -1,3 +1,4 @@
+import { stages } from './audiences.mjs';
 import { ackFrame, positionFrame, textFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
 import { buildOf, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
@@ -62,7 +63,7 @@ const sliders = [
   },
   {
     key: 'smartTime',
-    label: 'Fix interval',
+    label: 'Smart minimum',
     min: 15,
     max: 1800,
     unit: ' s',
@@ -75,7 +76,7 @@ const sliders = [
     min: 10,
     max: 1000,
     unit: ' m',
-    hint: () => 'From last fix',
+    hint: () => 'From last sent position',
   },
   { key: 'relay', label: 'Relays', min: 0, max: 100, unit: '%', hint: () => 'Handheld share' },
   { key: 'privatePositionShare', label: 'Private GPS', min: 0, max: 100, unit: '%',
@@ -100,10 +101,16 @@ function radioInfo(c) {
       <p class="stress-help">${quick ? 'Examples use “where u at”. ' : ''}Airtime starts after channel access. Each attempt budgets a ${(4500 * m.symbol).toFixed(3)} ms scan with a warm oscillator. Additional device and app delays are unmeasured. An idle sender also waits 0–7 random ${Math.round(1000 * m.slot)} ms slots. Busy radios can wait longer.</p>`;
 }
 
-export function stress({ c, open, track, apply, download }) {
+export function stress({ c, open, track, apply, download, squadSizes }) {
   const options = Object.keys(presets)
     .map((name) => `<option ${name === c.preset ? 'selected' : ''}>${name}</option>`)
     .join('');
+  const stageOptions = stages.map((s, i) =>
+    `<option value="${i}">${c.structures && i === 3 ? 'Center Stage' : s.name}</option>`).join('');
+  const share = (key, title) => `<div class="stress-range" id="row-${key}">
+    <label for="stress-${key}"><span>${title}</span><output for="stress-${key}"></output></label>
+    <input type="range" min="0" max="100" id="stress-${key}" name="${key}" value="${c[key]}">
+  </div>`;
   const ranges = sliders
     .map(
       ({ key, label, min, max, step = 1 }) =>
@@ -136,10 +143,18 @@ export function stress({ c, open, track, apply, download }) {
         <option value="full" ${c.positionProfile === 'full' ? 'selected' : ''}>GPS 59 B · Full</option>
         <option value="flagsOff" ${c.positionProfile === 'flagsOff' ? 'selected' : ''}>GPS 42 B · No flags</option>
         <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
-        <div class="stress-range">
-          <label for="stress-move">Start with a walk<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp" ${c.move ? 'checked' : ''}></label>
+        <div class="stress-range set-controls">
+          <label for="stress-setMotion">Movement<select id="stress-setMotion" name="setMotion">
+            <option value="during">During sets</option>
+            <option value="change">One set ends</option>
+            <option value="all">All stages · stress test</option>
+          </select></label>
+          <label for="stress-setStage">Ending stage<select id="stress-setStage" name="setStage">${stageOptions}</select></label>
+          ${share('departShare', 'Leaving this set in 5 min')}
+          ${share('moveShare', 'Leaving each set in 10 min')}
+          <label for="stress-turnover">Stagger departures<input type="checkbox" name="turnover" id="stress-turnover"></label>
+          <label for="stress-move">Start walking on play<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp"></label>
           <small id="stressWalkHelp"></small>
-          <label for="stress-turnover">Stagger departures<input type="checkbox" name="turnover" id="stress-turnover" ${c.turnover ? 'checked' : ''}></label>
         </div>
         <div class="stress-range">
           <label for="stress-smart">Smart position checks<input type="checkbox" id="stress-smart" name="smartEnabled" aria-describedby="smartHelp" ${c.smartEnabled !== false ? 'checked' : ''}></label>
@@ -218,7 +233,7 @@ export function stress({ c, open, track, apply, download }) {
     root.querySelector('#stress-sharing').textContent = (experiment ? 'Experimental · ' : '') + sharingSummary(c);
     root.querySelector('#stress-privatePositionShare').disabled = stock && c.forestPositions;
     const mix = root.querySelector('#stress-mix');
-    mix.textContent = c.mixedTraffic ? mixedAssumptions(c) : 'Single-channel tests use the selected frame size. Use Edit mix on the map to return to mixed traffic.';
+    mix.textContent = c.mixedTraffic ? mixedAssumptions(c, squadSizes?.()) : 'Single-channel tests use the selected frame size. Use Edit mix on the map to return to mixed traffic.';
     for (const key of ['smartDistance', 'smartTime', 'privatePositionShare', 'hops']) {
       const field = root.querySelector('#stress-' + key);
       field.value = c[key];
@@ -226,6 +241,15 @@ export function stress({ c, open, track, apply, download }) {
     }
   }
   firmwareControls();
+  for (const key of ['moveShare', 'departShare']) {
+    const el = root.querySelector('#stress-' + key);
+    el.oninput = () => {
+      track(el);
+      el.parentElement.querySelector('output').value = el.value + '%';
+      el.setAttribute('aria-valuetext', el.value + '%');
+    };
+    el.oninput();
+  }
   const audience = root.querySelector('#trafficChannel');
   function channelOptions() {
     const sizes = [...new Set([0, 2, 3, 4, 5, 8, 10, 15, 20, 30, 50, 100, 200, 500, c.users, c.chatSize || 0])];
@@ -233,7 +257,7 @@ export function stress({ c, open, track, apply, download }) {
       ...sizes.filter(x => x <= c.users).sort((a, b) => a - b)
         .map(x => new Option(x ? 'Group · ' + x : 'Public', x)));
     audience.value = audienceValue(c);
-    root.querySelector('#stress-turnover').disabled = !c.move;
+
   }
   channelOptions();
   function refreshMessages(patch) {
@@ -246,10 +270,12 @@ export function stress({ c, open, track, apply, download }) {
   }
   optionsPanel.onchange = ({ target: el }) => {
     if (el === audience) return refreshMessages(audiencePatch(audience.value));
-    const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? el.valueAsNumber : el.value;
+    const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? el.valueAsNumber :
+      el.name === 'setStage' ? Number(el.value) : el.value;
     if (el.name === 'preset' || el.name === 'positionProfile') preview();
     if (c[el.name] === value) return;
-    apply(el.name === 'firmware' ? firmwarePatch(c, value) : { [el.name]: value });
+    if (el.name === 'setMotion') apply({ setMotion: value, turnover: false, move: true });
+    else apply(el.name === 'firmware' ? firmwarePatch(c, value) : { [el.name]: value });
     if (['users', 'move', 'turnover'].includes(el.name)) channelOptions();
     if (['firmware', 'efExperiment', 'forestPositions', 'privatePositionShare', 'users'].includes(el.name)) firmwareControls();
   };
@@ -276,10 +302,22 @@ export function queueRows(r) {
 export function updateStress(c) {
   const root = document.getElementById('stressContainer');
   if (!root?.closest('dialog')?.open) return;
-  const minutes = loadMinutes(c);
-  root.querySelector('#stressWalkHelp').textContent =
-    !c.move ? 'People and radios stay in place.'
-      : c.departureShare ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
-      : c.turnover ? `About ${minutes === 10 ? 13 : 5}% of stagegoers start walking over ${minutes} min. Campers stay put.`
-      : `Stage crowds walk toward other sets for ${minutes} min. Campers stay put.`;
+  const minutes = loadMinutes({ ...c, move: true });
+  const all = c.setMotion === 'all', change = c.setMotion === 'change';
+  root.querySelector('#stress-setMotion').value = c.setMotion;
+  root.querySelector('#stress-setStage').value = c.setStage;
+  root.querySelector('#stress-turnover').checked = c.turnover;
+  root.querySelector('#stress-move').checked = c.move;
+  root.querySelector('[for="stress-setStage"]').hidden = !change;
+  root.querySelector('[for="stress-turnover"]').hidden = !all;
+  root.querySelector('#row-departShare').hidden = !change;
+  root.querySelector('#row-moveShare').hidden = all;
+  root.querySelector('label[for="stress-moveShare"] span').textContent =
+    change ? 'Leaving other sets in 10 min' : 'Leaving each set in 10 min';
+  const timing = c.move ? '' : 'Stationary until you tap Walk. ';
+  root.querySelector('#stressWalkHelp').textContent = timing + (
+    c.departureShare ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
+    : !all ? 'Shares are estimates per audience. Only some walkers trigger GPS updates.'
+    : c.turnover ? `About ${minutes === 10 ? 13 : 5}% of stagegoers leave over ${minutes} min. Campers stay put.`
+    : `Stage crowds start together and walk for up to ${minutes} min. Campers stay put.`);
 }

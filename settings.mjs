@@ -9,6 +9,9 @@ import { kinds, maxHourly, rateLabel } from './traffic-mix.mjs';
 // Share bounds with the advanced settings form. Treat local storage as
 // untrusted input before it can reach a worker or size an allocation.
 export const ranges = {
+  moveShare: [0, 100],
+  departShare: [0, 100],
+  setStage: [0, stages.length - 1],
   attendees: [10000, 80000, 1000],
   users: [10, 1000],
   handheld: [0.5, 3, 0.01],
@@ -96,6 +99,16 @@ function settingsFrom(c) {
     messagesPerHour: null, textMix: null, shortTexts: false, turnover: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
+  // The original saved walks used all stages. Never reinterpret an active
+  // stress test as a quiet set on upgrade.
+  if (c.setMotion !== undefined) {
+    if (!['during', 'change', 'all'].includes(c.setMotion)) return null;
+    settings.setMotion = c.setMotion;
+  }
+  if (c.nearbySquads !== undefined) {
+    if (typeof c.nearbySquads !== 'boolean') return null;
+    settings.nearbySquads = c.nearbySquads;
+  }
   if (c.venue2026 !== undefined) {
     if (typeof c.venue2026 !== 'boolean') return null;
     settings.venue2026 = c.venue2026;
@@ -133,6 +146,7 @@ function settingsFrom(c) {
     }
   }
   for (const [key, range] of Object.entries(ranges)) {
+    if (c.setMotion === undefined && ['moveShare', 'departShare', 'setStage'].includes(key)) continue;
     if (c.firmware == null && (key === 'positionSeconds' || key === 'telemetrySeconds')) continue;
     const n = key === 'beaconSeed' ? (c.beaconSeed ?? c.seed) : c[key];
     if (!inRange(n, range)) return null;
@@ -196,7 +210,7 @@ const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const scenarioGroups = [
   ['scene', 'stage', 'camp', 'focus', 'split'],
   ['burst', 'burstWindow'],
-  ['move', 'turnover'],
+  ['move', 'turnover', 'setMotion', 'moveShare', 'departShare', 'setStage'],
   ['mixedTraffic', 'chatSize', 'textMix', 'shortTexts'],
   ['traffic', 'messagesPerHour'],
 ];

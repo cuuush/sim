@@ -1,4 +1,4 @@
-import { deviceOrder } from './energy.mjs';
+import { cardModels } from './energy.mjs';
 import { modem } from './rf.mjs';
 
 // Typical sub-GHz, boosted reception, dBm. Semtech LR1110 H2 v2.0
@@ -12,12 +12,18 @@ const lr2021 = {
   500: [-122, -124.5, -127.5, -130, -133, -135.5],
 };
 
-export function sensitivities(c, radio = modem(c)) {
+export function sensitivities(c, radio = modem(c), nodes) {
+  const count = nodes?.[0]?.deviceRank != null
+    ? cardModels(c, nodes).reduce((sum, x1) => sum + x1, 0)
+    : Math.round((c.users * c.x1Share) / 100);
+  return levelsFor(c, radio, count);
+}
+
+function levelsFor(c, radio, count) {
   const { sf, khz } = radio;
   const [lo, hi] = lr1110[khz];
   const t1000 = lo + ((hi - lo) * (sf - 7)) / 5 + c.extraNoise;
   const x1 = lr2021[khz][sf - 7] + c.extraNoise;
-  const count = Math.round((c.users * c.x1Share) / 100);
   // A contour needs one physical reference. Use the older card when
   // present. Never treat the median of two models as a real receiver.
   const allX1 = count === c.users && count > 0;
@@ -33,16 +39,13 @@ export function sensitivities(c, radio = modem(c)) {
 
 // The link matrix contains path losses only. Device type belongs to the
 // receiving column, independent of sender and the direction of the ACK.
-export function receivers(c, n = c.users + c.beacons, radio = modem(c)) {
-  const spec = sensitivities(c, radio);
+export function receivers(c, roster = c.users + c.beacons, radio = modem(c)) {
+  const nodes = Array.isArray(roster) ? roster : null;
+  const n = nodes?.length ?? roster;
+  const isX1 = cardModels(c, nodes, n);
+  const spec = levelsFor(c, radio, isX1.reduce((sum, x1) => sum + x1, 0));
   const levels = new Float64Array(n).fill(spec.camp);
-  const order = deviceOrder(c.users, c.seed);
-  const isX1 = new Uint8Array(n);
-  for (let k = 0; k < order.length; k++) {
-    const id = order[k];
-    isX1[id] = Number(k < spec.count);
-    levels[id] = isX1[id] ? spec.x1 : spec.t1000;
-  }
+  for (let i = 0; i < c.users; i++) levels[i] = isX1[i] ? spec.x1 : spec.t1000;
   const model = (id) => (id < 0 ? spec.label : id >= c.users ? 'Camp' : isX1[id] ? 'X1' : 'T1000-E');
   return { ...spec, levels, isX1, model };
 }

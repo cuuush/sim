@@ -10,6 +10,7 @@ export const topics = {
   experiments: ['patches.html', 'Experimental firmware patches'],
   gps: ['demand-validation.html#why-channel-order-matters', 'How GPS sharing changes traffic'],
   demand: ['demand-validation.html', 'Traffic and GPS assumptions'],
+  dynamics: ['dynamics.html', 'Movement, squads and GPS traffic'],
   squads: ['squads.html', 'Squad sizes and radio placement'],
   sherwood: ['sherwood.html', 'Test a broadcast from Sherwood Court'],
   meter: ['channel-use.html#read-the-chart', 'How to read channel utilization'],

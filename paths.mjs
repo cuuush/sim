@@ -53,6 +53,25 @@ export function packPaths(tag, loss, users, heat, power, heatSource) {
   return bytes;
 }
 
+// Moving audiences change the loss on a subset of the starting links.
+// Store the exact changed Float32 bits, indexed against a validated base,
+// without a source-specific coverage raster or any packet results.
+export function packMotion(scan, start) {
+  const { tag, users, loss } = scan;
+  const header = new TextEncoder().encode(JSON.stringify({ tag, users, relativeTo: start.tag }));
+  const offset = 4 + Math.ceil(header.byteLength / 4) * 4;
+  const bytes = new Uint8Array(offset + 2 * users * (users - 1));
+  new DataView(bytes.buffer).setUint32(0, header.length, true);
+  bytes.set(header, 4);
+  const delta = new Uint32Array(bytes.buffer, offset);
+  const current = new Uint32Array(loss.buffer, loss.byteOffset, loss.length);
+  const first = new Uint32Array(start.loss.buffer, start.loss.byteOffset, start.loss.length);
+  const width = scan.nodes.length;
+  for (let i = 1, k = 0; i < users; i++)
+    for (let j = 0; j < i; j++) delta[k++] = current[i * width + j] ^ first[i * start.nodes.length + j];
+  return bytes;
+}
+
 function readAsset(buffer) {
   if (!buffer) return null;
   try {
@@ -66,11 +85,20 @@ function readAsset(buffer) {
   }
 }
 
-export function unpackPaths(buffer) {
+export function unpackPaths(buffer, start) {
   const asset = readAsset(buffer);
   if (!asset || asset.from != null) return null;
   const { tag, users, power, heatSource = 0, data } = asset;
   const count = (users * (users - 1)) / 2;
+  if (asset.relativeTo != null) {
+    if (start?.tag !== asset.relativeTo || start?.users !== users || data.length !== count) return null;
+    const first = new Uint32Array(start.loss.buffer, start.loss.byteOffset, start.loss.length);
+    const delta = new Uint32Array(data.buffer, data.byteOffset, count);
+    const bits = new Uint32Array(count);
+    for (let i = 1, k = 0; i < users; i++)
+      for (let j = 0; j < i; j++, k++) bits[k] = first[i * start.nodes.length + j] ^ delta[k];
+    return { tag, loss: { users, triangle: new Float32Array(bits.buffer) } };
+  }
   if (data.length !== count + 210 * 210) return null;
   // Keep a view into the file. Expanding all five minutes here would
   // retain a second square matrix per minute even after tracing the poles.
@@ -196,6 +224,26 @@ export function snapshot(terrain, c, nodes, previous, bundle, collect, extension
   const scan = { tag, nodes, terrain, loss, terms, users: c.users };
   signatures.set(scan, state);
   return scan;
+}
+
+// Paired experiments keep the original walk plans and clock, including
+// sub-minute GPS and RF samples, but use the study's actual radios. A long
+// walk can outlast the experiment by many minutes. Trace only visited frames.
+export function studyScans(scans, build) {
+  const base = scans[0].movementBase;
+  if (!base) return scans.map(build);
+  const paths = scans.map((original, i) => {
+    if (!i) return build(original, i);
+    let scan;
+    const get = () => (scan ??= build(original, i));
+    return {
+      get nodes() { return get().nodes; },
+      get terrain() { return get().terrain; },
+      get loss() { return get().loss; },
+    };
+  });
+  paths[0].movementBase = { ...base, nodes: paths[0].nodes };
+  return paths;
 }
 
 export function rasterKey(scan, c, source) {

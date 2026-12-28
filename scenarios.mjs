@@ -23,7 +23,7 @@ const primary = [
 const more = {
   'At the stages': [
     ['woods', 'DM through the trees'],
-    ['group', 'Find 4 friends after dark'],
+    ['group', 'Find your group after dark'],
     ['exit', 'DM as Ranch lets out'],
     ['turnover', 'All stages let out together'],
   ],
@@ -151,7 +151,15 @@ export function redistribute(base, c, site, participants) {
     next.people[2 * p.person + 1] = p.y;
     taken.add(id);
   }
-  for (let i = 0; i < c.users; i++) next.nodes[i].radioId = base.nodes[i].radioId;
+  for (let i = 0; i < c.users; i++) {
+    const previous = base.nodes[i];
+    next.nodes[i].radioId = previous.radioId;
+    if (previous.deviceRank != null) next.nodes[i].deviceRank = previous.deviceRank;
+    if (previous.crewId != null) {
+      next.nodes[i].crewId = previous.crewId;
+      next.nodes[i].crewOrder = previous.crewOrder;
+    }
+  }
   for (let i = c.users; i < next.nodes.length; i++) next.nodes[i] = base.nodes[i];
   if (base.departingStage != null) next.departingStage = base.departingStage;
   return next;
@@ -264,6 +272,7 @@ export function reviewResult({ key, c, trial, nodes, source, friend, group, dm }
     via,
     campName,
     camp,
+    senderMeter: trial.senderMeter,
     busy: trial.senderBusy,
     deferrals: trial.busyDeferrals,
     delay: first?.t,
@@ -435,7 +444,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     <section id="caseEvidence" hidden>
       <div class="case-stats">
         <div><b>${duration(r.delay)}</b>Wait to send</div>
-        <div><b>${percent(r.busy)}</b>Busy at sender</div>
+        <div><b>${percent(r.senderMeter ?? r.busy)}</b>${r.senderMeter == null ? 'Detectable airtime' : 'Sender radio meter'}</div>
         <div><b>${r.forwards}</b>Radios forwarding</div>
       </div>
       <p>${r.changes.preset} · ${r.changes.hops} · ${r.changes.beacons}${r.distanceM == null ? '' : ' · ' + r.distanceM + ' m at send'}</p>
@@ -448,7 +457,8 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
       <details><summary>Packet timing</summary>
         <p>${r.bytes} bytes including headers · ${duration(r.air)} on air per original packet. ${r.attempts} sender attempts, ${r.deferrals} busy-channel deferrals and ${r.transmissions} transmissions including replies.</p>
         <p>${r.transmissions && (r.cutoff == null || r.end <= r.cutoff) ? 'Last transmission ends at ' + duration(r.end) + '.' : ''} ${r.pending ? 'Packets were still pending after ' + duration(r.cutoff) + '.' : ''}</p>
-        <p>Relays count distinct radios forwarding the message across all paths. They may continue after delivery. The sender requested transmission ${r.at} s into this run. Busy time covers the previous minute. Simulated noise floor ${r.noise.toFixed(1)} dBm.</p>
+        <p>Relays count distinct radios forwarding the message across all paths. They may continue after delivery. The sender requested transmission ${r.at} s into this run. Simulated noise floor ${r.noise.toFixed(1)} dBm.</p>
+        ${r.senderMeter == null ? '' : `<p>The sender radio meter uses the same six ten-second buckets as Live at request time. Signals were detectable for ${percent(r.busy)} of the preceding minute, including signals the radio could not count.</p>`}
         <p>A preset change applies to the entire fleet. This comparison covers one simulated send.</p>
       </details>
       ${log(history)}
@@ -457,7 +467,7 @@ export function showReview({ r, prior, history, open, replay, inspect, adjust, c
     false,
     `<p><b>Last delivery</b> measures when the last successful recipient got a copy. Relays may keep sending afterward.</p>
     <p>Open <b>Details → Inspect radio paths</b> to check individual misses. For a DM, look for the acknowledgment on the return trip too.</p>
-    ${wikiLinks('replay', 'misses')}`,
+    ${wikiLinks('replay', 'misses', 'meter')}`,
   );
   if (r.duration) $('caseReplay').onclick = replay;
   $('caseDetails').onclick = inspect;

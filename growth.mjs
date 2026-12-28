@@ -1,4 +1,5 @@
 import { carryFor, distribution, generate } from './scene.mjs';
+import { assignCrews } from './squads.mjs';
 
 // Keep a short history per physical crowd. Moving a retained radio updates
 // its object in all sizes. Starting a new crowd releases the old history.
@@ -94,16 +95,22 @@ export function grow(base, c, site, users, keep = []) {
     if (selected.length < users) {
       // Draw from the same people without replacement. Existing wearers
       // may have moved relative to the generated coordinates.
-      const candidates = generate(config, site).nodes;
+      const candidates = generate({ ...config, nearbySquads: false }, site).nodes;
+      const newcomers = [];
       for (const p of candidates) {
         if (quota[p.group] <= 0 || owners.has(p.person)) continue;
         const retained = state.radios.get(p.person);
         if (!retained) {
           p.radioId = state.next++;
           state.radios.set(p.person, p);
+          newcomers.push(p);
         }
         add(retained ?? p);
       }
+      // New attendees get their own seeded draw. A returning wearer keeps
+      // the same private key even after their compact array index changes.
+      if (c.nearbySquads && newcomers.length)
+        assignCrews(newcomers, c.seed + 7919 * newcomers[0].radioId);
     }
   }
   if (selected.length !== users) throw new Error('Insufficient eligible attendees');

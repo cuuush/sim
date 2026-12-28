@@ -2,7 +2,7 @@
 // background demand, and fading draws. Re-run contention and forwarding.
 import { recipients } from './audience.mjs';
 import { simulate } from './network.mjs';
-import { snapshot } from './paths.mjs';
+import { snapshot, studyScans } from './paths.mjs';
 import { campAt } from './camping.mjs';
 import { clearSpot } from './scene.mjs';
 
@@ -34,7 +34,7 @@ export function* planStudy({ c, source, friend, dm, audience, isolated, candidat
       throw Error('Choose a campground point');
     const settings = { ...c, beacons: c.beacons + 1 };
     for (const radioHeight of [2.4, 3, 5]) {
-      const paths = scans.map((frame) =>
+      const paths = studyScans(scans, (frame) =>
         snapshot(
           frame.terrain,
           settings,

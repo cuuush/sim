@@ -1,7 +1,7 @@
 import { trafficLegend, trafficKind } from './message-type.mjs';
 export { trafficLegend, trafficKind };
-// Walkers move between waypoints. Packet fields, transmitter badges and
-// receiver samples all use the RF snapshot chosen at the start of the frame.
+// Live dots sample the walking clock. A transmitting radio's badge and
+// receiver samples stay at the RF positions used when that frame started.
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { figureOpacity } from './people.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
@@ -158,7 +158,7 @@ function emitter(ctx, x, y, event, t, dropping) {
 }
 
 export class TrafficLayer extends PulseLayer {
-  constructor({ frames, load, people, heatmap = false }) {
+  constructor({ frames, load, people, heatmap = false, wearerAt }) {
     super({ events: load.transmissions }, load.margins);
     this.frames = frames;
     this.load = load;
@@ -166,6 +166,13 @@ export class TrafficLayer extends PulseLayer {
     this.heatmap = heatmap;
     this.air = airtimeIndex(load.transmissions);
     this.xy = radioPositions(frames, 0);
+    if (wearerAt) {
+      this.wearerAt = wearerAt;
+      this.movers = [];
+      this.moving = new Uint8Array(frames[0].length);
+      this.seenFrames = 1;
+      this.trackWearers();
+    }
   }
   ink(event) {
     return inks[trafficKind(event)];
@@ -176,21 +183,61 @@ export class TrafficLayer extends PulseLayer {
     if (this.grid) this.grid.canvas.width = 0;
     if (this.glow) this.glow.canvas.width = 0;
   }
-  // The same fixed coordinates were used to calculate all link margins
-  // in this snapshot. Do not shift those samples with the walking dots.
-  packetPositions(snapshot) {
+  // The worker selects the walkers. Live appends one minute at a time,
+  // including after a stationary start. Compare positions across worker
+  // messages since structured cloning can change object identity.
+  trackWearers() {
+    if (!this.wearerAt || this.seenFrames === this.frames.length) return;
+    const base = this.frames[0];
+    while (this.seenFrames < this.frames.length) {
+      const frame = this.frames[this.seenFrames++];
+      for (let i = 0; i < base.length; i++) {
+        const p = base[i];
+        if (this.moving[i] || p.beacon || p.moved) continue;
+        if (frame[i].x === p.x && frame[i].y === p.y) continue;
+        this.movers.push(i);
+        this.moving[i] = 1;
+      }
+    }
+    this.renderedWalk = this.txWalk = undefined;
+  }
+  sampleRadios(time, out) {
+    if (!this.wearerAt) return radioPositions(this.frames, time, out);
+    this.trackWearers();
+    for (const i of this.movers) {
+      const p = this.wearerAt(i, time);
+      out[i * 2] = p.x;
+      out[i * 2 + 1] = p.y;
+    }
+    return out;
+  }
+  // Keep the five-second RF sample separate from the current display
+  // clock and queue measurement. A pan or hold can reuse the same buffers.
+  packetPositions(snapshot, walk) {
     if (this.frames.length === 1) return this.xy;
+    if (this.wearerAt && walk != null) {
+      this.trackWearers();
+      if (this.txWalk !== walk) {
+        this.sampleRadios(walk, (this.txXY ??= this.xy.slice()));
+        this.txWalk = walk;
+      }
+      return this.txXY;
+    }
     const positions = (this.rfPositions ??= []);
     return (positions[snapshot] ??= pulsePositions(this.frames[snapshot]));
   }
   tile(i) {
     const e = this.load.transmissions[i],
       n = this.frames[0].length;
-    const key = e.snapshot * n + e.from;
+    const corrected = this.wearerAt && e.walk != null;
+    // One five-second pose can straddle two different minute density grids.
+    const id = e.snapshot * n + e.from;
+    const key = corrected ? id + '@' + e.walk : id;
     const cached = this.tiles.get(key);
     if (cached && cached.grid === this.grids?.get(e)) return cached;
-    const margins = this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
-    return this.sampledTile(e, key, this.packetPositions(e.snapshot), margins);
+    const margins = e.margins ?? this.fields[e.snapshot].subarray(e.from * n, (e.from + 1) * n);
+    const xy = this.packetPositions(e.snapshot, e.walk);
+    return this.sampledTile(e, key, xy, margins);
   }
 
   crowd(ctx, sx, sy, z, w, h, map) {
@@ -276,7 +323,7 @@ export class TrafficLayer extends PulseLayer {
       // first animation frame that happened to land in this second.
       const xy =
         this.frames.length > 1
-          ? radioPositions(this.frames, this.load.walk ?? sample.second, (this.queueXY ??= new Float32Array(this.xy.length)))
+          ? this.sampleRadios(this.load.walk ?? sample.second, (this.queueXY ??= this.xy.slice()))
           : this.xy;
       queueGlow(this.image.data, xy, sample.depth, this.scratch);
       this.glow.putImageData(this.image, 0, 0);
@@ -304,7 +351,12 @@ export class TrafficLayer extends PulseLayer {
     const sample = health && this.sample;
     const sx = (x) => (x - cx) * z + w / 2,
       sy = (y) => (y - cy) * z + h / 2;
-    const xy = this.frames.length > 1 ? radioPositions(this.frames, this.walk ?? t, this.xy) : this.xy;
+    const xy = this.xy, walk = this.walk ?? t;
+    this.trackWearers();
+    if (this.frames.length > 1 && this.renderedWalk !== walk) {
+      this.sampleRadios(walk, xy);
+      this.renderedWalk = walk;
+    }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#050b1a52';
@@ -352,7 +404,7 @@ export class TrafficLayer extends PulseLayer {
     if (sample) dropRings(ctx, sample.lost, xy, sx, sy, radius, w, h, radios, layers.users);
     for (const i of active) {
       const e = this.load.transmissions[i],
-        at = this.packetPositions(e.snapshot),
+        at = this.packetPositions(e.snapshot, e.walk),
         x = sx(at[2 * e.from]),
         y = sy(at[2 * e.from + 1]);
       if (x < -28 || x > w + 28 || y < -28 || y > h + 28) continue;

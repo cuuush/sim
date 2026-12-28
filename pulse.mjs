@@ -22,11 +22,16 @@ export function pulsePositions(nodes) {
 }
 
 export function pulseFields(c, scans, trial, heat, source, frame) {
-  const hardware = receivers(c, scans[0].nodes.length),
+  const hardware = receivers(c, scans[0].nodes),
     positions = {},
     bySender = [],
     margins = [];
-  for (const { from, snapshot } of trial.events) {
+  for (const { from, snapshot, margins: actual } of trial.events) {
+    if (actual) {
+      margins.push(actual);
+      positions[snapshot] ??= pulsePositions(scans[snapshot].nodes);
+      continue;
+    }
     // A retry or receipt from the same radio on the same waypoint has
     // exactly the same link budgets. Structured clone preserves this alias.
     const rows = (bySender[snapshot] ??= []);
@@ -47,7 +52,7 @@ export function pulseFields(c, scans, trial, heat, source, frame) {
   // snapshot. Subsequent pulses use link budgets at the actual receivers.
   const first = trial.events[0];
   let raster = null;
-  if (heat && first && first.from === source && first.snapshot === frame) {
+  if (heat && first && !first.senderPose && first.from === source && first.snapshot === frame) {
     raster = new Int8Array(heat.length);
     for (let i = 0; i < heat.length; i++) raster[i] = marginCode(heat[i] - hardware.reference);
   }
@@ -374,7 +379,7 @@ export class PulseLayer {
   }
   tile(i) {
     const e = this.trial.events[i];
-    const xy = this.fields.positions[e.snapshot];
+    const xy = this.fields.walking?.[e.walk] ?? this.fields.positions[e.snapshot];
     const x = xy[2 * e.from],
       y = xy[2 * e.from + 1];
     if (this.fields.raster && this.fields.margins[i] === this.fields.margins[0])

@@ -251,7 +251,7 @@ export function deliveryReport({
   const targets = recipients(config.users, source, friend >= 0 ? [friend] : group);
   const trials = result.trials;
   const series = trials.length > 1;
-  const hardware = receivers(config);
+  const hardware = receivers(config, displayed);
   const headline = dm
     ? 'Direct message'
     : group.length
@@ -310,7 +310,7 @@ export function deliveryReport({
     const renderMiss = (states, id, origin) => {
       const s = states[id];
       const cause = s.reason === 'unsent' ? states[origin].reason : s.reason;
-      const loss = cause === 'weak' && s.via >= 0 ? lossAt(s.via, id, s.snapshot) : null;
+      const loss = cause === 'weak' && s.via >= 0 ? lossAt(s.via, id, s.snapshot, t.events[s.bestTx]?.walk) : null;
       const advice =
         cause === 'weak' && config.hops === 0
           ? 'Allow one relay hop and repeat the test. At zero hops only the sender transmits.'
@@ -479,6 +479,7 @@ export function deliveryReport({
           link(id, {
             from: s.parent >= 0 ? s.parent : s.via >= 0 ? s.via : source,
             snapshot: s.snapshot >= 0 ? s.snapshot : t.snapshot,
+            walk: t.events[s.parent >= 0 ? s.receivedTx : s.bestTx]?.walk,
             level: s.dbm ?? s.best,
             back: () => show(id),
           });

@@ -1,3 +1,5 @@
+import { movementKeys } from './load-controls.mjs';
+
 // Live edits become the shared setup. Timed experiments have their own
 // draft until explicitly applied. Clocks, queues and measurements never
 // cross between runs. Preserve the original selection if nothing changed.
@@ -49,7 +51,7 @@ export function loadSession(c, base, selection) {
       if (!shared) return { base, ...map.selection };
       return { ...map.selection, ...shared.selection, base: shared.base,
         changed: true,
-        walkChanged: map.settings.move !== shared.settings.move || !!map.settings.turnover !== !!shared.settings.turnover };
+        walkChanged: movementKeys.some(k => map.settings[k] !== shared.settings[k]) };
     },
   };
 }

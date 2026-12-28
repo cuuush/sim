@@ -1,7 +1,13 @@
+import { stages, distribution, maxCount, slowdown } from './audiences.mjs';
+import { setMovement, isSetMotion, invalidateMotion } from './set-motion.mjs';
+export { stages, distribution };
 import { visitor } from './footways.mjs';
 import { M } from './map-scale.mjs';
+import { random } from './random.mjs';
+import { assignCrews } from './squads.mjs';
+export { random };
 import { obstructed, ranchPoint } from './venue-crowd.mjs';
-import { energyDefaults } from './energy.mjs';
+import { energyDefaults, assignHardware } from './energy.mjs';
 import { builds } from './firmware.mjs';
 import { sampleCamp, campAt } from './camping.mjs';
 export { camps } from './camping.mjs';
@@ -13,27 +19,6 @@ export const LOW = 60,
   W = 840;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * M;
-
-export function random(seed) {
-  let x = seed | 0;
-  return () => {
-    x = (x + 0x6d2b79f5) | 0;
-    let t = Math.imul(x ^ (x >>> 15), 1 | x);
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Audience ellipses (centre, radii, local angle), plus approximate stage fronts.
-export const stages = [
-  { name: 'Ranch Arena', x: 1194, y: 786, rx: 54, ry: 39, angle: -0.12, front: [1248, 776] },
-  { name: 'Sherwood Court', x: 1199, y: 394, rx: 52, ry: 80, angle: 0.34, front: [1240, 318] },
-  { name: 'Tripolee', x: 983, y: 985, rx: 69, ry: 46, angle: -0.3, front: [1042, 1015] },
-  { name: 'Carousel Club', x: 1123, y: 350, rx: 24, ry: 34, angle: 0, front: [1123, 314] },
-  { name: 'The Observatory', x: 1250, y: 572, rx: 24, ry: 21, angle: 0, front: [1253, 549] },
-  { name: 'Honeycomb', x: 1297, y: 618, rx: 18, ry: 21, angle: 0, front: [1304, 597] },
-  { name: 'Grand Artique', x: 1173, y: 586, rx: 21, ry: 18, angle: 0, front: [1170, 565] },
-];
 
 export const paths = [
   [
@@ -252,29 +237,9 @@ export const planningDefaults = { ...interactiveDefaults, beacons: 10, independe
 // The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
 export const webDefaults = {
   ...planningDefaults, preset: 'MediumTurbo', venue2026: true,
+  nearbySquads: true, stableDevices: true, setMotion: 'during', moveShare: 5, departShare: 40, setStage: 1,
   carryMix: { clip: 80, pack: 20, pocket: 0 }, squadShare: 100, variedSquads: true,
 };
-
-// Largest remainders preserve the exact population, even in small groups.
-function divide(total, weights) {
-  const sum = weights.reduce((a, b) => a + b, 0);
-  const raw = weights.map((w) => (w * total) / sum),
-    counts = raw.map(Math.floor);
-  const order = raw.map((x, i) => i).sort((a, b) => raw[b] - counts[b] - (raw[a] - counts[a]));
-  for (let n = total - counts.reduce((a, b) => a + b, 0); n > 0; n--) counts[order.shift()]++;
-  return counts;
-}
-export function distribution(c, radios = true) {
-  const total = radios ? c.users : c.attendees;
-  if (c.scene === 'solo' && radios) {
-    const out = Array(9).fill(0);
-    out[c.focus] = total - 1;
-    out[7] = 1;
-    return out;
-  }
-  const [stage, camp, walk] = divide(total, [c.stage, c.camp, 100 - c.stage - c.camp]);
-  return [...divide(stage, c.split), camp, walk];
-}
 
 function inStage(i, rng, uniform = false) {
   const s = stages[i],
@@ -421,6 +386,7 @@ export function clearSpot(site, p, maxRadius = 12) {
   return null;
 }
 export function clearParking(base, site) {
+  invalidateMotion(base);
   function clear(p) {
     const q = clearSpot(site, p);
     if (!q) throw Error('No space beside a parked vehicle');
@@ -522,6 +488,8 @@ export function generate(c, site) {
     while (parked(site, p)) p = sampleCamp(anchors);
     nodes.push({ ...p, radioId: i, group: 7, beacon: true });
   }
+  if (c.stableDevices) assignHardware(nodes, c.users, c.seed);
+  if (c.nearbySquads) assignCrews(nodes, c.seed);
   return { people, nodes };
 }
 
@@ -580,16 +548,9 @@ const festivalRoutes = [
     [983, 985],
   ],
 ];
-// The density and velocity formula uses an integer count in each 12 m
-// square. At 5.4 people/m² the slow-down reaches 1 for any larger count.
-const maxCount = Math.ceil(144 * 5.4);
-const slowdown = Array.from({ length: maxCount + 1 }, (_, occupants) => {
-  const rho = occupants / 144;
-  return rho ? Math.exp(-1.913 * Math.max(0, 1 / rho - 1 / 5.4)) : 0;
-});
-
 export function movement(base, c, seconds) {
-  if (!seconds) return base;
+  if (seconds <= 0 || (c.setMotion && !c.move && base.departingStage == null)) return base;
+  if (isSetMotion(base, c)) return setMovement(base, c, seconds);
   const people = base.people.slice(),
     counts = distribution(c, false);
   const speed = random(c.crowdSeed + 33);

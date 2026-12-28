@@ -31,7 +31,7 @@ export function directCoverage(c, scan, id) {
   const n = nodes.length,
     p = nodes[id];
   if (!p?.beacon) throw Error('Choose a camp beacon');
-  const { levels, camp: threshold } = receivers(c, n);
+  const { levels, camp: threshold } = receivers(c, nodes);
   const rows = [];
 
   const paths = loss.slice(id * n, id * n + c.users);
