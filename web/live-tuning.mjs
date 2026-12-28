@@ -76,7 +76,9 @@ export function liveTuning(find, c, track, patch) {
   function walk() {
     move.setAttribute('aria-pressed', !!moving);
     move.textContent = moving ? 'Hold walk' : 'Walk';
-    move.title = moving ? 'Hold walkers in place. Radios keep running.' : 'Start stage crowds walking. Camp stays put.';
+    move.title = moving ? 'Hold walkers in place. Radios keep running.'
+      : c.setMotion === 'change' ? 'Start departures from the selected set'
+      : c.setMotion === 'during' ? 'Start gradual movement during sets' : 'Start the all-stage stress test';
   }
   move.onclick = () => {
     moving = !moving;
@@ -90,8 +92,8 @@ export function liveTuning(find, c, track, patch) {
     if (done && !move.disabled) {
       move.disabled = true;
       move.setAttribute('aria-pressed', false);
-      move.textContent = 'Arrived';
-      move.title = 'End of the modeled walk. Traffic continues here.';
+      move.textContent = 'Walk done';
+      move.title = 'The modeled walk ended. Radio traffic continues here.';
     }
   };
 }

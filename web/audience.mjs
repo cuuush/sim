@@ -1,5 +1,6 @@
 import { wikiLinks } from './wiki.mjs';
 import { random } from './scene.mjs';
+import { squadPeers } from './squads.mjs';
 
 export const routingModes = {
   auto: 'Automatic',
@@ -43,7 +44,14 @@ export function recipients(users, source, audience) {
 }
 
 // Picking another group member as sender keeps the rest of the group intact.
-export function changeSpeaker(group, oldId, nextId, users) {
+export function changeSpeaker(group, oldId, nextId, users, c, nodes) {
+  // Follow the new sender's private key when the old audience was their
+  // original squad. Keep manually selected recipients for controlled tests.
+  if (group.length && c && nodes && nextId < users) {
+    const peers = squadPeers(c, nodes, oldId);
+    if (peers.length === group.length && peers.every(id => group.includes(id)))
+      return squadPeers(c, nodes, nextId);
+  }
   if (!group.includes(nextId)) return [...group];
   // Beacons can originate tests, but are never added to a handheld roster.
   if (oldId >= users) return [];

@@ -12,7 +12,7 @@ import { grow } from '../web/growth.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, unpackPaths } from '../web/paths.mjs';
 
-const defaults = process.env.EF_STRUCTURES === '1' ? webDefaults : festivalDefaults;
+const defaults = process.env.EF_STRUCTURES === '1' ? { ...webDefaults, move: true, setMotion: 'all' } : festivalDefaults;
 const folder = defaults.structures ? '2026/' : '';
 const site = siteData();
 site.cars = vehicles(defaults.occupancy, defaults.crowdSeed, false).heights;

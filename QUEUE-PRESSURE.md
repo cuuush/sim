@@ -1,10 +1,12 @@
 # Would a group message really take 47 minutes?
 
-**The 47-minute mark is the last rebroadcast.** In the [main gate example](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast) all four friends got the message within 64 seconds. Two other copies were still queued when the last transmission ended. They were both evicted without transmitting, the last at 67 minutes.
+**The 47-minute mark is the last rebroadcast in the archived run.** In this [five-camp example](https://github.com/cuuush/sim/tree/c8656714e4cfe7ea71da0a2973c7022f487a477e) all four friends got the message within 64 seconds. Two other copies were still queued when the last transmission ended. They were both evicted without transmitting, the last at 67 minutes.
 
 ![A linear time plot for the gate send. All friends receive the message by 63.39 seconds, and the number of distinct receiving radios stops increasing at 6 minutes 50 seconds. The last of 811 transmissions ends at 47 minutes 10 seconds.](charts/gate-timeline.svg)
 
 [All 90 simulated results](out/receivers/group-pressure.csv) · [Experiment](scripts/group_pressure.mjs) · [Original routing audit](QUEUE-AUDIT.md) · [Build the chart](scripts/gate_timeline.mjs)
+
+The [updated replay](#what-changed-in-the-replay) reruns the original crowd after two radio timing fixes. The [current web example](FIRMWARE.md#current-ten-camp-example) uses ten camp clients, a different squad distribution and independent backoffs.
 
 ## Where the time went
 
@@ -72,6 +74,19 @@ The [trace writer](scripts/gate_queue_trace.mjs) tags each attempted copy, inclu
 
 **The C++ queue reproduced every outcome and the exact copy served each time.** The last five rows sum to all offers. The replay stops at the simulator's next ten-second checkpoint after the selected message clears. Only unrelated traffic remains. This rules out a queue-ordering mismatch on this input. The host supplies readable priorities, a simplified router-to-radio handoff and unlimited allocation. It cannot catch receptions or offers the simulator omitted, decide whether a cancellation should have been requested or validate the times between service opportunities.
 
+## What changed in the replay?
+
+A regression check expected the five-client example to end at 2,830.28 seconds. Replaying that fixture with the current code produced a different answer. We reran the archived simulator and verified that its radio loss matrix and original sender matched the current fixture. The archived code reproduced the published 811 transmissions. The version before the [movement audit](DYNAMICS.md) already produced 676.
+
+The first difference came during the warm-up. One radio had already acquired a packet when it would have checked for a clear channel. [The updated timing](https://github.com/cuuush/sim/commit/14fb39f) restarts that transmit timer if reception finishes during the proposed scan. Another change removes a waiting acknowledgment when a radio hears the corresponding receipt. Temporarily reverting both rules in an isolated comparison restored the first 35,000 queue decisions, the 811 transmissions and the archived final time. The web simulator retains both corrections.
+
+| EF27 five-client replay | Last friend reached | TX for this message | Last TX ended | All queue offers |
+| --- | ---: | ---: | ---: | ---: |
+| Archived timing | 63.39 s | 811 | 2,830.28 s | 251,625 |
+| Updated timing | 106.65 s | 676 | 4,289.27 s | 464,446 |
+
+The pinned C++ queue matched each replay when given the corresponding sequence of offers, removals and service opportunities. The updated replay ran longer, exposing it to more background requests. These totals cover different lengths of time. The comparison establishes how sensitive one message can be to competing traffic. It does not establish a typical festival delay.
+
 ## What remains uncertain?
 
 1. **Background demand and adoption.** The model's [routine mix](web/traffic-mix.mjs) gives each user 0.25 shared texts and 0.15 DMs per hour, plus 0.4 private texts for an assumed 65% of users. That is 330 expected requests per hour across 500 radios. It assumes every active squad user has enabled private positions. The [shipped example channel](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L18-L25) starts with positions disabled. Private sharing, known contacts and the proportion of relay-capable clients are unmeasured. A single radio can count only the messages it receives and understands.
@@ -89,9 +104,15 @@ The deciding observation is whether unreadable copies stay queued through duplic
 Use Node 24 and the repository's site data. The C++ check also needs Python 3, Git, a C++20 compiler and the [EF27 checkout](QUEUE-AUDIT.md#host-check-against-firmware-sources). Synthetic experiments need no monitor backup.
 
 ```sh
-node scripts/group_pressure.mjs 42 43 44 45 46 > group-pressure.csv
+# Archived chart, table and host replay
+archive=$(mktemp -d)
+git archive c8656714e4cfe7ea71da0a2973c7022f487a477e web scripts | tar -x -C "$archive"
+node "$archive/scripts/group_pressure.mjs" 42 43 44 45 46 > group-pressure.csv
 cmp group-pressure.csv out/receivers/group-pressure.csv
-node scripts/gate_timeline.mjs > gate-timeline.svg
+node "$archive/scripts/gate_timeline.mjs" > gate-timeline.svg
+python3 "$archive/scripts/check_ef27_queue.py" ../ef27-firmware --gate
+
+# Current host replay of the same five-client setup
 python3 scripts/check_ef27_queue.py ../ef27-firmware --gate
 npm test
 ```

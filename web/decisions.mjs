@@ -124,6 +124,7 @@ export function areaReport({
   const areas = areasFor(preview, c.users, audience, nodes);
   const { counts, total, hits, ids } = coverageCounts(preview, c.users, audience);
   const pending = preview.trial.truncated;
+  const { senderMeter, senderBusy } = preview.trial;
   const request = Number.isFinite(c.probeAt)
     ? 'Request at ' + c.probeAt + ' s'
     : 'Next send · test ' + (preview.testIndex + 1) + ' of 8';
@@ -136,7 +137,7 @@ export function areaReport({
       compare
         ? `<div class="quiet-pair"><b>With traffic · ${hits}/${total} received</b>
       <b id="quietResult" role="status">Checking quiet channel…</b>
-      <small>${preview.trial.senderBusy.toFixed(1)}% airtime near sender before request · ${preview.trial.events.length ? preview.trial.events[0].t.toFixed(2) + ' s to first TX' : 'No transmission'} </small></div>`
+      <small>${senderMeter == null ? 'Detectable airtime' : 'Sender radio meter'} ${(senderMeter ?? senderBusy).toFixed(1)}% at request · ${preview.trial.events.length ? preview.trial.events[0].t.toFixed(2) + ' s to first TX' : 'No transmission'} </small></div>`
         : ''
     }
     <p class="sub">${request} to ${total} ${audience.length ? 'selected' : 'other'} ${total === 1 ? 'radio' : 'radios'}. ${pending ? 'Packets were still pending at cutoff. ' : ''}Select an area to inspect a receiver.</p>
@@ -156,11 +157,11 @@ export function areaReport({
     `<h3>Reading the reach chart</h3>
     <p>Direct counts recipients who heard the original sender. A relay forwards a copy to another radio. A recipient who first heard that copy counts under Via another radio.</p>
     <p>The quiet comparison uses the same sender, audience, settings and terrain. Only this message, its retries and relays contend. Removing other traffic also changes relay timing and can change which path works. Each count describes one send.</p>
-    <p>Airtime is the share of the previous minute with detectable signals at the sender. It does not measure delivery probability. Each receiver hears different interference.</p>
+    <p>The sender radio meter uses the same six ten-second buckets as Live, sampled at the request. Each receiver hears different interference. ${senderBusy == null ? '' : `Signals were detectable for ${senderBusy.toFixed(1)}% of the preceding minute, including signals the radio could not count.`}</p>
     <p>Already receiving means the radio had locked onto a competing packet. Interference means overlapping signals prevented decoding. Transmitting means the radio needed to listen while sending. Too weak means no completed copy reached its sensitivity threshold. Open Packet trace to inspect individual attempts.</p>
     <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
     <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>
-    ${wikiLinks('misses', 'route')}`,
+    ${wikiLinks('misses', 'route', 'meter')}`,
   );
   compare?.(ids);
   $('trySettings').onclick = () => study();

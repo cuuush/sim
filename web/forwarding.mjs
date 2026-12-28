@@ -1,6 +1,8 @@
 // EF27 reference revision 5741a58. A channel key selects who can read the
 // payload. All these channels share one RF frequency and one contention queue.
-import { random } from './scene.mjs';
+import { random } from './random.mjs';
+import { partition, squadRosters, variableSizes } from './squads.mjs';
+export { squadRosters, variableSizes, trafficGroups } from './squads.mjs';
 
 // A measured cutoff takes precedence. Otherwise an evicted or cancelled
 // copy can outlive the final transmission, including in an RF-silent run.
@@ -31,63 +33,10 @@ export function receptionPath(trial, id, reply = false) {
   return legs.reverse();
 }
 
-// Dundee City Council, Radio 1 Big Weekend 2023, Q3a (3,819 attendees).
-// These rounded percentages describe *people*. Divide by size to sample
-// whole squads without overrepresenting big parties. Condition on 2+,
-// representing the open 10+ bin by 13 (recovers the reported mean of 4.3).
-// This is a proxy for EF radio adoption. See SQUADS.md.
-const frequencies = [[2,34], [3,13], [4,20], [5,7], [6,8], [7,3], [8,4], [9,1], [13,7]]
-  .map(([size, share]) => [size, share / size]);
-
-function squadSize(left, draw) {
-  // Keep an exact partition even for a tiny fleet. A pair or trio can
-  // always complete a remainder of at least two.
-  let total = 0;
-  for (const [size, weight] of frequencies)
-    if (size <= left && size !== left - 1) total += weight;
-  let cursor = draw * total;
-  for (const [size, weight] of frequencies) {
-    if (size > left || size === left - 1) continue;
-    cursor -= weight;
-    if (cursor < 0) return size;
-  }
-  throw RangeError('A squad needs a peer');
-}
-
-// The traffic scenario assumes disjoint squads with no camp radios. Group size
-// includes the sender. Keep a leftover user in the last squad so they can chat.
-// Use a separate RNG so a key change cannot change who asks to send or when.
-export function trafficGroups(users, size, seed, varied = false) {
-  if (!Number.isInteger(users) || users < 2 || !Number.isInteger(size) || size < 2)
-    throw new RangeError('A private chat needs at least two handhelds');
-  const rng = random(seed + 98191);
-  const ids = Array.from({ length: users }, (_, i) => i);
-  for (let i = users - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  return partition(ids, size, varied ? random(seed + 63551) : null);
-}
-
-function partition(ids, size, draw) {
-  const users = ids.length;
-  const groups = [];
-  for (let i = 0; i < users; i += size) {
-    if (draw) size = squadSize(users - i, draw());
-    if (i && i === users - 1) groups.at(-1).push(ids[i]);
-    else groups.push(ids.slice(i, i + size));
-  }
-  return groups;
-}
-
-// Explicit controlled audiences take precedence over the festival mix.
-export const variableSizes = c => !!c.variedSquads && !c.chatSize;
-export const squadRosters = c => trafficGroups(c.users, c.chatSize || 5, c.seed, variableSizes(c));
-
 // One membership mask per key, reused across packets and movement snapshots.
 // probeGroup lists recipients only. chatSize controls background and surge
 // texts. Private position fixes always use a squad, even during public chat.
-export function channelKeys(c, n, source, enableProbe) {
+export function channelKeys(c, n, source, enableProbe, nodes) {
   const key = (ids) => {
     const members = new Uint8Array(n);
     for (const id of ids) members[id] = 1;
@@ -103,7 +52,7 @@ export function channelKeys(c, n, source, enableProbe) {
   const squads = [];
   if (c.users < 2 && !c.chatSize) squads[0] = key([0]);
   else {
-    for (const ids of squadRosters(c)) {
+    for (const ids of squadRosters(c, nodes)) {
       const shared = key(ids);
       for (const id of ids) squads[id] = shared;
     }
@@ -115,7 +64,7 @@ export function channelKeys(c, n, source, enableProbe) {
   if (probe && c.mixedTraffic && source < c.users) {
     // Opening an existing squad must keep its DM peer order and key.
     const current = squads[source];
-    if (variableSizes(c) && current.ids.length === probe.ids.length && current.ids.every(id => probe.members[id]))
+    if (current.ids.length === probe.ids.length && current.ids.every(id => probe.members[id]))
       return { probe: current, squads };
     const displaced = [];
     const intact = [];

@@ -27,6 +27,27 @@ export function deviceOrder(users, seed) {
   return ids;
 }
 
+// Preserve the fresh seeded permutation. Attach its percentile to the
+// wearer so removing a different radio leaves their receiver unchanged.
+export function assignHardware(nodes, users, seed) {
+  const order = deviceOrder(users, seed);
+  for (let i = 0; i < users; i++) nodes[order[i]].deviceRank = (i + 0.5) / users;
+}
+
+// Numeric-only fixtures and archived studies retain compact-index ordering.
+export function cardModels(c, nodes, length = c.users) {
+  const models = new Uint8Array(length);
+  if (nodes?.[0]?.deviceRank != null) {
+    const share = c.x1Share / 100;
+    for (let i = 0; i < c.users; i++) models[i] = Number(nodes[i].deviceRank <= share);
+  } else {
+    const count = Math.round(c.users * c.x1Share / 100);
+    const order = deviceOrder(c.users, c.seed);
+    for (let k = 0; k < count; k++) models[order[k]] = 1;
+  }
+  return models;
+}
+
 function median(sorted) {
   if (!sorted.length) return null;
   const middle = Math.floor(sorted.length / 2);
@@ -35,19 +56,17 @@ function median(sorted) {
 
 // Project the scored interval's TX duty per handheld. GPS draws additional current
 // during acquisition. Cap at continuous acquisition for very short fix intervals.
-export function fleet(c, txTime, end) {
+export function fleet(c, txTime, end, models = cardModels(c)) {
   if (!(end > 0) || c.users > txTime.length) throw new RangeError('Incomplete fleet observation');
-  const { users, seed, battery, idle, tx, x1Battery, x1Idle, x1Tx, x1Share, gpsSeconds } = c;
-  const newCount = Math.round((users * x1Share) / 100);
+  const { users, battery, idle, tx, x1Battery, x1Idle, x1Tx, gpsSeconds } = c;
   const oldHours = [],
     newHours = [];
   const gps = (mA, seconds) => (gpsSeconds > 0 ? mA * Math.min(1, seconds / gpsSeconds) : 0);
   const oldGPS = gps(53.26, 5),
     newGPS = gps(15.796, 15);
-  const order = deviceOrder(users, seed);
   for (let i = 0; i < users; ++i) {
-    const duty = Math.max(0, Math.min(1, txTime[order[i]] / end));
-    const isX1 = i < newCount;
+    const duty = Math.max(0, Math.min(1, txTime[i] / end));
+    const isX1 = models[i];
     const current = isX1
       ? x1Idle * (1 - duty) + x1Tx * duty + newGPS
       : idle * (1 - duty) + tx * duty + oldGPS;

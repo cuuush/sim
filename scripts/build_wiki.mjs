@@ -9,6 +9,10 @@ const sections = [
     ['FAQ','Simulator FAQ'], ['README','Simulator guide'],
   ]],
   ['Current research', [
+    ['DYNAMICS', 'What happens when a set ends?', 'Compare GPS requests, radio queues and local channel use as one stage empties.'],
+    ['MOVEMENT', 'Who moves between stages?', 'Try two audience patterns and see how paths and walking speed affect movement.'],
+    ['GPS-DYNAMICS', 'Which movement triggers a position?', 'Check GPS timing, thresholds and channel rules against EF27 and stock firmware.'],
+    ['SQUAD-DYNAMICS', 'Where friends stand', 'See how grouping nearby friends changes private deliveries and Sherwood’s local meter.'],
     ['SQUADS', 'Squad sizes and radio placement', 'See how group membership, private GPS and where radios are carried affect a broadcast.'],
     ['SHERWOOD', 'Broadcasting from Sherwood Court', 'Compare 250 and 500 handhelds at the rail, follow individual misses and test the 40% theory.'],
     ['SHERWOOD-FIRMWARE', 'What fills the channel?', 'Check EF27 forwarding, private GPS, radio power and the local airtime meter against source and paired runs.'],

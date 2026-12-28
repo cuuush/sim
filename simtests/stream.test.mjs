@@ -67,7 +67,10 @@ for (const [mode, friend, probeGroup] of [
       const dm = friend >= 0;
       const trial = simulate(c, scans, 0, friend, dm, true).trials[0];
       const live = openNetwork(c, scans, 0, friend, dm);
-      assert.ok(advance(live, 130).every((s) => !s.test));
+      const before = advance(live, 130);
+      assert.ok(before.every((s) => !s.test));
+      assert.ok(Math.abs(before.at(-1).row.observer.meter - trial.senderMeter) < 1e-10,
+        'The sender radio meter in the map review matches Live at request time');
       const samples = advance(live, 100, true);
       const result = samples.at(-1).test;
       assert.equal(result.at, 130);

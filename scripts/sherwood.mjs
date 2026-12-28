@@ -1,5 +1,6 @@
 // From the repo root: node scripts/sherwood.mjs --probe > day.csv
-// --reference reproduces the 65% / fixed-five study. --more-inside uses 60/40/0.
+// --reference reproduces the 65% / fixed-five study. --published-squads
+// uses the original mixed squad study. --more-inside uses 60/40/0.
 // --sender-inside moves only the closest radio into the wearer’s pack.
 // --probe tests the time and front-row sender series. --power checks 22 dBm.
 // No archived path matrices or private observations are needed.
@@ -22,6 +23,8 @@ const efExperiment = process.argv.includes('--experimental');
 const preset = process.argv.includes('--fast') ? 'MediumFast' : 'MediumTurbo';
 const cache = unpackPaths(grid('2026/' + (scene === 'day' ? 'afternoon' : 'paths')));
 const start = { ...webDefaults, ...festivalScenarios[scene], scene, probeGroup: [], power, preset, efExperiment };
+if (process.argv.includes('--reference') || process.argv.includes('--published-squads'))
+  Object.assign(start, { nearbySquads: false, stableDevices: false, move: false });
 if (process.argv.includes('--reference')) Object.assign(start, { squadShare: 65, variedSquads: false });
 if (process.argv.includes('--more-inside')) start.carryMix = { clip: 60, pack: 40, pocket: 0 };
 if (process.argv.includes('--fixed')) start.variedSquads = false;

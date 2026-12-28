@@ -1,7 +1,7 @@
 // Synthetic input for check_ef27_queue.py --gate. No payload or field IDs.
 import { writeSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { scenario, source, scan } from './gate_fixture.mjs';
+import { scenario, source, scan, group } from './gate_fixture.mjs';
 import { auditLoad } from '../web/network.mjs';
 import { firmwareConfig } from '../web/firmware.mjs';
 
@@ -41,10 +41,15 @@ const { trials: [t] } = auditLoad(config, [scan], audit, source);
 assert.equal(t.truncated, false);
 assert.equal(t.queueStats.waiting, 0);
 assert(t.events.length > 1 && t.end > 0);
-console.error(profile, t.events.length, 'selected transmissions, final TX end', t.end.toFixed(4), 's');
+const hits = group.map(id => t.forward[id].at).filter(Number.isFinite);
+console.error(profile, t.events.length, 'selected transmissions, final TX end', t.end.toFixed(4), 's,',
+  hits.length + '/' + group.length, 'reached, last delivery', hits.length ? Math.max(...hits).toFixed(4) : 'none');
 if (profile === 'ef27') {
-  assert.equal(t.events.length, 811);
-  assert.equal(+t.end.toFixed(4), 2830.276);
+  // Five-client pressure fixture with the RX rearm and ACK corrections
+  // from 14fb39f. See QUEUE-PRESSURE.md to reproduce the earlier 811
+  // transmissions at 2830.2760 s with the c865671 engine.
+  assert.equal(t.events.length, 676);
+  assert.equal(+t.end.toFixed(4), 4289.2714);
 }
 record([0, tag]);
 flush();

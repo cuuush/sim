@@ -58,7 +58,8 @@ export function firmwareConfig(c, firmware) {
 // Estimate the online population from viable incoming links, capped to
 // the two nRF cards' 120-entry hot NodeDB.
 export function intervalScale(c, radio, heard) {
-  const divisor = c.firmware !== 'stock' && c.eventMode ? 25 : 100;
+  const event = c.eventMode ?? (c.firmware && buildOf(c).defaults.eventMode);
+  const divisor = c.firmware !== 'stock' && event ? 25 : 100;
   return 1 + (Math.max(0, Math.min(120, heard) - 40) * 2 ** radio.sf) / (radio.khz * divisor);
 }
 

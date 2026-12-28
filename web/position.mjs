@@ -52,7 +52,7 @@ export function smartDistance(a, b, fullPrecision, coarseBits = 19) {
 // Start at t=-60 with a valid fix and independent phases in an already
 // running festival. Here squad means that 32-bit sharing is enabled on a
 // real private key. Ordinary CLIENT, no GPS jitter.
-export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhase, send, gate }) {
+export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhase, send, gate, onPosition }) {
   const stock = c.firmware === 'stock';
   const { defaults } = buildOf(c);
   // Stock 24904d0 starts with position sharing off (Channels.cpp:178–180).
@@ -73,10 +73,22 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
   const privatePrimary = squad && !(stock && coarse);
   const secondaryEnabled = !stock && squad && coarse;
   const position = c.positionSeconds ?? defaults.positionSeconds;
-  const interval = (stock && coarse ? Math.max(3600, position) : position) * scale;
+  const base = stock && coarse ? Math.max(3600, position) : position;
+  // Default.cpp:53–60 and Throttle.h:12–18 compare integer milliseconds.
+  // In seconds 512.002 - 212.002 falls just short of 300. Losing this
+  // callback on a busy radio can defer a send until the next GPS fix.
+  // Keep the original arithmetic for unversioned archived runs.
+  const milliseconds = (t) => Math.floor(t * 1000 + 1e-6);
+  const elapsed = c.firmware
+    ? (now, then) => (milliseconds(now) - milliseconds(then)) / 1000
+    : (now, then) => now - then;
+  const interval = c.firmware
+    ? Math.min(0x7fffffff, Math.trunc(Math.fround(base * 1000 * Math.fround(scale)))) / 1000
+    : base * scale;
   const stationary = Math.max(21960, interval); // Default.h:22–26,46
   // NodeDB.cpp:741–757 applies the stock minimum on the selected default
-  // channel only. EF27's event build applies it to every selected channel.
+  // channel only. EF27 PositionModule.h:141–149 enforces the smart minimum
+  // on every selected channel in event mode.
   const smartTime = c.smartTime ?? defaults.smartTime;
   const enforceMinimum = stock ? coarse : (c.eventMode ?? defaults.eventMode);
   const minimum = enforceMinimum ? Math.max(300, smartTime) : smartTime;
@@ -99,19 +111,28 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     heldPrimary = primary;
     heldCopy = secondary;
   }
-  const smart = (t) => t - lastPrimary >= minimum && smartDistance(current, last, precise, coarseBits) >= distance;
-  const copyDue = (t) =>
-    secondaryEnabled && t - lastCopy >= 900 && (t - lastCopy >= keepalive || cell(current) !== cell(copy));
+  const smart = (t) => elapsed(t, lastPrimary) >= minimum && smartDistance(current, last, precise, coarseBits) >= distance;
+  function copyDue(t) {
+    if (!secondaryEnabled) return false;
+    const age = elapsed(t, lastCopy);
+    return age >= 900 && (age >= keepalive || cell(current) !== cell(copy));
+  }
+  // Report actual attempts, including a rejected queue insertion. A due
+  // timer held by the channel gate has not attempted admission yet.
+  function attempt(t, kind, reason) {
+    onPosition?.(t, kind, reason);
+    return send(t, kind);
+  }
   function secondary(t) {
     precise = false;
-    if (send(t, 'position')) {
+    if (attempt(t, 'position', 'secondary')) {
       copy = current;
       lastCopy = t;
     }
   }
-  function primary(t) {
+  function primary(t, reason) {
     precise = privatePrimary;
-    if (!send(t, privatePrimary ? 'privateFix' : 'position')) return false;
+    if (!attempt(t, privatePrimary ? 'privateFix' : 'position', reason)) return false;
     last = current;
     lastPrimary = t;
     // A successful primary also checks secondary channels (L392–397).
@@ -135,12 +156,16 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
     // new fix invokes trySmartBroadcast outside runOnce's utilization gate.
     fix(t, point, defer = false) {
       current = point;
-      if (!defer && smart(t) && primary(t)) held(t, false, heldCopy && copyDue(t));
+      // MeshService.cpp:658–689 clears the local fix on reported lock
+      // loss. Keep the last sent position and both cadence timestamps.
+      if (!current) return held(t, false, false);
+      if (!defer && smart(t) && primary(t, 'fresh')) held(t, false, heldCopy && copyDue(t));
     },
     // L678–745: poll every 5 s, checking secondary channels first. A busy
     // period postpones evaluation. Recheck the latest sample instead of
     // forcing a stale send if the wearer has since returned to their cell.
     tick(t, busySeconds) {
+      if (!current) return;
       // A bypass is an explicit simulator stress test, not an EF27 setting.
       const blocked = c.positionGate !== false && busySeconds >= 15;
       const secondaryDue = copyDue(t);
@@ -148,9 +173,10 @@ export function positionClock(c, { squad, scale, initial, primaryPhase, copyPhas
       const due = coarseFirst && cell(current, coarseBits) === cell(last, coarseBits) ? stationary : interval;
       // The firmware checks position_broadcast_smart_enabled only in
       // runOnce(). The fresh-fix callback above bypasses that check.
-      const primaryDue = t - lastPrimary >= due || (c.smartEnabled !== false && smart(t));
+      const scheduled = elapsed(t, lastPrimary) >= due;
+      const primaryDue = scheduled || (c.smartEnabled !== false && smart(t));
       held(t, blocked && primaryDue, blocked && secondaryDue);
-      if (primaryDue && !blocked) primary(t);
+      if (primaryDue && !blocked) primary(t, scheduled ? 'scheduled' : 'movement');
     },
   };
 }

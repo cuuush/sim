@@ -1,3 +1,4 @@
+import { mapWearerAt, isSetMotion } from './set-motion.mjs';
 import { wikiLinks } from './wiki.mjs';
 import { observerReport } from './local-observer.mjs';
 import { trafficLegend } from './traffic-layer.mjs';
@@ -15,7 +16,7 @@ const key = ([hex, label]) =>
   '<span><em class="dot" style="background:' + hex + ';box-shadow:none"></em>' + label + '</span>';
 const heat = view => view === 'queues' || view === 'loss';
 
-export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull, sender, download }) {
+export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull, sender, squadSizes, download }) {
   let player, stream, data;
   let selected = 0, speed = 1, view = 'airtime', resume = true, closed = false;
   const compact = matchMedia('(max-width: 760px), (max-height: 520px)');
@@ -49,13 +50,14 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
   function settings() {
     $('dialog').returnValue = '';
     stress({
-      c, track, download, apply,
+      c, track, download, apply, squadSizes,
       open(title, html, wide) {
         open(title, html, wide, `
           <p>Use the texts/h slider, Edit mix and Walk on the map to change live traffic. Advanced radio and fleet changes start a new simulation.</p>
-          <p><b>Walk</b> moves stage audiences along their routes. Campers stay put. GPS reports depend on sharing, movement and the firmware’s airtime rules. A live walk ends at the last modeled waypoint.</p>
+          <p><b>During sets</b> spreads departures over ten minutes. <b>One set ends</b> concentrates departures at the chosen stage in five minutes. The other stages keep their usual pace. Both shares refer to people in each audience, including those without radios.</p>
+          <p>Turn off <b>Start walking on play</b> to watch the network settle first. Tap <b>Walk</b> to start the route without resetting queues. In the two set patterns, people finish their trips even after the departure window closes. GPS fixes and radio traffic continue.</p>
           <p><b>Send</b> uses the sender and audience selected on the map, with the current queues, radio clocks and interference.</p>
-          ${wikiLinks('traffic', 'firmware')}`);
+          ${wikiLinks('dynamics', 'traffic', 'firmware')}`);
       },
     });
   }
@@ -71,11 +73,23 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     const { load } = data;
     const mix = load.monitors[index].mix.at(-1) ?? load.initial.mix[index];
     const total = key => load.series.reduce((sum, r) => sum + r[key], 0);
+    const row = load.series.at(-1) ?? load.initialSample.row;
+    const mobility = row.movement ? `<p>Of ${c.users} handhelds, ${row.movement.departed} have left a stage since the walk began. ${row.movement.enRoute} are on a path${!row.walking && row.movement.enRoute ? ' with movement on hold' : ''}.</p>` : '';
+    const gps = key => load.series.reduce((sum, r) => sum + (r.positionRequests?.[key] ?? 0), 0);
     open(load.monitors[index].name + ' · Network load',
       airtimeReport(load, index, second) + mixReport(mix, load.series) +
       queueReport(load.health, index, second, view === 'loss' ? 'drops' : heat(view)) +
       observerReport(sender().split(' → ')[0], load.series) +
-      `<p>Across the mesh in the last ${second} s, ${total('relays')} relay copies went on air.
+      `<details><summary>GPS activity · ${total('posTx')} original sends</summary>
+        ${mobility}<p>Across the mesh in the last ${second} s, radios sharing positions sampled ${total('fixes')} fixes.
+        Movement triggered ${gps('fresh') + gps('movement')} requests
+        (${gps('fresh')} on a fresh fix and ${gps('movement')} on a periodic check).
+        Another ${gps('scheduled')} were scheduled and ${gps('secondary')} were coarse copies.</p>
+        <p>Full queues rejected ${total('rejectedGPS')} new GPS packets and evicted ${total('evictedGPS')}.
+        Radios canceled ${total('cancelledGPS')} queued updates. ${row.pendingGPS} are still waiting.</p>
+        <p>Original sends count GPS packets that went on air in this window, including earlier requests. Relayed copies appear separately in Mix.</p>
+        ${wikiLinks('dynamics')}</details>
+      <p>Across the mesh in the last ${second} s, ${total('relays')} relay copies went on air.
       ${total('opaque')} came from radios without the key, including ${total('kept')} sent after hearing another copy while waiting.
       Radios canceled ${total('cancelled')} queued relays after hearing readable duplicates.</p>
       <p>Send uses ${sender()}. The simulator can see who received each copy. A real group sender cannot.</p>`,
@@ -92,7 +106,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     }
     stream = streamView(load, pull, sender);
     const snaps = [base, ...motion];
+    const walkConfig = { ...c, move: true };
     data = { frames: snaps.map(s => s.nodes), people: snaps.map(s => s.people), load,
+      wearerAt: isSetMotion(base, walkConfig) ? mapWearerAt(base, walkConfig) : null,
       heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i) };
     $('liveWait').hidden = true;
     $('live').hidden = $('stations').hidden = false;

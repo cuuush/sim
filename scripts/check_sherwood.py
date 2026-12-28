@@ -49,7 +49,7 @@ def collect(squads):
                 archive.seek(0)
                 subprocess.run(["tar", "-xf", "-"], cwd=tmp, stdin=archive, check=True)
             shutil.copyfile(ROOT / "scripts/sherwood.mjs", Path(tmp) / "scripts/sherwood.mjs")
-        extra = [] if squads else ["--reference"]
+        extra = ["--published-squads"] if squads else ["--reference"]
         for case, flags in (SQUADS if squads else CASES).items():
             print(case, file=sys.stderr)
             output = subprocess.check_output(["node", "scripts/sherwood.mjs", *extra, *flags],

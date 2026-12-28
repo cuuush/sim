@@ -1,7 +1,7 @@
 // Approximate public walkways from the 2026 venue guide, registered to
 // the stage fronts and booth rows in this simulation (1.5 m / map unit).
-// The current crowd sampler uses the same corridors. Turnover still
-// follows its own broader set-change routes.
+// The current crowd sampler and during/end-of-set routes share these
+// corridors. Historical turnover follows its own broader routes.
 import { M } from './map-scale.mjs';
 export const venueGates = [
   [904, 968], // Main Street
@@ -14,7 +14,7 @@ export const avenueWidth = 9,
   trailWidth = 4.6;
 
 // prettier-ignore
-const avenues = [
+export const avenues = [
   // Follow the concourse from Main Street through Tripolee's sponsor
   // row, across Water Road, then along the south side of Ranch.
   [670,998, 810,998, 851,992, 883,981, 904,968, 916,961, 943,957, 970,943, 994,923,
@@ -30,7 +30,7 @@ const avenues = [
 ];
 
 // prettier-ignore
-const trails = [
+export const trails = [
   // West edge of Sherwood Forest up to Wander Whirled and Center Stage.
   [1115,700, 1119,659, 1135,632, 1141,590, 1134,542, 1129,492, 1128,443, 1129,405, 1126,381],
   // The two north/south paths either side of the Memorial Trees.

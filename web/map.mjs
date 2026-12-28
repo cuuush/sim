@@ -1,3 +1,4 @@
+import { linkTime } from './moving-links.mjs';
 import { colorSignal, CoveragePreview } from './coverage-preview.mjs';
 import { Backdrop } from './camera.mjs';
 import { sensitivities } from './receivers.mjs';
@@ -328,7 +329,7 @@ export class MapView {
     if (this.heat || this.live) return;
     if (patch.completed === patch.indices.length) {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      this.coverage = new CoveragePreview(patch.total, sensitivities(this.c).reference, reduce);
+      this.coverage = new CoveragePreview(patch.total, sensitivities(this.c, undefined, this.scene?.nodes).reference, reduce);
     }
     if (!this.coverage) return;
     this.coverage.append(patch, performance.now());
@@ -382,7 +383,7 @@ export class MapView {
   }
   setHeat(values) {
     if (values) {
-      const threshold = sensitivities(this.c).reference;
+      const threshold = sensitivities(this.c, undefined, this.scene?.nodes).reference;
       this.heat = signalSurface(values, threshold);
       this.boundary = boundary(values, threshold);
       // The worker can deliver the final patch and completed field in the
@@ -1266,7 +1267,7 @@ export class MapView {
       if (!parent) return;
       branches.add(i);
       drawBranch(e.parentTx);
-      const segment = [screenAt(parent.from, parent.snapshot), screenAt(e.from, parent.snapshot)];
+      const segment = [screenAt(parent.from, parent), screenAt(e.from, parent)];
       path(ctx, segment, waveColor(parent.wave) + (e.wave < h ? '3f' : '9b'), 1.55);
     };
     if (this.layers.links) {
@@ -1278,17 +1279,17 @@ export class MapView {
         for (const i of steps[j].packets) {
           const e = trial.events[i];
           if (e.end > model.limit || (j === h && !overview.guide.revealed)) continue;
-          const a = screenAt(e.from, e.snapshot);
+          const a = screenAt(e.from, e);
           for (const id of e.received) {
             const color = waveColor(e.wave);
-            path(ctx, [a, screenAt(id, e.snapshot)], color + (j < h ? '20' : '48'), 1);
+            path(ctx, [a, screenAt(id, e)], color + (j < h ? '20' : '48'), 1);
           }
         }
       }
       for (const id of targets)
         if (heard(id)) {
           for (const leg of decodedPath(trial, id, Infinity)) {
-            const at = trial.events[leg.tx].snapshot;
+            const at = trial.events[leg.tx];
             const a = screenAt(leg.from, at),
               b = screenAt(leg.to, at);
             path(ctx, [a, b], '#06121f', 4);
@@ -1343,7 +1344,7 @@ export class MapView {
     for (const i of active) {
       const event = trial.events[i];
       if (event.from === source || targets.has(event.from)) continue;
-      const [x, y] = screenAt(event.from, event.snapshot);
+      const [x, y] = screenAt(event.from, event);
       const color = waveColor(event.wave);
       ctx.globalAlpha = 1;
       glow(ctx, x, y, 22, color);
@@ -1394,7 +1395,7 @@ export class MapView {
     for (const i of active) {
       const event = trial.events[i];
       if (event.from === source || targets.has(event.from)) {
-        const [x, y] = screenAt(event.from, event.snapshot);
+        const [x, y] = screenAt(event.from, event);
         const color = waveColor(event.wave);
         if (event.wave) relayBadge(ctx, x, y, event, color);
         else dot(ctx, x, y, 14, null, color, 2.5);
@@ -1428,14 +1429,14 @@ export class MapView {
     const focused = pulse.scenario && targets.size > 0;
     const waypoint =
       pulse.scenario && this.c.move && !overview?.guide
-        ? clamp(Math.round((trial.at + time) / 60), 0, 4)
+        ? Math.max(0, Math.round((trial.at + time) / 60))
         : state.snapshot;
     pulse.waypoint = fields?.positions[waypoint]
       ? waypoint
       : fields?.positions[state.snapshot]
         ? state.snapshot
         : undefined;
-    const positions = fields?.positions[pulse.waypoint];
+    const positions = fields?.walking?.[linkTime(trial.at + time)] ?? fields?.positions[pulse.waypoint];
     pulse.positions = positions;
     // Reuse one projection per radio across links, markers and progress
     // rings. Reproject after seeking to another waypoint or panning.
@@ -1457,13 +1458,12 @@ export class MapView {
     const screen = (i) => projection[i];
     // Radios keep walking. Draw each historical path and active emitter
     // at the waypoint that supplied the link budget for that packet.
-    const screenAt = (i, snapshot) => {
-      const xy = fields?.positions[snapshot];
+    const screenAt = (i, event) => {
+      const xy = fields?.walking?.[event.walk] ?? fields?.positions[event.snapshot];
       return xy && xy !== positions ? [sx(xy[2 * i]), sy(xy[2 * i + 1])] : screen(i);
     };
     const segmentAtSend = ({ from, to, tx }) => {
-      const snapshot = events[tx].snapshot;
-      return [screenAt(from, snapshot), screenAt(to, snapshot)];
+      return [screenAt(from, events[tx]), screenAt(to, events[tx])];
     };
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
@@ -1500,10 +1500,10 @@ export class MapView {
       for (const e of events) {
         if (e.t > time) break;
         if (e.end > time || !e.received.length || !visible(e)) continue;
-        const a = screenAt(e.from, e.snapshot);
+        const a = screenAt(e.from, e);
         ctx.beginPath();
         for (const id of e.received) {
-          const b = screenAt(id, e.snapshot);
+          const b = screenAt(id, e);
           ctx.moveTo(a[0], a[1]);
           ctx.lineTo(b[0], b[1]);
         }
@@ -1523,8 +1523,8 @@ export class MapView {
         if (!parent || !visible(parent)) continue;
         const heard = (e.reply ? backward : forward)?.[e.from];
         if (e.end <= time && heard?.receivedTx === e.parentTx) continue;
-        const a = screenAt(e.parent, parent.snapshot),
-          b = screenAt(e.from, parent.snapshot);
+        const a = screenAt(e.parent, parent),
+          b = screenAt(e.from, parent);
         const color = waveColor(parent.wave);
         path(ctx, [a, b], color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
@@ -1674,7 +1674,7 @@ export class MapView {
     // Only an on-air relay carries a hop number.
     for (const i of state.active) {
       const e = events[i],
-        [x, y] = screenAt(e.from, e.snapshot);
+        [x, y] = screenAt(e.from, e);
       if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
       if (!visible(e)) continue;
       const color = waveColor(e.wave);

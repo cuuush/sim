@@ -1,4 +1,6 @@
+import { invalidateMotion } from './set-motion.mjs';
 import { campAt } from './camping.mjs';
+import { squadPeers } from './squads.mjs';
 import { scenarios, festivalScenarios, generate, distribution, distance, stages, LOW, W } from './scene.mjs';
 
 // Scripts always start with the current fleet, mast layout seed and radio settings.
@@ -58,7 +60,7 @@ export const journeys = [
     'group',
     'people',
     'Find your group',
-    'Broadcast from Ranch Arena to four friends picked from the night crowd. See who can reply.',
+    'Broadcast from Ranch Arena to your regular squad. See who receives it.',
   ],
   [
     'lone',
@@ -113,6 +115,7 @@ export function relocate(base, id, point, name) {
   }
   Object.assign(p, point, { name, moved: true });
   if (!p.beacon) {
+    invalidateMotion(base);
     base.people[2 * p.person] = point.x;
     base.people[2 * p.person + 1] = point.y;
   }
@@ -200,6 +203,7 @@ export function setup(c, id, site) {
     split: [...split],
     focus: 0,
     move: !!c.move || id === 'turnover' || id === 'exit',
+    ...(c.setMotion && (id === 'turnover' || id === 'exit') && { setMotion: 'all' }),
     turnover: !!c.turnover && id !== 'turnover' && id !== 'exit',
     probeText: messages[id] || '',
     departureShare: id === 'exit' ? 20 : 0,
@@ -246,6 +250,7 @@ export function setup(c, id, site) {
       dm = true;
       break;
     case 'group':
+      group = squadPeers(config, base.nodes, source);
       break;
     case 'lone':
       friend = c.users - 1;

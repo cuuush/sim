@@ -1,3 +1,4 @@
+import { wearerAt } from './set-motion.mjs';
 import { wikiLinks } from './wiki.mjs';
 import { receivers, sensitivities } from './receivers.mjs';
 import { incoming, inboundMode } from './inbound-view.mjs';
@@ -23,7 +24,7 @@ import { editCarry } from './carry-controls.mjs';
 import { messageControls } from './message-controls.mjs';
 import { rateLabel } from './traffic-mix.mjs';
 import { scenarioBlob } from './export.mjs';
-import { loadMinutes } from './load-controls.mjs';
+import { loadMinutes, movementKeys, setPattern } from './load-controls.mjs';
 import { explainReason } from './network.mjs';
 import { showCamp, showChecks, heightTable } from './checks.mjs';
 import { groupReach } from './pulse.mjs';
@@ -33,7 +34,8 @@ import { siteCandidate } from './planning.mjs';
 import { showPlacement } from './placement-view.mjs';
 import { canopyStats } from './trees.mjs';
 import { broadcastPreview, chain, label as hopLabel, trialForSnapshot } from './preview.mjs';
-import { squadRosters } from './forwarding.mjs';
+import { channelKeys } from './forwarding.mjs';
+import { squadPeers } from './squads.mjs';
 import { compose, groupMembers, changeSpeaker } from './audience.mjs';
 import { copyEvidence } from './miss-reasons.mjs';
 import { deliveryReport } from './delivery.mjs';
@@ -70,7 +72,10 @@ const defaults = { ...night, scene: 'day', ...scenarios.day };
 const linkParams = new URLSearchParams(location.search);
 const saved = settingsStore(linkParams);
 const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
-const c = { ...freshDefaults(), ...saved.current?.settings };
+function restoreSettings(settings) {
+  return { ...freshDefaults(), ...(settings?.move && !settings.setMotion && { setMotion: 'all' }), ...settings };
+}
+const c = restoreSettings(saved.current?.settings);
 // Preserve the original radio IDs and locations in published night examples.
 if ((linkParams.has('source') || linkParams.has('inspect')) && linkParams.get('scene') !== 'day')
   Object.assign(c, night, { split: [...night.split] });
@@ -433,7 +438,7 @@ function focusReach(id) {
   const beacon = shown.nodes[id].beacon;
   let route = path.length ? path.map(radioName).join(' → ') : relayAction(p.trial, id, radioName);
   if (!path.length && sample.reason === 'weak' && Number.isFinite(sample.best))
-    route = 'Best copy ' + (receivers(c).levels[id] - sample.best).toFixed(1) + ' dB below sensitivity';
+    route = 'Best copy ' + (receivers(c, base.nodes).levels[id] - sample.best).toFixed(1) + ' dB below sensitivity';
   if (beacon && path.length) route += ' · ' + relayAction(p.trial, id, radioName);
   else if (packet().probes > 1)
     route += ' · Heard in ' + packet().reach[id] + ' of ' + packet().probes + ' sends';
@@ -459,7 +464,7 @@ function coverageProgress() {
 }
 function legend() {
   if (map.inbound) return;
-  const spec = sensitivities(c);
+  const spec = sensitivities(c, undefined, base?.nodes);
   previewUI();
   if (live) {
     live.controls();
@@ -589,6 +594,16 @@ function optionalPath(name) {
     );
   return downloads.get(name);
 }
+// Motion files encode only the changed loss bits against a known base.
+// The worker also checks both geometry signatures before using any data.
+function setAsset() {
+  if (!setPattern(c) || !c.venue2026 || !c.structures || c.users !== defaults.users ||
+      c.seed !== defaults.seed || c.crowdSeed !== defaults.crowdSeed || !c.flow ||
+      !['day', 'night'].includes(c.scene) || c.moveShare !== defaults.moveShare ||
+      (c.setMotion === 'change' && (c.departShare !== defaults.departShare || c.setStage !== defaults.setStage)) ||
+      base.nodes.some(n => n.moved && !n.beacon)) return null;
+  return pathsDirectory() + c.scene + '-' + c.setMotion + '-';
+}
 let paths, pathRequest;
 function startWorker() {
   const instance = new Worker('./engine.mjs', { type: 'module' });
@@ -653,9 +668,11 @@ async function calculate(id) {
   const pathSet = directory + (base.pathSet ?? (c.scene === 'night' ? 'paths' : 'afternoon'));
   const extraKey = c.users === defaults.users && c.seed === defaults.seed && pathSet !== startupPaths
     ? pathSet : undefined;
-  let extraCache, walkCache, cacheKey, extensions;
+  let extraCache, walkCache, cacheKey, extensions, setCache;
   if (extraKey && worker.extraKey !== extraKey) extraCache = await optionalPath(extraKey);
-  if (c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
+  const prefix = c.move && !live && worker.geo !== geo && setAsset();
+  if (prefix) setCache = await Promise.all([1, 2, 3, 4].map(i => optionalPath(prefix + i)));
+  if ((!c.move || !setPattern(c)) && c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
     const gradual = c.move && c.turnover && base.departingStage == null;
     const kind = gradual
       ? c.scene === 'day' ? 'daygradual' : 'gradual'
@@ -687,7 +704,7 @@ async function calculate(id) {
     }
   }
   if (id !== version || worker !== instance) return;
-  const transfer = [extraCache, ...(walkCache ?? []), ...(extensions ?? [])].filter(Boolean);
+  const transfer = [extraCache, ...(setCache ?? []), ...(walkCache ?? []), ...(extensions ?? [])].filter(Boolean);
   worker.postMessage(
     {
       id,
@@ -704,6 +721,7 @@ async function calculate(id) {
       extraKey,
       extraCache,
       walkCache,
+      setCache,
       extensions,
     },
     transfer,
@@ -822,6 +840,7 @@ function closeReplay() {
   c.chatSize = Math.min(c.chatSize, c.users);
   c.move = beforeStory?.move ?? c.move;
   c.turnover = beforeStory?.turnover ?? c.turnover;
+  c.setMotion = beforeStory?.setMotion ?? c.setMotion;
   leaveRanchMode();
   clearStory();
   frame = trial = 0;
@@ -1009,7 +1028,10 @@ function receive({ data: d }) {
     if (c.users === defaults.users && c.seed === defaults.seed && ['day', 'night'].includes(c.scene)) {
       for (const { waypoint } of d.samples) if (waypoint) {
         const { index } = waypoint;
-        const name = pathsDirectory() + (c.scene === 'day' ? 'daywalk-' : 'walk-') + index;
+        if (index > 10) continue;
+        const prefix = setPattern(c) ? setAsset() : pathsDirectory() + (c.scene === 'day' ? 'daywalk-' : 'walk-');
+        if (!prefix) continue;
+        const name = prefix + index;
         optionalPath(name).then(livePath => {
           if (livePath && d.id === version && worker)
             worker.postMessage({ id: version, index, livePath }, [livePath]);
@@ -1320,7 +1342,7 @@ function cancelPick() {
 function setSource(id) {
   map.signalVisible = true;
   if (friend === id) friend = source;
-  group = changeSpeaker(group, source, id, c.users);
+  group = changeSpeaker(group, source, id, c.users, c, base.nodes);
   source = id;
   clearStory();
   map.target = -1;
@@ -1338,8 +1360,8 @@ function editAudience() {
     routing: c.routing,
     broadcastAck: c.broadcastAck,
     group,
-    initialSquad: !group.length && c.variedSquads && source < c.users
-      ? squadRosters(c).find(ids => ids.includes(source)).filter(id => id !== source)
+    initialSquad: !group.length && source < c.users
+      ? squadPeers(c, base.nodes, source)
       : null,
     seed: groupSeed,
     isolated,
@@ -1476,7 +1498,7 @@ function changeSettings(changes) {
 }
 function startStory(key, series = new URLSearchParams(location.search).get('series') === '8') {
   c.chatSize = Math.min(c.chatSize, c.users);
-  beforeStory ??= { isolated, move: c.move, turnover: c.turnover };
+  beforeStory ??= { isolated, move: c.move, turnover: c.turnover, setMotion: c.setMotion };
   openingView = quickComparison = undefined;
   // The short Ranch exit begins at t=0. Other stories sample the same
   // request time ten seconds into the optional meetup surge.
@@ -1484,14 +1506,14 @@ function startStory(key, series = new URLSearchParams(location.search).get('seri
   isolated = false;
   map.signalVisible = true;
   story = key;
-  const scene = setup(storyConfig({ ...c, turnover: beforeStory.turnover }, beforeStory.move), story, site);
+  const scene = setup(storyConfig({ ...c, turnover: beforeStory.turnover, setMotion: beforeStory.setMotion }, beforeStory.move), story, site);
   restoreCamp(scene.base, site, campLayout(base));
   Object.assign(c, scene.config);
   saved.remember(c, scene.base, 'scenario');
   if (!series) c.probeText = scenarioMessage(key, c);
   ({ base, source, friend, dm } = scene);
   if (key === 'back40') base.pathSet = key;
-  group = story === 'group' ? groupMembers(c.users, source, 5, ++groupSeed) : scene.group;
+  group = scene.group;
   trial = series && story === 'turnover' ? 4 : 0;
   hasMessage = true;
   frame = story === 'turnover' ? 2 : 0;
@@ -1522,7 +1544,7 @@ function metrics() {
   }
   const r = latest.result,
     m = modem(c),
-    hardware = receivers(c);
+    hardware = receivers(c, base.nodes);
   open(
     'Network & battery report',
     (isolated
@@ -1641,13 +1663,23 @@ function relocateMode(id) {
       : 'Tap a new location for ' + radioName(id),
   );
 }
+// Match the packet engine. Crowd density is a minute snapshot while
+// radio endpoints can use a finer routed pose.
+function radioPose(moment, index, walk) {
+  if (walk == null) return moment.nodes[index];
+  return { ...moment.nodes[index], ...wearerAt(base, c, index, walk) };
+}
+function poseLabel(snapshot, walk) {
+  if (!c.move) return '';
+  return walk == null ? ' · ' + snapshot + ' min snapshot' : ' · ' + walk + ' s into walk';
+}
 function details(focus = -1, selectedTest = trial) {
   if (!latest) return;
   replay?.pause();
-  const lossAt = (from, to, snapshot) => {
+  const lossAt = (from, to, snapshot, walk) => {
     const moment = snapshot === frame ? shown : movement(base, c, snapshot * 60);
     const density = moment.density ?? densityOf(moment.people);
-    return pathLoss({ ...site, density }, c, moment.nodes[from], moment.nodes[to], []);
+    return pathLoss({ ...site, density }, c, radioPose(moment, from, walk), radioPose(moment, to, walk), []);
   };
   deliveryReport({
     result: packet(),
@@ -1696,7 +1728,7 @@ function details(focus = -1, selectedTest = trial) {
       map.spotlight = id;
       const minute =
         isScenario() && c.move
-          ? Math.min(loadMinutes(c), Math.round((selected.at + end) / 60))
+          ? Math.min(setPattern(c) ? Infinity : loadMinutes(c), Math.round((selected.at + end) / 60))
           : (selected.events.at(-1)?.snapshot ?? frame);
       map.locate(id, minute === frame ? shown.nodes : movement(base, c, minute * 60).nodes);
     },
@@ -1735,11 +1767,11 @@ function packetEvidence(preview, legs, id) {
   const stamp = (s) => (s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(2) + ' s');
   const signal = (dbm) => (Number.isFinite(dbm) ? dbm.toFixed(1) + ' dBm' : 'Unknown');
   const sample = t.forward[id];
-  const hardware = receivers(c);
+  const hardware = receivers(c, base.nodes);
   const trace = (path) =>
     path
       .map((leg) => {
-        const frame = c.move ? ' · ' + t.events[leg.tx].snapshot + ' min snapshot' : '';
+        const frame = poseLabel(t.events[leg.tx].snapshot, t.events[leg.tx].walk);
         return (
           '<li>' +
           radioName(leg.from) +
@@ -1795,15 +1827,15 @@ function packetEvidence(preview, legs, id) {
     '</details>'
   );
 }
-function link(id, point, { from = source, snapshot = frame, level, back, preview } = {}) {
+function link(id, point, { from = source, snapshot = frame, walk, level, back, preview } = {}) {
   const direct = from === source && snapshot === frame;
   map.target = friend === id || !direct ? -1 : id;
   map.redraw();
   const scene = snapshot === frame ? shown : movement(base, c, snapshot * 60);
-  const dest = id >= 0 ? scene.nodes[id] : clearSpot(site, point, 3);
+  const dest = id >= 0 ? radioPose(scene, id, walk) : clearSpot(site, point, 3);
   if (!dest) return status('Choose a point clear of parked vehicles.', 2500);
   const adjusted = id < 0 && point !== dest;
-  const origin = scene.nodes[from],
+  const origin = radioPose(scene, from, walk),
     samples = [];
   const d = pathLoss(
     { ...site, density: scene.density ?? densityOf(scene.people) },
@@ -1812,7 +1844,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
     dest,
     samples,
   );
-  const hardware = receivers(c),
+  const hardware = receivers(c, base.nodes),
     threshold = id < 0 ? hardware.reference : hardware.levels[id],
     margin = d.rssi - threshold;
   const loss = (v) => v.toFixed(1) + ' dB';
@@ -1856,7 +1888,7 @@ function link(id, point, { from = source, snapshot = frame, level, back, preview
       ' m · ' +
       d.timeUs.toFixed(2) +
       ' μs flight' +
-      (c.move ? ' · ' + snapshot + ' min snapshot' : '') +
+      poseLabel(snapshot, walk) +
       '</p><canvas id="profile" width="850" height="328"></canvas>' +
       '<p class="sub">Green trees · amber vehicles · dashed Fresnel boundary. ' +
       (c.structures ? 'Rose shows estimated 2026 structures. ' : '') +
@@ -2166,8 +2198,8 @@ function advanced() {
       input('smartTime', 'Smart position minimum (s)') +
       input('smartDistance', 'Movement threshold (m)') +
       (stock ? '' : input('keepalive', 'Forest keepalive (s)')) +
-      '<h3>Handheld fleet</h3><p>The default is half magnetic T1000-E and half USB-C MeshTracker X1. This split sets receiver sensitivity and battery use. Both cards share the antenna and TX settings.</p>' +
-      input('x1Share', 'MeshTracker X1 share (%)') +
+      '<h3>Handheld fleet</h3><p>A new crowd starts with the selected split. Resizing keeps each wearer’s card, so the actual mix can vary. Network &amp; battery shows current counts.</p>' +
+      input('x1Share', 'Initial MeshTracker X1 share (%)') +
       input('gpsSeconds', 'GPS interval (s, 0 for off)') +
       '<h3>SenseCAP T1000-E</h3>' +
       input('battery', 'Battery (mAh)') +
@@ -2440,9 +2472,9 @@ function exitTraffic() {
     // A committed profile can replace a scripted departure. Drop the old
     // scenario title and send time only after restoring the chosen draft.
     const replaced = (story === 'exit' && base.departingStage == null) ||
-      (story === 'turnover' && (!c.move || c.turnover));
+      (story === 'turnover' && (!c.move || c.turnover || setPattern(c)));
     if (replaced) clearStory();
-    else if (original.walkChanged && beforeStory) Object.assign(beforeStory, { move: c.move, turnover: c.turnover });
+    else if (original.walkChanged && beforeStory) Object.assign(beforeStory, { move: c.move, turnover: c.turnover, setMotion: c.setMotion });
     trial = 0;
     hasMessage = false;
     run(false, false, replaced ? null : original.previousCase);
@@ -2506,6 +2538,10 @@ function wire() {
         saved.remember(c, base);
       },
       sender: () => radioName(source) + ' → ' + (dm ? radioName(friend) : group.length ? 'Group' : 'Everyone'),
+      squadSizes() {
+        const { squads } = channelKeys(packetConfig(), base.nodes.length, source, friend < 0, base.nodes);
+        return [...new Set(squads)].map(key => key.ids.length);
+      },
       apply: (patch) => {
         if (patch.users != null || patch.beacons != null)
           resizeRadios({ ...c, ...patch });
@@ -2513,9 +2549,8 @@ function wire() {
           clearHeights();
           geo++;
         }
-        if (patch.move !== undefined || patch.turnover !== undefined) leaveRanchMode();
-        if ((patch.move !== undefined && c.move !== patch.move) ||
-            (patch.turnover !== undefined && c.turnover !== patch.turnover)) {
+        if (movementKeys.some(key => patch[key] !== undefined && c[key] !== patch[key])) {
+          leaveRanchMode();
           geo++;
           frame = 0;
           trial = 0;
@@ -2621,7 +2656,7 @@ function wire() {
     showPresets(saved, c, base, open, ({ settings, camp }) => {
       dialog.close();
       exitTraffic();
-      Object.assign(c, { firmware: 'ef27', otherFirmware: null }, buildOf({ firmware: settings.firmware }).defaults, settings);
+      Object.assign(c, restoreSettings(settings), buildOf({ firmware: settings.firmware }).defaults, settings);
       updateParking();
       populate({ camp: camp ?? null, action: 'load' });
       sheet(true);
@@ -2684,7 +2719,7 @@ function wire() {
       const scene = b.dataset.scene,
         s = scenarios[scene];
       Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: beforeStory?.move ?? c.move,
-        turnover: beforeStory?.turnover ?? c.turnover });
+        turnover: beforeStory?.turnover ?? c.turnover, setMotion: beforeStory?.setMotion ?? c.setMotion });
       populate();
       dismiss();
     };

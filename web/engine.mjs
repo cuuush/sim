@@ -1,7 +1,9 @@
+import { wearerAt, isSetMotion, routeMinutes } from './set-motion.mjs';
+import { linkTime } from './moving-links.mjs';
 import { trialEnd } from './forwarding.mjs';
 import { receivers } from './receivers.mjs';
 import { summarizeAreas } from './traffic-results.mjs';
-import { measureLoad, loadMinutes } from './load-controls.mjs';
+import { measureLoad, loadMinutes, setPattern } from './load-controls.mjs';
 import { campStudy } from './beacons.mjs';
 import { sensitivity } from './sensitivity.mjs';
 import { planStudy } from './planning.mjs';
@@ -38,6 +40,14 @@ function sendPulse({ id, trial: index, frame, source, c, isolated }) {
     const indexAt = (t) => Math.min(scans.length - 1, Math.round(Math.max(0, trial.at + t) / 60));
     const last = indexAt(trialEnd(trial));
     for (let i = indexAt(0); i <= last; i++) fields.positions[i] ??= pulsePositions(scans[i].nodes);
+    const base = scans[0].movementBase;
+    if (base && isSetMotion(base, c)) {
+      const stop = (scans.length - 1) * 60;
+      const end = Math.min(stop, linkTime(trial.at + trialEnd(trial)));
+      fields.walking = {};
+      for (let t = Math.min(stop, linkTime(trial.at)); t <= end; t += 5)
+        fields.walking[t] = pulsePositions(base.nodes.map((_, i) => wearerAt(base, c, i, t)));
+    }
   }
   self.postMessage({ id, fields, trial: index });
 }
@@ -96,27 +106,36 @@ function displayMargins(c, { nodes, loss }, thresholds) {
 // A stationary session may start walking at any time. Defer each minute's
 // crowd, link matrix and display payload until it is actually needed. Keep
 // the stationary geometry cache intact for subsequent map probes.
-function liveRoute(c, base, start) {
+function liveRoute(c, base, start, caches = []) {
   const route = [{ ...start, movementBase: base }];
-  const config = { ...c, move: true, turnover: false };
-  for (let i = 1; i <= 10; i++) {
-    let pose, terrain, matrix;
+  const config = { ...c, move: true };
+  const last = isSetMotion(base, config) ? routeMinutes(base, config) : loadMinutes(config);
+  for (let i = 1; i <= last; i++) {
+    let pose, terrain, scan;
     const at = () => (pose ??= movement(base, config, i * 60));
     const frame = {
       get nodes() { return at().nodes; },
       get people() { return at().people; },
       get terrain() { return terrain ??= { ...site, density: densityOf(at().people) }; },
+      release() {
+        pose = terrain = scan = null;
+      },
       prefetch(bytes) {
-        if (!matrix) frame.bundle = unpackPaths(bytes);
+        if (!scan) frame.bundle = unpackPaths(bytes, start);
       },
       get loss() {
-        if (!matrix) {
-          matrix = snapshot(frame.terrain, config, frame.nodes, null, frame.bundle ?? walk[i - 1]).loss;
+        if (!scan) {
+          const cache = frame.bundle ?? (!setPattern(c) ? walk[i - 1] : null);
+          scan = snapshot(frame.terrain, config, frame.nodes, null, cache);
           frame.bundle = null;
         }
-        return matrix;
+        return scan.loss;
+      },
+      get tag() {
+        return scan?.tag;
       },
     };
+    if (caches[i - 1]) frame.prefetch(caches[i - 1]);
     route.push(frame);
   }
   return route;
@@ -141,12 +160,15 @@ self.onmessage = ({ data }) => {
             sample.waypoint = { nodes, people, index: next };
             stream.sent = next;
           }
-          // Walking sprites need the next pose immediately. RF only
-          // switches at the midpoint, giving the path cache time to load.
+          // Fetch the next crowd waypoint before its density is used.
+          // Set walkers get their own corrected margins between minutes.
           const rf = Math.round(sample.walk / 60);
           if (rf > stream.rf) {
             sample.margins = displayMargins(stream.c, stream.route[rf], stream.levels);
             transfer.push(sample.margins.buffer);
+            // Live cannot seek to an earlier minute. Retain adjacent
+            // snapshots and release heavy RF grids as walkers arrive.
+            if (rf > 2) stream.route[rf - 2].release?.();
             stream.rf = rf;
           }
         }
@@ -220,7 +242,7 @@ self.onmessage = ({ data }) => {
       return;
     }
     if (data.extraCache !== undefined) extraBundle = unpackPaths(data.extraCache);
-    if (data.walkCache) walk = data.walkCache.map(unpackPaths);
+    if (data.walkCache) walk = data.walkCache.map(bytes => unpackPaths(bytes));
     if (data.buffer) {
       site = readSite(data.buffer, data.fine);
       bundle = unpackPaths(data.paths);
@@ -239,7 +261,17 @@ self.onmessage = ({ data }) => {
     // and relays the same moving RF paths as both Network load modes.
     const minutes = loadMinutes(c);
     const steps = c.move ? minutes : 0;
-    if (key !== geometryKey || scans?.length !== steps + 1) {
+    const staged = c.move && setPattern(c) && !c.departureShare;
+    const changed = key !== geometryKey || !scans || (!staged && scans.length !== steps + 1);
+    // A single send does not normally need ten RF matrices. Trace each
+    // changed set only as far as the radio events actually advance.
+    if (staged && changed) {
+      const crowd = base ?? scans[0].movementBase;
+      const start = snapshot({ ...site, density: densityOf(crowd.people) }, c, crowd.nodes, scans?.[0], starting);
+      scans = liveRoute(c, crowd, start, data.setCache);
+      geometryKey = key;
+      motion = [];
+    } else if (changed) {
       const crowd = base ?? scans[0].movementBase;
       // A burst-only edit can shorten or extend the same walk. Reuse the
       // matching prefix and never expose its extra frames to a short run.
@@ -262,7 +294,7 @@ self.onmessage = ({ data }) => {
       geometryKey = key;
     }
     // A newly selected short test may inherit a late replay waypoint.
-    const frame = Math.min(data.frame, steps),
+    const frame = staged && data.live ? 0 : Math.min(data.frame, steps),
       current = scans[frame],
       n = current.nodes.length;
     if (data.timing) {
@@ -301,7 +333,7 @@ self.onmessage = ({ data }) => {
       if (data.continuous) {
         const route = !c.move && base ? liveRoute(c, base, scans[0]) : scans;
         const session = openNetwork({ ...liveOptions, campListeners: true }, route, source, friend, dm);
-        stream = { id, session, c, route, sent: steps, rf: steps, levels: receivers(c, n).levels };
+        stream = { id, session, c, route, sent: motion.length, rf: motion.length, levels: receivers(c, scans[0].nodes).levels };
         traffic = {
           load: {
             stream: true,
@@ -318,8 +350,9 @@ self.onmessage = ({ data }) => {
         summarizeAreas(traffic.load, scans[0].nodes, c.users);
       }
       // Compact dB display samples, separate from the full-precision receiver tests.
-      const { levels: thresholds } = receivers(c, n);
-      traffic.load.margins = scans.map(frame => displayMargins(c, frame, thresholds));
+      const { levels: thresholds } = receivers(c, scans[0].nodes);
+      const initial = staged && data.continuous ? [scans[0]] : scans;
+      traffic.load.margins = initial.map(frame => displayMargins(c, frame, thresholds));
       // Airborne warm-up frames remain visible until their actual end.
       if (!data.continuous) traffic.load.transmissions.unshift(...traffic.load.entering);
       for (const event of traffic.load.transmissions)

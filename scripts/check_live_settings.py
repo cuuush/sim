@@ -185,7 +185,8 @@ def run(page):
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     check_load_layout(page)
     check_area_map(page)
-    expect(el(".live-exact")).to_have_value("52.8")
+    # 80 fully participating users, 0.25 public + 0.40 group + 0.15 DMs per hour.
+    expect(el(".live-exact")).to_have_value("64")
     for rate in ["0.25", "0.5", "4"]:
         el(".live-speed").select_option(rate)
         expect(el(".live-speed")).to_have_value(rate)

@@ -1,3 +1,4 @@
+import { fieldId } from './wave-window.mjs';
 import { sensitivities } from './receivers.mjs';
 import { field } from './rf.mjs';
 import { marginCode } from './pulse.mjs';
@@ -29,8 +30,8 @@ export function sampler(send, progressive = false) {
   // between successive packets. These short paths use the identical RF
   // model and sample coordinates as the corresponding full-grid pixels.
   function nearby(key, job) {
-    const { scan, c, from, snapshot } = job;
-    const p = scan.nodes[from];
+    const { scan, c } = job;
+    const p = job.point;
     const center = (v) => Math.floor(((v - LOW) * side) / (HIGH - LOW));
     const x = center(p.x),
       y = center(p.y);
@@ -40,14 +41,14 @@ export function sampler(send, progressive = false) {
       right = Math.min(side, x + 6);
     field(scan.terrain, c, p, side, scratch, top, bottom, left, right);
     const grid = new Int8Array(side * side).fill(-127);
-    const threshold = sensitivities(c).reference;
+    const threshold = sensitivities(c, undefined, scan.nodes).reference;
     for (let j = top; j < bottom; j++)
       for (let i = j * side + left; i < j * side + right; i++) {
         if (Number.isFinite(scratch[i])) grid[i] = marginCode(scratch[i] - threshold);
       }
     if (local.size === history) local.delete(local.values().next().value);
     local.add(key);
-    send({ id: version, from, snapshot, grid, local: true });
+    send({ id: version, ...job.request, grid, local: true });
   }
   function step() {
     timer = undefined;
@@ -60,18 +61,18 @@ export function sampler(send, progressive = false) {
         if (performance.now() >= until) return schedule();
       }
     const [key, job] = pending.entries().next().value;
-    const { scan, c, from, snapshot } = job;
+    const { scan, c } = job;
     if (!job.samples) {
       job.samples = spare ?? new Float32Array(side * side);
       spare = undefined;
     }
     do {
-      field(scan.terrain, c, scan.nodes[from], side, job.samples, job.row, job.row + 1);
+      field(scan.terrain, c, job.point, side, job.samples, job.row, job.row + 1);
       job.row++;
     } while (job.row < side && performance.now() < until);
 
     if (job.row === side) {
-      const threshold = sensitivities(c).reference;
+      const threshold = sensitivities(c, undefined, scan.nodes).reference;
       const grid = new Int8Array(side * side);
       for (let i = 0; i < grid.length; i++) {
         const value = job.samples[i];
@@ -82,7 +83,7 @@ export function sampler(send, progressive = false) {
       // Match the player's FIFO, including when it requests a recent hit.
       if (sent.size === history) sent.delete(sent.values().next().value);
       sent.add(key);
-      send({ id: version, from, snapshot, grid });
+      send({ id: version, ...job.request, grid });
     }
     schedule();
   }
@@ -94,12 +95,14 @@ export function sampler(send, progressive = false) {
       local.clear();
       pending.clear();
     }
-    for (const { from, snapshot } of requests) {
+    for (const request of requests) {
+      const { from, snapshot, senderPose } = request;
       const scan = scans[snapshot];
       if (!scan?.nodes[from]) continue;
-      const key = from * scans.length + snapshot;
+      const key = fieldId(request);
       if (sent.has(key) || next.has(key)) continue;
-      next.set(key, pending.get(key) ?? { scan, c, from, snapshot, row: 0 });
+      const point = senderPose ? { ...scan.nodes[from], ...senderPose } : scan.nodes[from];
+      next.set(key, pending.get(key) ?? { scan, c, request, point, row: 0 });
     }
     pending.clear();
     [pending, next] = [next, pending];

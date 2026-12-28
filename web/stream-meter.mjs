@@ -20,6 +20,11 @@ const blank = () => ({
   cancelled: 0,
   textTx: 0,
   posTx: 0,
+  fixes: 0,
+  rejectedGPS: 0,
+  evictedGPS: 0,
+  cancelledGPS: 0,
+  positionRequests: { fresh: 0, movement: 0, scheduled: 0, secondary: 0 },
   demand: 0,
   burst: 0,
 });
@@ -76,7 +81,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
   const spans = Array.from({ length: n }, () => []);
   let row = blank(),
     transmissions = [];
-  function start(t, end, wave, born, from, kind, scan, opaque, audience) {
+  function start(t, end, wave, born, from, kind, scan, opaque, audience, correction) {
     const heard = stations.heard(scan, from, t);
     copies.record(heard, t, end, wave);
     const frame = receiver.start(t, end, from, scan, heard, kind, wave, audience, opaque);
@@ -88,7 +93,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
       tails[i] = end;
     }
     if (end > 0) {
-      const event = { from, t, end, wave, kind, snapshot: scan };
+      const event = { from, t, end, wave, kind, snapshot: scan, ...correction };
       if (audience) event.audience = audience;
       transmissions.push(event);
     }
@@ -120,6 +125,17 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     start,
     complete: receiver.complete,
     read,
+    fix() {
+      row.fixes++;
+    },
+    positionRemoval(reason) {
+      if (reason === 'rejected') row.rejectedGPS++;
+      else if (reason === 'evicted') row.evictedGPS++;
+      else row.cancelledGPS++;
+    },
+    position(reason) {
+      row.positionRequests[reason]++;
+    },
     offered(t, kind, air, audience) {
       row.demand++;
       if (audience) row.requests[audience]++;

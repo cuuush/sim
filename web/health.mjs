@@ -38,7 +38,7 @@ export const areaRadius = 150; // metres around the same fixed RF listeners
 // These are observations of the actual simulated radio queues, not inferred
 // from utilization. A radio can lie in multiple listener areas or in none.
 // Include every radio in the network denominator, including idle camp nodes.
-export function queueHealth(scans, points, duration, routeTime = t => t) {
+export function queueHealth(scans, points, duration, routeTime = t => t, location = null) {
   const n = scans[0].nodes.length;
   const rolling = duration === Infinity;
   const depth = new Uint8Array((rolling ? 1 : duration + 1) * n);
@@ -54,12 +54,15 @@ export function queueHealth(scans, points, duration, routeTime = t => t) {
   // Bit zero covers the fleet. Each other bit selects one of the nine
   // passive listeners. Interpolate the same positions as the live map.
   function mask(id, t) {
-    const minute = Math.min(routeTime(t) / 60, scans.length - 1),
-      k = Math.floor(minute);
-    const a = scans[k].nodes[id],
-      b = minute === k ? a : scans[k + 1]?.nodes[id] ?? a;
-    const x = a.x + (b.x - a.x) * (minute - k),
+    const seconds = Math.max(0, routeTime(t));
+    let x, y;
+    if (location) ({ x, y } = location(id, seconds));
+    else {
+      const minute = Math.min(seconds / 60, scans.length - 1), k = Math.floor(minute);
+      const a = scans[k].nodes[id], b = minute === k ? a : scans[k + 1]?.nodes[id] ?? a;
+      x = a.x + (b.x - a.x) * (minute - k);
       y = a.y + (b.y - a.y) * (minute - k);
+    }
     let bits = 1;
     for (let i = 0; i < points.length; i++) {
       const p = points[i];

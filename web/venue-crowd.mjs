@@ -29,6 +29,32 @@ export function obstructed(p) {
   return false;
 }
 
+// A clear point on the floor and a clear point on a path need not have a
+// clear route between them. Test the line against the same rotated rectangles
+// as obstructed(), on the two footprint axes and the line's normal.
+export function walkable(x, y, ex, ey, margin = 0) {
+  const mx = (x + ex) / 2, my = (y + ey) / 2;
+  const dx = (ex - x) / 2, dy = (ey - y) / 2;
+  const pad = Math.SQRT2 * margin; // Bounding box of a rotated square.
+  const left = (Math.min(x, ex) - pad) >> 4, right = (Math.max(x, ex) + pad) >> 4;
+  const last = (Math.max(y, ey) + pad) >> 4;
+  for (let j = (Math.min(y, ey) - pad) >> 4; j <= last; j++) {
+    for (let i = left; i <= right; i++) {
+      const list = blocks.get(128 * j + i);
+      if (!list) continue;
+      for (const b of list) {
+        const vx = mx - b.x, vy = my - b.y, w = b.w + margin, h = b.h + margin;
+        const du = Math.abs(dx * b.c + dy * b.t);
+        if (Math.abs(vx * b.c + vy * b.t) > w + du) continue;
+        const dv = Math.abs(dy * b.c - dx * b.t);
+        if (Math.abs(vy * b.c - vx * b.t) > h + dv) continue;
+        if (Math.abs(vx * dy - vy * dx) <= w * dv + h * du) return false;
+      }
+    }
+  }
+  return true;
+}
+
 // The audience faces east at Ranch. Use an apron widening from the rail
 // to the west tree line between the north and south paths. Sample the
 // bounding rectangle uniformly before applying the normal floor weights.

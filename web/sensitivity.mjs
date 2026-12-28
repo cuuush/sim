@@ -4,7 +4,8 @@
 import { recipients } from './audience.mjs';
 import { positionFrame } from './frames.mjs';
 import { simulate } from './network.mjs';
-import { antennaHeight, crowdLoss, pathLoss } from './rf.mjs';
+import { studyScans } from './paths.mjs';
+import { antennaHeight, crowdLoss, pathLoss, shadowSlots } from './rf.mjs';
 
 export const overhead = 2.1;
 
@@ -25,9 +26,9 @@ export function heightStudy(site, c, a, b) {
 // Re-trace just the reciprocal links incident on the lifted radios. Subtract
 // the old median path loss so the same shadow draw survives the comparison.
 export function raiseRadios(scans, c, ids) {
-  return scans.map((scan) => {
+  return studyScans(scans, (scan) => {
     const { terrain, nodes } = scan;
-    const n = nodes.length;
+    const n = nodes.length, slots = shadowSlots(nodes);
     const updated = nodes.slice(),
       loss = scan.loss.slice();
     const lifted = new Set(
@@ -37,10 +38,11 @@ export function raiseRadios(scans, c, ids) {
     for (const i of lifted)
       for (let j = 0; j < n; j++) {
         if (j === i || (lifted.has(j) && j < i)) continue;
-        const delta = pathLoss(terrain, c, updated[i], updated[j]) - pathLoss(terrain, c, nodes[i], nodes[j]);
+        const [a, b] = slots[i] > slots[j] ? [i, j] : [j, i];
+        const delta = pathLoss(terrain, c, updated[a], updated[b]) - pathLoss(terrain, c, nodes[a], nodes[b]);
         loss[i * n + j] = loss[j * n + i] = scan.loss[i * n + j] + delta;
       }
-    return { nodes: updated, loss };
+    return { nodes: updated, loss, terrain };
   });
 }
 
@@ -60,16 +62,21 @@ export function collectTerms(n) {
   };
 }
 function* ensureTerms(scans, c) {
+  // Live route frames have no tag until the first RF lookup. Never
+  // materialize the unused tail of a walk just to report sensitivity.
+  if (scans[0].movementBase) scans = scans.filter((scan, i) => !i || scan.tag);
   for (const [frame, scan] of scans.entries()) {
     if (scan.terms) continue;
     const { nodes, terrain } = scan,
       n = nodes.length,
+      slots = shadowSlots(nodes),
       store = collectTerms(n),
       t = {};
     let pause = performance.now() + 48;
     for (let i = 1; i < n; i++) {
       for (let j = 0; j < i; j++) {
-        pathLoss(terrain, c, nodes[i], nodes[j], null, t);
+        const a = slots[i] > slots[j] ? i : j;
+        pathLoss(terrain, c, nodes[a], nodes[a === i ? j : i], null, t);
         store.record(i, j, t);
       }
       if (performance.now() > pause) {
@@ -83,7 +90,14 @@ function* ensureTerms(scans, c) {
 
 export function adjustLinks(scans, c, { wear, crowdCap, trees, roofs }) {
   const cap = { ...c, crowdCap };
-  return scans.map(({ loss: original, nodes, terms }) => {
+  return studyScans(scans, (scan) => {
+    // A changed retry time can cross into a previously unvisited frame.
+    // Collect it on demand and keep it for subsequent paired trials.
+    if (!scan.terms) {
+      for (const _ of ensureTerms([scan], c)) { /* replay is synchronous */ }
+    }
+    const { loss: original, nodes, terms } = scan;
+    const terrain = roofs === false ? { ...scan.terrain, ignoreRoofs: true } : scan.terrain;
     const loss = original.slice(),
       n = nodes.length,
       v = terms.values;
@@ -102,7 +116,7 @@ export function adjustLinks(scans, c, { wear, crowdCap, trees, roofs }) {
                   : 0;
         loss[i * n + j] = loss[j * n + i] = original[i * n + j] + delta;
       }
-    return { nodes, loss };
+    return { nodes, loss, terrain };
   });
 }
 
@@ -145,7 +159,14 @@ export function* sensitivity({ c, source, friend, dm, isolated, audience }, scan
     yield measure('GPS · ' + positionFrame(positionProfile) + ' B', scans, { ...c, positionProfile });
   }
   yield* ensureTerms(scans, c);
-  const change = (name, adjust) => measure(name, adjustLinks(scans, c, adjust));
+  // Five-second moving links are traced on demand, so their RF model must
+  // change with the precomputed minute matrices.
+  const change = (name, adjust) => measure(name, adjustLinks(scans, c, adjust), {
+    ...c,
+    wear: adjust.wear ?? c.wear,
+    crowdCap: adjust.crowdCap ?? c.crowdCap,
+    forest: c.forest * (adjust.trees ?? 1),
+  });
   if (c.occupancy > 0) yield change('No vehicle roofs', { roofs: false });
   if (c.bodies) {
     const wear = c.wear === 3 ? 5.5 : 3;

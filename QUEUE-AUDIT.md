@@ -1,16 +1,18 @@
 # How can a group text still have work queued after an hour?
 
-[Open the main gate replay](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast) · [Earlier results](out/receivers/group-queues-before.csv) · [Current results](out/receivers/group-queues.csv) · [Reproduce the runs](scripts/group_queues.mjs)
+[Open the main gate replay](https://cuuush.github.io/sim/?scenario=gate&preset=MediumFast) · [Earlier results](out/receivers/group-queues-before.csv) · [Archived routing results](out/receivers/group-queues.csv) · [Reproduce the runs](scripts/group_queues.mjs)
 
 **The long interval is present in the packet simulation.** The previous player ended a group replay at the last successful delivery and could compress the clock automatically. That hid late copies. The revised player keeps the entire record. The firmware checks below support several ways for repeated copies to accumulate. Real-world wait times still need a hardware test.
 
 **[Follow-up with the real EF27 queue and 90 runs](QUEUE-PRESSURE.md)** separates the initial backlog from continued background traffic and tests what happens when radios can read the channel, the duplicate history gets larger or handheld power changes.
 
+The [current web comparison](FIRMWARE.md#current-ten-camp-example) uses ten camp radios and varied squads. The [five-client replay](QUEUE-PRESSURE.md#what-changed-in-the-replay) isolates how later changes to receive timing and acknowledgments affect this older test.
+
 ## Follow one message
 
-The default gate scenario uses a fixed afternoon layout, seed 42, 500 handhelds, five elevated camp clients, MediumFast and three relay hops. The sender and four friends share a private channel. Other clients can forward the frame using its outer header. The request starts 130 s into the scored run after a 60 s warm-up. All times below are relative to that request.
+This [archived gate test](https://github.com/cuuush/sim/tree/c8656714e4cfe7ea71da0a2973c7022f487a477e) uses a fixed afternoon layout, seed 42, 500 handhelds, five elevated camp clients, MediumFast and three relay hops. The sender and four friends share a private channel. Other clients can forward the frame using its outer header. The request starts 130 s into the scored run after a 60 s warm-up. All times below are relative to that request.
 
-| Time | What happened in the current simulation |
+| Time | What happened in the archived test |
 |---:|---|
 | 2.33 s | The sender went on air. One transmission takes 221.696 ms. |
 | 6.21 s and 6.97 s | The friends at Tripolee and Kilowatt decoded their first copies. |

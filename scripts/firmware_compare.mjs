@@ -121,7 +121,7 @@ for (const seed of seeds) {
     const cases = current ? { profile } : firmware === 'stock' ? { profile_and_off: off } : { profile, off };
     if (firmware === 'stock') assert.deepEqual(profile, off);
     for (const [sharing, c] of Object.entries(cases)) {
-      const { squads } = channelKeys(c, scan.nodes.length, source, true);
+      const { squads } = channelKeys(c, scan.nodes.length, source, true, scan.nodes);
       assert.deepEqual(squads[source].ids, [source, ...group]);
       const metrics = compare(c, pair);
       if (firmware === 'stock' && process.env.CHECK_TIMERS === '1') {

@@ -4,12 +4,12 @@
 
 ## Current ten-camp example
 
-The gate links above use 500 handhelds, ten camp clients and an independent random wait for each radio. One group request on the MediumFast reference modem gave the following times after the request. Changing the firmware selector also changes the default GPS setup. This is a comparison of two complete configurations.
+The gate links above use 500 handhelds in [varied squads](SQUAD-DYNAMICS.md), ten camp clients and an independent random wait for each radio. One group request on the MediumFast reference modem gave the following times after the request. Changing the firmware selector also changes the default GPS setup. This is a comparison of two complete configurations.
 
 | Build | Final friend received | All transmissions | Final TX ended | Final queue exit |
 |---|---:|---:|---:|---:|
-| EF27 | 464.43 s | 541 | 3,152.95 s | 3,744.53 s |
-| Meshtastic 2.8.4 alpha | 181.17 s | 497 | 3,043.29 s | 3,146.75 s |
+| EF27 | 267.05 s | 428 | 4,260.26 s | 4,260.26 s |
+| Meshtastic 2.8.4 alpha | 236.18 s | 639 | 3,912.44 s | 4,078.14 s |
 
 These unusually long simulated waits are visible in full. The last queue exit can represent an eviction. They have not been verified on radios. Run `node scripts/firmware_compare.mjs --current` to repeat this example. For a different question, the [channel utilization audit](CHANNEL-USE.md) isolates one earlier duplicate-cancellation behavior under the same traffic.
 
@@ -99,7 +99,7 @@ The best field check is to log simultaneous sends on both card models and a camp
 
 ## Reproduce
 
-Use Node 24, Python 3, Git and a C++17 compiler. Supply local Git repositories containing the commits above. The optional RadioLib file is pinned and its digest is checked. The comparison keeps background traffic running until the selected message has no outstanding copies. It can take several minutes. The [older five-seed results](https://github.com/cuuush/sim/tree/c8656714e4cfe7ea71da0a2973c7022f487a477e) use the simulator at that revision. The following commands check the current gate example.
+Use Node 24, Python 3, Git and a C++17 compiler. Supply local Git repositories containing the commits above. The optional RadioLib file is pinned and its digest is checked. The comparison keeps background traffic running until the selected message has no outstanding copies. The C++ queue replay uses the [five-client fixture](QUEUE-PRESSURE.md#what-changed-in-the-replay). The web example below uses ten camp clients. It can take several minutes. The [older five-seed results](https://github.com/cuuush/sim/tree/c8656714e4cfe7ea71da0a2973c7022f487a477e) use the simulator at that revision. The following commands check the current gate example.
 
 ```sh
 npm test

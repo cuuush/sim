@@ -117,11 +117,13 @@ test('a beacon measures overlapping frames once up to its request and counts onl
   assert.equal(a.t, b.t);
   assert.ok(a.t < c.probeAt && a.end > c.probeAt);
   assert.ok(Math.abs(trial.senderBusy - ((c.probeAt - a.t) * 100) / 60) < 1e-10);
+  assert.equal(trial.senderMeter, 0, 'The radio has not yet completed a reception to credit');
   assert.equal(deferrals, 3);
   assert.equal(trial.busyDeferrals, 2);
   assert.ok(trial.at + trial.events[0].t >= load.transmissions[2].end);
   const quiet = simulate(c, scans, 3, -1, false, true, true).trials[0];
   assert.equal(quiet.senderBusy, null);
+  assert.equal(quiet.senderMeter, null);
   assert.equal(quiet.busyDeferrals, 0);
 });
 

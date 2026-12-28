@@ -20,7 +20,7 @@ In both modeled builds, a radio without the key can recognize a duplicate withou
 
 ### Why does each radio have a different group?
 
-In Mixed traffic every handheld starts in one active squad. The [festival survey and assumptions](SQUADS.md) give most people small groups and a few much larger ones. The Group button opens the sender’s own squad. You can edit it, shuffle it or set **Advanced settings → Vary squad sizes** off for groups of five. Private GPS sharing has its own setting.
+In Mixed traffic every handheld starts in one active squad. The [festival survey and assumptions](SQUADS.md) give most people small groups and a few much larger ones. The Group button opens the sender’s own squad. [Nearby friends can leave together](SQUAD-DYNAMICS.md). The default varied squads keep existing friendships when you add radios to the same layout. You can edit it, shuffle it or set **Advanced settings → Vary squad sizes** off for groups of five. Private GPS sharing has its own setting.
 
 ### How do I know my friend got the message?
 
@@ -90,7 +90,11 @@ Tap **Channel use** to see seconds by type. **No key** is part of **Relayed**. T
 
 **Stop** sets routine texts to zero. Existing queues, retries, position updates, other automatic packets and any scheduled surge keep running. The blue bars count new text requests per second across the mesh. The channel meter remembers roughly the last minute, so it can stay high after a burst.
 
-Use **Walk** to start a stage change or **Hold walk** to freeze it. The radios keep running in both cases. Campers stay in place. Movement can trigger position reports when GPS sharing is enabled.
+### Does everyone send a GPS update when a set ends?
+
+No. Under **Traffic settings → Movement** choose a stage and the fraction leaving. **Walk** starts the plan and **Hold walk** freezes people while the radios keep running. Only part of each audience moves. Even a walker with sharing enabled needs a fix, enough displacement and time since the last accepted report. A full queue can still reject it.
+
+In the [Sherwood test](DYNAMICS.md), movement triggered almost four times as many requests when the set ended. Original GPS transmissions barely increased. Tap **Channel use → GPS activity** for counts in the current run. See [GPS timing](GPS-DYNAMICS.md) for the differences between the setup guide and firmware.
 
 ### Why does a real radio report a different number?
 

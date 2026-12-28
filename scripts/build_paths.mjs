@@ -10,7 +10,7 @@ import { grow } from '../web/growth.mjs';
 import { setup } from '../web/journeys.mjs';
 import { vehicles } from '../web/vehicles.mjs';
 import { siteTag, snapshot, packPaths, unpackPaths } from '../web/paths.mjs';
-const defaults = process.env.EF_STRUCTURES === '1' ? webDefaults : festivalDefaults;
+const defaults = process.env.EF_STRUCTURES === '1' ? { ...webDefaults, move: true, setMotion: 'all' } : festivalDefaults;
 const root = new URL('../web/data/', import.meta.url);
 const output = defaults.structures ? new URL('2026/', root) : root;
 if (defaults.structures) mkdirSync(output, { recursive: true });

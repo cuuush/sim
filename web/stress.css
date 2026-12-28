@@ -156,9 +156,18 @@
   cursor: pointer;
   gap: 4px;
 }
+.stress-options .set-controls,
 .stress-options .firmware-choice {
   grid-column: 1 / -1;
 }
+#body .set-controls {
+  padding-block: 8px;
+  border-block: 1px solid var(--edge);
+}
+#body .set-controls label[hidden], #body .set-controls div[hidden] {
+  display: none;
+}
+#body .set-controls select,
 #body #trafficChannel,
 #body #stress-firmware {
   width: min(70%, 190px);

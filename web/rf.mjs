@@ -152,6 +152,8 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
   // Clear central venue has no camp parcels. Use the finer roof grid only
   // where the segment's bounding box can intersect parking.
   const parking = cars && !(Math.min(ax, b.x) > 918 && Math.max(ax, b.x) < 1361 && Math.max(ay, b.y) < 1040);
+  // Roof sensitivity keeps the same sample positions for every other loss.
+  const sampleCars = parking && !site.ignoreRoofs;
   const steps = Math.ceil(d / (parking ? 0.75 : fine || screens ? 1.5 : 3)),
     step = d / steps;
   const curvature = (d * d) / (2 * (4 / 3) * 6371000);
@@ -185,7 +187,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
         car = 0,
         r = 0;
       if (!pass) {
-        car = parking ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
+        car = sampleCars ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
         // The same sloping, curvature-corrected ray used for vehicles.
         // Take one peak per footprint, also when bare earth blocks the ray.
         const screen = screens && screens[(y | 0) * 2 * W + (x | 0)];
