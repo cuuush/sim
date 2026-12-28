@@ -3,14 +3,13 @@ export { trafficLegend, trafficKind };
 // Live dots sample the walking clock. A transmitting radio's badge and
 // receiver samples stay at the RF positions used when that frame started.
 import { LOW, HIGH, clamp } from './scene.mjs';
-import { figureOpacity } from './people.mjs';
+import { figureOpacity, paintPopulation } from './people.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
 import { PulseLayer, pulsePositions, inkFor } from './pulse.mjs';
 import { roundedRect } from './canvas.mjs';
 
 const turn = 2 * Math.PI,
-  size = 840,
-  step = (HIGH - LOW) / size;
+  size = 840;
 const inks = Object.fromEntries(Object.entries(trafficLegend).map(([kind, [hex]]) => [kind, inkFor(hex)]));
 
 // Include every second touched by each frame, then test the actual [t,end)
@@ -246,17 +245,21 @@ export class TrafficLayer extends PulseLayer {
     // figures used in stationary views, at the same camera scale.
     const detail = figureOpacity(z);
     if (detail < 1) {
-      ctx.globalAlpha = 1 - detail;
-      this.density(ctx, sx, sy, z, a, b, f);
+      ctx.globalAlpha = 0.86 * (1 - detail);
+      this.density(ctx, sx, sy, z, a, b, f, map);
       ctx.globalAlpha = 1;
     }
     if (detail > 0) {
       const { figures } = map;
       if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
-      const cache = map.gesturing && z <= 24 && w * h <= 700000;
+      // At stage scale, thousands of people can share the screen while
+      // advancing a fraction of a pixel per frame. Limit reuse by actual
+      // travel, as for a pinch. Only a gesture needs off-screen padding.
+      const cache = (map.gesturing || z <= 5) && z <= 24 && w * h <= 700000;
       if (cache && projectWalkers(ctx, this.walkers, map, this.blocks, f, detail)) return;
       this.walkers = null;
-      const px = cache ? Math.ceil(w * 0.09) : 0, py = cache ? Math.ceil(h * 0.09) : 0;
+      const pad = cache && map.gesturing;
+      const px = pad ? Math.ceil(w * 0.09) : 0, py = pad ? Math.ceil(h * 0.09) : 0;
       if (cache) {
         ctx.save();
         ctx.translate(-px, -py);
@@ -287,7 +290,7 @@ export class TrafficLayer extends PulseLayer {
       if (detail < 1) ctx.globalAlpha = 1;
     }
   }
-  density(ctx, sx, sy, z, a, b, f) {
+  density(ctx, sx, sy, z, a, b, f, map) {
     if (!this.grid) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;
@@ -297,18 +300,9 @@ export class TrafficLayer extends PulseLayer {
     const tick = this.people.length > 1 ? Math.floor((this.walk ?? this.time) * 4) : 0;
     if (tick !== this.tick) {
       this.tick = tick;
-      const data = this.im.data;
-      data.fill(0);
-      for (let i = 0; i < a.length; i += 2) {
-        const x = Math.floor((a[i] + (b[i] - a[i]) * f - LOW) / step);
-        const y = Math.floor((a[i + 1] + (b[i + 1] - a[i + 1]) * f - LOW) / step);
-        const k = (x + y * size) * 4;
-        data[k] = 255;
-        data[k + 1] = 196;
-        data[k + 2] = 129;
-        data[k + 3] = Math.min(120, data[k + 3] + 36);
-      }
-      this.grid.putImageData(this.im, 0, 0);
+      paintPopulation(this.grid, a, size, {
+        next: b, fraction: f, buffer: this.im, colorAt: map.peopleColor, seed: map.c.crowdSeed,
+      });
     }
     ctx.drawImage(this.grid.canvas, sx(LOW), sy(LOW), (HIGH - LOW) * z, (HIGH - LOW) * z);
   }

@@ -2,6 +2,8 @@
 
 **[Open the live Electric Forest simulator →](https://cuuush.github.io/sim/)** · **[Web wiki](https://cuuush.github.io/sim/wiki/)** · [FAQ](FAQ.md) · [Read the mobile results](https://cuuush.github.io/sim/study.html) · [Contribute](#contributing)
 
+**[Explore the venue](https://cuuush.github.io/sim/?map=venue)** · [Ranch Arena](https://cuuush.github.io/sim/?map=ranch) · [Tripolee](https://cuuush.github.io/sim/?map=tripolee) · [Sherwood Court](https://cuuush.github.io/sim/?map=sherwood) · [Sherwood Forest](https://cuuush.github.io/sim/?map=forest)
+
 **[How big is a squad?](SQUADS.md)** New sessions put every handheld in an active squad. See how the festival survey translates to radios and compare [108 sends at Sherwood](out/squad-broadcasts.csv).
 
 **[Can a broadcast get out of Sherwood Court?](SHERWOOD.md)** Compare the same sender at 250 and 500 handhelds. See how [forwarding, GPS participation and radio power](SHERWOOD-FIRMWARE.md) affect the local meter.

@@ -230,6 +230,92 @@ export const structures = [
   ...mainStages.flatMap(backstage),
 ];
 
+// Small, upright guide symbols, based on the silhouettes in the 2025 and
+// 2026 illustrated maps. These are map keys, not additional obstructions.
+// Build the paths lazily so the model and RF workers don't need a canvas.
+const stages = legacyStructures.filter(s => s.kind === 'stage');
+const ink = '#241e34', gold = '#ffdc87', mint = '#bcf7da';
+const symbols = {
+  'Ranch Arena': [
+    [null, gold, 'M-23 -8L-32 -14M-24 -3L-36 -5M-24 2L-34 5M-23 7L-31 13M-16 -14L-21 -22M-9 -16L-10 -24M0 -17V-27M9 -16L12 -23', 1.8],
+    ['#6e2233', ink, 'M-19 -8L-10 -18H17L22 -8V14L-16 17L-21 12Z'],
+    ['#ef5333', ink, 'M-21 -7L-15 -17L-8 -20H16L22 -9L4 -6Z'],
+    ['#a62a2e', ink, 'M-21 -6L6 -5L4 15L-21 12Z'],
+    [ink, null, 'M-17 11V1L-12 -2H-3L1 1V13Z'],
+    ['#ff8546', null, 'M-14 11L-9 1L-8 11ZM-7 11L-4 3L-1 12Z'],
+    [null, gold, 'M-20 -7L5 -6L21 -9M-15 -16L-9 -18H15M-20 13L4 16L21 13', 1.8],
+  ],
+  'Sherwood Court': [
+    ['#8d3943', ink, 'M-25 15V-11L-15 -13V-16L0 -19L15 -16V-13L25 -11V15Z'],
+    ['#d77143', ink, 'M-26 -8V-13L-15 -15L0 -20L15 -15L26 -13V-8L14 -9L0 -13L-14 -9Z'],
+    [ink, null, 'M-13 14V-5Q0 -16 13 -5V14ZM-23 12V-4H-17V12ZM17 12V-4H23V12Z'],
+    ['#c594ea', null, 'M-10 13L-7 -3L-2 13ZM2 13L7 -3L10 13Z'],
+    [null, gold, 'M-24 -9L-14 -11L0 -15L14 -11L24 -9M-14 12V-6Q0 -17 14 -6V12M-23 14H23', 1.8],
+    [gold, null, 'M0 -7L4 -2L0 3L-4 -2Z'],
+  ],
+  Tripolee: [
+    ['#567e93', ink, 'M-24 -3L6 -20L24 -11V7L-6 23L-24 14Z'],
+    [ink, null, 'M-20 1L7 -14L20 -8V3L-6 16L-20 10Z'],
+    ['#219b98', ink, 'M-24 11L6 -6L24 3L-6 19Z'],
+    [mint, ink, 'M-24 -4L6 -21L24 -12L-6 5ZM-13 -4L-6 -1L13 -12L6 -15Z'],
+    [null, mint, 'M-22 -1V11M-6 5V18M22 -11V3M6 -13V-6M-4 17L20 4M-16 6L-2 -2', 2],
+  ],
+  'Center Stage · Wander Whirled': [
+    ['#227858', ink, 'M-23 15V-4Q0 -36 23 -4V15Z'],
+    [ink, gold, 'M-15 15V-3Q0 -20 15 -3V15Z'],
+    [mint, null, 'M0 -5L3 2L10 4L3 7L0 14L-3 7L-10 4L-3 2Z'],
+  ],
+  'The Observatory': [
+    ['#7755ae', ink, 'M-23 16V7H-20Q-19 -17 0 -17Q19 -17 20 7H23V16Z'],
+    [ink, gold, 'M-20 6H20M-13 16V8Q0 -14 13 8V16Z'],
+    [gold, null, 'M1 -26L4 -17L12 -14L4 -11L1 -3L-2 -11L-10 -14L-2 -17Z'],
+  ],
+  Honeycomb: [
+    ['#f8ad39', ink, 'M0 -23L20 -11V12L0 23L-20 12V-11Z'],
+    [ink, gold, 'M0 -11L10 -5V6L0 11L-10 6V-5Z'],
+    [null, ink, 'M0 -11V-21M-10 6L-19 11M10 6L19 11', 3],
+  ],
+  'Grand Artique Trading Post': [
+    ['#b36440', ink, 'M-22 16V-10H-13V-17H13V-10H22V16Z'],
+    [ink, null, 'M-7 16V1H7V16ZM-19 10V1H-11V10ZM11 10V1H19V10Z'],
+    [gold, ink, 'M-25 1L-21 -7H21L25 1Z'],
+  ],
+  'Good Life Stage': [
+    ['#ce4c42', ink, 'M-22 14V-5L0 -20L22 -5V14Z'],
+    [ink, gold, 'M-11 15V0L0 -8L11 0V15Z'],
+    [null, gold, 'M-21 -4L0 -18L21 -4M-21 14H21', 2.5],
+  ],
+};
+const stagePaths = new Map();
+function drawLandmarks(ctx, z, { sx, sy, w, h }) {
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, (1.6 - z) * 2.5);
+  ctx.lineCap = 'round';
+  for (const s of stages) {
+    const scale = Math.min(0.85, 0.26 + 0.42 * z) * (s.width > 30 ? 1 : 0.62);
+    const r = 40 * scale;
+    if (sx(s.x) < -r || sy(s.y) < -r || sx(s.x) > w + r || sy(s.y) > h + r) continue;
+    if (!stagePaths.has(s)) stagePaths.set(s, symbols[s.name].map(([fill, stroke, path, width = 3]) =>
+      ({ fill, stroke, shape: new Path2D(path), width })));
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.scale(scale / z, scale / z);
+    for (const { fill, stroke, shape, width } of stagePaths.get(s)) {
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill(shape);
+      }
+      if (stroke) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = stroke;
+        ctx.stroke(shape);
+      }
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // All finer details stay inside the RF footprint. They illustrate a type
 // of structure without adding extra obstacles to the propagation model.
 const colors = {
@@ -240,6 +326,18 @@ const colors = {
   truck: '#f4f5eef2',
   tent: '#f2ebc89e',
 };
+const stageCanopy = {
+  'Ranch Arena': ['#be392e', '#ffc364'],
+  'Sherwood Court': ['#903c57', '#ffcf81'],
+  Tripolee: ['#267881', '#86f7d0'],
+  'Center Stage · Wander Whirled': ['#258666', '#f8ec98'],
+  'The Observatory': ['#7252ad', '#c5e9ff'],
+  Honeycomb: ['#c9802a', '#ffec7c'],
+  'Grand Artique Trading Post': ['#914c39', '#fcd69a'],
+  'Good Life Stage': ['#bd4842', '#fbc0a0'],
+};
+const foodCanvas = ['#b84131', '#d76031', '#b54752'];
+const shopCanvas = ['#226e70', '#308f86', '#305974'];
 function layer(batch, color) {
   if (!batch.has(color)) batch.set(color, new Path2D());
   return batch.get(color);
@@ -280,28 +378,67 @@ function paint(s, batch, level) {
   if (kind === 'stage') {
     const ranch = s.name === 'Ranch Arena';
     const sherwood = s.name === 'Sherwood Court';
-    const shell = ranch ? '#ac4235' : sherwood ? '#70467d' : '#287985';
-    const accent = ranch ? '#ffbc67' : sherwood ? '#eac0ff' : '#74f6dc';
+    const truss = s.name === 'Tripolee';
+    const [shell, accent] = stageCanopy[s.name];
     const top = sherwood ? 0.18 : 0.13;
     if (level === 1) {
       // Central production deck, screen wings and a folded roof. The
       // apron is inside the RF footprint, ahead of the equipment.
       box('#192635', 0, 0, w, d);
       box('#45414e', w * 0.18, 0, w * 0.64, d * 0.94);
-      polygon(shell, w * 0.16, d * top, w * 0.5, 0, w * 0.84, d * top,
-        w * 0.88, d * 0.76, w * 0.5, d * 0.83, w * 0.12, d * 0.76);
-      polygon('#fef0cf51', w * 0.16, d * top, w * 0.5, 0, w * 0.5, d * 0.83, w * 0.12, d * 0.76);
+      if (truss) {
+        box('#91c8c6', w * 0.14, d * 0.04, w * 0.72, d * 0.76);
+        box('#152332', w * 0.16, d * 0.09, w * 0.68, d * 0.66);
+        box(shell, w * 0.22, d * 0.22, w * 0.56, d * 0.4);
+        box('#415361', w * 0.25, d * 0.27, w * 0.5, d * 0.3);
+      } else {
+        polygon(shell, w * 0.16, d * top, w * 0.5, 0, w * 0.84, d * top,
+          w * 0.88, d * 0.76, w * 0.5, d * 0.83, w * 0.12, d * 0.76);
+        polygon('#ffe8bc48', w * 0.16, d * top, w * 0.5, 0, w * 0.5, d * 0.83, w * 0.12, d * 0.76);
+        polygon('#4d112e50', w * 0.12, d * 0.76, w * 0.5, d * 0.43,
+          w * 0.88, d * 0.76, w * 0.5, d * 0.83);
+      }
+      // Keep the visual motifs of the guide symbols on the scale roofs.
+      if (ranch || s.name === 'The Observatory') {
+        disc(ink, w / 2, d * 0.42, d * 0.21);
+        disc(accent, w / 2, d * 0.42, d * 0.16);
+      } else if (!truss) {
+        polygon(ink, w / 2, d * 0.13, w * 0.65, d * 0.41, w / 2, d * 0.69, w * 0.35, d * 0.41);
+        polygon(accent, w / 2, d * 0.21, w * 0.6, d * 0.41, w / 2, d * 0.61, w * 0.4, d * 0.41);
+      }
       for (const u of [w * 0.025, w * 0.875]) {
         box(shell, u, d * 0.18, w * 0.1, d * 0.57);
         box(accent, u, d * 0.76, w * 0.1, d * 0.065);
       }
       box(accent, w * 0.19, d * 0.84, w * 0.62, d * 0.036);
     } else {
-      const beams = sherwood ? 7 : ranch ? 5 : 4;
-      for (let i = 0; i < beams; i++) {
-        const u = (i + 0.5) / beams - 0.5;
-        polygon('#fbf7d477', w * (0.5 + u * 0.62), d * 0.16, w * (0.5 + u * 0.62) + 0.13, d * 0.16,
-          w * (0.5 + u * 0.73) + 0.13, d * 0.76, w * (0.5 + u * 0.73), d * 0.76);
+      if (truss) {
+        for (const v of [d * 0.09, d * 0.64]) {
+          for (let i = 0; i < 16; i++) {
+            const pitch = w * 0.68 / 16, u = w * 0.16 + i * pitch, dv = d * 0.11;
+            const start = v + (i % 2 ? dv : 0), end = v + (i % 2 ? 0 : dv);
+            polygon('#b3cece', u, start, u + 0.24, start, u + pitch, end, u + pitch - 0.24, end);
+          }
+          box('#d6ebec', w * 0.16, v + d * 0.1, w * 0.68, 0.14);
+        }
+        box('#192635', w * 0.4, d * 0.35, w * 0.2, d * 0.15);
+      } else {
+        for (const sign of [-1, 1]) {
+          for (let j = 0; j < 3; j++) {
+            const u = (0.18 + j * 0.064) * sign;
+            polygon('#fff1d045', w * (0.5 + u), d * top, w * (0.5 + u) + 0.11, d * top,
+              w * (0.5 + u * 1.14) + 0.11, d * 0.76, w * (0.5 + u * 1.14), d * 0.76);
+          }
+        }
+        if (ranch) {
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            const x = Math.cos(a) * d, y = Math.sin(a) * d, r = i % 2 ? 0.27 : 0.35;
+            polygon(accent, w / 2 + x * 0.22 + y * 0.02, d * 0.42 + y * 0.22 - x * 0.02,
+              w / 2 + x * r, d * 0.42 + y * r,
+              w / 2 + x * 0.22 - y * 0.02, d * 0.42 + y * 0.22 + x * 0.02);
+          }
+        }
       }
       for (let i = 0; i < 10; i++) disc('#fffbd2', w * (0.23 + 0.06 * i), d * 0.92, Math.min(d * 0.02, 0.22));
       for (const u of [w * 0.025, w * 0.875]) {
@@ -334,25 +471,30 @@ function paint(s, batch, level) {
     const kitchen = kind === 'food';
     const n = s.row ? 1 : Math.max(1, Math.round(w / 4.2));
     const bay = w / n;
+    // Batches draw in first-use order. Reserve all the fabric colors
+    // below the common folds and stripes, even for a mixed market row.
+    if (level === 1 && !batch.has(foodCanvas[0]))
+      for (const color of [...foodCanvas, ...shopCanvas]) layer(batch, color);
     for (let i = 0; i < n; i++) {
       const left = i * bay;
       if (level === 1) {
-        // Draw adjacent fabric panels without overlaps so batching by
-        // color preserves the stripe order for both types of stall.
         const variation = (s.booth ?? i) % 3;
-        const stripe = kitchen ? ['#b84131', '#cb622f', '#b54752'][variation]
-          : ['#226e70', '#237c7f', '#275973'][variation];
+        const stripe = (kitchen ? foodCanvas : shopCanvas)[variation];
         const panel = (bay - 0.2) / 7;
+        const back = d * (kitchen ? 0.32 : 0.035);
+        const right = left + bay - 0.1, peak = left + bay * 0.5;
+        const ridge = (back + d * 0.6) / 2;
         box('#532f2f7a', left, 0, 0.16, d);
         box('#5b403982', left + 0.08, d * 0.68, bay - 0.16, d * 0.12);
-        box(stripe, left + 0.1, d * 0.35, bay - 0.2, d * 0.37);
-        polygon('#fff5cb55', left + 0.1, d * 0.35, left + bay - 0.1, d * 0.35,
-          left + bay * 0.5, d * 0.53, left + 0.1, d * 0.72);
+        box(stripe, left + 0.1, back, bay - 0.2, d * 0.73 - back);
+        polygon('#fff5cb62', left + 0.1, back, right, back, peak, ridge);
+        polygon('#fff5cb27', left + 0.1, back, peak, ridge, left + 0.1, d * 0.6);
+        polygon('#2716325a', right, back, right, d * 0.6, peak, ridge);
         for (let j = 1; j < 7; j += 2)
-          box('#fff1ca', left + 0.1 + j * panel, d * 0.59, panel, d * 0.13);
+          box('#fff1ca', left + 0.1 + j * panel, d * 0.59, panel, d * 0.14);
       } else {
-        box('#ffedd078', left + 0.1, d * 0.35, bay - 0.2, d * 0.08);
-        box('#54272b49', left + 0.1, d * 0.64, bay - 0.2, d * 0.08);
+        box('#ffedd078', left + 0.1, d * 0.58, bay - 0.2, d * 0.018);
+        box('#54272b49', left + 0.1, d * 0.68, bay - 0.2, d * 0.05);
         // Display tables at the front, steel counters and griddles at the back.
         box('#583e35', left + bay * 0.11, d * 0.82, bay * 0.78, d * 0.15);
         box(kitchen ? '#dde9e5' : '#ffe3a6', left + bay * 0.11, d * 0.8, bay * 0.78, d * 0.12);
@@ -461,5 +603,6 @@ export function drawStructures(ctx, z = 1, viewport, venue2026 = false) {
     }
   }
   for (const group of groups) for (const shape of paths(group, 0).values()) ctx.stroke(shape);
+  if (viewport && viewport.festival !== false && z < 1.6) drawLandmarks(ctx, z, viewport);
   ctx.restore();
 }

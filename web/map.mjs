@@ -4,15 +4,16 @@ import { Backdrop } from './camera.mjs';
 import { sensitivities } from './receivers.mjs';
 import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
-import { M, LOW, HIGH, W, clamp, stages, roads, camps, distribution } from './scene.mjs';
+import { M, LOW, HIGH, W, clamp, roads, camps, distribution } from './scene.mjs';
 import { drawStructures } from './structures.mjs';
+import { drawGuide, venueCamera } from './venue-guide.mjs';
 import { createAreaLabels } from './area-labels.mjs';
 import { Festival, drawFootways, drawNames } from './festival.mjs';
 import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
-import { People, figureOpacity, figureSize } from './people.mjs';
+import { People, figureOpacity, figureSize, paintPopulation } from './people.mjs';
 import { TrafficLayer } from './traffic-layer.mjs';
 import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
 
@@ -26,8 +27,6 @@ const TAU = 2 * Math.PI,
   missed = '#ff9b8f';
 const hopColor = (depth, truncated = false) =>
   depth < 0 ? (truncated ? waiting : '#ff8b84') : waveColor(Math.max(0, depth - 1));
-const observatory = '#85e9d6',
-  honeycomb = '#ffca6d';
 
 const areaLabels = [
   [396, 866, 'GA CAMPING'],
@@ -83,17 +82,9 @@ function surface(site, kind) {
 function signalSurface(heat, threshold) {
   return pixels(Math.sqrt(heat.length), (a, k, i) => colorSignal(a, k, heat[i] - threshold));
 }
-function population(people, colorAt, width) {
-  const im = raster(width),
-    ctx = im.getContext('2d');
-  ctx.scale(width / 2520, width / 2520);
-  let previous;
-  for (let i = 0; i < people.length; i += 2) {
-    const color = colorAt(i);
-    if (color !== previous) ctx.fillStyle = color + '90';
-    previous = color;
-    ctx.fillRect((people[i] - LOW) * M - 1.1, (people[i + 1] - LOW) * M - 1.1, 2.2, 2.2);
-  }
+function population(people, colorAt, width, seed) {
+  const im = raster(width);
+  paintPopulation(im.getContext('2d'), people, width, { colorAt, seed });
   return im;
 }
 function relayBadge(ctx, x, y, event, color) {
@@ -150,19 +141,15 @@ function markMisses(ctx, ids, screen, { zoom, w, h, cx, cy }) {
     if (!cells.has(key)) cells.set(key, { x, y, id });
   }
   ctx.save();
+  // Keep clusters of misses legible without covering the venue.
+  // Use the total so panning cannot resize the visible markers.
+  const scale = ids.length > 12 ? clamp(zoom * 0.6 + 0.48, 0.63, 1) : 1;
+  const arm = 2.4 * scale;
   for (const { x, y } of cells.values()) {
-    dot(ctx, x, y, 7.5, '#341926', '#260f19', 1);
-    dot(ctx, x, y, 6.4, '#782942', '#ff958a', 1.6);
-    for (const dy of [-2.4, 2.4])
-      path(
-        ctx,
-        [
-          [x - 2.4, y - dy],
-          [x + 2.4, y + dy],
-        ],
-        '#fff',
-        1.6,
-      );
+    dot(ctx, x, y, 7.5 * scale, '#341926', '#260f19', scale);
+    dot(ctx, x, y, 6.4 * scale, '#782942', '#ff958a', 1.6 * scale);
+    for (const dy of [-arm, arm])
+      path(ctx, [[x - arm, y - dy], [x + arm, y + dy]], '#fff', 1.6 * scale);
   }
   ctx.restore();
   return [...cells.values()];
@@ -285,7 +272,7 @@ export class MapView {
       end = middle + 2 * groups[5];
     // Reusing the same crowd while changing mast height or fleet size
     // should reuse the same color-coded overview canvas.
-    const colorKey = [first, middle, end].join(',');
+    const colorKey = [first, middle, end, this.c.crowdSeed].join(',');
     // A moved wearer edits the base typed array in place. Compare the
     // coordinates themselves so that a drag cannot leave a stale dot.
     if (this.personCoords?.length === scene.people.length && this.colorKey === colorKey) {
@@ -295,7 +282,7 @@ export class MapView {
     }
     this.personCoords = scene.people.slice();
     this.colorKey = colorKey;
-    this.peopleColor = (i) => (i < first || i >= end ? '#ffbd90' : i < middle ? observatory : honeycomb);
+    this.peopleColor = (i) => (i < first || i >= end ? null : i < middle ? 0x85e9d6 : 0xffca6d);
     if (this.people) this.people.width = 0;
     this.people = null;
     this.peopleTiles = null;
@@ -441,6 +428,12 @@ export class MapView {
     this.minZoom = Math.min(this.zoom, 0.16);
     this.redraw();
   }
+  focusVenue(place) {
+    if (!this.scene || !this.w) return;
+    if (place === 'site') return this.fit();
+    Object.assign(this, venueCamera(place, this.w, this.h, this.padding()));
+    this.redraw();
+  }
   fitPair(trial, fields, end, route) {
     const ids = route ?? [this.selected, ...(this.audience.length ? this.audience : [this.friend])];
     const points = ids.map((i) => this.scene.nodes[i]).filter(Boolean);
@@ -582,7 +575,7 @@ export class MapView {
       ctx.save();
       ctx.translate(sx(0), sy(0));
       ctx.scale(z, z);
-      drawStructures(ctx, z, { sx, sy, w, h }, this.c.venue2026);
+      drawStructures(ctx, z, { sx, sy, w, h, festival: this.style === 'festival' }, this.c.venue2026);
       ctx.restore();
     }
     if (this.layers.lines && this.lines?.width) {
@@ -631,9 +624,10 @@ export class MapView {
       const land = (g, viewport) => {
         const { w, h } = viewport;
         this.festival.draw(g, { ...viewport, venue2026: this.c.venue2026, stageRoofs: this.c.structures, canopy: view === 'terrain' ? null : canopy });
-        g.fillStyle = view === 'terrain' ? '#0b191eb0' : '#081d3355';
-        g.fillRect(0, 0, w, h);
-        if (view !== 'terrain') this.foreground(g, viewport, 0.16);
+        if (view === 'terrain') {
+          g.fillStyle = '#0b191eb0';
+          g.fillRect(0, 0, w, h);
+        } else this.foreground(g, viewport, 0.16);
       };
       if (!this.gesturing || !this.backdrop.paint(this, view, land))
         land(ctx, { sx, sy, z, w, h, layers: this.layers, gesturing: false });
@@ -724,8 +718,8 @@ export class MapView {
       // must never reallocate the raster or redraw all 50,000 points.
       const detail = figureOpacity(z);
       if (detail < 1) {
-        this.people ??= population(this.scene.people, this.peopleColor, this.mobile ? 1260 : 1680);
-        tile(this.people, (view === 'crowd' ? 1 : 0.7) * (1 - detail));
+        this.people ??= population(this.scene.people, this.peopleColor, this.mobile ? 1260 : 1680, this.c.crowdSeed);
+        tile(this.people, (view === 'crowd' ? 1 : 0.86) * (1 - detail));
       }
       if (detail > 0) {
         if (!this.peopleTiles) this.indexPeople(this.scene);
@@ -837,7 +831,7 @@ export class MapView {
             // the exact radio coordinate for all layer and link modes.
             dot(ctx, x, y, 3.5, tone, '#061622', 1.2);
           } else {
-            if (z > 1.7 || p.group >= 7) glow(ctx, x, y, 10, tone);
+            if (z > 1.7) glow(ctx, x, y, 10, tone);
             dot(ctx, x, y, r, tone, preview ? '#061622ed' : '#072a3dc0', 0.9);
           }
           if (z > 9) {
@@ -882,69 +876,29 @@ export class MapView {
       if (!preview && this.target >= 0 && nodes[this.target])
         dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
     }
-    if (this.layers.labels && !this.live) {
-      const small = z < 0.45;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 ' + (small ? 11 : 12) + 'px Manrope';
-      const label = (text, x, y, offsetX, offsetY, color) => {
-        const tw = ctx.measureText(text).width,
-          bw = tw + 30,
-          bh = small ? 22 : 26;
-        const l = clamp(x + offsetX, bw / 2 + 6, w - bw / 2 - 6),
-          t = y + offsetY;
-        path(
-          ctx,
-          [
-            [x, y],
-            [l, t],
-          ],
-          color + 'ac',
-          1.25,
-        );
-        dot(ctx, x, y, 3.2, color, '#181725', 1.1);
-        ctx.beginPath();
-        roundedRect(ctx, l - bw / 2, t - bh / 2, bw, bh, 6);
-        ctx.fillStyle = '#121827ef';
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = color + '99';
-        ctx.stroke();
-        ctx.fillStyle = '#f8faf7';
-        ctx.fillText(text, l + 7, t + 0.3);
-        const xx = l - bw / 2 + 8;
-        for (let i = 0; i < 3; i++)
-          path(
-            ctx,
-            [
-              [xx + i * 3, t - [3, 5, 2][i]],
-              [xx + i * 3, t + [3, 5, 2][i]],
-            ],
-            color,
-            1.8,
-          );
-      };
-      for (const [i, s] of stages.entries()) {
-        if (i > 2 && z < (i === 4 || i === 5 ? 0.65 : 1.25)) continue;
-        const [x, y] = pt(s.front);
-        if (!visible(x, y, 5)) continue;
-        const ox = [72, 48, 50, -50, 66, 58, -56][i],
-          oy = [-30, -29, 30, -33, -18, 25, -22][i];
-        // Allow for the full stack of map, zoom and fit controls on phones.
-        const nearRight = x > w - 160 && y < (this.mobile ? 370 : 230);
-        label(
-          this.c.structures && i === 3 ? 'Center Stage' : s.name,
-          x,
-          y,
-          nearRight ? -74 : small ? (i === 2 ? -45 : 40) : ox,
-          small ? (i === 0 ? -34 : Math.sign(oy) * 23) : oy,
-          i === 4 ? observatory : i === 5 ? honeycomb : '#dabaff',
-        );
-      }
-      const camper = this.c.scene === 'solo' && nodes.find((node) => node.camper);
+    if (this.layers.labels) {
+      drawGuide(ctx, {
+        sx, sy, z, w, h, mobile: this.mobile, festival, live: !!this.live,
+        showStructures: this.c.structures && this.layers.structures,
+        edition: this.c.structures, context: this.layers.camps,
+        preview: !!preview, selected: this.signalVisible && nodes[this.selected] && this.screen(nodes[this.selected]),
+      });
+      const camper = !this.live && this.c.scene === 'solo' && nodes.find(node => node.camper);
       if (camper?.name === 'Camp AC' && !this.animation?.scenario) {
         const [x, y] = this.screen(camper);
-        if (visible(x, y)) label('Lone camper', x, y, 52, -28, blue);
+        if (visible(x, y)) {
+          const cx = clamp(x + 48, 46, w - 46);
+          path(ctx, [[x, y], [cx, y - 27]], blue, 1.3);
+          ctx.save();
+          ctx.font = '800 12px Manrope';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#10252a';
+          ctx.fillStyle = blue;
+          ctx.strokeText('Lone camper', cx, y - 27);
+          ctx.fillText('Lone camper', cx, y - 27);
+          ctx.restore();
+        }
       }
     }
 

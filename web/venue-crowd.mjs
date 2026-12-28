@@ -55,17 +55,58 @@ export function walkable(x, y, ex, ey, margin = 0) {
   return true;
 }
 
-// The audience faces east at Ranch. Use an apron widening from the rail
-// to the west tree line between the north and south paths. Sample the
-// bounding rectangle uniformly before applying the normal floor weights.
-const ranch = structures.find(s => s.name === 'Ranch Arena');
-const a = ranch.angle * Math.PI / 180;
-export function ranchPoint(rng) {
-  const back = 4.1 + 148 * rng(), lateral = 132 * (rng() - 0.5);
-  if (Math.abs(lateral) > Math.min(59, 27 + 0.73 * back)) return null;
-  const depth = (back + ranch.depth / 2) / M;
-  const x = ranch.x - depth * Math.sin(a) + lateral / M * Math.cos(a);
-  const y = ranch.y + depth * Math.cos(a) + lateral / M * Math.sin(a);
-  if (y > 807 + (1248 - x) * 0.06 || y < 751 + Math.max(0, 1160 - x) * 0.42) return null;
-  return { x, y, name: ranch.name };
+// The two illustrated guides put crowds west at Ranch, southwest at
+// Sherwood and northwest at Tripolee. Project from each production core,
+// measuring back from the *face*, not the centre of the roof. Tripolee's
+// stored roof axis is reversed. The depths and flares are estimates from
+// the open space between the paths on the orthophoto, in metres.
+const floors = [
+  ['Ranch Arena', 148, 59, (x, y) =>
+    y <= 807 + (1248 - x) * 0.06 && y >= 751 + Math.max(0, 1160 - x) * 0.42],
+  ['Sherwood Court', 226, 84, (x, y) =>
+    x >= 1159 && x <= 1278 && y >= 308 && y <= 459 - Math.max(0, 1180 - x) * 0.5],
+  ['Tripolee', 184, 77, (x, y) =>
+    x >= 926 && y <= 1027 && y >= 943 + Math.max(0, 980 - x) * 0.45 &&
+    x <= 1047 - Math.max(0, 1000 - y) * 0.36],
+].map(([name, length, halfWidth, inside]) => {
+  const roof = structures.find(s => s.name === name);
+  const a = (roof.angle + (name === 'Tripolee' ? 180 : 0)) * Math.PI / 180;
+  return { roof, length, halfWidth, inside, sin: Math.sin(a), cos: Math.cos(a) };
+});
+
+function setback(floor, p) {
+  const { roof, cos, sin } = floor;
+  return ((p.y - roof.y) * cos - (p.x - roof.x) * sin) * M - roof.depth / 2;
+}
+
+const rail = 4.1;
+const widthAt = (floor, back) => Math.min(floor.halfWidth, 27 + 0.73 * back);
+
+// Use the same facade axis when placing, weighting and identifying people.
+// A rotated ellipse would shift the front third away from the rail.
+export function audienceThird(i, p) {
+  const f = floors[i];
+  const fraction = (setback(f, p) - rail) / f.length;
+  return fraction < 1 / 3 ? 0 : fraction < 2 / 3 ? 1 : 2;
+}
+export function mainFloorAt(p) {
+  for (const f of floors) {
+    if (!f.inside(p.x, p.y)) continue;
+    const back = setback(f, p);
+    if (back < rail || back > rail + f.length) continue;
+    const lateral = ((p.x - f.roof.x) * f.cos + (p.y - f.roof.y) * f.sin) * M;
+    if (Math.abs(lateral) <= widthAt(f, back)) return f.roof.name;
+  }
+}
+
+// Uniform rejection inside a widening fan before the common front/mid/back
+// weights, canopy, rail, building and personal-space checks in scene.mjs.
+export function floorPoint(i, rng) {
+  const { roof, length, halfWidth, inside, sin, cos } = floors[i];
+  const back = rail + length * rng(), lateral = (2 * halfWidth + 14) * (rng() - 0.5);
+  if (Math.abs(lateral) > widthAt(floors[i], back)) return null;
+  const depth = (back + roof.depth / 2) / M;
+  const x = roof.x - depth * sin + lateral / M * cos;
+  const y = roof.y + depth * cos + lateral / M * sin;
+  return inside(x, y) ? { x, y, name: roof.name } : null;
 }

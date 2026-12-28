@@ -184,7 +184,7 @@ test('old multiplier-only saves keep their rate, new hourly totals and splits su
   assert.equal(updated.shortTexts, true);
 });
 
-test('Staggered departures survive refresh while old walking presets keep the full stage change', () => {
+test('Legacy automatic walks use during-set motion while staggered walks and named tests survive refresh', () => {
   const { app, base, tab, data } = browser();
   app.remember({ ...defaults, move: true, turnover: true }, base);
   assert.equal(tab().current.settings.turnover, true);
@@ -194,4 +194,9 @@ test('Staggered departures survive refresh while old walking presets keep the fu
   data.set(key, JSON.stringify(stored));
   assert.equal(tab().current.settings.turnover, false);
   assert.equal(tab().current.settings.move, true);
+  assert.equal(tab().current.settings.setMotion, 'during');
+  assert.ok(app.save('Legacy walk', { ...defaults, move: true }, base));
+  assert.equal(tab().list()[0].settings.setMotion, undefined);
+  app.remember({ ...defaults, move: true, setMotion: 'all', moveShare: 5, departShare: 40, setStage: 1 }, base);
+  assert.equal(tab().current.settings.setMotion, 'all');
 });

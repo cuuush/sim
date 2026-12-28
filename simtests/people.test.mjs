@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { People, facing, figureOpacity, figureSize } from '../web/people.mjs';
+import { People, facing, figureOpacity, figureSize, paintPopulation } from '../web/people.mjs';
 import { CrowdRaster } from '../web/crowd-raster.mjs';
 import { looks } from '../web/attendee-art.mjs';
 import { interactiveDefaults as config } from '../web/scene.mjs';
@@ -107,12 +107,50 @@ test('a bounded stage image reuses the same world anchors and invalidates after 
 
 test('the crowd fades continuously between overview and individual symbols', () => {
   assert.equal(figureOpacity(0.3), 0);
-  assert.equal(figureOpacity(6.5), 0.5);
+  assert.equal(figureOpacity(3.125), 0.5);
+  assert.equal(figureOpacity(5), 1);
   assert.equal(figureOpacity(32), 1);
   for (let z = 1; z < 10; z += 0.05) {
     const change = figureOpacity(z) - figureOpacity(z - 0.05);
     assert.ok(change >= 0 && change < 0.02);
   }
+});
+
+test('an overview tracks real people through movement, preserves audience colors and clears old positions', () => {
+  const size = 840, grid = { data: new Uint8ClampedArray(size * size * 4) };
+  const g = {
+    createImageData(width, height) {
+      assert.equal(width, size);
+      assert.equal(height, size);
+      return grid;
+    },
+    putImageData(image, x, y) {
+      assert.equal(image, grid);
+      assert.equal(x, 0);
+      assert.equal(y, 0);
+    },
+  };
+  const pixel = (x, y) => {
+    const k = 4 * (x + y * size);
+    return [...grid.data.subarray(k, k + 4)];
+  };
+  // At 3 metres/pixel the first two share a pixel and the third is
+  // crossing the floor. Sampling beyond the edge must not wrap a row.
+  const start = Float32Array.of(64, 64, 65, 65, 80, 80, 1740, 60);
+  const end = Float32Array.of(64, 64, 65, 65, 100, 80, 1740, 60);
+  const before = start.slice();
+  const opts = { seed: 42, colorAt: i => i < 4 ? 0x85e9d6 : null };
+  paintPopulation(g, start, size, opts);
+  const shirt = pixel(10, 10), cluster = pixel(2, 2);
+  assert.deepEqual(cluster.slice(0, 3), [0x85, 0xe9, 0xd6]);
+  assert.ok(cluster[3] > shirt[3] && shirt[3] > 0);
+  assert.equal(pixel(0, 1)[3], 0);
+  paintPopulation(g, start, size, { ...opts, next: end, fraction: 0.5, buffer: grid });
+  assert.deepEqual(pixel(2, 2), cluster);
+  assert.deepEqual(pixel(15, 10), shirt);
+  assert.equal(pixel(10, 10)[3], 0);
+  assert.equal(pixel(20, 10)[3], 0);
+  assert.deepEqual(start, before);
 });
 
 test('the compact layer crops at every screen edge and respects direction, pose and transparent pixels', () => {

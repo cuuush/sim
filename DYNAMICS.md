@@ -2,6 +2,8 @@
 
 **In the peak-night test, ending a set at Sherwood Court nearly quadrupled requests for position updates triggered by movement. Only one extra original GPS packet per ten minutes made it onto the air on average.** Radios were already waiting to forward other people's messages. Check the queue alongside the channel meter when deciding whether a setting helped.
 
+These measurements used [the previous crowd layout](https://github.com/cuuush/sim/tree/62ad084). The current [stage audiences](STRUCTURES.md) extend to the barriers at Tripolee and Sherwood Court. New runs can produce different link and queue results.
+
 ## Try it on the map
 
 1. Open **Network load → Traffic settings → Movement**. Choose **During sets** to spread departures over ten minutes. At 5%, one in twenty people at each stage starts a trip during that window.

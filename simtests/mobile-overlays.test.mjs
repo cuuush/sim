@@ -111,3 +111,34 @@ test('moving crowd reuse stops before a pixel of displacement, outside the crop,
   draw(0.03);
   assert.equal(frames.length, 6);
 });
+
+test('stage-scale playback refreshes both crowd layers as people walk without a gesture', () => {
+  const frames = [], copies = [], uploads = [];
+  const layer = Object.assign(Object.create(TrafficLayer.prototype), {
+    people: [Float32Array.of(900, 900), Float32Array.of(960, 900), Float32Array.of(960, 960)],
+    grid: { canvas: {}, putImageData() { uploads.push(layer.time); } },
+    im: { data: new Uint8ClampedArray(840 * 840 * 4) },
+  });
+  const figures = {
+    margin: 8,
+    begin(ctx, z, height, scene, c, n, width) {
+      this.lastBatch = { canvas: { width, height }, opacity: 1 };
+    },
+    add(id, x, y, ax, ay) { frames.push([ax, ay]); },
+    finish() {},
+  };
+  const map = { figures, gesturing: false, c: { crowdSeed: 1 }, cx: 930, cy: 900, zoom: 4, w: 400, h: 800 };
+  const ctx = {
+    save() {}, restore() {}, translate() {},
+    drawImage(image) { if (image !== layer.grid.canvas) copies.push(layer.time); },
+  };
+  function draw(t) {
+    layer.time = t;
+    layer.crowd(ctx, x => 200 + (x - map.cx) * 4, y => 400 + (y - map.cy) * 4, 4, 400, 800, map);
+  }
+  // One map unit per second. Refresh after one cumulative CSS pixel.
+  for (const t of [0, 0.1, 0.2, 0.25, 0.3, 1, 60, 61, 0]) draw(t);
+  assert.deepEqual(copies, [0.1, 0.2, 0.3]);
+  assert.deepEqual(uploads, [0, 0.25, 1, 60, 61, 0]);
+  assert.deepEqual(frames, [[900, 900], [900.25, 900], [901, 900], [960, 900], [960, 901], [900, 900]]);
+});

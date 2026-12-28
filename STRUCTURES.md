@@ -2,12 +2,20 @@
 
 The web map and radio model share **266 estimated footprints** covering 18,233 m². Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
 
+## Explore the venue
+
+Open the [venue view](https://cuuush.github.io/sim/?map=venue) to see the crowd before selecting a radio. The map button opens **Zoom to**. Pick a stage, the forest or the full site. Tap empty ground to clear the signal overlay. Use **Aerial** to compare the illustrated view with the underlying clearings.
+
+The [2025 site map](https://edmidentity.com/wp-content/uploads/2025/06/full-map-final.jpg) and the [2026 venue guide](https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Venue-Map.jpg) agree on the general direction of the three main stages. We kept the aerial grid at 1.5 m per unit because the guides enlarge popular landmarks. The meadow and bright concourse greens come from open areas of the 2026 guide. Center Stage and Wander Whirled occupy the former Carousel Club area.
+
+At overview zoom, stage illustrations, a Ferris wheel, compass, hedge pattern and service symbols help orient the viewer. The fork and market symbols each represent a row of booths. Zoom in for scale roofs. Only the registered footprints contribute structure loss. Use official festival maps for navigation or help on site.
+
 ## What the map shows
 
 | Fill | Registry kind | Count | Combined footprint | Model height |
 | --- | --- | ---: | ---: | ---: |
 | Blue-gray | `building` | 21 | 5,171 m² | 4–7 m |
-| Red | `stage` | 8 | 2,982 m² | 5–11 m |
+| Stage-specific roofs | `stage` | 8 | 2,982 m² | 5–11 m |
 | Amber, teal awnings | `vendor` | 98 | 4,169 m² | 3–4 m |
 | Orange, red awnings | `food` | 75 | 1,915 m² | 3.4–4 m |
 | White | `truck` | 23 | 437 m² | 3.6 m |
@@ -73,7 +81,15 @@ The campground map places sponsor clusters 1–3 along Main Street. The venue gu
 
 The [2026 trails](web/footways.mjs) follow the concourse from Main Street through Tripolee to the southern Ranch market. Narrower paths pass the forest stages, continue around the edges of Sherwood Court and reach three Good Life entrances. The illustrated guide obscures some junctions with trees and icons, so the exact curves, gate positions and widths are estimates. Both map styles use the same geometry. The [trail test](simtests/footways.test.mjs) checks that the drawn aisles clear the structure footprints.
 
-The [web crowd sampler](web/venue-crowd.mjs) leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The Ranch audience faces east. Its area widens away from the stage, bounded by the paths to the north and south. These are estimates of usable space. Walking routes during stage changes remain approximate and may cross obstacles.
+The [web crowd sampler](web/venue-crowd.mjs) leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The main audiences widen from a line 4.1 m in front of each stage face, clipped to the paths and clearings. The front, middle and rear density weights use distance along that same axis. These are estimates of usable space. Normal set changes use the trail graph. The separate **All stages** stress test moves whole groups along broad corridors, which can cross obstacles.
+
+The [stage checks](simtests/venue-guide.test.mjs) measure the strip within 10 m of the stage face, between the two ends of the roof. The following are reproducible model counts for the default 50,000-person crowd, before anyone walks. They are estimates, and the guides do not provide measured occupancy.
+
+| Stage | Crowd side | Estimated depth past rail | Afternoon total | Within 10 m | Peak night total | Within 10 m |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Ranch Arena | West | 148 m | 5,250 | 240 | 14,400 | 558 |
+| Sherwood Court | Southwest | 226 m | 4,200 | 67 | 11,700 | 210 |
+| Tripolee | Northwest | 184 m | 3,990 | 110 | 10,800 | 263 |
 
 The afternoon snapshot puts one in five path visitors in forest clearings. It assigns up to 4% of the path population to ten GA entry lanes and 0.4% to each of the three smaller Good Life entrances. Late at night these shares fall to 0.5% and 0.05%. GA lines can extend 51 m and Good Life lines 17 m. Each lane is 1.25 m wide. The remaining visitors spread along trails in proportion to length and width. Lane dimensions, crowd shares and timing are assumed. The simulator does not model security throughput.
 

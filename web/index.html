@@ -24,7 +24,7 @@
   <body>
     <header>
       <div class="brand"><img src="mark.svg" alt="" width="36" height="36" />Forest Mesh</div>
-      <span class="venue"><i data-icon="pin"></i>Electric Forest 2025 <span>Rothbury, MI</span></span>
+      <span class="venue"><i data-icon="pin"></i>Electric Forest 2026 <span>Rothbury, MI</span></span>
       <nav>
         <button id="stories" class="outline" title="Play scenarios"><i data-icon="play"></i>Scenarios</button>
         <button
@@ -57,7 +57,7 @@
           <button id="layers" class="glass iconbtn" aria-label="Map layers" title="Map layers" aria-controls="layerbox" aria-expanded="false">
             <i data-icon="layers"></i>
           </button>
-          <button id="basemap" class="glass iconbtn" title="Map view and style" aria-label="Map view and style" aria-controls="mapbox" aria-expanded="false">
+          <button id="basemap" class="glass iconbtn" title="Map view, style and stage shortcuts" aria-label="Map view, style and stage shortcuts" aria-controls="mapbox" aria-expanded="false">
             <i data-icon="map"></i>
           </button>
           <div id="layerbox" class="glass pop" hidden></div>
@@ -72,6 +72,15 @@
             <div id="mapStyles" class="segments" role="group" aria-label="Base map">
               <button data-style="festival" aria-pressed="true">Festival</button>
               <button data-style="aerial" aria-pressed="false">Aerial</button>
+            </div>
+            <h3>Zoom to</h3>
+            <div id="mapPlaces" role="group" aria-label="Zoom to">
+              <button data-place="site">Full site</button>
+              <button data-place="venue">Venue</button>
+              <button data-place="ranch">Ranch Arena</button>
+              <button data-place="tripolee">Tripolee</button>
+              <button data-place="sherwood">Sherwood Court</button>
+              <button data-place="forest">Forest</button>
             </div>
           </div>
         </div>
@@ -102,6 +111,7 @@
           <div class="legend glass" id="legend"></div>
           <button id="reachCard" class="glass" aria-label="Reach by area" hidden></button>
           <div id="scale"></div>
+          <button id="crowdMotion" class="glass" hidden title="Switch to normal movement during sets"></button>
         </div>
         <div class="feedback" id="feedback">
           <span role="status" id="status">Opening Forest Mesh…</span>

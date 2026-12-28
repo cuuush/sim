@@ -6,7 +6,7 @@ import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
 import { assignCrews } from './squads.mjs';
 export { random };
-import { obstructed, ranchPoint } from './venue-crowd.mjs';
+import { obstructed, floorPoint, audienceThird } from './venue-crowd.mjs';
 import { energyDefaults, assignHardware } from './energy.mjs';
 import { builds } from './firmware.mjs';
 import { sampleCamp, campAt } from './camping.mjs';
@@ -326,7 +326,7 @@ function festivalPoint(i, rng, site, occupied, lone, population, explore, venue,
   let fallback;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const p = explore ? forestPoint(rng, site.canopy)
-      : venue && i === 0 ? ranchPoint(rng)
+      : venue && i < 3 ? floorPoint(i, rng)
       : venue && i === 8 ? visitor(rng, attempt < 4 ? k : -1, venue.scene === 'day')
       : lone ? { x: 175, y: 796, name: 'Camp AC' } : stage ? inStage(i, rng, true) : sample(i, rng);
     if (!p) continue;
@@ -339,7 +339,7 @@ function festivalPoint(i, rng, site, occupied, lone, population, explore, venue,
       const dx = x - stage.x,
         dy = y - stage.y;
       const depth = ((p.x - stage.x) * dx + (p.y - stage.y) * dy) / (dx * dx + dy * dy);
-      if (rng() > (i < 3 ? floorWeights[floorThird(i, p)] : 0.72 + 0.28 * depth)) continue;
+      if (rng() > (i < 3 ? floorWeights[venue ? audienceThird(i, p) : floorThird(i, p)] : 0.72 + 0.28 * depth)) continue;
       if (i < 3 && site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW]) continue;
     }
     // A grid of torso-sized cells bounds neighbor lookups independently of
@@ -444,13 +444,13 @@ export function generate(c, site) {
     }
     if (c.venue2026 && occupied) {
       // Finish the historical draws first. Keep conflict repairs and the
-      // new Ranch and path geometry on their own stream per audience.
+      // new main stages and path geometry on their own stream per audience.
       const adjust = random(c.crowdSeed + 104729 + 8191 * i);
       const moved = [];
       for (let k = 0; k < group.length; k++) {
         const p = group[k];
         const explore = p.name === 'Sherwood Forest';
-        if (i !== 0 && (i !== 8 || explore) && !obstructed(p)) continue;
+        if (i >= 3 && (i !== 8 || explore) && !obstructed(p)) continue;
         const spacing = 0.4 / M;
         occupied.delete(Math.floor(p.x / spacing) + 8192 * Math.floor(p.y / spacing));
         moved.push(k);

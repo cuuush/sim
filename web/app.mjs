@@ -1,3 +1,4 @@
+import { mainFloorAt } from './venue-crowd.mjs';
 import { wearerAt } from './set-motion.mjs';
 import { wikiLinks } from './wiki.mjs';
 import { receivers, sensitivities } from './receivers.mjs';
@@ -204,8 +205,17 @@ function dismiss() {
   return expanded;
 }
 function where(p) {
-  const stage = stages.find((s) => Math.hypot((p.x - s.x) / s.rx, (p.y - s.y) / s.ry) < 1);
+  const floor = c.venue2026 && mainFloorAt(p);
+  if (floor) return floor;
+  const stage = stages.find((s, i) => {
+    if (c.venue2026 && i < 3) return false;
+    const x = p.x - s.x, y = p.y - s.y, a = Math.cos(s.angle), b = Math.sin(s.angle);
+    return Math.hypot((a * x + b * y) / s.rx, (a * y - b * x) / s.ry) < 1;
+  });
   return stage?.name || campAt(p.x, p.y) || 'Manual placement';
+}
+function placeName(p) {
+  return c.structures ? p.name.replace('Carousel Club', 'Center Stage') : p.name;
 }
 const map = new MapView({
   dismiss,
@@ -291,7 +301,7 @@ const map = new MapView({
       '<b>' +
       radioName(id) +
       '</b> · ' +
-      p.name +
+      placeName(p) +
       '<br>' +
       (pulsing
         ? currentStatus(id)
@@ -466,6 +476,10 @@ function legend() {
   if (map.inbound) return;
   const spec = sensitivities(c, undefined, base?.nodes);
   previewUI();
+  const motion = $('crowdMotion');
+  motion.hidden = !!live || pulsing || !!story || !c.move || c.setMotion !== 'all' || !!map.inbound;
+  if (!motion.hidden)
+    motion.textContent = 'All sets ending · +' + frame + ' min  ·  Resume sets';
   if (live) {
     live.controls();
     return;
@@ -777,7 +791,7 @@ function editorState() {
     : latest
       ? friend >= 0 && map.preview
         ? reachLabel(map.preview, friend)
-        : shown.nodes[source].name + (beacon ? '' : ' · ' + c.preset)
+        : placeName(shown.nodes[source]) + (beacon ? '' : ' · ' + c.preset)
       : 'Computing radio paths…';
   document.body.classList.toggle('playing', pulsing);
   if (pulsing) {
@@ -2587,6 +2601,15 @@ function wire() {
   });
   $('layers').onclick = () => mapMenu('layers');
   $('basemap').onclick = () => mapMenu('basemap');
+  for (const b of $('mapPlaces').children)
+    b.onclick = () => {
+      mapMenu();
+      map.focusVenue(b.dataset.place);
+    };
+  $('crowdMotion').onclick = () => {
+    geo++; // The same request minute now refers to different positions.
+    changeSettings({ setMotion: 'during', turnover: false });
+  };
   for (const b of $('mapStyles').children)
     b.onclick = () => {
       map.style = b.dataset.style;
@@ -2842,6 +2865,17 @@ async function init() {
     const to = handheld('inspect');
     populate({ initialSource: from, camp: saved.current?.camp, quiet: params.get('quiet') === '1' });
     if (to != null && to !== from) openingLink = { version, id: to };
+    const place = params.get('map');
+    if (Array.from($('mapPlaces').children).some(b => b.dataset.place === place)) {
+      // Map links open with the crowd unobscured. Preserve explicit radio
+      // links and keep precomputing the first send in the background.
+      if (!params.has('source') && to == null) {
+        map.signalVisible = false;
+        editorState();
+        status();
+      }
+      map.focusVenue(place);
+    }
   }
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = false;
 }
