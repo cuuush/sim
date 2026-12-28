@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Squad sizes and radio placement · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="squads.html" aria-current="page">Squad sizes and radio placement</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
+      <div class="toc"><b>On this page</b><a href="#what-the-evidence-tells-us">What the evidence tells us</a><a href="#try-it-on-the-map">Try it on the map</a><a href="#what-changed-at-sherwood-court">What changed at Sherwood Court?</a><a href="#how-to-stress-test-backpack-placement">How to stress-test backpack placement</a><a href="#reproduce">Reproduce</a></div></aside>
+      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/SQUADS.md">Markdown →</a></div>
+
+      <h1 id="how-big-is-a-squad-at-electric-forest">How big is a squad at Electric Forest?</h1>
+<p><strong>Try 100% squad participation and a mix of sizes.</strong> This is the starting point for new simulations. One private text goes out as a single encrypted broadcast, regardless of the number of friends. Extra transmissions come from forwarding and retries. Radios outside a squad can still forward its packets.</p>
+<p><a href="https://cuuush.github.io/sim/?scene=day&source=71">Afternoon at Sherwood</a> · <a href="https://cuuush.github.io/sim/?source=234">Peak night</a> · <a href="https://github.com/cuuush/sim/blob/main/out/squad-broadcasts.csv">Broadcast results</a> · <a href="https://github.com/cuuush/sim/blob/main/out/carry-links.csv">Direct links</a></p>
+<h2 id="what-the-evidence-tells-us">What the evidence tells us</h2>
+<p><a href="https://efmesh.com/docs/how-to-connect.html">EF Mesh’s setup guide</a> describes sharing a private key with a crew. <a href="https://www.electricforest.com/forest-prep-guide/">Electric Forest’s prep guide</a> covers camping together in groups of 20 or more. Neither gives a distribution of people using one private channel. Someone might camp with twenty friends and share a radio channel with three.</p>
+<p>The best detailed comparison we found was the <a href="https://www.dundeecity.gov.uk/sites/default/files/publications/evaluation_of_dundees_hosting_of_radio_1s_big_weekend_2023.pdf#page=18">2023 Radio 1 Big Weekend survey in Dundee, question 3a, page 18</a>. It asked 3,819 attendees about their immediate party including themselves. The mean was 4.3 people. This was a UK music festival, and the question concerned companions. The transfer to US camping festival radio users is an assumption.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Party size including the sender</th>
+<th align="right">Survey respondents</th>
+<th align="right">Squads in the 500-radio example</th>
+<th align="right">Handhelds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td align="right">2%</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>2</td>
+<td align="right">34%</td>
+<td align="right">91</td>
+<td align="right">182</td>
+</tr>
+<tr>
+<td>3</td>
+<td align="right">13%</td>
+<td align="right">21</td>
+<td align="right">63</td>
+</tr>
+<tr>
+<td>4</td>
+<td align="right">20%</td>
+<td align="right">18</td>
+<td align="right">72</td>
+</tr>
+<tr>
+<td>5</td>
+<td align="right">7%</td>
+<td align="right">6</td>
+<td align="right">30</td>
+</tr>
+<tr>
+<td>6</td>
+<td align="right">8%</td>
+<td align="right">7</td>
+<td align="right">42</td>
+</tr>
+<tr>
+<td>7</td>
+<td align="right">3%</td>
+<td align="right">2</td>
+<td align="right">14</td>
+</tr>
+<tr>
+<td>8</td>
+<td align="right">4%</td>
+<td align="right">4</td>
+<td align="right">32</td>
+</tr>
+<tr>
+<td>9</td>
+<td align="right">1%</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>10 or more</td>
+<td align="right">7%</td>
+<td align="right">5</td>
+<td align="right">65</td>
+</tr>
+</tbody></table>
+</div><p>Survey percentages sum to 99% due to rounding. We exclude solo attendees from this scenario. We represent the open-ended last category with 13 members because it reproduces the published mean to one decimal place when all survey categories are included. Larger squads remain possible in manual tests.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/forwarding.mjs">sampler</a> divides each attendee percentage by party size before drawing whole squads. A party of eight already accounts for eight people. Using attendee percentages directly to draw groups would overpopulate large squads. The last draws only accept sizes that leave zero or at least two people. The seeded example gives <strong>154 squads</strong>, averaging 3.25 radios per squad. A randomly selected radio belongs to a squad averaging 4.88 members, because it is more likely to be in a larger squad.</p>
+<h2 id="try-it-on-the-map">Try it on the map</h2>
+<ul>
+<li><strong>Group</strong> starts with the selected handheld’s assigned squad. Change its size, replace members or shuffle it to test another group. A custom group shares its new key during mixed traffic. Predefined stories still use their designated friends. Camp clients stay outside the background squads.</li>
+<li><strong>Crowd &amp; radios → Advanced settings</strong> separates active participation from precise GPS consent. Turn off <strong>Vary squad sizes</strong> for the earlier groups-of-five control. <strong>Network load</strong> also lets you choose a fixed audience. A fixed size can vary at the end of the roster to keep a final user from being stranded.</li>
+<li><strong>Mixed</strong> traffic uses the same roster for private texts, automatic squad positions, and in-squad DMs. Every member starts active. EF27 assumes all members have replaced the placeholder key and enabled precise GPS, a high-traffic case. Stock starts with GPS sharing off. You can keep all squads active while reducing GPS participation.</li>
+<li>The baseline offers <strong>400 new texts per hour</strong> at 500 handhelds, an average of one per wearer every 75 minutes. It comprises 125 public texts, 200 group texts and 75 DMs in expectation. These are the existing per-person traffic assumptions at full participation. GPS, retries and relays are additional. A manually set hourly total stays fixed.</li>
+</ul>
+<h2 id="what-changed-at-sherwood-court">What changed at Sherwood Court?</h2>
+<p>Each row summarizes a public broadcast from the same front-of-stage wearer at twelve instants in the same layout, on Medium Turbo with three hops and ten camp clients. Reach counts all other handhelds that received the message. The meter is the stage listener&#39;s channel use just before each request.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Afternoon test</th>
+<th align="right">Mean reach</th>
+<th align="right">Mean meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>500 handhelds, varied squads</td>
+<td align="right">63.4%</td>
+<td align="right">40.4%</td>
+</tr>
+<tr>
+<td>500 handhelds, fixed groups of five</td>
+<td align="right">54.8%</td>
+<td align="right">39.1%</td>
+</tr>
+<tr>
+<td>500 handhelds, varied squads, no precise private GPS</td>
+<td align="right">55.0%</td>
+<td align="right">38.4%</td>
+</tr>
+<tr>
+<td>250 handhelds, varied squads</td>
+<td align="right">74.2%</td>
+<td align="right">35.9%</td>
+</tr>
+</tbody></table>
+</div><p>The first two rows have identical text rates, location settings and radio positions. Which packets each radio can read and which peers receive DMs changes. The smaller fleet preserves the sender’s location but can reassign devices and squad membership. At 250 the baseline also scales to 200 texts per hour. Treat these as examples for a single seeded crowd. They do not establish a generally superior squad size or a threshold for failure.</p>
+<p>We also replayed 92,605 meter credits through the <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef_meter.mjs">EF27 C++ counter</a>. The 19,280 readings agreed within 0.000005 percentage points. In these separate, uninterrupted four-minute runs the Sherwood listener averaged 40.82% in the afternoon and 39.36% at peak night. This checks the arithmetic given the simulated receptions. It cannot establish the actual number of packets heard at a festival.</p>
+<h2 id="how-to-stress-test-backpack-placement">How to stress-test backpack placement</h2>
+<p><a href="https://efmesh.com/">EF Mesh</a> describes using a pack clip. Its <a href="https://efmesh.com/docs/troubleshooting.html">troubleshooting advice</a> highlights height and attenuation by bags and bodies. We could not find measured carry percentages. For an informed crowd, start at <strong>80% outside, 20% inside, no clothing pockets</strong>. For a more obstructed test, try <strong>60% outside and 40% inside</strong> under <strong>Crowd &amp; radios → Outside pack</strong>. An exposed bottle holder counts as outside. Water, packed contents, antenna tilt and precise separation from the body remain unmeasured.</p>
+<p>We moved just the sender between an exterior clip at 1.22 m and an interior placement at 1.05 m. We kept all receivers stationary. The <a href="https://github.com/cuuush/sim/blob/main/scripts/carry_links.mjs">direct link test</a> counts other handhelds above modeled receiver sensitivity before competing traffic, one sender at a time.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Sherwood senders</th>
+<th align="right">Fewer direct links inside</th>
+<th align="right">Mean direct links to handhelds outside Sherwood, clip → inside</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon · 42</td>
+<td align="right">41</td>
+<td align="right">70.2 → 62.1</td>
+</tr>
+<tr>
+<td>Peak night · 117</td>
+<td align="right">110</td>
+<td align="right">36.9 → 32.5</td>
+</tr>
+</tbody></table>
+</div><p>That loss is a more consistent signal than the final delivery count. In the following peak-night tests, changing carry positions also changes who can hear interference and which relay wins a race.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Peak night · 500 handhelds</th>
+<th align="right">Mean reach</th>
+<th align="right">Mean meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>80% outside</td>
+<td align="right">61.4%</td>
+<td align="right">39.1%</td>
+</tr>
+<tr>
+<td>Same roster, only Node 234 moved inside</td>
+<td align="right">63.4%</td>
+<td align="right">38.9%</td>
+</tr>
+<tr>
+<td>60% outside</td>
+<td align="right">66.5%</td>
+<td align="right">37.8%</td>
+</tr>
+<tr>
+<td>100% outside</td>
+<td align="right">63.5%</td>
+<td align="right">38.7%</td>
+</tr>
+</tbody></table>
+</div><p>These percentages describe the carry probabilities. The draw stays with each wearer. In the 60% case the sender also moves inside. No single carrying mix consistently produced the worst end-to-end delivery. Compare both direct links and completed floods.</p>
+<h2 id="reproduce">Reproduce</h2>
+<p>All 108 sends matched the independently advanced live engine at the same time. The two paths share the same simulated radio model. These are internal consistency checks. A short anonymous count of radios per private channel, GPS opt-in and carrying position at the festival would be stronger evidence for the inputs.</p>
+<pre><code class="language-sh">python3 scripts/check_sherwood.py --squads --verify
+python3 scripts/check_sherwood.py --squads &gt; /tmp/squads.csv
+diff -u out/squad-broadcasts.csv /tmp/squads.csv
+node scripts/carry_links.mjs &gt; /tmp/links.csv
+diff -u out/carry-links.csv /tmp/links.csv
+</code></pre>
+<p>For the counter check, run <code>node scripts/check_ef_meter.mjs ../firmware --current</code> with a host C++17 compiler and a local copy of <a href="https://github.com/efmesh/firmware/tree/5741a58a2dc2ce1524216333269a92b35c20f146">EF27</a>.</p>
+<p>The <a href="sherwood.html">earlier Sherwood study</a> keeps its 65% participation, groups of five and previous carrying comparisons for reproduction.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/SQUADS.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

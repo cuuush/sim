@@ -1,4 +1,5 @@
 import { cohort, messageMix, scoreMessages } from './traffic-results.mjs';
+import { squadRosters, variableSizes } from './forwarding.mjs';
 import { rateLabel, mixLabel } from './traffic-mix.mjs';
 import { buildOf, sharingSummary } from './firmware.mjs';
 import { loadVerdict, queueSummary } from './queue-view.mjs';
@@ -90,13 +91,13 @@ export function measureLoad(c, r) {
     description: describe(c),
     channel:
       (dmOnly ? 'Direct messages' : c.mixedTraffic
-        ? burst
-          ? 'Mixed · surge in groups of ' + (c.chatSize || 5)
-          : 'Mixed'
+        ? variableSizes(c) ? 'Mixed · varied squads'
+          : burst ? 'Mixed · surge in groups of ' + (c.chatSize || 5) : 'Mixed'
         : c.chatSize
           ? 'Private groups of ' + c.chatSize
           : 'Public channel') + (dmOnly ? '' : c.broadcastAck ? ' · phone retries' : ' · single broadcast attempt'),
-    chatSize: c.mixedTraffic ? (burst ? c.chatSize || 5 : 0) : c.chatSize || 0,
+    chatSize: c.mixedTraffic ? (burst && !variableSizes(c) ? c.chatSize || 5 : 0) : c.chatSize || 0,
+    variedSquads: variableSizes(c),
     mixedTraffic: !!c.mixedTraffic,
     dmOnly,
     rate: rateLabel(c),
@@ -126,5 +127,10 @@ export function measureLoad(c, r) {
   };
 }
 
-export const mixedAssumptions = (c) =>
-  'Every handheld belongs to a group. About ' + (c.squadShare ?? 65) + '% are active group users. ' + sharingSummary(c) + '. Anyone can send in a surge. DMs assume known keys. Active members send them to a groupmate, others to a random peer.';
+export function mixedAssumptions(c) {
+  const sizes = squadRosters(c).map(ids => ids.length);
+  const min = Math.min(...sizes), max = Math.max(...sizes);
+  const range = min === max ? String(min) : min + '–' + max;
+  return sizes.length + ' squads of ' + range + ' · ' + (c.squadShare ?? 65) + '% active. ' +
+    sharingSummary(c) + '. Active users DM a squadmate. Other users DM a random peer.';
+}

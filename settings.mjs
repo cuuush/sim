@@ -73,6 +73,7 @@ const switches = [
   'smartEnabled',
   'positionGate',
   'mixedTraffic',
+  'variedSquads',
   'shortTexts',
   'broadcastAck',
   'forestPositions',
@@ -91,7 +92,7 @@ const carryKeys = Object.keys(defaults.carryMix);
 function settingsFrom(c) {
   if (!c || typeof c !== 'object') return null;
   // Upgrade older presets without changing placement, rates or groups.
-  c = { squadShare: 65, privatePositionShare: 100, forestPositions: true, forestFirst: false,
+  c = { squadShare: 65, variedSquads: false, privatePositionShare: 100, forestPositions: true, forestFirst: false,
     messagesPerHour: null, textMix: null, shortTexts: false, turnover: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
@@ -240,6 +241,12 @@ export function settingsStore(params, storage = () => localStorage) {
   }
   const recent = !linked && read(recentKey);
   const settings = settingsFrom(recent?.settings);
+  // Migrate the previous automatic baseline once. Keep deliberately tuned
+  // shares, explicit message targets and all named historical runs intact.
+  if (settings && recent.settings.variedSquads === undefined) {
+    settings.variedSquads = true;
+    if (settings.squadShare === 65) settings.squadShare = 100;
+  }
   return {
     linked,
     current: settings && { settings, camp: recent.camp },

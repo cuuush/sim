@@ -9,11 +9,12 @@ export function editCarry({ c, base, source, open, track, apply }) {
   const presets = [
     ['Default', webDefaults.carryMix],
     ['All outside', { clip: 100, pack: 0, pocket: 0 }],
+    ['60% outside', { clip: 60, pack: 40, pocket: 0 }],
     ['Earlier mix', defaults.carryMix],
   ];
   open('How radios are carried', `
     <form id="carryForm">
-      <p>Outside includes clips and exposed bottle holders. These estimates affect antenna height and body shielding.</p>
+      <p>Outside includes clips and exposed bottle holders. The 60% option puts the other 40% inside backpacks. These estimates affect antenna height and body shielding.</p>
       <div class="segments">${presets.map(([label]) => `<button type="button">${label}</button>`).join('')}</div>
       ${carryKeys.map((key, i) => `
         <label for="carry-${key}">${names[i]}<output for="carry-${key}"></output></label>
@@ -24,7 +25,7 @@ export function editCarry({ c, base, source, open, track, apply }) {
     </form>`, false,
     `<p>The percentages are probabilities. Actual counts depend on the selected crowd. Changing a share keeps the same people, positions and camp beacons.</p>
     <p>The model puts an inside radio 17 cm below a clip, with more body loss. It divides clothing pockets between front and side positions. Bag contents are unknown. These are assumptions for comparison.</p>
-    ${wikiLinks('terrain')}`);
+    ${wikiLinks('squads', 'terrain')}`);
   const form = document.getElementById('carryForm');
   const buttons = [...form.querySelectorAll('.segments button')];
   const sliders = [...form.querySelectorAll('input')];
