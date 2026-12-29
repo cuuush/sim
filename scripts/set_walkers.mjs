@@ -18,7 +18,7 @@ for (const scene of ['day', 'night']) {
     const c = { ...config, setMotion };
     const minutes = routeMinutes(layouts[0], c);
     for (const [index, layout] of layouts.entries()) {
-      const base = { people, nodes: layout.nodes };
+      const base = { people, nodes: layout.nodes, floorMask: layout.floorMask };
       let peak = 0, first = 0, sum = 0, atTen, last;
       for (let t = 1; t <= minutes * 60; t++) {
         const now = radioMovement(base, c, t);

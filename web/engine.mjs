@@ -261,7 +261,7 @@ self.onmessage = ({ data }) => {
     // and relays the same moving RF paths as both Network load modes.
     const minutes = loadMinutes(c);
     const steps = c.move ? minutes : 0;
-    const staged = c.move && setPattern(c) && !c.departureShare;
+    const staged = isSetMotion(base ?? scans?.[0]?.movementBase ?? {}, c);
     const changed = key !== geometryKey || !scans || (!staged && scans.length !== steps + 1);
     // A single send does not normally need ten RF matrices. Trace each
     // changed set only as far as the radio events actually advance.

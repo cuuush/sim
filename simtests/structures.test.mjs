@@ -23,15 +23,18 @@ test('all mapped 2026 structures are represented in the RF grid, including food 
   assert.equal(legacyStructures.length, 247);
   assert.equal(grid.BYTES_PER_ELEMENT, 2);
   assert.equal(old.BYTES_PER_ELEMENT, 1);
+  for (const [i, s] of legacyStructures.entries()) {
+    const x = Math.floor(s.x - LOW), y = Math.floor(s.y - LOW);
+    assert.equal(old[y * 2 * W + x], i + 1, s.name);
+  }
   const counts = {};
   for (const [i, s] of structures.entries()) {
     const x = Math.floor(s.x - LOW), y = Math.floor(s.y - LOW);
     assert.equal(grid[y * 2 * W + x], i + 1, s.name);
-    assert.equal(old[y * 2 * W + x], i < legacyStructures.length ? i + 1 : 0, s.name);
     assert.ok(s.width > 0 && s.depth > 0 && s.height > 0 && screening[s.kind] > 0);
     counts[s.kind] = (counts[s.kind] ?? 0) + 1;
   }
-  assert.deepEqual(counts, { building: 21, stage: 8, vendor: 98, food: 75, truck: 23, tent: 41 });
+  assert.deepEqual(counts, { building: 24, stage: 8, vendor: 98, food: 75, truck: 23, tent: 41 });
   const ranked = ['tent','vendor','food','stage','building','truck'].map((k) => partialLoss(12, k));
   for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i] > ranked[i-1]);
   assert.ok(ranked.at(-1) < 12);

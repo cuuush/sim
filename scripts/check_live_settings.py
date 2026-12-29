@@ -26,7 +26,7 @@ window.Worker = class extends Worker {
       if (m.live) loads.push(m.id);
       if (m.live === false && !m.timing && m.c) {
         const { users, preset, power, messagesPerHour, burst, burstWindow, packetSize, hops, mixedTraffic } = m.c;
-        jobs.set(m.id, { dm: m.dm, move: m.c.move, turnover: m.c.turnover, users, preset, power, messagesPerHour, burst, burstWindow,
+        jobs.set(m.id, { dm: m.dm, move: m.c.move, setMotion: m.c.setMotion, turnover: m.c.turnover, users, preset, power, messagesPerHour, burst, burstWindow,
                          packetSize, hops, mixedTraffic });
       }
     };
@@ -271,11 +271,12 @@ def run(page):
     verify("manual DM", 1)
     el(".replay-close").tap()
 
-    # Initial movement is a persistent setup option. Walk in the live
-    # controls only starts the current simulation's stage departure.
+    # Departure parameters persist. Only explicit movement in the current
+    # session should advance the audience while warming up background traffic.
     el("#loadTest").tap()
     el(".live-settings").tap(timeout=TIMEOUT)
     el("#stress-burst").fill("10")
+    el("#stress-setMotion").select_option("all")
     el("#stress-move").check()
     el("#watchTraffic").tap()
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
@@ -288,14 +289,16 @@ def run(page):
     expect(el("#stress-move")).to_be_checked()
     expect(el("#stress-burst")).to_have_value("10")
     page.reload()
-    verify("reload with initial movement", 79, burst=10, move=True)
+    verify("reload with stationary audiences", 79, burst=10)
+    assert page.evaluate("packetRuns.at(-1).setMotion") == "all"
+    expect(el("#crowdMotion")).to_be_hidden()
 
     # Changes made in Live should persist even when reloading in place.
     el("#loadTest").tap()
     el(".live-settings").tap(timeout=TIMEOUT)
     el("#stress-burst").fill("15")
     page.reload()
-    verify("reload during Live", 79, burst=15, move=True)
+    verify("reload during Live", 79, burst=15)
     el("#recipient").tap()
     el("#isolate").check()
     el("#sendNow").tap()
@@ -333,8 +336,9 @@ def run(page):
     assert last["turnover"] and last["move"] and last["at"] == 130 and last["waypoint"] == 2, last
     page.reload()
     ready(page)
-    assert page.evaluate("packetRuns.at(-1).turnover")
-    print("PASS Staggered departures override Ranch timing and persist on reload", flush=True)
+    restored = page.evaluate("packetRuns.at(-1)")
+    assert restored["turnover"] and not restored["move"] and restored["waypoint"] == 0, restored
+    print("PASS staggered departure settings persist without starting on reload", flush=True)
 
 
 if __name__ == "__main__":

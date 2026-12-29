@@ -27,7 +27,7 @@ function groupFixture(arrivals, scenario, extra = {}) {
 test('custom and scenario group timelines keep every relay on the same axis after delivery', () => {
   for (const scenario of [false, true]) {
     const replay = groupFixture([1.2, 2.2], scenario);
-    assert.equal(replay.speed, 0.5);
+    assert.equal(replay.speed, 1);
     assert.equal(replay.at(2).received, 1);
     assert.equal(replay.at(2.2).received, 2);
     assert.equal(replay.at(2.2).done, false);
@@ -51,6 +51,7 @@ test('real-time, half speed and explicit Auto all keep late friends and the fina
     assert.ok(Math.abs(replay.fromView(replay.toView(t)) - t) < 1e-8);
   const clock = replayClock(replay);
   clock.seek(1);
+  clock.rate(0.5, 0);
   clock.play(0);
   assert.equal(clock.tick(2000), 2);
   assert.equal(clock.tick(17000), 9.5);
@@ -227,7 +228,7 @@ test('a rejected or evicted request can have a full replay without inventing rad
   assert.equal(plan.at(333).done, true);
 });
 
-test('full scenarios begin at zero at half speed, preserving queue time, airtime and delivery', () => {
+test('full scenario timelines start at zero and run at 1× by default, preserving queue time, airtime and delivery', () => {
   const trial = {
     events: [
       { from: 0, t: 0.5, end: 1 },
@@ -240,24 +241,23 @@ test('full scenarios begin at zero at half speed, preserving queue time, airtime
   const timer = replayClock(replay);
   assert.equal(replay.start, 0);
   assert.equal(replay.duration, 2);
-  assert.equal(timer.speed, 0.5);
+  assert.equal(timer.speed, 1);
   assert.equal(replay.at(timer.time).index, -1);
   assert.equal(replay.at(timer.time).active, false);
   assert.equal(replay.at(timer.time).next, 0);
   assert.equal(replay.at(timer.time).received, 0);
   timer.play(0);
-  assert.equal(timer.tick(500), 0.25);
-  timer.pause(1000);
+  assert.equal(timer.tick(250), 0.25);
+  timer.pause(500);
   assert.equal(timer.time, 0.5);
   assert.equal(replay.at(timer.time).active, true);
   timer.play(3000);
-  assert.equal(replay.at(timer.tick(3999)).received, 0);
-  assert.equal(replay.at(timer.tick(4000)).received, 1);
-  assert.equal(replay.at(timer.tick(7000)).forwarders, 1);
-  assert.equal(replay.at(timer.tick(9000)).done, true);
+  assert.equal(replay.at(timer.tick(3499)).received, 0);
+  assert.equal(replay.at(timer.tick(3500)).received, 1);
+  assert.equal(replay.at(timer.tick(4000)).forwarders, 1);
+  assert.equal(replay.at(timer.tick(4500)).done, true);
   timer.play(9500);
   assert.equal(timer.time, replay.start);
-  timer.rate(1, 9500);
   assert.equal(timer.tick(10250), 0.75);
   timer.rate('auto', 10250);
   assert.equal(replay.toView(replay.start), 0);
@@ -352,17 +352,15 @@ test('an in-flight send stops at cutoff and cannot credit a decode beyond the re
   assert.equal(trial.events[0].end, 6, 'original airtime remains unchanged');
 });
 
-test('manual transmissions start at ½×, 1× respects quiet gaps and overlapping packets', () => {
+test('manual transmissions default to 1× and respect quiet gaps and overlapping packets', () => {
   const replay = mock([
     { t: 10, end: 10.2 },
     { t: 10.01, end: 10.21 },
     { t: 190, end: 190.2 },
   ]);
   const timer = replayClock(replay);
-  assert.equal(timer.speed, 0.5);
-  timer.rate(1, 20);
-  timer.play(20);
   assert.equal(timer.speed, 1);
+  timer.play(20);
   assert.equal(timer.tick(9020), 9);
   assert.equal(replay.at(timer.time).index, -1);
   assert.equal(timer.tick(10070), 10.05);

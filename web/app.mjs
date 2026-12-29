@@ -1,5 +1,5 @@
 import { mainFloorAt } from './venue-crowd.mjs';
-import { wearerAt } from './set-motion.mjs';
+import { isSetMotion, wearerAt } from './set-motion.mjs';
 import { wikiLinks } from './wiki.mjs';
 import { receivers, sensitivities } from './receivers.mjs';
 import { incoming, inboundMode } from './inbound-view.mjs';
@@ -76,7 +76,9 @@ const freshDefaults = () => ({ ...defaults, split: [...defaults.split] });
 function restoreSettings(settings) {
   return { ...freshDefaults(), ...(settings?.move && !settings.setMotion && { setMotion: 'all' }), ...settings };
 }
-const c = restoreSettings(saved.current?.settings);
+// A page visit starts at the original crowd, before any live departures.
+// Keep the user's walking recipe for Walk and restore named tests explicitly.
+const c = { ...restoreSettings(saved.current?.settings), move: false };
 // Preserve the original radio IDs and locations in published night examples.
 if ((linkParams.has('source') || linkParams.has('inspect')) && linkParams.get('scene') !== 'day')
   Object.assign(c, night, { split: [...night.split] });
@@ -479,7 +481,7 @@ function legend() {
   const motion = $('crowdMotion');
   motion.hidden = !!live || pulsing || !!story || !c.move || c.setMotion !== 'all' || !!map.inbound;
   if (!motion.hidden)
-    motion.textContent = 'All sets ending · +' + frame + ' min  ·  Resume sets';
+    motion.textContent = (c.turnover ? 'Gradual departures' : 'All sets ending') + ' · +' + frame + ' min  ·  Resume sets';
   if (live) {
     live.controls();
     return;
@@ -1742,7 +1744,7 @@ function details(focus = -1, selectedTest = trial) {
       map.spotlight = id;
       const minute =
         isScenario() && c.move
-          ? Math.min(setPattern(c) ? Infinity : loadMinutes(c), Math.round((selected.at + end) / 60))
+          ? Math.min(isSetMotion(base, c) ? Infinity : loadMinutes(c), Math.round((selected.at + end) / 60))
           : (selected.events.at(-1)?.snapshot ?? frame);
       map.locate(id, minute === frame ? shown.nodes : movement(base, c, minute * 60).nodes);
     },
@@ -2741,7 +2743,7 @@ function wire() {
     b.onclick = () => {
       const scene = b.dataset.scene,
         s = scenarios[scene];
-      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: beforeStory?.move ?? c.move,
+      Object.assign(c, { scene, stage: s.stage, camp: s.camp, split: [...s.split], move: false,
         turnover: beforeStory?.turnover ?? c.turnover, setMotion: beforeStory?.setMotion ?? c.setMotion });
       populate();
       dismiss();

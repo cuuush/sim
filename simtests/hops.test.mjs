@@ -90,7 +90,7 @@ test('hop counts use first physical decodes, including beacons, never the ACK or
   assert.equal(new Set(Array.from({ length: 8 }, (_, h) => hopColor(h))).size, 8);
 });
 
-test('Live starts at first TX at half speed, full inspection retains queue and late relays', () => {
+test('Timeline starts at first TX at 1× and retains queue time and late relays', () => {
   const trial = sample(),
     full = plan(trial, [4]);
   const overview = hopOverview(trial, full, 3);
@@ -99,12 +99,12 @@ test('Live starts at first TX at half speed, full inspection retains queue and l
   assert.equal(overview.duration, full.duration);
   assert.deepEqual(overview.sends, [[4], [4.3, 4.8], [4.7, 160], []]);
   assert.deepEqual(overview.senders, [[4], [4.3, 4.8], [4.7], []]);
-  assert.equal(timer.speed, 0.5);
+  assert.equal(timer.speed, 1);
   timer.play(0);
-  assert.equal(timer.tick(1000), 4.5);
-  assert.equal(timer.tick(1800), 4.9);
+  assert.equal(timer.tick(1000), 5);
+  assert.equal(timer.tick(5199), 9.199);
   assert.equal(full.at(timer.time).confirmed, false);
-  assert.equal(full.at(timer.tick(10400)).confirmed, true);
+  assert.equal(full.at(timer.tick(5200)).confirmed, true);
   assert.equal(timer.playing, true);
   assert.equal(full.duration, 170);
   assert.equal(full.events.length, 6);
@@ -138,10 +138,10 @@ test('long floods retain the real idle gaps through the end of the observation',
   const overview = hopOverview(trial, full, 3);
   assert.equal(overview.duration, full.duration);
   const clock = replayClock(overview);
-  assert.equal(clock.speed, 0.5);
+  assert.equal(clock.speed, 1);
   clock.play(0);
-  assert.equal(clock.tick(1000), 4.5);
-  assert.equal(clock.tick(16000), 12);
+  assert.equal(clock.tick(1000), 5);
+  assert.equal(clock.tick(16000), 20);
   assert.equal(full.at(clock.time).received, 1);
   assert.equal(full.at(165.2).received, 2);
   clock.seek(4.4);

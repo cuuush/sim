@@ -1,8 +1,101 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { traceFootways, venueGates, avenueWidth, trailWidth } from '../web/footways.mjs';
-import { M } from '../web/scene.mjs';
+import { traceFootways, venueGates, avenueWidth, trailWidth, avenues, trails, entries } from '../web/footways.mjs';
+import { LOW, M, W } from '../web/scene.mjs';
+import { grid } from '../scripts/radio_audit.mjs';
 import { structures } from '../web/structures.mjs';
+import { campAt } from '../web/camping.mjs';
+import { mainFloorAt, obstructed, walkable } from '../web/venue-crowd.mjs';
+import { drawGuide, venueCamera } from '../web/venue-guide.mjs';
+import { restroomBanks } from '../web/venue-restrooms.mjs';
+import { sherwoodServices } from '../web/sherwood-art.mjs';
+
+test('the three Good Life lines start by the venue and point back along the camp approaches', () => {
+  const checks = entries.slice(1);
+  const expected = [
+    'Sherwood Tent Only',
+    'Good Life',
+    'Good Life',
+  ];
+  const canopy = new Uint8Array(grid('canopy'));
+  assert.equal(checks.length, expected.length);
+  for (const [i, { x, y, angle, length }] of checks.entries()) {
+    const camp = expected[i];
+    assert.equal(canopy[(Math.floor(y) - LOW) * 2 * W + Math.floor(x) - LOW], 0);
+    assert.equal(campAt(x, y), null);
+    assert.ok(trails.some(line => line.at(-2) === x && line.at(-1) === y && line.at(-4) < x));
+    const approach = trails.find(line => line[0] === x && line[1] === y);
+    assert.equal(campAt(approach.at(-2), approach.at(-1)), camp);
+    const dx = approach[2] - x, dy = approach[3] - y;
+    assert.ok(dx > 0 && Math.hypot(dx, dy) > length);
+    assert.ok(Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle)) < 1e-8);
+    assert.ok(dx * Math.cos(angle) + dy * Math.sin(angle) < 0);
+    assert.equal(campAt(x - length * Math.cos(angle), y - length * Math.sin(angle)), null);
+  }
+});
+
+test('the three entrances meet the landmarks shown on the venue and camping guides', () => {
+  const find = name => structures.find(s => s.name === name);
+  const [, court, forest, ranch] = entries;
+  const bar = find('Sherwood Court · east bar'), store = find('Sherwood Court · east store');
+  const honeycomb = find('Honeycomb'), village = find('Good Life Stage');
+  assert.ok(bar.y < court.y && court.y < store.y);
+  assert.ok(court.x > find('Sherwood Court').x && court.x < Math.min(bar.x, store.x));
+  assert.ok(forest.x > honeycomb.x && forest.x < village.x);
+  assert.ok(forest.y > honeycomb.y && forest.y < village.y);
+  assert.ok(ranch.x > find('Ranch Arena').x && ranch.x < village.x);
+  assert.ok(ranch.y > village.y && ranch.y < find('Ranch Arena').y);
+  for (const [gate, site] of [[court, bar], [forest, honeycomb], [ranch, village]]) {
+    assert.ok(Math.hypot(gate.x - site.x, gate.y - site.y) * M < 120, site.name);
+  }
+});
+
+test('Sherwood amenities match the guide, clear the crowd, and reuse existing bars and store', () => {
+  const canopy = new Uint8Array(grid('canopy'));
+  const counts = {};
+  const icons = new Set();
+  for (const s of sherwoodServices) {
+    const label = s.kind + ' at ' + s.pixel;
+    counts[s.kind] = (counts[s.kind] || 0) + 1;
+    icons.add(s.pixel.join(','));
+    assert.equal(mainFloorAt(s), undefined, label);
+    assert.equal(canopy[(Math.floor(s.y) - LOW) * 2 * W + Math.floor(s.x) - LOW], 0, label);
+    assert.equal(obstructed(s), ['bar', 'store'].includes(s.kind), label);
+  }
+  assert.equal(icons.size, sherwoodServices.length);
+  assert.deepEqual(counts, { access: 1, water: 3, bar: 4, store: 1, id: 1, cash: 1 });
+});
+
+test('all venue paths stay walkable with no dead ends at the Sherwood bar or Wander Whirled', () => {
+  const neighbors = new Map();
+  for (const line of [...avenues, ...trails]) {
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const [x, y, a, b] = line.slice(i, i + 4);
+      assert.ok(walkable(x, y, a, b, 2.2), 'blocked segment ' + [x, y, a, b]);
+      for (const [u, v] of [[x, y], [a, b]]) {
+        if (v > 460 || campAt(u, v)) continue;
+        const key = u + ',' + v;
+        neighbors.set(key, (neighbors.get(key) || 0) + 1);
+      }
+    }
+  }
+  for (const [key, n] of neighbors) assert.ok(n >= 2, 'dead end at ' + key);
+});
+
+test('festival overview labels all three Good Life checks on phones and desktop', () => {
+  for (const [w, h, left, top, bottom] of [[393, 798, 0, 109, 248], [1320, 890, 325, 70, 184]]) {
+    const { cx, cy, zoom: z } = venueCamera('venue', w, h, { left, top, bottom });
+    const ink = [];
+    drawGuide({
+      save() {}, restore() {}, strokeText() {}, fillText(line) { ink.push(line); },
+      measureText(line) { return { width: line.length * 7 }; },
+    }, {
+      sx: x => (x - cx) * z + w / 2, sy: y => (y - cy) * z + h / 2,
+      z, w, h, mobile: !left, festival: true, edition: true, context: true,
+    });
+    assert.equal(ink.filter(line => line === 'GL GATE').length, 3);
+  }
+});
 
 // Sample the same canvas segments rendered on both base maps, including
 // their rounded bends. Coordinates and stroke widths use 1.5 m map units.
@@ -41,7 +134,7 @@ test('venue walkways pass through all gates and clear the rotated footprint of e
       'gate at ' + [x, y],
     );
   }
-  for (const s of structures) {
+  for (const s of [...structures, ...restroomBanks]) {
     const angle = (s.angle * Math.PI) / 180;
     const c = Math.cos(angle),
       t = Math.sin(angle);

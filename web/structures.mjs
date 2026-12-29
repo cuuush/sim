@@ -2,6 +2,7 @@
 // are centers in the same 1.5 m map units as scene.mjs. Dimensions and
 // heights are meters. Angles are clockwise from east along the width.
 import { M } from './map-scale.mjs';
+import { forestFloors, forestStructures, isForestStage, drawForestStages } from './forest-stages.mjs';
 
 const roof = (kind) => (name, x, y, width, depth, angle, height) => ({
   name,
@@ -100,9 +101,9 @@ export const legacyStructures = [
   stage('Sherwood Court', 1243, 312, 36, 19, 28, 11),
   stage('Tripolee', 1048, 1018, 38, 19, -63, 10),
   stage('Center Stage · Wander Whirled', 1123, 309, 20, 13, 0, 7),
-  stage('The Observatory', 1253, 545, 15, 10, 7, 6),
-  stage('Honeycomb', 1305, 594, 12, 8, 18, 5),
-  stage('Grand Artique Trading Post', 1170, 562, 14, 8, -8, 5),
+  forestFloors[4].roof,
+  forestFloors[5].roof,
+  forestFloors[6].roof,
   stage('Good Life Stage', 1350, 706, 18, 11, 86, 6),
 
   // Main Street. North and south strips leave a continuous walkable aisle.
@@ -215,8 +216,16 @@ function backstage(s) {
     truck(s.name + ' · loading 2', ...behind(11, 19), 7.6, 2.5, angle - 90, 3.6),
   ];
 }
+// The east lane runs through a break in the trees. Align each complete
+// row (including its service truck) to the public side of that clearing.
+const court = new Map([
+  vendor('Sherwood Court · east bar', 1313, 377, 15, 5, 82, 3),
+  vendor('Sherwood Court · east store', 1311, 408, 10, 6, 83, 3),
+  ...market('food', 'Sherwood Court · east food', venue, [752, 273], 1300, 438, 83, -2),
+  ...market('vendor', 'Sherwood Court · south market', venue, [650, 248], 1210, 458, -5),
+].map(s => [s.name, s]));
 export const structures = [
-  ...legacyStructures,
+  ...legacyStructures.map(s => court.get(s.name) ?? s),
   arcade('storefronts', 699.4, 711.8, true, 981),
   arcade('northwest arcade', 732.05, 740.7, true, 982),
   arcade('salon arcade', 747.3, 758.4, true, 982),
@@ -228,6 +237,7 @@ export const structures = [
   arcade('south central arcade', 766.5, 793.5, false, 1022.4),
   arcade('southeast arcade', 810.5, 837.3, false, 1023.5),
   ...mainStages.flatMap(backstage),
+  ...forestStructures,
 ];
 
 // Small, upright guide symbols, based on the silhouettes in the 2025 and
@@ -261,9 +271,11 @@ const symbols = {
     [null, mint, 'M-22 -1V11M-6 5V18M22 -11V3M6 -13V-6M-4 17L20 4M-16 6L-2 -2', 2],
   ],
   'Center Stage · Wander Whirled': [
-    ['#227858', ink, 'M-23 15V-4Q0 -36 23 -4V15Z'],
-    [ink, gold, 'M-15 15V-3Q0 -20 15 -3V15Z'],
-    [mint, null, 'M0 -5L3 2L10 4L3 7L0 14L-3 7L-10 4L-3 2Z'],
+    ['#128057', ink, 'M-26 15V-4Q-27 -17 -13 -15Q-7 -26 0 -24Q8 -26 13 -15Q27 -17 26 -4V15Z'],
+    ['#10244a', gold, 'M-19 14V-2Q-9 -21 0 -12Q9 -21 19 -2V14ZM-25 16H25', 2.5],
+    ['#94e257', null, 'M-25 6Q-27 -7 -17 -9L-17 3ZM25 6Q27 -7 17 -9L17 3Z'],
+    ['#f4ac36', null, 'M0 -18L5 -7L15 -9L10 0L15 6L4 5L0 13L-4 5L-15 6L-10 0L-15 -9L-5 -7Z'],
+    ['#fffbd3', null, 'M0 -12L3 -4L10 -1L3 2L0 9L-3 2L-10 -1L-3 -4Z'],
   ],
   'The Observatory': [
     ['#7755ae', ink, 'M-23 16V7H-20Q-19 -17 0 -17Q19 -17 20 7H23V16Z'],
@@ -330,7 +342,6 @@ const stageCanopy = {
   'Ranch Arena': ['#be392e', '#ffc364'],
   'Sherwood Court': ['#903c57', '#ffcf81'],
   Tripolee: ['#267881', '#86f7d0'],
-  'Center Stage · Wander Whirled': ['#258666', '#f8ec98'],
   'The Observatory': ['#7252ad', '#c5e9ff'],
   Honeycomb: ['#c9802a', '#ffec7c'],
   'Grand Artique Trading Post': ['#914c39', '#fcd69a'],
@@ -375,6 +386,49 @@ function paint(s, batch, level) {
   }
   if (!level) return box(colors[kind], 0, 0, w, d);
 
+  // An illustrated garden pavilion inside the 20 × 13 m production
+  // footprint. Carry the guide's flower and green arches down to the
+  // individual roof panels, speaker stacks and lights of the scaled view.
+  if (s.name === 'Center Stage · Wander Whirled') {
+    const green = '#077052', leaf = '#7ac859', honey = '#ffc758', petals = '#fffad0';
+    const point = (angle, r) => [w / 2 + Math.cos(angle) * r, d * 0.425 + Math.sin(angle) * r];
+    if (level === 1) {
+      box('#11283c', 0, 0, w, d);
+      for (const x of [3.5, w - 3.5]) {
+        disc(green, x, 4, 3.38);
+        disc(leaf, x, 4, 2.83);
+        disc('#2b954c', x, 4.7, 2.1);
+      }
+      disc(honey, w / 2, d * 0.425, 5.48);
+      disc('#093a47', w / 2, d * 0.425, 5.07);
+      for (let j = 0; j < 8; j++) {
+        const a = j * Math.PI / 4;
+        polygon('#ef932a', ...point(a - 0.43, 1.95), ...point(a, 4.86),
+          ...point(a + 0.43, 1.95), w / 2, d * 0.425);
+        polygon(petals, ...point(a - 0.4, 1.96), ...point(a, 4.73),
+          ...point(a, 2.5), w / 2, d * 0.425);
+      }
+      disc('#5c2357', w / 2, d * 0.425, 1.57);
+      disc('#ffe594', w / 2, d * 0.425, 1.15);
+      box('#c78e42', 0.25, d - 0.88, w - 0.5, 0.62);
+    } else {
+      for (const x of [3.5, w - 3.5]) {
+        for (let j = 0; j < 7; j++) {
+          const a = (j + 0.5) * 2 * Math.PI / 7;
+          const u = x + 2.6 * Math.cos(a), v = 4 + 2.6 * Math.sin(a);
+          disc('#067147', u, v, 0.58);
+          disc(petals, u, v, 0.27);
+        }
+        box('#030b26', x - 1.95, 7.5, 3.9, 4.02);
+        for (let j = 0; j < 3; j++) {
+          box('#425467', x - 1.7, 7.8 + j * 1.2, 3.4, 0.91);
+          box('#0f1e33', x - 1.56, 7.95 + j * 1.2, 3.12, 0.68);
+        }
+      }
+      for (let j = 0; j < 12; j++) disc(j % 2 ? petals : '#ffb285', 1.2 + j * 1.6, d - 0.56, 0.22);
+    }
+    return;
+  }
   if (kind === 'stage') {
     const ranch = s.name === 'Ranch Arena';
     const sherwood = s.name === 'Sherwood Court';
@@ -542,7 +596,8 @@ function paint(s, batch, level) {
 // Keep the registry usable in workers without a DOM. The overview uses
 // one batch per color. At street scale only submit nearby groups of roofs,
 // retaining each contiguous market row in a single path.
-const layouts = [legacyStructures, structures].map(members => ({
+const generic = structures.filter(s => !isForestStage(s) && !forestStructures.includes(s));
+const layouts = [legacyStructures, generic].map(members => ({
   overview: [{ members, batches: [] }],
 }));
 function groupStructures(structures) {
@@ -574,6 +629,7 @@ function paths({ members, batches }, level) {
   return batches[level];
 }
 export function drawStructures(ctx, z = 1, viewport, venue2026 = false) {
+  if (venue2026) drawForestStages(ctx, z, viewport);
   const layout = layouts[venue2026 ? 1 : 0];
   let groups = layout.overview;
   if (viewport && z >= 1.6) {

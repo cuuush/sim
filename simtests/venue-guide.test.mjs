@@ -27,7 +27,8 @@ for (const scene of ['day', 'night']) {
         const side = dx * Math.cos(a) + dy * Math.sin(a);
         assert.ok(back >= 4, stage.name + ' has someone behind the barrier');
         if (back <= 10 && Math.abs(side) <= roof.width / 2) rail++;
-        const band = Math.floor(3 * (back - 4.1) / [148, 226, 184][i]);
+        if (i === 0) assert.ok(y < 799, 'Ranch audience spilled across the tree row');
+        const band = Math.floor(3 * (back - 4.1) / [190, 226, 184][i]);
         assert.equal(audienceThird(i, { x, y }), band);
         totals[band]++;
         sums[band] += density[index(x, y)];

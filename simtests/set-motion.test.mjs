@@ -59,7 +59,7 @@ test('changing departure share extends the same cohort and never changes other e
   const resized = { ...c, users: 800, seed: 613, beacons: 1, messagesPerHour: 3000 };
   assert.deepEqual(movement(generate(resized), resized, 300).people, initial.people);
   const ranch = { ...base, departingStage: 0 };
-  assert.equal(isSetMotion(ranch, c), false);
+  assert.equal(isSetMotion(ranch, c), true);
   assert.deepEqual(movement(ranch, c, 300), movement(ranch, { ...c, setMotion: 'all' }, 300));
 });
 

@@ -11,7 +11,11 @@ const view = (x, y, z) => ({
 
 test('street-scale culling keeps every roof and skips all vectors far from the venue', () => {
   let fills = 0;
-  const ctx = { save() {}, restore() {}, translate() {}, fill() { fills++; }, stroke() {} };
+  const ctx = {
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, lineTo() {}, closePath() {}, arc() {}, stroke() {},
+    fill() { fills++; }, fillRect() { fills++; },
+  };
   const old = globalThis.Path2D;
   try {
     globalThis.Path2D = class {
@@ -21,6 +25,7 @@ test('street-scale culling keeps every roof and skips all vectors far from the v
       arc() {}
     };
     drawStructures(ctx, 65, view(110, 100, 65));
+    drawStructures(ctx, 65, view(110, 100, 65), true);
     assert.equal(fills, 0);
     for (const { x, y, name } of structures) {
       fills = 0;

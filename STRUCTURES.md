@@ -1,6 +1,6 @@
 # Electric Forest 2026 structure estimates
 
-The web map and radio model share **266 estimated footprints** covering 18,233 m². Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
+The web map and radio model share **269 estimated footprints** covering 18,401 m². Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
 
 ## Explore the venue
 
@@ -10,11 +10,22 @@ The [2025 site map](https://edmidentity.com/wp-content/uploads/2025/06/full-map-
 
 At overview zoom, stage illustrations, a Ferris wheel, compass, hedge pattern and service symbols help orient the viewer. The fork and market symbols each represent a row of booths. Zoom in for scale roofs. Only the registered footprints contribute structure loss. Use official festival maps for navigation or help on site.
 
+## How the festival references shaped the map
+
+We compared the [2024 guide](https://edmidentity.com/2024/06/16/electric-forest-2024-set-times/), [2025 map](https://edmidentity.com/wp-content/uploads/2025/06/full-map-final.jpg) and [2026 guide](https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Venue-Map.jpg) against the aerial. We used the latest guide for event facilities. Photographs helped distinguish buildings, open floors and stage fronts.
+
+* [Sherwood Court](https://cuuush.github.io/sim/?map=sherwood) has an audience southwest of the stage, accessible viewing, two restroom areas, service vehicles and an approach from Good Life. [Stage photos](https://edmidentity.com/2025/06/27/electric-forest-review/) informed the façade. The [Good Life pass descriptions](https://www.electricforest.com/pass-types/) and maps informed three entrances, at Sherwood Court, the forest and the north side of Ranch. The gates mark estimated checkpoints on the venue side.
+* [Sherwood Forest](https://cuuush.github.io/sim/?map=forest) has a roughly square Observatory lawn with a cut corner at the trail and [side galleries](https://edmidentity.com/2022/07/09/electric-forest-2022-review/). [Grand Artique photos](https://grandartique.com/gallery/) inspired the central stage, timber wings and courtyard. The three enclosed shop sections count as buildings. At [Honeycomb](https://edmidentity.com/2026/08/02/costa-lowdown-interview/), people can stand behind the booth as well as in front.
+* The festival's [experiences guide](https://www.electricforest.com/experiences-and-activities/) informed the living arches around Center Stage and hammock areas. Wander Whirled has individual hedge runs visible at close zoom. The poster inspired the lake creature. The exact maze layout is illustrative.
+* The [2024 Tripolee aerial](https://edmidentity.com/wp-content/uploads/2024/06/EF2024_0621_172450-1280_ALIVECOVERAGE-1024x683.jpg) shows a wide audience toward the Ferris wheel. The simulated crowd thins toward the back. [Main Street](https://edmidentity.com/2024/06/15/electric-forest-side-quests/) has through traffic, shoppers at both rows of stalls and short queues near kitchens.
+
+Each attendee contributes to the crowd density used for radio paths, including someone in a hammock. Hedges and restroom banks constrain walking. We have no measured signal losses for these temporary features, so the model adds no separate attenuation for them. Decorative lights, flags, galleries and the lake illustration have no radio effect.
+
 ## What the map shows
 
 | Fill | Registry kind | Count | Combined footprint | Model height |
 | --- | --- | ---: | ---: | ---: |
-| Blue-gray | `building` | 21 | 5,171 m² | 4–7 m |
+| Blue-gray | `building` | 24 | 5,339 m² | 3.2–7 m |
 | Stage-specific roofs | `stage` | 8 | 2,982 m² | 5–11 m |
 | Amber, teal awnings | `vendor` | 98 | 4,169 m² | 3–4 m |
 | Orange, red awnings | `food` | 75 | 1,915 m² | 3.4–4 m |
@@ -81,17 +92,19 @@ The campground map places sponsor clusters 1–3 along Main Street. The venue gu
 
 The [2026 trails](web/footways.mjs) follow the concourse from Main Street through Tripolee to the southern Ranch market. Narrower paths pass the forest stages, continue around the edges of Sherwood Court and reach three Good Life entrances. The illustrated guide obscures some junctions with trees and icons, so the exact curves, gate positions and widths are estimates. Both map styles use the same geometry. The [trail test](simtests/footways.test.mjs) checks that the drawn aisles clear the structure footprints.
 
-The [web crowd sampler](web/venue-crowd.mjs) leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The main audiences widen from a line 4.1 m in front of each stage face, clipped to the paths and clearings. The front, middle and rear density weights use distance along that same axis. These are estimates of usable space. Normal set changes use the trail graph. The separate **All stages** stress test moves whole groups along broad corridors, which can cross obstacles.
+The [web crowd sampler](web/venue-crowd.mjs) leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The main audiences widen from a line 4.1 m in front of each stage face, clipped to the paths and clearings. The front, middle and rear density weights use distance along that same axis. These are estimates of usable space. All three movement settings use the same trail network on the 2026 map. People leave at different times and finish their trips even after the departure window closes. The [movement guide](MOVEMENT.md) explains the assumptions.
 
 The [stage checks](simtests/venue-guide.test.mjs) measure the strip within 10 m of the stage face, between the two ends of the roof. The following are reproducible model counts for the default 50,000-person crowd, before anyone walks. They are estimates, and the guides do not provide measured occupancy.
 
 | Stage | Crowd side | Estimated depth past rail | Afternoon total | Within 10 m | Peak night total | Within 10 m |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Ranch Arena | West | 148 m | 5,250 | 240 | 14,400 | 558 |
-| Sherwood Court | Southwest | 226 m | 4,200 | 67 | 11,700 | 210 |
-| Tripolee | Northwest | 184 m | 3,990 | 110 | 10,800 | 263 |
+| Ranch Arena | West | 190 m | 5,250 | 253 | 14,400 | 578 |
+| Sherwood Court | Southwest | 226 m | 4,200 | 94 | 11,700 | 254 |
+| Tripolee | Northwest | 184 m | 3,990 | 94 | 10,800 | 221 |
 
-The afternoon snapshot puts one in five path visitors in forest clearings. It assigns up to 4% of the path population to ten GA entry lanes and 0.4% to each of the three smaller Good Life entrances. Late at night these shares fall to 0.5% and 0.05%. GA lines can extend 51 m and Good Life lines 17 m. Each lane is 1.25 m wide. The remaining visitors spread along trails in proportion to length and width. Lane dimensions, crowd shares and timing are assumed. The simulator does not model security throughput.
+The [visitor model](web/public-spaces.mjs) allocates 32% of afternoon path visitors and 24% at peak night to wooded areas. These shares include up to 2% of path visitors in hammocks across five groves. Another 12% by day and 8% by night browse Main Street. If a position is blocked, the sampler retries and can fall back to a path. These are assumptions about the path population, which totals 12,500 by day and 2,000 at peak night in the default simulation.
+
+The afternoon snapshot assigns up to 4% of the path population to ten GA entry lanes and 0.4% to each of the three smaller Good Life entrances. Late at night these shares fall to 0.5% and 0.05%. GA lines can extend 51 m and Good Life lines 17 m. Each lane is 1.25 m wide. The remaining visitors spread along trails in proportion to length and width. Lane dimensions, crowd shares and timing are assumed. The simulator does not model security throughput.
 
 ## Checks and limitations
 

@@ -62,7 +62,7 @@ In a message replay, wave colors identify the transmitting hop. In **Network loa
 
 **Steps** groups sends at the same hop so you can see which reach they added. **Timeline** shows their individual simulated start times. Relays that hear weaker signals usually choose from a shorter random delay. Two can still pick the same slot.
 
-The timeline cues the first send at half speed. Drag to zero to see the time spent waiting. The animation stretches the wave so you can follow it. Radio energy crosses a kilometer in about 3.3 microseconds. [Packet timing examples](BROADCAST.md#current-model)
+The timeline starts at the first send and plays at 1× (real time) by default. Drag to zero to see the time spent waiting. The animation stretches the wave so you can follow it. Radio energy crosses a kilometer in about 3.3 microseconds. [Packet timing examples](BROADCAST.md#current-model)
 
 ### Why are radios still sending after delivery?
 

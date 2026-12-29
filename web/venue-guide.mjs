@@ -1,3 +1,6 @@
+import { drawRestroomLabels } from './venue-restrooms.mjs';
+import { drawSherwoodLabels } from './sherwood-art.mjs';
+import { drawGroveLabels } from './visitor-art.mjs';
 import { structures } from './structures.mjs';
 import { stages } from './audiences.mjs';
 import { venueGates } from './footways.mjs';
@@ -25,7 +28,8 @@ for (const s of structures) {
 const frames = {
   venue: [878, 255, 1405, 1070],
   ranch: [1092, 713, 1300, 856],
-  sherwood: [1110, 272, 1307, 489],
+  // Include Wander Whirled’s western wall and Sherwood’s east entrance.
+  sherwood: [1086, 272, 1314, 489],
   tripolee: [888, 895, 1094, 1062],
   forest: [1073, 483, 1390, 728],
 };
@@ -33,6 +37,8 @@ export function venueCamera(place, w, h, { left, right = 0, top, bottom }) {
   const [x1, y1, x2, y2] = frames[place];
   // Allow space for a two-line Sherwood Court title below the radio key.
   if (place === 'venue' && w <= 760 && h >= 510) top += 12;
+  // On shorter phones the eastern entrance sits beside the zoom buttons.
+  if (place === 'sherwood' && w <= 760 && (h + top - bottom) / 2 < 326) right = Math.max(right, 44);
   const zoom = Math.min(Math.max(85, w - left - right - 26) / (x2 - x1),
     Math.max(80, h - top - bottom) / (y2 - y1));
   return {
@@ -75,7 +81,7 @@ const directions = {
 const preferences = [
   ['e', 'se', 's', 'n', 'ne', 'nw', 'sw'], ['n', 'e', 'ne', 'nw', 'se', 'w'],
   ['s', 'e', 'se', 'sw', 'ne'], ['n', 'w', 'nw'], ['n', 'ne', 'e', 'nw'],
-  ['se', 'e', 'ne', 's'], ['w', 'nw', 'n'], ['e', 'ne', 'n'],
+  ['se', 'e', 'ne', 's', 'w', 'sw'], ['w', 'nw', 'n'], ['e', 'ne', 'n'],
 ];
 const names = ['RANCH ARENA', 'SHERWOOD COURT', 'TRIPOLEE', 'CENTER STAGE',
   'THE OBSERVATORY', 'HONEYCOMB', 'GRAND ARTIQUE', 'GOOD LIFE STAGE'];
@@ -136,6 +142,12 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
     if (major) for (const side of options) if (tryPlace(side, 8)) return;
   }
 
+  const showGates = festival && context && edition && z >= 0.35;
+  if (showGates && z < 5) {
+    for (const [i, [x, y]] of venueGates.entries()) {
+      if (visible(sx(x), sy(y), 4)) reserve(sx(x), sy(y), i ? 13 : 20, i ? 10 : 15);
+    }
+  }
   if (!live) {
     const anchors = [];
     for (let i = 0; i < positions.length; i++) {
@@ -156,22 +168,33 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
       text(lines, x, y, size, mint, preferences[i], r + 4, r + 4, true);
     }
   }
+  if (showGates) {
+    for (const [i, [gx, gy]] of venueGates.entries()) {
+      const x = sx(gx), y = sy(gy);
+      if (!visible(x, y, 4)) continue;
+      const title = i ? (z < 1 ? 'GL GATE' : 'GOOD LIFE\nENTRANCE') : 'VENUE\nENTRANCE';
+      // The waiting lines extend east from the checks at walking scale.
+      const sides = !i ? ['n', 'nw', 'sw'] : z >= 3.5 ? ['n', 's', 'nw', 'sw'] :
+        ['e', 'ne', 'se', 's', 'n', 'nw', 'sw', 'w'];
+      text(title, x, y, Math.min(13, 9 + z * 1.7), parchment, sides, i ? 18 : 25, i ? 15 : 20);
+    }
+  }
+  if (edition && showStructures) {
+    drawRestroomLabels(g, { sx, sy, z, free, reserve });
+    drawSherwoodLabels(g, { sx, sy, z, free, reserve });
+    drawGroveLabels(g, { sx, sy, z, free, reserve });
+  }
   if (festival && context && z >= 0.52) {
     if (z < 3.6) {
       // Off the main line through the trees, to keep the stage audiences clear.
       text('SHERWOOD\nFOREST', sx(1210), sy(647), Math.min(16, 10 + 3 * z),
         '#e2f2a6', ['s', 'w', 'n', 'e'], 0, 0, true);
     }
-    if (edition) {
-      for (const [i, [gx, gy]] of venueGates.entries()) {
-        const x = sx(gx), y = sy(gy);
-        if (!visible(x, y, 4) || (i && z < 0.94)) continue;
-        text(i ? 'GOOD LIFE\nENTRANCE' : 'VENUE\nENTRANCE', x, y,
-          Math.min(13, 9 + z * 1.7), parchment, i ? ['e', 'ne', 'se', 'nw', 'sw', 'n'] : ['n', 'nw', 'sw'], 17, 15);
-      }
-      if (z >= 1.05 && z < 4)
-        text('WANDER WHIRLED', sx(1118), sy(344), 11, mint, ['s', 'w'], 14, 21 * z, true);
-    }
+    // Follow the southwest edge of the garden through the same zoom
+    // range as the other landmarks. Keep the audience and hedges clear.
+    if (edition && z >= 0.9 && visible(sx(1103), sy(382), 0))
+      text('WANDER\nWHIRLED', sx(1103), sy(382), Math.min(15, 10 + z),
+        mint, ['s', 'w', 'sw'], 6, 4, true);
     if (showStructures) {
       for (const p of details) {
         if (z < p.min || !visible(sx(p.x), sy(p.y), 4)) continue;

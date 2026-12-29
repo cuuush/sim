@@ -123,8 +123,8 @@ def check_journey(page):
     slider.tap()
     expect(page.locator(".replay-play")).to_have_text("Play")
     assert slider.evaluate("el => el.valueAsNumber > 0 && el.valueAsNumber < Number(el.max)")
-    expect(page.locator(".replay-speed")).to_have_value("0.5")
-    page.locator(".replay-speed").select_option("1")
+    expect(page.locator(".replay-speed")).to_have_value("1")
+    page.locator(".replay-speed").select_option("0.5")
     slider.press("Home")
     assert float(slider.input_value()) == 0
     if "TX 1/" not in page.locator(".replay-event").inner_text():
@@ -735,7 +735,7 @@ def check_single(page):
     expect(page.locator(".wave-key span")).to_have_text(["Direct", "Hop 1", "Hop 2", "Hop 3", "Missed"])
     expect(page.locator(".replay-live")).to_have_attribute("aria-pressed", "true")
     expect(play).to_have_text("Pause")
-    expect(page.locator(".replay-speed")).to_have_value("0.5")
+    expect(page.locator(".replay-speed")).to_have_value("1")
     page.locator(".replay-guided").tap()
     expect(groups.locator("span")).to_have_text(["Direct", "Hop 1", "Hop 2", "Hop 3", "ACK"])
     log = page.evaluate("packets.log")
@@ -786,7 +786,7 @@ def check_single(page):
         await new Promise(resolve => setTimeout(resolve, 1000));
         return [Number(slider.value) - a, (performance.now() - t) / 1000];
     }""")
-    assert abs(elapsed[0] - elapsed[1] * 0.5) < 0.15, elapsed
+    assert abs(elapsed[0] - elapsed[1]) < 0.15, elapsed
     play.tap()
     groups.nth(1).tap()
     expect(groups.nth(1)).to_have_attribute("aria-pressed","true")
@@ -842,7 +842,7 @@ def check_single(page):
     page.locator(".replay-play").tap()
     expect(page.locator(".case-outcome")).to_be_visible()
     expect(page.locator("#preset")).to_have_value("MediumFast")
-    print("DM, grouped hops, relayed waves, half-speed clock, modem and beacon changes, replay and automatic Review passed", flush=True)
+    print("DM, grouped hops, relayed waves, real-time clock, modem and beacon changes, replay and automatic Review passed", flush=True)
 
 
 def check_quick_test(page):
@@ -852,7 +852,7 @@ def check_quick_test(page):
     slider = page.locator(".replay-seek")
     end = float(slider.get_attribute("max"))
     assert abs(end - 4260.2580) < 0.001, end
-    expect(page.locator(".replay-speed")).to_have_value("0.5")
+    expect(page.locator(".replay-speed")).to_have_value("1")
     expect(page.locator(".replay-landmarks")).to_contain_text("428 TX · 306 after delivery")
     expect(page.locator(".replay-ticks i")).to_have_count(428)
     expect(page.locator(".replay-ticks em")).to_have_count(569)
@@ -917,7 +917,7 @@ def check_quick_test(page):
     page.locator("#caseReplay").tap()
     replay_ready(page)
     # Details do not change the time axis.
-    expect(page.locator(".replay-speed")).to_have_value("0.5")
+    expect(page.locator(".replay-speed")).to_have_value("1")
     slider.evaluate("""slider => {
         slider.value = Number(slider.max)-0.25;
         slider.dispatchEvent(new Event("input", {bubbles:true}));
