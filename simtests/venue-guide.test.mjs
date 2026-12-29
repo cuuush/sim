@@ -6,6 +6,29 @@ import { audienceThird, mainFloorAt } from '../web/venue-crowd.mjs';
 import { drawGuide, venueCamera } from '../web/venue-guide.mjs';
 import { structures } from '../web/structures.mjs';
 import { densityOf, index } from '../web/rf.mjs';
+import { ga, sunArch, wheelBase } from '../web/entrance.mjs';
+import { venueGates } from '../web/footways.mjs';
+import { presetTents } from '../web/effortless.mjs';
+
+test('photo reference shortcuts frame the features above the phone controls and beside desktop settings', () => {
+  const near = name => structures.find(s => s.name === name);
+  const views = {
+    mainstreet: [near('Main Street · Brainery'), near('Main Street · north delivery 1'), near('Main Street · south delivery 3')],
+    entrance: [ga, sunArch, wheelBase],
+    goodlife: [near('Good Life Stage'), ...venueGates.slice(2).map(([x, y]) => ({ x, y }))],
+    effortless: presetTents.filter(p => Math.abs(p.x - 782) < 20),
+  };
+  for (const [w, h, left, top, bottom] of [[320, 586, 0, 109, 248], [1320, 890, 325, 70, 184]]) {
+    for (const [place, landmarks] of Object.entries(views)) {
+      const { cx, cy, zoom } = venueCamera(place, w, h, { left, top, bottom });
+      assert.ok(landmarks.length >= 3);
+      for (const { x, y } of landmarks) {
+        const sx = (x - cx) * zoom + w / 2, sy = (y - cy) * zoom + h / 2;
+        assert.ok(sx >= left && sx <= w && sy >= top && sy <= h - bottom, place);
+      }
+    }
+  }
+});
 
 for (const scene of ['day', 'night']) {
   test(scene + ' crowds fill all three real stage fronts and thin toward the back', () => {

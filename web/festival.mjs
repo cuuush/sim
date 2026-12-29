@@ -4,6 +4,8 @@
 import { camps, clamp, LOW, random, stages, W } from './scene.mjs';
 import { traceFootways, entries, venueGates, avenueWidth, trailWidth } from './footways.mjs';
 import { maze } from './maze.mjs';
+import { canopyStats } from './trees.mjs';
+import { wheelBase } from './entrance.mjs';
 
 const ink = '#172923';
 const path = (d) => new Path2D(d);
@@ -60,7 +62,7 @@ const highway = path('M241 -900Q113 -40 63 407Q-4 927 367 1350L1249 2390');
 const lanes = path(
   'M285 756L289 951L683 968L882 974M551 518L562 768L563 964L555 1282L559 1300' +
     'M685 777L685 1189M438 959L446 1187L1130 1198M187 1024L449 1039L879 1047L1079 1046' +
-    'M880 973L880 1306M357 1185L445 1187M1245 258L1238 296M1358 643L1614 654M1348 342L1359 798',
+    'M880 973L880 1306M357 1185L445 1187M1245 258L1238 296M1382 644L1614 654M1348 342L1355 643M1359 733L1359 798',
 );
 const avenues = new Path2D();
 const trails = new Path2D();
@@ -281,7 +283,27 @@ function forest(site) {
       ctx.drawImage(image, ix - 0.375 * size, iy - 0.92 * size, size, size);
     }
   }
-  return { overview: ctx.canvas, rows };
+  // At trail scale distinguish closed stands from park-like edges. Only
+  // add anchors on actual canopy cells. A nearby crown can shade an open
+  // path, so avoid filling gaps merely because the neighbourhood is dense.
+  const detail = [], jitter = random(91235);
+  if (site.canopy) {
+    for (let y = 433; y <= 820; y += 7) {
+      const row = [];
+      for (let x = 1055; x <= 1360; x += 7) {
+        const px = x + jitter() * 4 - 2, py = y + jitter() * 4 - 2;
+        if (!site.canopy[(Math.floor(py) - LOW) * 2 * W + Math.floor(px) - LOW]) continue;
+        const { cover, height } = canopyStats(site, px, py);
+        if (cover < 0.5 || jitter() > cover) continue;
+        const index = Math.round((py - LOW - 8) / 15);
+        if (rows[index].row.some(t => (px - t.x) ** 2 + (py - t.y) ** 2 < 24)) continue;
+        const size = clamp(9 + height * 0.44 + jitter() * 4, 12, 25);
+        row.push({ x: px, y: py, image: icons[Math.floor(jitter() * icons.length)], size });
+      }
+      if (row.length) detail.push({ row, y });
+    }
+  }
+  return { overview: ctx.canvas, rows, detail };
 }
 
 // Reuse four pine stamps on visible rows. The zoomed symbols keep the
@@ -296,7 +318,14 @@ function drawPines(ctx, trees, { w, h, sx, sy, z }) {
   // individual-radio zoom. The canopy tint retains the real ground scale.
   const limit = 192 / z;
   const margin = 48 * z;
-  for (const { row, y } of trees.rows) {
+  const opacity = ctx.globalAlpha;
+  for (const rows of [trees.detail, trees.rows]) {
+    ctx.globalAlpha = rows === trees.detail ? opacity * clamp((z - 1.1) / 1.1, 0, 1) : opacity;
+    drawPineRows(ctx, rows, sx, sy, w, h, scale, limit, margin);
+  }
+}
+function drawPineRows(ctx, rows, sx, sy, w, h, scale, limit, margin) {
+  for (const { row, y } of rows) {
     const py = sy(y);
     if (py < -margin) continue;
     if (py > h + margin) break;
@@ -470,21 +499,26 @@ function drawGarden(ctx, { sx, sy, z, w, h }) {
 }
 const art = [
   { x: 1124, y: 962, width: 84, paint: compass },
-  { x: 917, y: 1000, width: 44, paint: ferrisWheel },
+  { x: wheelBase.x, y: wheelBase.y, width: 44, paint: ferrisWheel },
 ];
-function drawGuideArt(ctx, { sx, sy, w, h, z }) {
+function drawGuideArt(ctx, viewport) {
+  const { sx, sy, w, h, z } = viewport;
   for (const icon of art) {
     let width = icon.width;
     if (icon.paint === ferrisWheel) width = clamp(40 / z, 21, width);
     if (icon.paint === compass) width = Math.min(100 / z, width);
     const half = width * 0.5;
-    if (sx(icon.x + half) < 0 || sy(icon.y + half) < 0 || sx(icon.x - half) > w || sy(icon.y - half) > h) continue;
+    // Anchor the illustration by its feet at street zoom, exposing the
+    // low trailer. The open spokes above it have no wall footprint.
+    const y = icon.paint === ferrisWheel && viewport.venue2026
+      ? icon.y - width * 0.37 * clamp((z - 1) / 2, 0, 1) : icon.y;
+    if (sx(icon.x + half) < 0 || sy(y + half) < 0 || sx(icon.x - half) > w || sy(y - half) > h) continue;
     if (icon.paint === compass && z > 3) {
       if (z >= 5) continue;
       ctx.globalAlpha = (5 - z) / 2;
     }
     icon.image ??= plate(icon.paint);
-    ctx.drawImage(icon.image, icon.x - half, icon.y - half, width, width);
+    ctx.drawImage(icon.image, icon.x - half, y - half, width, width);
     ctx.globalAlpha = 1;
   }
 }
@@ -641,7 +675,8 @@ function drawTents(ctx, { sx, sy, z, w, h, layers }) {
   const fade = layers.cars ? clamp((1.4 - z) / 0.8, 0, 1) : 1;
   for (const [name, l, t, r, b] of camps) {
     if (sx(r) < 0 || sy(b) < 0 || sx(l) > w || sy(t) > h) continue;
-    const pitches = name !== 'Maplewoods' && name !== 'Effortless' && name !== 'Sherwood Tent Only';
+    if (name === 'Effortless') continue; // Scale pre-set tents are drawn in the foreground.
+    const pitches = name !== 'Maplewoods' && name !== 'Sherwood Tent Only';
     if (pitches && !fade) continue;
     const rows = Math.floor((b - t) / 32),
       cols = Math.floor((r - l) / 25);
@@ -821,6 +856,7 @@ export class Festival {
         ctx.globalAlpha = 1;
       }
       for (const [i, [x, y]] of gates.entries()) {
+        if (i === 0 && viewport.venue2026 && viewport.stageRoofs && layers.structures && z >= 0.85) continue;
         if (viewport.venue2026 && i < entries.length && z >= 5) continue;
         drawGate(ctx, x, y, viewport, i > 0 && i < entries.length);
       }

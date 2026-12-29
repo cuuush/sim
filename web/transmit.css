@@ -589,73 +589,10 @@
   background: #24343b;
   font-size: 12px;
 }
-#stations {
-  position: absolute;
-  left: 16px;
-  top: 16px;
-  max-height: calc(100% - 32px);
-  overflow: auto;
-  width: 300px;
-  padding: 16px;
-}
-#stations h3 {
-  margin: 0;
-  font-size: 18px;
-  letter-spacing: -0.4px;
-}
-#stations p {
-  font-weight: 500;
-  color: #b7c5ca;
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 3px 0 11px;
-}
-#stations [data-listener] {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px;
-  text-align: left;
-  font-size: 13px;
-  background: #16252b;
-  width: 100%;
-  margin: 6px 0;
-  border: 1px solid transparent;
-  padding: 8px 11px;
-}
-#stations [data-listener][aria-pressed='true'] {
-  background: #1a373d;
-  border-color: #78e6ff80;
-  color: #aeedff;
-}
-#stations [data-listener] b {
-  color: var(--lime);
-  font-weight: 800;
-  font-size: 15px;
-}
-#stations [data-load='high'] b {
-  color: #ff9b8f;
-}
-#stations [data-load='medium'] b {
-  color: #ffbf57;
-}
-.station-foot {
-  font-size: 13px;
-  padding-top: 9px;
-}
-#areaSettings {
-  min-height: 39px;
-  width: 100%;
-  color: var(--blue);
-  border: 1px solid var(--edge);
-  font-size: 13px;
-}
 @media (max-width: 760px) {
   .monitoring .map-ui {
     left: 10px;
     bottom: max(10px, env(safe-area-inset-bottom));
-  }
-  #stations {
-    display: none;
   }
   .monitoring .legend {
     gap: 10px;
@@ -673,9 +610,6 @@
   }
   .monitoring .map-ui {
     inset: 5px;
-  }
-  #stations {
-    display: none;
   }
 }
 #legend.hop-key {

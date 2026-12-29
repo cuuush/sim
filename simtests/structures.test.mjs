@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { legacyStructures, structures } from '../web/structures.mjs';
+import { wheelBase } from '../web/entrance.mjs';
 import { structureGrid, screening, partialLoss } from '../web/structure-loss.mjs';
 import { LOW, W, M, webDefaults as c } from '../web/scene.mjs';
 import { geometryTag, rasterKey } from '../web/paths.mjs';
@@ -34,7 +35,7 @@ test('all mapped 2026 structures are represented in the RF grid, including food 
     assert.ok(s.width > 0 && s.depth > 0 && s.height > 0 && screening[s.kind] > 0);
     counts[s.kind] = (counts[s.kind] ?? 0) + 1;
   }
-  assert.deepEqual(counts, { building: 24, stage: 8, vendor: 98, food: 75, truck: 23, tent: 41 });
+  assert.deepEqual(counts, { building: 24, stage: 8, vendor: 106, food: 74, truck: 41, tent: 50 });
   const ranked = ['tent','vendor','food','stage','building','truck'].map((k) => partialLoss(12, k));
   for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i] > ranked[i-1]);
   assert.ok(ranked.at(-1) < 12);
@@ -100,6 +101,17 @@ test('crossing a roof produces one bounded reciprocal loss, with an elevated cle
     const [highA,highB] = endpoints(s,s.height+6);
     assert.equal(pathLoss(plane,c,highA,highB,[]).structure,0);
   }
+});
+
+test('the Ferris wheel has a low chassis and a separate service trailer, with clear air above', () => {
+  const trailer = structures.find(s => s.name === 'Ferris wheel · service trailer');
+  const chassis = pathLoss(plane, c, ...endpoints(wheelBase), []);
+  const service = pathLoss(plane, c, ...endpoints(trailer), []);
+  assert.equal(chassis.dominant, wheelBase.name);
+  assert.equal(service.dominant, trailer.name);
+  assert.ok(service.structure > chassis.structure && chassis.structure > 0);
+  assert.equal(pathLoss(plane, c, ...endpoints(wheelBase, 3), []).structure, 0);
+  assert.ok(Math.abs(chassis.loss - pathLoss(plane, off, ...endpoints(wheelBase)) - chassis.structure) < 1e-8);
 });
 
 test('blocking terrain is not charged again as a lower roof and changing layers invalidates both RF caches', () => {

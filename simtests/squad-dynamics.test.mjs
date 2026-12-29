@@ -83,11 +83,12 @@ test('the after-dark story starts with real crew members and keeps its cast afte
 });
 
 test('routine group texts, DM peers, manual send and live injection share a single roster', () => {
-  const cfg = { ...c, users: 30, beacons: 0, probeAt: 60, messagesPerHour: 300, collectText: true,
+  const cfg = { ...c, users: 30, probeAt: 60, messagesPerHour: 300, collectText: true,
     textMix: { public: 0, group: 50, dm: 50 } };
   // Compact the fleet first to force a different order from a fresh 30-radio run.
   const site = siteData();
   const { nodes, people } = grow(generate(c, site), c, site, cfg.users);
+  assert.equal(nodes.length, cfg.users + cfg.beacons);
   const scans = [{ nodes, terrain: { ...site, density: densityOf(people) }, loss: new Float32Array(nodes.length ** 2).fill(85) }];
   const probeGroup = squadPeers(cfg, nodes, 0);
   cfg.probeGroup = probeGroup;
@@ -100,8 +101,13 @@ test('routine group texts, DM peers, manual send and live injection share a sing
     if (p.kind === 'dm') assert.ok(expected.includes(p.to));
   }
   const live = openNetwork(cfg, structuredClone(scans));
-  live.advance(60);
+  live.advance(cfg.probeAt);
+  // A beacon can still be waiting after the first minute. Compare the
+  // entire flood, including late copies after every peer received it.
   const samples = live.advance(60, true);
+  while (!samples.at(-1).test.done && samples.length < 240 - cfg.probeAt)
+    samples.push(...live.advance(1));
+  assert.ok(samples.at(-1).test.done, 'the live probe should settle within the timed run');
   assert.equal(samples.at(-1).test.received, trial.messageHits);
   assert.equal(trial.messageHits, probeGroup.length);
   assert.deepEqual(samples.flatMap(s => s.transmissions).filter(tx => tx.kind === 'probe')

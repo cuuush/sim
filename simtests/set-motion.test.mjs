@@ -67,7 +67,8 @@ test('real footways and floor approaches respect rotated structures and keep rad
   assert.equal(obstructed({ x: 1215, y: 312 }), false);
   assert.equal(obstructed({ x: 1271, y: 312 }), false);
   assert.equal(walkable(1215, 312, 1271, 312), false); // through Sherwood Court stage
-  assert.equal(walkable(1215, 360, 1271, 360), true);
+  assert.equal(walkable(1215, 360, 1271, 360), false); // crosses the field-side stall row
+  assert.equal(walkable(1215, 330, 1271, 330), true); // gap between the rail and first stall
   const c = { ...config('night'), attendees: 10000, setMotion: 'change', departShare: 100, moveShare: 30 };
   const base = generate(c);
   let before = base;

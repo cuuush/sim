@@ -19,6 +19,16 @@ function browser() {
   return { app, base, tab, data };
 }
 
+test('the perimeter sensitivity setting persists locally and linked comparisons leave it alone', () => {
+  const { app, base, tab } = browser();
+  app.remember({ ...defaults, structures: true, venue2026: true, forestFence: true }, base);
+  assert.equal(tab().current.settings.forestFence, true);
+  const comparison = tab('?map=forest&fences=0');
+  assert.equal(comparison.linked, true);
+  comparison.remember({ ...defaults, forestFence: false }, base);
+  assert.equal(tab().current.settings.forestFence, true);
+});
+
 test('Resumes advanced values, traffic and custom beacon positions without storing simulated messages', () => {
   const { app, base, tab, data } = browser();
   assert.equal(data.size, 0);

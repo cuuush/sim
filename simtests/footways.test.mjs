@@ -4,11 +4,11 @@ import { traceFootways, venueGates, avenueWidth, trailWidth, avenues, trails, en
 import { LOW, M, W } from '../web/scene.mjs';
 import { grid } from '../scripts/radio_audit.mjs';
 import { structures } from '../web/structures.mjs';
+import { fencePanels } from '../web/perimeter.mjs';
 import { campAt } from '../web/camping.mjs';
 import { mainFloorAt, obstructed, walkable } from '../web/venue-crowd.mjs';
 import { drawGuide, venueCamera } from '../web/venue-guide.mjs';
-import { restroomBanks } from '../web/venue-restrooms.mjs';
-import { sherwoodServices } from '../web/sherwood-art.mjs';
+import { sherwoodFixtures } from '../web/sherwood-art.mjs';
 
 test('the three Good Life lines start by the venue and point back along the camp approaches', () => {
   const checks = entries.slice(1);
@@ -50,20 +50,20 @@ test('the three entrances meet the landmarks shown on the venue and camping guid
   }
 });
 
-test('Sherwood amenities match the guide, clear the crowd, and reuse existing bars and store', () => {
+test('the Sherwood viewing platform and water stations leave the dance floor clear', () => {
   const canopy = new Uint8Array(grid('canopy'));
   const counts = {};
   const icons = new Set();
-  for (const s of sherwoodServices) {
+  for (const s of sherwoodFixtures) {
     const label = s.kind + ' at ' + s.pixel;
     counts[s.kind] = (counts[s.kind] || 0) + 1;
     icons.add(s.pixel.join(','));
     assert.equal(mainFloorAt(s), undefined, label);
     assert.equal(canopy[(Math.floor(s.y) - LOW) * 2 * W + Math.floor(s.x) - LOW], 0, label);
-    assert.equal(obstructed(s), ['bar', 'store'].includes(s.kind), label);
+    assert.equal(obstructed(s), false, label);
   }
-  assert.equal(icons.size, sherwoodServices.length);
-  assert.deepEqual(counts, { access: 1, water: 3, bar: 4, store: 1, id: 1, cash: 1 });
+  assert.equal(icons.size, sherwoodFixtures.length);
+  assert.deepEqual(counts, { access: 1, water: 3 });
 });
 
 test('all venue paths stay walkable with no dead ends at the Sherwood bar or Wander Whirled', () => {
@@ -134,7 +134,7 @@ test('venue walkways pass through all gates and clear the rotated footprint of e
       'gate at ' + [x, y],
     );
   }
-  for (const s of [...structures, ...restroomBanks]) {
+  for (const s of [...structures, ...fencePanels]) {
     const angle = (s.angle * Math.PI) / 180;
     const c = Math.cos(angle),
       t = Math.sin(angle);

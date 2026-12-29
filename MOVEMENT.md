@@ -16,10 +16,10 @@ This example uses 50,000 people, 500 handhelds, the mapped 2026 venue, crowd see
 
 | Crowd | Movement | People who left a stage | Handhelds that moved | Handhelds at least 200 m away |
 | --- | --- | ---: | ---: | ---: |
-| Afternoon | During sets | 1,052 | 10 | 6 |
-| Afternoon | Sherwood Court ends | 2,522 | 28 | 23 |
-| Peak night | During sets | 2,250 | 18 | 12 |
-| Peak night | Sherwood Court ends | 6,345 | 65 | 59 |
+| Afternoon | During sets | 1,052 | 8 | 5 |
+| Afternoon | Sherwood Court ends | 2,522 | 27 | 24 |
+| Peak night | During sets | 2,250 | 18 | 11 |
+| Peak night | Sherwood Court ends | 6,345 | 56 | 49 |
 
 In the afternoon, Sherwood starts with 4,200 people. Changing its departure rate from 5% to 40% adds 1,470 walkers. At night its audience is 11,700 and the same change adds 4,095 walkers. People leaving early may already be at another stage by minute ten.
 
@@ -29,12 +29,12 @@ The slider controls how many **start** a trip. How many are still going depends 
 
 | Crowd | Movement | Mean walking at once | Share of 500 | Peak counts |
 | --- | --- | ---: | ---: | ---: |
-| Afternoon | During sets | 5.6 | 1.1% | 5–14 |
-| Afternoon | Sherwood Court ends | 15.6 | 3.1% | 15–26 |
-| Peak night | During sets | 13.0 | 2.6% | 16–27 |
-| Peak night | Sherwood Court ends | 45.7 | 9.1% | 49–70 |
+| Afternoon | During sets | 5.5 | 1.1% | 5–18 |
+| Afternoon | Sherwood Court ends | 16.5 | 3.3% | 15–34 |
+| Peak night | During sets | 12.3 | 2.5% | 17–31 |
+| Peak night | Sherwood Court ends | 44.2 | 8.8% | 49–68 |
 
-With radio seed 42 at night, 65 handhelds left a stage when Sherwood ended. As many as 61 were walking at once and 57 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The [GPS trigger](GPS-DYNAMICS.md) is displacement from the last accepted position, so someone can spend minutes walking without sending.
+With radio seed 42 at night, 56 handhelds left a stage when Sherwood ended. As many as 52 were walking at once and 45 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The [GPS trigger](GPS-DYNAMICS.md) is displacement from the last accepted position, so someone can spend minutes walking without sending.
 
 Run [the walker count](scripts/set_walkers.mjs) with `node scripts/set_walkers.mjs` to reproduce the [80 rows](out/set-walkers.csv) for radio seeds 42–61. This checks variation in who has a radio. It does not estimate uncertainty in the actual departure rates, paths or pace.
 

@@ -5,26 +5,14 @@ import { structures } from './structures.mjs';
 // registered relative to the existing production core, bars and paths.
 // These details indicate amenities, not additional buildings or RF loss.
 const court = structures.find(s => s.name === 'Sherwood Court');
+const mixers = structures.filter(s => s.rfClass === 'foh');
 const viewing = { kind: 'access', pixel: [688, 206], x: 1157.9, y: 345.3 };
 const water = [
   { kind: 'water', pixel: [658, 187], x: 1153, y: 335.5 },
   { kind: 'water', pixel: [542, 238], x: 1137, y: 442 },
   { kind: 'water', pixel: [747, 292], x: 1294, y: 454 },
 ];
-function service(name, kind, pixel) {
-  const { x, y } = structures.find(s => s.name === name);
-  return { kind, pixel, x, y };
-}
-export const sherwoodServices = [
-  viewing, ...water,
-  service('Sherwood Court · west bar', 'bar', [652, 226]),
-  service('Sherwood Court · east bar', 'bar', [758, 208]),
-  service('Sherwood Court · southwest bar', 'bar', [565, 237]),
-  service('Wander Whirled · bar', 'bar', [523, 220]),
-  service('Sherwood Court · east store', 'store', [757, 251]),
-  { kind: 'id', pixel: [763, 231], x: 1316, y: 388 },
-  { kind: 'cash', pixel: [745, 235], x: 1309, y: 399 },
-];
+export const sherwoodFixtures = [viewing, ...water];
 
 const ink = '#0e2833', gold = '#ffda82', teal = '#42e8c8';
 const paths = new Map();
@@ -133,38 +121,27 @@ export function drawSherwood(g, { sx, sy, z, w, h }) {
   g.restore();
 }
 
-const badges = {
-  access: ['#26537d', 'M-2 -3L-1 1H3L4.5 4M-1 -1H2M-3 0A3 3 0 1 0 2 3M-3 -5a1 1 0 1 1 2 0a1 1 0 1 1 -2 0'],
-  water: ['#007890', 'M0 -5Q-7 4 0 5Q7 4 0 -5ZM-1.5 1Q-1.5 2.5 0 2.5'],
-  bar: ['#993579', 'M-4 -4H2V4H-4ZM2 -2H4V2H2M-1 -1V2'],
-  store: ['#64532b', 'M-4 -2H4V4H-4ZM-5 -2L-3 -5H3L5 -2M-1 4V1H1V4'],
-  id: ['#3f5c87', 'M-5 -3H5V3H-5ZM-3 -1V1M0 -1H3M0 1H2'],
-  cash: ['#357044', 'M2 -3H-1Q-5 -2 -1 0H1Q5 2 1 3H-2M0 -5V5'],
-};
 
 export function drawSherwoodLabels(g, { sx, sy, z, free, reserve }) {
   if (z < 1.6 || z >= 11) return;
   g.save();
   g.lineJoin = g.lineCap = 'round';
   g.globalAlpha *= Math.min(1, (z - 1.6) * 3, 11 - z);
-  for (const p of sherwoodServices) {
-    if (z < 2.5 && p.kind !== 'access' && p.kind !== 'water') continue;
-    const x = sx(p.x), y = sy(p.y), r = Math.min(9, 5.5 + z);
-    if (!free(x, y, r, r)) continue;
-    reserve(x, y, r, r);
-    const [color, d] = badges[p.kind];
-    g.save();
-    g.translate(x, y);
-    g.scale(r / 8, r / 8);
-    g.beginPath();
-    g.arc(0, 0, 8, 0, 2 * Math.PI);
-    g.fillStyle = color;
-    g.strokeStyle = ink;
-    g.lineWidth = 1.3;
-    g.fill();
-    g.stroke();
-    shape(g, d, null, '#fff5dc', 1.18);
-    g.restore();
+  if (z >= 3.5) {
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '800 10px Manrope, sans-serif';
+    const title = 'SOUND MIX', width = g.measureText(title).width / 2 + 2;
+    for (const s of mixers) {
+      const x = sx(s.x), y = sy(s.y) + z * Math.hypot(s.width, s.depth) / (2 * M) + 9;
+      if (!free(x, y, width, 7)) continue;
+      reserve(x, y, width, 7);
+      g.lineWidth = 3;
+      g.strokeStyle = ink;
+      g.fillStyle = '#fff0cb';
+      g.strokeText(title, x, y);
+      g.fillText(title, x, y);
+    }
   }
   g.restore();
 }

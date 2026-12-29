@@ -74,7 +74,7 @@ Very long simulated waits depend on the traffic and queue assumptions. They have
 
 ### What does 40% channel use mean?
 
-Tap a percentage on the **Network load** map to select a listener. Zoom in to separate nearby labels or use the area menu. Each percentage estimates **channel use** at one point, even when you open Queues or Drops. It shows the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
+Tap a percentage on the **Network load** map for its relay share and nearby queue, capacity and drop readings. **Full report** opens the detailed breakdown. Zoom in to separate nearby labels or use the area menu. Each percentage estimates **channel use** at one point, even when you open Queues or Drops. It shows the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
 
 At **25%** and **40%** the firmware can hold back some routine reports. The reading alone cannot tell you how many messages failed. Check delivery, queue growth and drops together. [Read the channel meter](CHANNEL-USE.md#read-the-chart)
 

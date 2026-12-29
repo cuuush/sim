@@ -1,14 +1,13 @@
-// The 2026 venue guide identifies five hammock areas. Their extents,
-// how many people use them and the time-of-day shares are estimates.
 import { structures } from './structures.mjs';
-import { clearingAt, obstructed, walkable } from './venue-crowd.mjs';
+import { clearingAt, obstructed } from './venue-crowd.mjs';
 import { trails, avenues, trailWidth, avenueWidth, visitor } from './footways.mjs';
 import { M } from './map-scale.mjs';
+import { audienceTent, sunShades } from './entrance.mjs';
 
-export const groves = [
-  [1146, 619], [1222, 552], [1291, 561], [1271, 644], [1210, 672],
-];
+import { silentFloorAt, silentVisitor, goodLifeVisitor } from './side-stages.mjs';
+
 const stores = structures.filter(s => s.name.startsWith('Main Street · ') && s.kind !== 'truck');
+const shadeSeats = sunShades.filter(s => s.name.startsWith('Main Street · '));
 const footpaths = [];
 for (const [lines, width] of [[trails, trailWidth], [avenues, avenueWidth]]) {
   for (const line of lines) for (let i = 2; i < line.length; i += 2) {
@@ -27,71 +26,50 @@ function onTrail(p, padding) {
 }
 
 function shopping(rng) {
+  // The workshop and shade seats use the same Main Street visitor pool.
+  // These shares are illustrative, not measured occupancy or a capacity.
+  const dwell = rng();
+  if (dwell < 0.33) {
+    const t = dwell < 0.10 ? audienceTent : shadeSeats[Math.floor(rng() * shadeSeats.length)];
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 0.56 / M;
+    return { x: t.x + r * t.width * Math.cos(a), y: t.y + r * t.depth * Math.sin(a), name: 'Main Street' };
+  }
   const s = stores[Math.floor(rng() * stores.length)];
   const north = s.y < 998;
   const toward = north ? 1 : -1;
   // Some people queue perpendicular to a kitchen, others browse a stall.
   // Offset the lines from the canopy edges and leave through traffic room.
   const food = s.kind === 'food';
-  const dx = (rng() - 0.5) * (food ? 1.4 : s.width) / M;
-  const dy = (s.depth / 2 + 0.55 + (food ? 12 : 6) * rng() ** 1.35) / M;
+  const dx = (rng() - 0.5) * (food ? 1.8 : s.width) / M;
+  const reach = food ? 6 + 7 * ((s.booth * 0.618034) % 1) : 9;
+  const dy = (s.depth / 2 + 0.55 + reach * rng() ** 1.35) / M;
   return { x: s.x + dx, y: s.y + toward * dy + 0.01745 * dx, name: 'Main Street' };
 }
 
-// A person using a hammock is drawn from the visitor population, never
-// added to it. The grid is an efficient spacing check limited to hammocks.
+// Use the same visitor pool for forest paths, queues and the two smaller
+// performances. The audience shares are estimates. Each slot represents 4%
+// of the visitors outside the seven scheduled audiences and camps.
 export function publicSpaces(site, low, stride, afternoon) {
-  const hammocks = new Map();
-  function shade(rng, k, attempt) {
-    const hanging = k % 50 === 0 && attempt < 90;
-    const byGrove = hanging || (k % 25 === 10 && attempt < 44);
-    let x, y;
-    if (byGrove) {
-      const [gx, gy] = groves[Math.floor(k / 25 + k / 50) % groves.length];
-      const a = rng() * Math.PI * 2, r = 18 * Math.sqrt(rng());
-      x = gx + r * Math.cos(a);
-      y = gy + r * Math.sin(a);
-    } else {
-      // All sides of the forest, including the wooded fringe north of
-      // Ranch. Avoid campground lanes, backstage and the open large lawns.
-      x = 1115 + 215 * rng();
-      y = 484 + 217 * rng();
-      if (x < 1129 - (y - 484) * 0.07 || x > 1284 + Math.min(46, (y - 484) * 0.6)) return null;
-    }
+  function shade(rng) {
+    const x = 1115 + 215 * rng(), y = 484 + 217 * rng();
+    if (x < 1129 - (y - 484) * 0.07 || x > 1284 + Math.min(46, (y - 484) * 0.6)) return null;
     const p = { x: Math.fround(x), y: Math.fround(y), name: 'Sherwood Forest' };
     if (site?.canopy && !site.canopy[(Math.floor(p.y) - low) * stride + Math.floor(p.x) - low]) return null;
     for (let i = 4; i <= 6; i++) if (clearingAt(i, p)) return null;
-    if (obstructed(p) || onTrail(p, hanging ? 1.6 : 0.3)) return null;
-    const cell = Math.floor(x / 3) + 1024 * Math.floor(y / 3);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const h = hammocks.get(cell + i + j * 1024);
-      if (h && ((x - h.x) ** 2 + (y - h.y) ** 2 < (hanging ? 9 : 1.1) || (hanging && !i && !j))) return null;
-    }
-    if (hanging) {
-      const angle = k / 50 * Math.PI * (3 - Math.sqrt(5));
-      const dx = 1.52 * Math.cos(angle), dy = 1.52 * Math.sin(angle);
-      if (!walkable(x - dx, y - dy, x + dx, y + dy, 0.48)) return null;
-      p.hammock = true;
-      p.angle = angle;
-      p.cell = cell;
-    }
+    if (silentFloorAt(p) || obstructed(p) || onTrail(p, 0.3)) return null;
     return p;
   }
   return {
     sample(rng, k, attempt) {
       const slot = k % 25;
-      // Leave slots 1–4 for the four entrance queues. These cohorts do
-      // not depend on the number of radios or the chosen network model.
-      if (attempt < 160 && (slot % 5 === 0 || slot === 12 || (afternoon && (slot === 6 || slot === 18))))
-        return shade(rng, k, attempt);
+      // Slots 1–4 reach the entrance queues via visitor().
+      if (attempt < 160) {
+        if (slot === 8) return silentVisitor(rng);
+        if (!afternoon && slot === 9) return goodLifeVisitor(rng);
+        if (slot % 5 === 0 || slot === 12 || (afternoon && (slot === 6 || slot === 18))) return shade(rng);
+      }
       if (attempt < 90 && (slot === 7 || slot === 13 || (afternoon && slot === 23))) return shopping(rng);
       return visitor(rng, attempt < 4 ? k : -1, afternoon);
-    },
-    placed(p) {
-      if (p.hammock) {
-        hammocks.set(p.cell, p);
-        delete p.cell;
-      }
     },
   };
 }

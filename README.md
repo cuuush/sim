@@ -33,7 +33,7 @@ To see what the hop limit changes, run **Broadcast to everyone**, open **Review 
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 handhelds (assumed 80% outside a pack, 20% inside, 0% in clothing pockets) among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 269 estimated obstructions, including market rows and service vehicles. Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
+The starting scenario puts 500 handhelds (assumed 80% outside a pack, 20% inside, 0% in clothing pockets) among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 303 main footprints plus entry screens and pre-set tents. [See how each of nine photos shaped the map](STRUCTURES.md#what-changed-from-each-photo). Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
 
 ### Receiver and timing studies
 
@@ -180,7 +180,7 @@ Expand **Camp beacons** in **Reach by area** or **Delivery**. Each row shows whe
 
 Compare the same public broadcast from [Terawatt to Sherwood Court](https://cuuush.github.io/sim/?source=451&inspect=149&quiet=1&preset=MediumFast) and [in reverse](https://cuuush.github.io/sim/?source=149&inspect=451&quiet=1&preset=MediumFast). These links select one sender and highlight a receiver in the quiet Peak night test. They preserve the full broadcast audience. [Why the two directions differ](BEACONS.md#why-a-beacon-can-stay-silent).
 
-Select a gold diamond **before** dragging it, or select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
+Tap a handheld or gold camp beacon **before** dragging it. A first drag pans the map. For a beacon you can also select **Move beacon** and tap inside a gold campground outline. Pinch to zoom or use the 5 ft shortcut. A point on a vehicle can shift to a nearby clear spot in the same camp.
 
 - **Coverage** or **Crowd & radios → Camp coverage** checks both directions, battery needs and performance with the chosen radio offline. Adjust that beacon’s height independently. The 24.5 dBm default is the US kit’s stated ceiling. Confirm the antenna and hardware before deployment.
 - **Test a location** compares no change with an additional camp radio at 2.4, 3 or 5 m above local ground. From **Link details**, focus the same test on one receiver. Tap a height to add the beacon. The [Back 40 study](BACK40.md) shows why to check acknowledgments as well as delivery.
@@ -190,7 +190,7 @@ Select a gold diamond **before** dragging it, or select **Move beacon** and tap 
 
 A fresh map starts in **Afternoon**. Saved settings still restore your last crowd. Choose **Peak night** for the concentrated stage crowds used by the published stress tests.
 
-**Network load** runs until you pause it or leave. Tap an area percentage on the map to follow that listener. Zoom in for more labels or use the area menu to select any of the 14 listeners. **Channel use** estimates how much packet time one radio would log there. The line shows the last minute. The blue bars count new text requests per second across the festival. Each has its own scale.
+**Network load** runs until you pause it or leave. Tap a percentage to follow the listener and expand its relay share, waiting packets per radio, full queues and drops. On desktop the left panel keeps radio settings visible. Adjusting these settings starts a new run. Zoom in for more labels or use the area menu to select any of the 14 listeners. **Channel use** estimates how much packet time one radio would log there. The line shows the last minute. The blue bars count new text requests per second across the festival. Each has its own scale.
 
 Try a burst without resetting the simulation.
 

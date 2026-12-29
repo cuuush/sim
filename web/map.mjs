@@ -6,9 +6,11 @@ import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, roads, camps, distribution } from './scene.mjs';
 import { drawStructures } from './structures.mjs';
-import { drawRestrooms } from './venue-restrooms.mjs';
+import { drawPerimeter } from './perimeter.mjs';
 import { drawSherwood } from './sherwood-art.mjs';
-import { drawHammocks, drawMarket } from './visitor-art.mjs';
+import { drawSideStages } from './side-stages.mjs';
+import { drawEffortless } from './effortless.mjs';
+import { drawMarket } from './visitor-art.mjs';
 import { drawGuide, venueCamera } from './venue-guide.mjs';
 import { createAreaLabels } from './area-labels.mjs';
 import { Festival, drawFootways, drawNames } from './festival.mjs';
@@ -395,7 +397,7 @@ export class MapView {
       const controls = $('legend').getBoundingClientRect().bottom;
       const top = Math.min(controls - this.overlay.getBoundingClientRect().top + 6, this.h - bottom - 72);
       return {
-        left: this.mobile || innerHeight <= 520 ? 0 : 316,
+        left: this.mobile || innerHeight <= 520 ? 0 : $('panel').getBoundingClientRect().right,
         top,
         bottom,
       };
@@ -574,6 +576,13 @@ export class MapView {
     $('scale').textContent = Math.round(m / 0.3048) + ' ft';
   }
   foreground(ctx, { sx, sy, z, w, h }, opacity) {
+    if (this.c.venue2026 && this.layers.cars) {
+      ctx.save();
+      ctx.translate(sx(0), sy(0));
+      ctx.scale(z, z);
+      drawEffortless(ctx, { sx, sy, z, w, h });
+      ctx.restore();
+    }
     if (this.c.structures && this.layers.structures) {
       ctx.save();
       ctx.translate(sx(0), sy(0));
@@ -582,8 +591,9 @@ export class MapView {
       drawStructures(ctx, z, { sx, sy, w, h, festival: this.style === 'festival' }, this.c.venue2026);
       if (this.c.venue2026) {
         drawMarket(ctx, { sx, sy, z, w, h }, true);
-        drawRestrooms(ctx, { sx, sy, z, w, h });
+        if (this.c.forestFence) drawPerimeter(ctx, z);
         drawSherwood(ctx, { sx, sy, z, w, h });
+        drawSideStages(ctx, { sx, sy, z, w, h }, this.c.scene !== 'day');
       }
       ctx.restore();
     }
@@ -716,8 +726,6 @@ export class MapView {
       this.mini = null;
     }
     const walking = this.live?.people?.length > 1;
-    if (this.layers.people && this.scene.hammocks)
-      drawHammocks(ctx, this.scene, { sx, sy, z, w, h }, figureOpacity(z));
     if (!this.layers.people) {
       this.figures.release();
       if (this.people) this.people.width = 0;
@@ -1110,7 +1118,7 @@ export class MapView {
       this.live?.dispose();
       this.live = new TrafficLayer(data);
       this.readings?.destroy();
-      this.readings = createAreaLabels(this, data.load, data.select);
+      this.readings = createAreaLabels(this, data.load, data.select, data.inspect);
       this.live.grids = this.waveWindow;
       this.fit();
     }
@@ -1726,6 +1734,10 @@ export class MapView {
     // Touch hit-testing can run while a replay is active. Avoid creating
     // hundreds of transient points, and reject distant radios before hypot.
     const nodes = this.scene?.nodes;
+    // Hidden bystanders must not capture a tap meant for empty ground or
+    // an exposed endpoint. Picking a recipient exposes the handhelds again.
+    const endpointsOnly = !this.layers.users && !this.animation && !this.inbound &&
+      !this.actions.selectingReceiver?.();
     for (let i = 0; i < nodes?.length; i++) {
       const p = nodes[i];
       const radius = touch && p.beacon ? Math.max(min, beaconDistance) : min;
@@ -1735,6 +1747,8 @@ export class MapView {
       const py = positions ? positions[i * 2 + 1] : p.y;
       const dy = y - ((py - this.cy) * this.zoom + this.h / 2);
       if (Math.abs(dy) >= radius) continue;
+      if (endpointsOnly && !p.beacon && i !== this.selected && i !== this.target &&
+          !(this.signalVisible && (this.audience.length ? this.audience.includes(i) : i === this.friend))) continue;
       const d = Math.hypot(dx, dy);
       if (touch && p.beacon && d < beaconDistance) {
         beaconDistance = d;
@@ -1799,7 +1813,6 @@ export class MapView {
         const touch = e.pointerType === 'touch';
         const id = locked ? -1 : this.nearest(x, y, touch ? 13 : 8, touch);
         const radio = this.scene.nodes[id];
-        const beacon = radio?.beacon;
         const placing = this.actions.placement();
         const [px, py] = radio ? this.screen(radio) : [x, y];
         this.drag = {
@@ -1813,17 +1826,14 @@ export class MapView {
           touch,
           tap,
           moved: false,
-          // A first gesture on a camp radio pans. Selection must precede
-          // the drag even with a mouse. Explicit placement also selects it.
+          // Decide at pointerdown, before a tap could select a sender.
+          // An initial drag on any unselected radio always pans the map.
           allowed:
             !locked &&
             !this.inbound &&
             !this.actions.selectingReceiver?.() &&
-            (placing !== -1
-              ? id === placing
-              : beacon
-                ? this.actions.canDragBeacon(id)
-                : !touch || this.zoom >= 1.4),
+            id >= 0 &&
+            (placing !== -1 ? id === placing : this.actions.canDrag(id)),
         };
       } else if (this.pointers.size === 2) {
         const [[x1, y1], [x2, y2]] = [...this.pointers.values()];

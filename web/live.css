@@ -27,17 +27,6 @@
 .monitoring .map-info { width: 100%; pointer-events: none; }
 .monitoring #legend { gap: 6px 12px; padding: 8px 10px; max-width: calc(100% - 50px); }
 .monitoring #legend span { gap: 5px; }
-#stations [data-listener] { margin: 3px 0; padding: 5px 10px; align-items: center; gap: 3px; }
-.station-track {
-  grid-column: 1 / -1;
-  height: 4px;
-  background: #34444b;
-  border-radius: 3px;
-  overflow: hidden;
-}
-.station-track i { display: block; height: 100%; border-radius: inherit; background: var(--lime); }
-[data-load="high"] .station-track i { background: #ff9b8f; }
-[data-load="medium"] .station-track i { background: var(--gold); }
 .live-bar {
   pointer-events: auto;
   container-type: inline-size;
@@ -377,4 +366,174 @@
   .area-pin b { font-size: 12px; }
   .area-pin span:first-child { display: none; }
   .area-pin span + span { display: inline; }
+}
+
+/* Map tag details follow the same listener as the graph. */
+.area-detail {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 166px;
+  border-color: #78e6ff99;
+  padding: 7px 10px;
+  pointer-events: auto;
+  font-size: 11px;
+  background: #0f1d24f7;
+}
+.area-detail h4 { margin: 0 0 5px; color: var(--blue); font-size: 13px; }
+.area-detail button:first-child {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  font-size: 18px;
+  width: 28px;
+  height: 28px;
+}
+.area-detail div { display: flex; justify-content: space-between; line-height: 1.6; color: var(--muted); }
+.area-detail .area-queues { color: var(--blue); margin-top: 3px; }
+.area-detail strong { color: #f1fbfc; }
+.area-detail button:last-child {
+  color: var(--blue);
+  margin-top: 5px;
+  width: 100%;
+  background: #213841;
+  min-height: 27px;
+}
+.radio-restart { display: none; }
+@media (max-height: 640px) {
+  .area-detail { padding: 6px 8px; }
+  .area-detail div { line-height: 1.36; }
+}
+
+/* The desktop load panel retains the same bound radio inputs used on the
+   broadcast map. Only traffic edits preserve the current packet queues. */
+@media (min-width: 761px) and (min-height: 521px) {
+  .monitoring { --panel: clamp(244px, 21vw, 282px); --pad: 12px; }
+  .monitoring #panel { display: flex; }
+  .monitoring #controls { flex: none; }
+  .monitoring #panel :is(#savedPresets, #metrics, #advanced, #firmwareHint, .panel-foot,
+    .ticks, .camp-tools, #experimentHint, #hopHint:not(.gap)) { display: none; }
+  .monitoring #crowdBlock > :not(.fleet-value, #users) { display: none; }
+  .monitoring #panel .block { padding: 9px 13px; font-size: 12px; }
+  .monitoring #panel .heading { margin: 0; }
+  .monitoring #panel :is(h2, h3) { font-size: 15px; margin: 0; letter-spacing: -0.25px; }
+  .monitoring #panel .radio-restart { display: block; color: var(--muted); font-size: 11px; margin: 3px 0 7px; }
+  .monitoring #panel .row { margin: 6px 0; gap: 4px; }
+  .monitoring #panel :is(select, #usersExact) {
+    padding: 2px 5px;
+    font-size: 12px;
+    min-height: 28px;
+    height: 28px;
+  }
+  .monitoring #panel select { width: calc(100% - 91px); }
+  .monitoring #firmwareHelp { width: 25px; height: 28px; }
+  .monitoring #experimentRow { margin-top: 5px; min-height: 20px; }
+  .monitoring #experimentRow input { scale: 0.82; transform-origin: right; }
+  .monitoring #panel input[type="range"] { margin: 0; height: 20px; }
+  .monitoring #panel #hops { margin-bottom: 4px; }
+  .monitoring #panel #crowdBlock { padding-block: 6px 2px; }
+  .monitoring #panel .fleet-value { margin: 0; }
+  .monitoring #panel #campBlock { border: none; padding-top: 2px; }
+  #stations {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    border-top: 1px solid var(--edge);
+    font-size: 12px;
+  }
+  .station-heading { display: flex; align-items: center; justify-content: space-between; margin-inline: 5px; }
+  #areaSettings { background: #213841; color: var(--blue); font-size: 11px; padding: 5px 7px; }
+  #stations p { color: var(--muted); font-size: 11px; margin: 1px 5px 6px; }
+  .station-list { overflow: auto; scrollbar-width: thin; scrollbar-color: #475960 transparent; }
+  #stations [data-listener] {
+    display: grid;
+    grid-template-columns: 1.75fr 1fr auto;
+    text-align: left;
+    width: 100%;
+    padding: 4px 7px;
+    line-height: 16px;
+    border: 1px solid transparent;
+    gap: 8px;
+    border-radius: 6px;
+    --meter: var(--lime);
+  }
+  #stations [data-load="high"] { --meter: #ff9b8f; }
+  #stations [data-load="medium"] { --meter: var(--gold); }
+  #stations [data-listener] b { color: var(--meter); min-width: 5.5ch; text-align: right; }
+  .station-track { grid-area: 1 / 2; height: 4px; border-radius: 3px; overflow: hidden; background: #314147; }
+  .station-track i { display: block; height: 100%; background: var(--meter); }
+  #stations [aria-pressed="true"] { background: #18353e; border-color: #78e6ff80; color: #aeedff; }
+  .monitoring .map-ui { left: calc(var(--panel) + 2 * var(--pad)); }
+  .monitoring .dock { width: min(100%, 1120px); }
+  .monitoring .live-bar { padding: 8px 10px; }
+  .monitoring .live-bar button, .monitoring .live-bar select { height: 30px; }
+  .monitoring .live-bar input[type="range"] { height: 30px; }
+  .monitoring .live-rate .live-exact { height: 28px; }
+  .monitoring .live-body { margin-block: 3px; }
+  .monitoring .live-data { padding-block: 4px; margin-block: 3px; min-height: 0; }
+  .monitoring .live-plot { height: 49px; }
+  .monitoring .live-bars { height: 12px; }
+  .monitoring .live-driver { display: none; }
+}
+
+@media (min-width: 761px) and (min-height: 521px) and (max-height: 620px) {
+  .monitoring #panel { overflow-y: auto; scrollbar-width: thin; }
+  .monitoring #stations { min-height: 144px; }
+}
+
+/* Left column controls, right column telemetry. Folding leaves one row. */
+@media (min-width: 948px) and (min-height: 521px) {
+  .monitoring .live-bar {
+    display: grid;
+    grid-template-columns: minmax(318px, 35%) minmax(0, 1fr);
+    grid-template-areas:
+      'head data'
+      'tabs data'
+      'rate data'
+      'controls data';
+    gap: 5px 15px;
+    align-items: center;
+  }
+  .live-head { grid-area: head; gap: 4px; }
+  .live-bar:not(.chart-collapsed) .live-body { display: contents; }
+  .live-view { grid-area: tabs; }
+  .live-rate { grid-area: rate; }
+  .live-controls { grid-area: controls; }
+  .live-bar .live-head .live-monitor { min-width: 0; padding-inline: 4px; }
+  .live-head .live-unit { max-width: 42px; font-size: 10px; white-space: normal; text-align: right; }
+  .live-head .live-health { padding-inline: 0; gap: 4px; }
+  .live-head .live-fold, .live-head .live-close { flex: none; width: 28px; padding: 0; }
+  .live-controls .live-speed { flex-basis: 57px; }
+  .live-controls .live-move, .live-controls .live-burst { padding-inline: 2px; }
+  .live-controls .live-move { flex: 1.3; }
+  .live-rate { gap: 9px; }
+  .monitoring .live-data, .monitoring .live-bar.editing .live-data {
+    grid-area: data;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-self: stretch;
+    border: none;
+    border-left: 1px solid var(--edge);
+    padding: 0 0 0 14px;
+    margin: 0;
+    min-width: 0;
+  }
+  .monitoring .live-bar .live-plot { height: 68px; }
+  .monitoring .live-bar[data-view="mix"] .live-plot { height: 93px; }
+  .live-bar .live-switch button { height: 27px; padding-inline: 6px; }
+  .live-keys { column-gap: 9px; }
+  .live-shares, .live-probe { grid-column: 1 / -1; margin: 0; }
+  .live-shares { padding-top: 6px; border-top: 1px solid var(--edge); }
+  .monitoring .live-bar.chart-collapsed { grid-template-areas: 'head controls'; grid-template-columns: 1fr 1fr; }
+  .chart-collapsed .live-controls { margin-top: 0; }
+}
+@media (min-width: 948px) and (max-width: 1199px) and (min-height: 521px) {
+  .monitoring .live-bar .live-data, .monitoring .live-bar.editing .live-data { grid-template-columns: 1fr; gap: 3px; }
+  [data-view="airtime"] .live-distribution { display: none; }
+  .monitoring .live-bar:is([data-view="queues"],[data-view="loss"]) .live-plot { height: 43px; }
+  .monitoring .live-bar[data-view="mix"] .live-plot { height: 42px; margin-block: 3px; }
+  .monitoring .live-bar .live-queue-stats { grid-template-columns: repeat(4, 1fr); }
+  .live-queue-stats b { font-size: 13px; }
+  .live-switch button { height: 22px; }
+  .live-relays { margin-top: 4px; }
 }

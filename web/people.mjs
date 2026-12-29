@@ -200,15 +200,6 @@ export class People {
       for (const p of scene.nodes) if (!p.beacon) this.owners.set(p.person, p);
       this.audiences = distribution(c, false);
       this.targets = stages.map((s, i) => c.venue2026 ? audienceTarget(i, s.front) : s.front);
-      this.resting = null;
-      if (scene.hammocks) {
-        this.resting = new Uint8Array(n);
-        for (let i = 0; i < scene.hammocks.length; i += 4) {
-          const id = scene.hammocks[i];
-          if (scene.people[id * 2] === scene.hammocks[i + 1] && scene.people[id * 2 + 1] === scene.hammocks[i + 2])
-            this.resting[id] = 1;
-        }
-      }
       if (this.next?.length !== n) {
         this.next = new Int32Array(n);
         this.codes = new Uint16Array(n);
@@ -230,7 +221,7 @@ export class People {
     this.head.fill(-1, 0, rows);
   }
   add(id, x, y, ax, ay, dx = 0, dy = 0, step = 0) {
-    if (id < 0 || id >= this.next.length || this.resting?.[id]) return;
+    if (id < 0 || id >= this.next.length) return;
     this.count++;
     const hash = mix((id + 1) ^ this.seed);
     let look = hash % looks;

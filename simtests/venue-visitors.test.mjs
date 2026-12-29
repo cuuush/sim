@@ -4,7 +4,7 @@ import { siteData } from '../scripts/radio_audit.mjs';
 import { distribution, festivalScenarios, generate, LOW, M, movement, stages, W, webDefaults } from '../web/scene.mjs';
 import { routeMinutes } from '../web/set-motion.mjs';
 import { structures } from '../web/structures.mjs';
-import { groves } from '../web/public-spaces.mjs';
+import { silentFloorAt, goodLifeFloorAt } from '../web/side-stages.mjs';
 import { obstructed } from '../web/venue-crowd.mjs';
 
 const site = siteData();
@@ -12,23 +12,28 @@ for (const scene of ['day', 'night']) {
   const c = { ...webDefaults, ...festivalScenarios[scene], scene, move: true, setMotion: 'all' };
   const pop = distribution(c, false);
   const base = generate(c, site);
-  test(scene + ' forest visitors and occupied hammocks are drawn from the existing crowd', () => {
-    const { people, hammocks } = base;
+  test(scene + ' walkers and side-stage visitors share the existing population', () => {
+    const { people } = base;
     assert.equal(people.length, 2 * c.attendees);
-    const ids = new Set(), used = new Set();
-    for (let k = 0; k < hammocks.length; k += 4) {
-      const id = hammocks[k], x = hammocks[k + 1], y = hammocks[k + 2];
-      assert.ok(id >= c.attendees - pop[8] && !ids.has(id));
-      ids.add(id);
-      assert.equal(x, people[2 * id]);
-      assert.equal(y, people[2 * id + 1]);
-      assert.ok(site.canopy[(Math.floor(y) - LOW) * 2 * W + Math.floor(x) - LOW]);
-      const grove = groves.findIndex(([a, b]) => Math.hypot(a - x, b - y) <= 18.001);
-      assert.ok(grove >= 0);
-      used.add(grove);
+    const first = c.attendees - pop[8];
+    const patches = new Set();
+    let disco = 0, village = 0, woods = 0;
+    for (let j = first; j < c.attendees; j++) {
+      const p = { x: people[2*j], y: people[2*j+1] };
+      assert.ok(!obstructed(p));
+      const inDisco = silentFloorAt(p), inVillage = goodLifeFloorAt(p);
+      if (inDisco) disco++;
+      if (inVillage) village++;
+      if (p.x > 1115 && p.x < 1330 && p.y > 484 && p.y < 701 &&
+          site.canopy[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW]) {
+        patches.add(Math.floor(p.x / 40) + 100 * Math.floor(p.y / 40));
+        woods++;
+      }
     }
-    assert.equal(used.size, 5);
-    assert.ok(ids.size >= pop[8] * 0.015);
+    assert.ok(woods >= pop[8] * 0.23 && patches.size >= 20);
+    assert.ok(disco >= pop[8] * 0.039);
+    if (scene === 'night') assert.ok(village >= pop[8] * 0.039);
+    else assert.ok(village < pop[8] * 0.01);
     const radios = base.nodes.filter(p => p.group === 8);
     assert.ok(radios.some(p => p.name === 'Sherwood Forest'));
     assert.ok(radios.some(p => p.name === 'Main Street'));

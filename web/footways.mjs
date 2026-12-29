@@ -3,8 +3,9 @@
 // The current crowd sampler and during/end-of-set routes share these
 // corridors. Historical turnover follows its own broader routes.
 import { M } from './map-scale.mjs';
+import { ga } from './entrance.mjs';
 export const venueGates = [
-  [904, 968], // Main Street
+  [ga.x, ga.y], // Main Street
   [1305, 393], // Sherwood Court, between the east bar and general store
   [1343, 655], // Sherwood Forest, southeast of Honeycomb
   [1326, 718], // North of Ranch, southwest of the Good Life Stage
@@ -27,7 +28,7 @@ export const avenueWidth = 9,
 export const avenues = [
   // Follow the concourse from Main Street through Tripolee's sponsor
   // row, across Water Road, then along the south side of Ranch.
-  [670,998, 810,998, 851,992, 883,981, 904,968, 916,961, 943,957, 970,943, 994,923,
+  [670,998, 810,998, 851,992, 879,980.74, 904,968, 916,961, 943,957, 970,943, 994,923,
     1027,893, 1057,868, 1086,837, 1115,824, 1147,815, 1181,817],
   [943,957, 959,966, 980,984],
   // West approach past Ranch merchandise and the general store.
@@ -35,7 +36,7 @@ export const avenues = [
   // Approach through the back of the Ranch clearing and its north rim.
   [1096,798, 1105,782, 1121,778, 1130,769, 1138,753],
   [1138,753, 1170,746, 1190,734, 1231,720],
-  // South clearing, Gingerbread Haus to the fork below the Memorial Trees.
+  // South clearing to the fork below the Memorial Trees.
   [1115,700, 1135,701, 1146,699, 1160,692, 1199,690],
 ];
 
@@ -67,6 +68,9 @@ export const trails = [
   [1297,658, 1306,662, 1320,653, ...venueGates[2]],
   [1113,747, 1138,753],
   [1231,720, 1257,715, 1274,706, 1291,706, 1316,715, ...venueGates[3]],
+  // Good Life food and market aisle to the outside edge of the stage lawn.
+  // Connect the forest and Ranch approaches without cutting across a set.
+  [1363,632, 1368,639, 1369,669, 1374,679, 1378,695, 1379,722, 1376,734],
   ...goodLifeApproaches,
 ];
 
@@ -94,19 +98,25 @@ export function traceFootways(main, forest) {
 }
 
 // The queue and its rails share an origin and heading. The illustrated guide
-// shows the entrances, not their capacity. Assume ten GA lanes and two per
+// shows the entrances, not their capacity. Assume twenty GA lanes and two per
 // Good Life gate. The waiting line is part of the paths population.
 export const entries = venueGates.map(([x, y], i) => {
   const approach = goodLifeApproaches[i - 1];
-  const angle = approach ? Math.atan2(y - approach[3], x - approach[2]) : -27 * Math.PI / 180;
-  return { x, y, angle, lanes: i ? 2 : 10, pitch: 1.25 / M, length: (i ? 17 : 51) / M };
+  const angle = approach ? Math.atan2(y - approach[3], x - approach[2]) : ga.angle * Math.PI / 180;
+  return { x, y, angle, lanes: i ? 2 : ga.lanes, pitch: (i ? 1.25 : ga.pitch) / M, length: (i ? 17 : ga.length) / M };
 });
 
 function waitingAt(gate, slot, rng) {
   const { x, y, angle, lanes, pitch, length } = entries[gate];
-  const along = (3 + 0.87 * Math.floor(slot / lanes) + rng() * 0.1) / M;
+  const lane = slot % lanes;
+  // Checkpoints move unevenly. Vary the mean spacing between GA lanes,
+  // then jitter individuals around that lane's spacing. The final row of
+  // a long queue can spill beyond the modeled capacity and onto the path.
+  const spacing = gate ? 0.87 : 0.62 + 0.31 * ((lane * 0.618034) % 1);
+  const first = gate ? 3 : ga.depth / 2 + 0.05;
+  const along = (first + spacing * Math.floor(slot / lanes) + rng() * (gate ? 0.1 : 0.31)) / M;
   if (along > length) return null;
-  const across = (slot % lanes - (lanes - 1) / 2 + (rng() - 0.5) * 0.2) * pitch;
+  const across = (lane - (lanes - 1) / 2 + (rng() - 0.5) * (gate ? 0.2 : 0.56)) * pitch;
   return { x: x - along * Math.cos(angle) - across * Math.sin(angle),
     y: y - along * Math.sin(angle) + across * Math.cos(angle), name: 'Paths & gates' };
 }

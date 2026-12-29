@@ -2,6 +2,8 @@
 // are centers in the same 1.5 m map units as scene.mjs. Dimensions and
 // heights are meters. Angles are clockwise from east along the width.
 import { M } from './map-scale.mjs';
+import { paintMix, paintShade } from './field-art.mjs';
+import { gaBuildings, wheelBase } from './entrance.mjs';
 import { forestFloors, forestStructures, isForestStage, drawForestStages } from './forest-stages.mjs';
 
 const roof = (kind) => (name, x, y, width, depth, angle, height) => ({
@@ -224,20 +226,70 @@ const court = new Map([
   ...market('food', 'Sherwood Court · east food', venue, [752, 273], 1300, 438, 83, -2),
   ...market('vendor', 'Sherwood Court · south market', venue, [650, 248], 1210, 458, -5),
 ].map(s => [s.name, s]));
+// The camp aerial shows two entrances flanking Good Life Live. Face the
+// booths into the aisle north of the stage and keep the village lawn clear.
+// The 2026 camp map gives the order of the buildings, not surveyed extents.
+const village = new Map([
+  ...market('vendor', 'Good Life · village market', camp, [1147, 707], 1363, 658, -94),
+  ...supplied(food('Good Life · Woodland Kitchen & Bar', 1364, 679, 17, 8, -93, 4), -3),
+].map(s => [s.name, s]));
+// Preserve the archived footprint IDs. The Main Street overhead shows
+// long continuous awnings with service trucks behind them. The workshop
+// platform sits in the southern frontage, with shade out over its apron.
+const mainStreet = new Map([
+  tent('Main Street · Brainery', 727, 1021.25, 15, 8, 181, 4.5),
+  vendor('GA gate · lockers', 878, 965, 11, 5, -20, 3),
+].map(s => [s.name, s]));
 export const structures = [
-  ...legacyStructures.map(s => court.get(s.name) ?? s),
+  ...legacyStructures.filter(s => s.name !== 'Gingerbread Haus')
+    .map(s => court.get(s.name) ?? village.get(s.name) ?? mainStreet.get(s.name) ?? s),
+  tent('Silent Disco · headphones', 1151, 546, 6, 3, -97, 3),
+  ...gaBuildings,
+  arcade('west awnings', 682, 690.7, true, 980),
   arcade('storefronts', 699.4, 711.8, true, 981),
   arcade('northwest arcade', 732.05, 740.7, true, 982),
   arcade('salon arcade', 747.3, 758.4, true, 982),
   arcade('north arcade', 767.7, 779.9, true, 982.5),
   arcade('merchandise arcade', 800.1, 805.7, true, 983),
   arcade('northeast arcade', 816.3, 826, true, 983.5),
-  arcade('southwest arcade', 718.5, 741, false, 1021.4),
+  arcade('east awnings', 834, 846, true, 984),
+  arcade('south end', 687, 701.55, false, 1020.6),
+  arcade('backstage store', 718.4, 721.7, false, 1021.2),
+  arcade('southwest arcade', 732.3, 741, false, 1021.4),
   arcade('south arcade', 741.4, 762, false, 1021.8),
   arcade('south central arcade', 766.5, 793.5, false, 1022.4),
   arcade('southeast arcade', 810.5, 837.3, false, 1023.5),
+  arcade('southeast end', 846.6, 853, false, 1024.1),
+  truck('Main Street · north delivery 1', 701, 974, 7.6, 2.5, 1, 3.6),
+  truck('Main Street · north delivery 2', 747, 976, 7.6, 2.5, -89, 3.6),
+  truck('Main Street · north delivery 3', 771, 976, 7.6, 2.5, 1, 3.6),
+  truck('Main Street · north delivery 4', 822, 978, 7.6, 2.5, 1, 3.6),
+  truck('Main Street · south delivery 1', 730, 1028, 7.6, 2.5, 91, 3.6),
+  truck('Main Street · south delivery 2', 767, 1028, 7.6, 2.5, 181, 3.6),
+  truck('Main Street · south delivery 3', 833, 1030, 7.6, 2.5, 181, 3.6),
+  // On the overhead, short service vans cluster behind the long roofs,
+  // especially on the food side. Keep breaks for service access.
+  ...[[694, 974, -85], [729, 975, -78], [733, 975, -89], [775, 977, -100],
+    [799, 977, -90], [844, 978, -75], [712, 1026, 84], [777, 1028, 90],
+    [829, 1029, 81]].map(([x, y, a], i) =>
+    truck('Main Street · service van ' + (i + 1), x, y, 5.4, 2.1, a, 2.3)),
+  wheelBase,
+  truck('Ferris wheel · service trailer', 910, 1003, 7.6, 2.5, wheelBase.angle, 3.6),
   ...mainStages.flatMap(backstage),
   ...forestStructures,
+
+  // The Ranch booth sits on the pale pad in the 2022 NAIP aerial.
+  // Estimate the other mixing desks at the visible centre of each crowd,
+  // ~45–50 m from the stage face. Only the covered technical core is off
+  // limits. The barrel, pyramid and ridged roofs reflect the aerial photos.
+  { ...tent('Ranch Arena · sound booth', 1217, 777.5, 8, 10.2, 80, 4.5), rfClass: 'foh', profile: 'barrel' },
+  { ...tent('Sherwood Court · sound booth', 1224.4, 347, 10, 10, 28, 4.7), rfClass: 'foh', profile: 'peak' },
+  { ...tent('Tripolee · sound booth', 1014.6, 1001, 12, 8, 117, 4), rfClass: 'foh', profile: 'ridge' },
+  // A continuous field-side concession line against the eastern tree
+  // island, in addition to the short vendors on the Good Life approach.
+  vendor('Sherwood Court · field stalls', 1252, 347, 59, 6.1, 132, 3),
+  { ...tent('Sherwood Court · west shade', 1188, 416, 19, 19, 28, 6), rfClass: 'openCanopy', walkThrough: true },
+  { ...tent('Sherwood Court · east shade', 1204, 425, 19, 19, 28, 6), rfClass: 'openCanopy', walkThrough: true },
 ];
 
 // Small, upright guide symbols, based on the silhouettes in the 2025 and
@@ -384,7 +436,33 @@ function paint(s, batch, level) {
     path.arc(px, py, radius / M, 0, Math.PI * 2);
     path.closePath();
   }
-  if (!level) return box(colors[kind], 0, 0, w, d);
+  if (s.rfClass === 'foh') return paintMix(s, level, box, polygon, disc);
+  if (s.rfClass === 'openCanopy' && s.name.startsWith('Sherwood Court')) return paintShade(s, level, polygon, disc);
+  if (s === wheelBase) {
+    if (!level) return box('#bc4131', 0, 0, w, d);
+    if (level === 1) {
+      box('#713435', 0.3, 0.3, w - 0.6, d - 0.6);
+      box('#f6bb68', 0.3, d / 2 - 0.13, w - 0.6, 0.26);
+    } else {
+      for (const u of [0.45, 2, w - 2.5, w - 0.95]) box('#e0402a', u, 0, 0.5, d);
+      for (const v of [0.38, d - 0.38]) disc('#ffd89d', w / 2, v, 0.29);
+    }
+    return;
+  }
+  if (kind === 'truck' && w < 6) {
+    if (!level) return box('#c9d8dd', 0, 0, w, d);
+    if (level === 1) {
+      box('#465669', 0, 0, w, d);
+      box('#e8e8db', 0.12, 0.08, w - 1.42, d - 0.16);
+      box('#eef3ed', w - 0.77, 0.19, 0.68, d - 0.38);
+    } else {
+      for (let i = 1; i < 5; i++) box('#bbc2c2', 0.4, d * i / 5, w - 2, 0.06);
+      for (const v of [0.15, d - 0.35]) box('#d93f30', 0, v, 0.12, 0.2);
+    }
+    return;
+  }
+  const canopy = (s.name.startsWith('Main Street · ') && kind !== 'truck') || s.name === 'Sherwood Court · field stalls';
+  if (!level) return box(canopy ? '#f0f3ed' : colors[kind], 0, 0, w, d);
 
   // An illustrated garden pavilion inside the 20 × 13 m production
   // footprint. Carry the guide's flower and green arches down to the
@@ -523,7 +601,7 @@ function paint(s, batch, level) {
     }
   } else if (kind === 'food' || kind === 'vendor') {
     const kitchen = kind === 'food';
-    const n = s.row ? 1 : Math.max(1, Math.round(w / 4.2));
+    const n = s.row ? 1 : Math.max(1, Math.round(w / (canopy ? 3.048 : 4.2)));
     const bay = w / n;
     // Batches draw in first-use order. Reserve all the fabric colors
     // below the common folds and stripes, even for a mixed market row.
@@ -540,7 +618,12 @@ function paint(s, batch, level) {
         const ridge = (back + d * 0.6) / 2;
         box('#532f2f7a', left, 0, 0.16, d);
         box('#5b403982', left + 0.08, d * 0.68, bay - 0.16, d * 0.12);
-        box(stripe, left + 0.1, back, bay - 0.2, d * 0.73 - back);
+        if (canopy) {
+          // Main Street and Sherwood's photos show long white tent rows.
+          // Keep color in the counters and small front valances.
+          box('#e2ebef', left + 0.1, back, bay - 0.2, d * 0.61 - back);
+          box(stripe, left + 0.1, d * 0.61, bay - 0.2, d * 0.12);
+        } else box(stripe, left + 0.1, back, bay - 0.2, d * 0.73 - back);
         polygon('#fff5cb62', left + 0.1, back, right, back, peak, ridge);
         polygon('#fff5cb27', left + 0.1, back, peak, ridge, left + 0.1, d * 0.6);
         polygon('#2716325a', right, back, right, d * 0.6, peak, ridge);

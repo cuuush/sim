@@ -38,11 +38,12 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     player = stream = data = null;
   }
   function wait() {
+    const restarting = !!player;
     suspend();
     map.stopTraffic();
     $('live').hidden = $('stations').hidden = true;
     $('liveWait').hidden = false;
-    $('liveWait').firstElementChild.textContent = 'Preparing live network…';
+    $('liveWait').firstElementChild.textContent = restarting ? 'Settings changed · Restarting network…' : 'Preparing live network…';
     $('status').hidden = true;
     if ($('feedback')) $('feedback').hidden = true;
     controls();
@@ -110,14 +111,15 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     const walkConfig = { ...c, move: true };
     data = { frames: snaps.map(s => s.nodes), people: snaps.map(s => s.people), load,
       wearerAt: isSetMotion(base, walkConfig) ? mapWearerAt(base, walkConfig) : null,
-      heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i) };
+      heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i),
+      inspect: i => inspect(i, load.series.length) };
     $('liveWait').hidden = true;
     $('live').hidden = $('stations').hidden = false;
-    $('stations').innerHTML = '<h3></h3><p></p>' +
+    $('stations').innerHTML = '<div class="station-heading"><h3></h3><button id="areaSettings">Traffic settings</button></div><p></p>' +
+      '<div class="station-list">' +
       load.monitors.map((p, i) => `<button data-listener="${i}"><span>${p.name}</span><b></b>
         <span class="station-track" aria-hidden="true"><i></i></span></button>`).join('') +
-      `<div class="station-foot"><b>${c.users} handhelds · ${c.beacons} camp</b><p>${c.preset} · ${c.hops} relay hops</p>
-      <button id="areaSettings">Traffic settings</button></div>`;
+      '</div>';
     $('areaSettings').onclick = settings;
     const rows = [...$('stations').querySelectorAll('[data-listener]')].map((button, i) => {
       button.onclick = () => player.select(i);
@@ -132,9 +134,9 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
         : heat(view) ? meanQueue(load.health.areas[i].at(-1)) : m.meter.at(-1) ?? load.initial.meter[i]);
       const max = heat(view) ? Math.max(1, ...values) : 100;
       $('stations').querySelector('p').textContent = view === 'loss'
-        ? 'Last 60 seconds · scale 0–' + max
-        : heat(view) ? 'Waiting per nearby radio · scale 0–' + queueValue(max)
-        : 'One listener per area · scale 0–100%';
+        ? 'Last 60 s · scale 0–' + max
+        : heat(view) ? 'Per nearby radio · scale 0–' + queueValue(max)
+        : 'One listener per area · 0–100%';
       rows.forEach(({ button, reading, fill }, i) => {
         const value = values[i];
         button.setAttribute('aria-pressed', last === i);

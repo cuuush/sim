@@ -1,6 +1,5 @@
 import { M } from './map-scale.mjs';
 import { structures } from './structures.mjs';
-import { restroomBanks } from './venue-restrooms.mjs';
 import { hedges } from './maze.mjs';
 import { forestFloors } from './forest-stages.mjs';
 
@@ -9,7 +8,8 @@ import { forestFloors } from './forest-stages.mjs';
 // exclusion at a single point still permits people on both ends of a stage.
 const blocks = new Map();
 const corners = [];
-for (const s of [...structures, ...restroomBanks, ...hedges]) {
+for (const s of [...structures, ...hedges]) {
+  if (s.walkThrough) continue;
   const angle = s.angle * Math.PI / 180;
   const margin = s.kind === 'stage' ? 4 : 0.25;
   const w = (s.width / 2 + margin) / M, h = (s.depth / 2 + margin) / M;
@@ -73,13 +73,20 @@ export function walkable(x, y, ex, ey, margin = 0) {
 // measuring back from the *face*, not the centre of the roof. Tripolee's
 // stored roof axis is reversed. The depths and flares are estimates from
 // the open space between the paths on the orthophoto, in metres.
+// Sherwood spectators stop at the public side of the long tent line.
+// Beyond its last booth the lawn continues toward the two shade sails.
+const stalls = structures.find(s => s.name === 'Sherwood Court · field stalls');
+const axis = stalls.angle * Math.PI / 180;
+const eastEnd = stalls.x + (Math.cos(axis) * stalls.width - Math.sin(axis) * stalls.depth) / (2 * M);
+const courtEdge = y => Math.max(eastEnd, stalls.x +
+  ((y - stalls.y) * Math.cos(axis) - stalls.depth / (2 * M)) / Math.sin(axis));
 const floors = [
   // Stay on the stage side of the tree row bordering the southern path.
   ['Ranch Arena', 190, 68, (x, y) =>
     y >= 740 + Math.max(0, 1209 - x) * 0.4 && y <= 799 - Math.max(0, 1239 - x) * 0.075 &&
     x >= 1115 + Math.max(0, y - 779)],
   ['Sherwood Court', 226, 84, (x, y) =>
-    x >= 1159 && x <= 1278 && y >= 308 && y <= 459 - Math.max(0, 1180 - x) * 0.5],
+    x >= 1159 && x <= Math.min(1278, courtEdge(y)) && y >= 308 && y <= 459 - Math.max(0, 1180 - x) * 0.5],
   ['Tripolee', 184, 80, (x, y) =>
     x >= 926 && y <= 1027 && y >= 937 + Math.max(0, 980 - x) * 0.55 &&
     x <= 1047 - Math.max(0, 1000 - y) * 0.36],
@@ -150,6 +157,19 @@ export function clearingPoint(i, rng) {
     y: f.roof.y + (side * f.sin + d * f.cos) / M };
 }
 
+// Ranch photos show listeners under trees around the lawn. A canopy cell
+// measures crown height, not a trunk at ground level. Allow the first
+// ~4.5 m of shade if two adjacent open cells lead out to the lawn. This
+// estimated edge depth changes crowd placement only. The RF canopy stays.
+export function canopyBlocksFloor(canopy, stride, i, cell) {
+  if (!canopy[cell]) return false;
+  if (i !== 0) return true;
+  for (const step of [1, -1, stride, -stride]) {
+    if (!canopy[cell + 3 * step] && !canopy[cell + 4 * step]) return false;
+  }
+  return true;
+}
+
 // Only the three large floors exclude canopy. Carry one bit per map pixel
 // across the worker boundary so the map and the radio model can reconstruct
 // identical destinations without copying the full 2.8 MB canopy raster.
@@ -157,13 +177,13 @@ const floorBounds = [[1100, 725, 1260, 805], [1150, 300, 1280, 460], [915, 935, 
 const masks = new WeakMap();
 export function floorCanopy(canopy, origin, stride) {
   if (masks.has(canopy)) return masks.get(canopy);
-  const mask = floorBounds.map(([left, top, right, bottom]) => {
+  const mask = floorBounds.map(([left, top, right, bottom], i) => {
     const bits = new Uint8Array(Math.ceil((right - left) * (bottom - top) / 8));
     let cell = 0;
     for (let y = top; y < bottom; y++) {
       let index = (y - origin) * stride + left - origin;
       for (let x = left; x < right; x++, index++, cell++)
-        if (canopy[index]) bits[cell >> 3] |= 1 << (cell & 7);
+        if (canopyBlocksFloor(canopy, stride, i, index)) bits[cell >> 3] |= 1 << (cell & 7);
     }
     return bits;
   });

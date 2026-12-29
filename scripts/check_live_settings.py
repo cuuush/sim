@@ -1,4 +1,4 @@
-"""Verify Network load preferences reach actual message simulations on a phone.
+"""Verify Network load preferences reach real worker simulations on phone and desktop.
 
 Serve the app as in scripts/check_ui.py and set FOREST_MESH_URL to the root.
 The browser exercises the real worker. The listener observes only compact
@@ -88,19 +88,34 @@ def check_area_map(page):
         page.wait_for_function("""() => {
           const pins = [...document.querySelectorAll('.area-pin')].filter(el =>
             getComputedStyle(el).visibility === 'visible').map(el => el.getBoundingClientRect());
-          const controls = [...document.querySelectorAll('#live, .zoom, #legend, #stations')].map(
+          const controls = [...document.querySelectorAll('#live, .zoom, #legend, #panel')].map(
             el => el.getBoundingClientRect()).filter(box => box.width && box.height);
           return pins.length >= (innerWidth === 320 ? 2 : 5) && pins.every((a,i) =>
             a.left >= 0 && a.right <= innerWidth && a.top >= document.querySelector('#map').getBoundingClientRect().top &&
             a.bottom <= innerHeight && ![...controls, ...pins.slice(i+1)].some(b =>
               a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
         }""")
+        if width == 1280:
+            expect(el("#panel #firmware")).to_be_visible()
+            assert el(".live-bar").bounding_box()["height"] <= 170
+            el('.area-pin[aria-pressed="true"]').click()
+            expect(el("#areaDetail")).to_be_visible()
+            expect(el("#areaDetail h4")).to_have_text(el(".live-monitor option:checked").text_content())
+            el("#areaDetail button").last.click()
+            expect(el("#body")).to_contain_text("Relay share of signal time")
+            el("#close").click()
+            page.keyboard.press("Escape")
+            expect(el("#areaDetail")).to_be_hidden()
+            expect(el("#live")).to_be_visible()
     el('.area-pin[aria-label^="Back 40"]').tap()
+    expect(el("#areaDetail")).to_be_visible()
+    expect(el("#areaDetail h4")).to_have_text("Back 40")
     expect(el(".live-monitor option:checked")).to_have_text("Back 40")
     expect(el(".live-busy")).to_have_text(el('.area-pin[aria-pressed="true"] b').text_content())
     el(".live-here").tap()
     expect(el(".live-label")).to_contain_text("Channel use by type")
     el(".live-monitor").select_option("0")
+    expect(el("#areaDetail")).to_be_hidden()
     el(".live-mesh").tap()
     el(".live-airtime").tap()
     el(".live-play").tap()
@@ -339,6 +354,25 @@ def run(page):
     restored = page.evaluate("packetRuns.at(-1)")
     assert restored["turnover"] and not restored["move"] and restored["waypoint"] == 0, restored
     print("PASS staggered departure settings persist without starting on reload", flush=True)
+
+    # The desktop panel must affect the active worker, persist on exit
+    # and still leave the same settings for a normal broadcast.
+    page.set_viewport_size({"width": 1280, "height": 800})
+    el("#loadTest").click()
+    expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
+    for selector, value in (("#preset", "MediumFast"), ("#hops", "2"), ("#users", "120")):
+        previous = page.evaluate("loads.length")
+        if selector == "#preset":
+            el(selector).select_option(value)
+        else:
+            el(selector).fill(value)
+        page.wait_for_function("n => loads.length > n", arg=previous, timeout=TIMEOUT)
+        expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
+    el(".live-close").click()
+    ready(page)
+    restored = page.evaluate("packetRuns.at(-1)")
+    assert restored["preset"] == "MediumFast" and restored["hops"] == 2 and restored["users"] == 120, restored
+    print("PASS desktop load radio edits restart the worker and reach the map", flush=True)
 
 
 if __name__ == "__main__":
