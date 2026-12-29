@@ -35,6 +35,12 @@ test('the GA queue fits between the two-tower arch and all fourteen canopy bays'
 test('both continuous Main Street fronts flank the workshop, seating and through traffic', () => {
   const fronts = structures.filter(s => s.name.startsWith('Main Street · ') && s.kind !== 'truck');
   const workshop = fronts.find(s => s.name.endsWith('Brainery'));
+  const middle = (Math.min(...fronts.map(s => s.x - s.width / (2 * M))) +
+    Math.max(...fronts.map(s => s.x + s.width / (2 * M)))) / 2;
+  assert.ok(Math.abs(workshop.x - middle) < 1 && Math.abs(audienceTent.x - middle) < 1);
+  assert.ok(audienceTent.y - audienceTent.depth / (2 * M) < 1002, 'roof reaches the middle of the street');
+  const [west, east, rainbow] = sunShades;
+  assert.ok(west.x < east.x && east.x < workshop.x && workshop.x < rainbow.x);
   for (const sign of [-1, 1]) {
     const row = fronts.filter(s => (s.y - 998) * sign > 0);
     const frontage = row.reduce((sum, s) => sum + s.width, 0);

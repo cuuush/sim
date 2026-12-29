@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { maze, hedges } from '../web/maze.mjs';
+import { maze, mazePanels } from '../web/maze.mjs';
 import { M } from '../web/map-scale.mjs';
 import { obstructed, walkable, clearingAt } from '../web/venue-crowd.mjs';
 import { venueCamera } from '../web/venue-guide.mjs';
@@ -11,11 +11,11 @@ test('the Sherwood shortcut frames both ends of the maze above the phone sheet',
     const { cx, cy, zoom } = venueCamera('sherwood', w, h, { left, top, bottom });
     const [gx, gy] = venueGates[1];
     if ((gy - cy) * zoom + h / 2 < 345) assert.ok((gx - cx) * zoom + w / 2 < w - 66);
-    for (const hedge of hedges) {
-      const a = hedge.angle * Math.PI / 180;
+    for (const panel of mazePanels) {
+      const a = panel.angle * Math.PI / 180;
       for (const s of [-1, 1]) {
-        const dx = hedge.x + s * hedge.width / (2 * M) * Math.cos(a) - cx;
-        const dy = hedge.y + s * hedge.width / (2 * M) * Math.sin(a) - cy;
+        const dx = panel.x + s * panel.width / (2 * M) * Math.cos(a) - cx;
+        const dy = panel.y + s * panel.width / (2 * M) * Math.sin(a) - cy;
         const x = dx * zoom + w / 2, y = dy * zoom + h / 2;
         assert.ok(x > left && x < w && y > top && y < h - bottom);
       }
@@ -23,7 +23,7 @@ test('the Sherwood shortcut frames both ends of the maze above the phone sheet',
   }
 });
 
-test('the drawn hedge turns block walking and leave Center Stage accessible from the south', () => {
+test('the drawn fence turns block walking and leave Center Stage accessible from the south', () => {
   const angle = maze.angle * Math.PI / 180;
   const c = Math.cos(angle), s = Math.sin(angle);
   let count = 0;
@@ -31,7 +31,7 @@ test('the drawn hedge turns block walking and leave Center Stage accessible from
     for (let i = 2; i < wall.length; i += 2) {
       const u = (wall[i - 2] + wall[i]) / 2, v = (wall[i - 1] + wall[i + 1]) / 2;
       const x = maze.x + c * u - s * v, y = maze.y + s * u + c * v;
-      assert.ok(obstructed({ x, y }), 'unblocked hedge at ' + [x, y]);
+      assert.ok(obstructed({ x, y }), 'unblocked panel at ' + [x, y]);
       const normal = angle + (wall[i] === wall[i - 2] ? 0 : Math.PI / 2);
       const dx = (maze.thickness / 2 + 1 / M) * Math.cos(normal);
       const dy = (maze.thickness / 2 + 1 / M) * Math.sin(normal);
@@ -39,12 +39,12 @@ test('the drawn hedge turns block walking and leave Center Stage accessible from
       count++;
     }
   }
-  assert.equal(count, hedges.length);
+  assert.equal(count, mazePanels.length);
   assert.ok(walkable(1126, 381, 1127, 350, 2.2), 'open entrance from Sherwood Forest');
   assert.ok(walkable(1127, 350, 1123, 320, 2.2), 'clear approach to Center Stage');
 });
 
-test('no audience pockets are sealed off inside the hedge maze', () => {
+test('no audience pockets are sealed off inside the fenced maze', () => {
   // Walk the garden on a 75 cm grid, from the trail junction through
   // the gaps. Use real collision checks for every step, including turns.
   const width = 180, height = 190;
@@ -97,7 +97,7 @@ test('festival map paints the complete maze at overview and individual-radio zoo
       ctx.painted = false;
       ctx.globalAlpha = 1;
       map.draw(ctx, {
-        z, w: 160, h: 160, sx: x => 80 + (x - hedges[0].x) * z, sy: y => 80 + (y - hedges[0].y) * z,
+        z, w: 160, h: 160, sx: x => 80 + (x - mazePanels[0].x) * z, sy: y => 80 + (y - mazePanels[0].y) * z,
         venue2026: true, stageRoofs: true, layers: { camps: true, structures: true, cars: true },
       });
       assert.ok(ctx.painted, 'missing maze at zoom ' + z);

@@ -34,20 +34,30 @@ const open = (name, x, y, width, depth, angle, height, rfClass = 'openCanopy') =
   ({ name, kind: 'tent', x, y, width, depth, angle, height, rfClass });
 
 export const sunArch = open('Main Street · sun arch', 855, 990.4, 26, 4, 68, 8, 'arch');
-export const audienceTent = open('Main Street · workshop canopy', 727.2, 1011.96, 15, 19, 1, 4.5);
+// The overhead view places the long, white Brainery between the two
+// orange sails and the rainbow row. Its platform backs onto the south
+// frontage. The covered audience extends into the middle of Main Street.
+export const brainery = { name: 'Main Street · Brainery', kind: 'tent',
+  x: 767, y: 1022.15, width: 15, depth: 8, angle: 181, height: 4.5 };
+const canopyDepth = 34.5;
+const offset = (brainery.depth + canopyDepth) / (2 * M);
+const heading = (brainery.angle - 180) * Math.PI / 180;
+export const audienceTent = open('Main Street · Brainery canopy',
+  brainery.x + offset * Math.sin(heading), brainery.y - offset * Math.cos(heading),
+  brainery.width, canopyDepth, brainery.angle - 180, brainery.height);
 export const sunShades = [
   // Fabric over the seating on Main Street, with two smaller orange tents.
-  open('Main Street · twin sails west', 702, 1006, 14, 14, 1, 4.5),
-  open('Main Street · twin sails east', 712.8, 1006.2, 16, 16, 1, 4.5),
+  open('Main Street · twin sails west', 736, 1004, 14, 14, 1, 4.5),
+  open('Main Street · twin sails east', 746.8, 1004.2, 16, 16, 1, 4.5),
   ...Array.from({length: 6}, (_, i) =>
-    open('Main Street · shade ' + (i + 1), 762 + 8 * i, 1005.5 + 0.14 * i, 11, 11, 1, 4.5)),
+    open('Main Street · shade ' + (i + 1), 789 + 8 * i, 1004.5 + 0.14 * i, 11, 11, 1, 4.5)),
   open('Tripolee · western shade', 946, 998, 23, 17, 18, 5.5),
   open('Tripolee · eastern shade', 1005, 964, 23, 17, 18, 5.5),
 ];
 
 const half = lanes * pitch / 2;
-// The south wing continues toward the ride. The photo does not show
-// the full fence, so only the stretches at the checkpoint are included.
+// The photo constrains the short wings. The estimated venue boundary
+// continues from their far ends, without a second screen at security.
 export const gateWings = [-10, 22].map(span => ({
   ...block(span < 0 ? 'north perimeter' : 'south perimeter', 'tent',
     0, Math.sign(span) * ga.bays * ga.bay / 2 + span / 2, Math.abs(span), 0.06, 90, 2),

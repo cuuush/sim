@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siteData } from '../scripts/radio_audit.mjs';
 import { distribution, festivalScenarios, generate, M, stages, webDefaults } from '../web/scene.mjs';
+import { insideVenue } from '../web/perimeter.mjs';
 import { audienceThird, mainFloorAt } from '../web/venue-crowd.mjs';
 import { drawGuide, venueCamera } from '../web/venue-guide.mjs';
 import { structures } from '../web/structures.mjs';
@@ -45,6 +46,7 @@ for (const scene of ['day', 'night']) {
       let rail = 0;
       for (let j = 0; j < counts[i]; j++) {
         const x = people[k++], y = people[k++];
+        assert.ok(insideVenue(x, y), stage.name + ' visitor beyond fence');
         const dx = (x - roof.x) * M, dy = (y - roof.y) * M;
         const back = dy * Math.cos(a) - dx * Math.sin(a) - roof.depth / 2;
         const side = dx * Math.cos(a) + dy * Math.sin(a);

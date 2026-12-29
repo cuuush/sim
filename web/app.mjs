@@ -85,9 +85,8 @@ if ((linkParams.has('source') || linkParams.has('inspect')) && linkParams.get('s
 if (Object.hasOwn(presets, linkParams.get('preset'))) c.preset = linkParams.get('preset');
 if (linkParams.get('firmware') === 'stock') Object.assign(c, firmwarePatch(c, 'stock'));
 if (linkParams.has('structures')) c.structures = linkParams.get('structures') === '1';
-if (linkParams.has('fences')) c.forestFence = c.structures && c.venue2026 && linkParams.get('fences') === '1';
 const pathsDirectory = () => c.structures ? '2026/' : '';
-const startupPaths = c.forestFence ? null : pathsDirectory() + (c.scene === 'day' ? 'afternoon' : 'paths');
+const startupPaths = pathsDirectory() + (c.scene === 'day' ? 'afternoon' : 'paths');
 let friend = -1,
   dm = false,
   trial = 0,
@@ -617,7 +616,7 @@ function optionalPath(name) {
 // Motion files encode only the changed loss bits against a known base.
 // The worker also checks both geometry signatures before using any data.
 function setAsset() {
-  if (c.forestFence || !setPattern(c) || !c.venue2026 || !c.structures || c.users !== defaults.users ||
+  if (!setPattern(c) || !c.venue2026 || !c.structures || c.users !== defaults.users ||
       c.seed !== defaults.seed || c.crowdSeed !== defaults.crowdSeed || !c.flow ||
       !['day', 'night'].includes(c.scene) || c.moveShare !== defaults.moveShare ||
       (c.setMotion === 'change' && (c.departShare !== defaults.departShare || c.setStage !== defaults.setStage)) ||
@@ -686,13 +685,13 @@ async function calculate(id) {
   const instance = worker;
   const directory = pathsDirectory();
   const pathSet = directory + (base.pathSet ?? (c.scene === 'night' ? 'paths' : 'afternoon'));
-  const extraKey = !c.forestFence && c.users === defaults.users && c.seed === defaults.seed && pathSet !== startupPaths
+  const extraKey = c.users === defaults.users && c.seed === defaults.seed && pathSet !== startupPaths
     ? pathSet : undefined;
   let extraCache, walkCache, cacheKey, extensions, setCache;
   if (extraKey && worker.extraKey !== extraKey) extraCache = await optionalPath(extraKey);
   const prefix = c.move && !live && worker.geo !== geo && setAsset();
   if (prefix) setCache = await Promise.all([1, 2, 3, 4].map(i => optionalPath(prefix + i)));
-  if (!c.forestFence && (!c.move || !setPattern(c)) && c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
+  if ((!c.move || !setPattern(c)) && c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
     const gradual = c.move && c.turnover && base.departingStage == null;
     const kind = gradual
       ? c.scene === 'day' ? 'daygradual' : 'gradual'
@@ -1045,7 +1044,7 @@ function receive({ data: d }) {
     live?.accept(d.samples);
     // One optional waypoint ahead. Missing or mismatched assets always
     // fall back to the same full-precision link calculation in the worker.
-    if (!c.forestFence && c.users === defaults.users && c.seed === defaults.seed && ['day', 'night'].includes(c.scene)) {
+    if (c.users === defaults.users && c.seed === defaults.seed && ['day', 'night'].includes(c.scene)) {
       for (const { waypoint } of d.samples) if (waypoint) {
         const { index } = waypoint;
         if (index > 10) continue;
@@ -1941,7 +1940,7 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
       poseLabel(snapshot, walk) +
       '</p><canvas id="profile" width="850" height="328"></canvas>' +
       '<p class="sub">Green trees · amber vehicles · dashed Fresnel boundary. ' +
-      (c.structures ? 'Rose shows estimated 2026 structures. ' : '') +
+      (c.structures || c.venue2026 ? 'Rose shows structures and barriers. ' : '') +
       (d.blocked
         ? 'The direct ray is blocked. The white dashes trace an equivalent diffraction edge. Its mathematical peak can extend above the chart.'
         : d.canReflect
@@ -1965,7 +1964,7 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
         ['Smooth-ground reference', loss(d.bounce)],
         ['Terrain diffraction', loss(d.terrain)],
         ['Vehicles · ' + d.roofs + ' roof crossings', loss(d.vehicle)],
-        ...(c.structures ? [[d.dominant ? 'Structure · ' + d.dominant : 'Structures', structureReading(d.structure)]] : []),
+        ...(c.structures || c.venue2026 ? [[d.dominant ? 'Structure · ' + d.dominant : 'Structures', structureReading(d.structure)]] : []),
         ['Vegetation · ' + Math.round(d.canopy) + ' m', loss(d.forest)],
         ['Crowd in path', loss(d.crowd)],
         ['Carriers’ bodies', loss(d.body)],
@@ -2200,9 +2199,6 @@ function advanced() {
       '<label>2026 buildings and vendors<input type="checkbox" name="structures" ' +
       (c.structures ? 'checked' : '') +
       '></label><p class="sub">Test estimated roofs, stages, vendor rows and tents. Uses the 2026 map and aerial photos. Recalculating paths can take longer on a phone.</p>' +
-      (c.venue2026 ? '<label>Test forest perimeter fences<input type="checkbox" name="forestFence" ' +
-        (c.forestFence ? 'checked' : '') + '></label>' +
-        '<p class="sub">Dashed lines show estimated chain link with dry fabric. Gate openings stay clear. Requires buildings and vendors.</p>' : '') +
       input('handheld', 'Backpack clip height (m)') +
       input('cardGain', 'Card antenna gain (dBi)') +
       input('wear', 'Clip body loss (dB)') +
@@ -2271,14 +2267,8 @@ function advanced() {
     false,
     `<p>Change one assumption at a time. Keep the seeds fixed to compare the same starting layout and traffic choices.</p>
     <p>For a busy channel, check how many people share precise GPS. For a weak link, inspect the trees, parked cars and buildings along the path.</p>
-    ${wikiLinks('fences', 'squads', 'demand', 'terrain')}`,
+    ${wikiLinks('audit', 'fences', 'squads', 'demand')}`,
   );
-  const fields = $('tuning').elements;
-  if (fields.forestFence) {
-    const sync = () => { fields.forestFence.disabled = !fields.structures.checked; };
-    fields.structures.onchange = sync;
-    sync();
-  }
   const messageDraft = { ...c }, messageEdits = {};
   const editor = $('messageSettings');
   const refreshRate = () => {
@@ -2307,8 +2297,6 @@ function advanced() {
     data.delete('flowControl');
     const structures = data.has('structures');
     data.delete('structures');
-    const forestFence = structures && data.has('forestFence');
-    data.delete('forestFence');
     const restore = isScenario();
     const before = restore ? baseline() : null;
     Object.assign(c, messageEdits);
@@ -2319,9 +2307,8 @@ function advanced() {
     c.deviceTelemetry = data.has('telemetry');
     data.delete('telemetry');
     const change = [...data.keys()].filter((k) => k !== 'event' && Number(data.get(k)) !== (c[k] ?? c.seed));
-    if (c.structures !== structures || c.forestFence !== forestFence) {
+    if (c.structures !== structures) {
       c.structures = structures;
-      c.forestFence = forestFence;
       geo++;
     }
     if (flow !== c.flow) {

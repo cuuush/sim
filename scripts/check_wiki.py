@@ -70,7 +70,13 @@ def check_site(url):
             errors = []
             page.on("pageerror",lambda e: errors.append(str(e)))
             page.goto(url)
-            expect(page.locator('#change')).to_be_visible()
+            expect(page.locator('#library .feature')).to_have_count(3)
+            expect(page.locator('.catalog details[open]')).to_have_count(0)
+            page.locator('.catalog summary').filter(has_text='Coverage').click()
+            expect(page.locator('.catalog a[href="structures.html"]')).to_be_visible()
+            page.locator('.feature[href="site-audit.html"]').click()
+            expect(page.locator('article h1')).to_be_visible()
+            page.locator('.logo').click()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.locator('.shortcuts a').filter(has_text='group text').click()
             answer = page.locator('details.question[open]')
@@ -89,6 +95,8 @@ def check_site(url):
             assert page.locator('#matches a[href="channel-use.html"]').count() == 1
             page.locator('#search').fill('')
             expect(page.locator('#library')).to_be_visible()
+            page.locator('.feature[href="camp-audit.html"]').click()
+            expect(page.locator('#change')).to_be_visible()
             for mode in page.locator('#case option').evaluate_all('items => items.map(item=>item.value)'):
                 page.locator('#case').select_option(mode)
                 for change in page.locator('#change option').evaluate_all('items => items.map(item=>item.value)'):

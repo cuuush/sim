@@ -3,6 +3,7 @@ import { clearingAt, obstructed } from './venue-crowd.mjs';
 import { trails, avenues, trailWidth, avenueWidth, visitor } from './footways.mjs';
 import { M } from './map-scale.mjs';
 import { audienceTent, sunShades } from './entrance.mjs';
+import { insideVenue } from './perimeter.mjs';
 
 import { silentFloorAt, silentVisitor, goodLifeVisitor } from './side-stages.mjs';
 
@@ -56,7 +57,7 @@ export function publicSpaces(site, low, stride, afternoon) {
     const p = { x: Math.fround(x), y: Math.fround(y), name: 'Sherwood Forest' };
     if (site?.canopy && !site.canopy[(Math.floor(p.y) - low) * stride + Math.floor(p.x) - low]) return null;
     for (let i = 4; i <= 6; i++) if (clearingAt(i, p)) return null;
-    if (silentFloorAt(p) || obstructed(p) || onTrail(p, 0.3)) return null;
+    if (silentFloorAt(p) || obstructed(p) || onTrail(p, 0.3) || !insideVenue(p.x, p.y)) return null;
     return p;
   }
   return {

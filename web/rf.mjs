@@ -281,7 +281,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
       if (exposure) noCars = Math.max(noCars, partialLoss(aboveTerrain, s.kind));
     }
   }
-  const hits = screens && c.venue2026 && crossings(ax, ay, dx, dy, c.forestFence);
+  const hits = c.venue2026 && crossings(ax, ay, dx, dy, !!screens, site.auditWithoutBoundary);
   if (hits) for (const hit of hits) {
     const { s, u } = hit, q = 1 - u;
     const earth = ground[index(ax + dx*u, ay + dy*u)] + curvature*u*q;
@@ -341,7 +341,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
       bounce,
       terrain,
       vehicle,
-      ...(screens && { structure, dominant, footprints: (peaks?.size ?? 0) + (hits?.length ?? 0) }),
+      ...((screens || c.venue2026) && { structure, dominant, footprints: (peaks?.size ?? 0) + (hits?.length ?? 0) }),
       roofs,
       forest,
       crowd,

@@ -1,5 +1,6 @@
 import { drawSherwoodLabels } from './sherwood-art.mjs';
 import { structures } from './structures.mjs';
+import { audienceTent } from './entrance.mjs';
 import { stages } from './audiences.mjs';
 import { venueGates } from './footways.mjs';
 
@@ -11,8 +12,8 @@ const details = [
   ['Silent Disco · equipment', 'SILENT DISCO', 1.1],
   ['The Chapel', 'THE CHAPEL', 1.1],
   ['Uplift Lounge', 'UPLIFT LOUNGE', 2],
-  ['Main Street · Brainery', 'THE BRAINERY', 1.75],
 ].map(([name, title, min]) => ({ ...structures.find(s => s.name === name), title, min }));
+details.push({ ...audienceTent, title: 'THE BRAINERY', min: 1.45 });
 
 // Bound the entire floor, the roof and a little of the approach. Padding
 // includes the open controls, which differ on phones and wide screens.
@@ -160,7 +161,7 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
         '#e2f2a6', ['s', 'w', 'n', 'e'], 0, 0, true);
     }
     // Follow the southwest edge of the garden through the same zoom
-    // range as the other landmarks. Keep the audience and hedges clear.
+    // range as the other landmarks. Keep the audience and maze walls clear.
     if (edition && z >= 0.9 && visible(sx(1103), sy(382), 0))
       text('WANDER\nWHIRLED', sx(1103), sy(382), Math.min(15, 10 + z),
         mint, ['s', 'w', 'sw'], 6, 4, true);

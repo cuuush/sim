@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { siteData } from './radio_audit.mjs';
 import { webDefaults, festivalScenarios, generate } from '../web/scene.mjs';
-import { densityOf, matrix, modem, txPower } from '../web/rf.mjs';
+import { densityOf, matrix, txPower } from '../web/rf.mjs';
+import { receivers } from '../web/receivers.mjs';
 import { crossings } from '../web/radio-screens.mjs';
 import { simulate } from '../web/network.mjs';
 import { messageRate } from '../web/traffic-mix.mjs';
@@ -16,9 +17,12 @@ for (const scene of ['day', 'night']) {
     omitProbes: true, collectText: true, campListeners: true, loadMinutes: 4 };
   const { people, nodes } = generate(c, site);
   const terrain = { ...site, density: densityOf(people) };
-  const base = matrix(terrain, { ...c, forestFence: false }, nodes);
-  const test = matrix(terrain, { ...c, forestFence: true }, nodes);
-  const n = nodes.length, { threshold } = modem(c);
+  // Re-trace both versions directly. Never load a cached, fenced path for
+  // the counterfactual. Include the GA checkpoint in both configurations.
+  const bare = { ...terrain, auditWithoutBoundary: true };
+  const base = matrix(bare, c, nodes);
+  const test = matrix(terrain, c, nodes);
+  const n = nodes.length, { levels } = receivers(c, nodes);
   let audible = 0, lost = 0, changed = 0, aboveOne = 0;
   const excess = [];
   for (const [i, a] of nodes.entries()) {
@@ -26,15 +30,15 @@ for (const scene of ['day', 'night']) {
       const b = nodes[j], k = i*n + j;
       const delta = test[k] - base[k];
       assert.ok(delta >= 0);
-      if (!crossings(a.x, a.y, b.x - a.x, b.y - a.y, true)?.some(h => h.s.scrim)) {
+      if (!crossings(a.x, a.y, b.x - a.x, b.y - a.y)?.some(h => h.s.cover)) {
         assert.equal(delta, 0);
         continue;
       }
       excess.push(delta);
       if (delta > 0) changed++;
       if (delta >= 1) aboveOne++;
-      for (const tx of [a, b]) {
-        const limit = txPower(c, tx) - threshold;
+      for (const [tx, rx] of [[a, j], [b, i]]) {
+        const limit = txPower(c, tx) - levels[rx];
         if (base[k] > limit) continue;
         audible++;
         if (test[k] > limit) lost++;
@@ -44,8 +48,8 @@ for (const scene of ['day', 'night']) {
   excess.sort((a, b) => a - b);
   const percentile = p => excess[Math.ceil(excess.length * p) - 1].toFixed(3);
   let offered;
-  function traffic(forestFence, loss) {
-    const { load } = simulate({ ...c, forestFence }, [{ nodes, terrain, loss }], 0, -1, false, true);
+  function traffic(terrain, loss) {
+    const { load } = simulate(c, [{ nodes, terrain, loss }], 0, -1, false, true);
     const requests = load.messages.map(m => [m.born, m.from, m.bytes, m.kind, m.private, m.to]);
     offered ??= requests;
     assert.deepEqual(requests, offered);
@@ -59,5 +63,5 @@ for (const scene of ['day', 'night']) {
     pairs: n * (n - 1) / 2, crossingPairs: excess.length, changed, aboveOne,
     medianDb: percentile(0.5), p95Db: percentile(0.95), maxDb: percentile(1),
     audibleCrossingDirections: audible, newlyBelowThreshold: lost, messagesPerHour: messageRate(c),
-    baseline: traffic(false, base), fenced: traffic(true, test) }));
+    baseline: traffic(bare, base), fenced: traffic(terrain, test) }));
 }

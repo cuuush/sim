@@ -4,43 +4,46 @@ import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
 import { Marked, Renderer } from 'marked';
 
+// Use the same small topic list on the home page and inside every article.
+// Feature only the three decision guides on the home page. All studies
+// remain directly addressable and searchable, including archived methods.
 const sections = [
-  ['Simulator help', [
-    ['FAQ','Simulator FAQ'], ['README','Simulator guide'],
+  ['Using the simulator', [
+    ['FAQ','Common questions'], ['README','Simulator guide'], ['SIMULATION','How the model works'],
+    ['CONFIGURATION','Which settings to try'], ['FESTIVAL','Festival planning'],
   ]],
-  ['Current research', [
-    ['DYNAMICS', 'What happens when a set ends?', 'Compare GPS requests, radio queues and local channel use as one stage empties.'],
-    ['MOVEMENT', 'Who moves between stages?', 'Try two audience patterns and see how paths and walking speed affect movement.'],
-    ['GPS-DYNAMICS', 'Which movement triggers a position?', 'Check GPS timing, thresholds and channel rules against EF27 and stock firmware.'],
-    ['SQUAD-DYNAMICS', 'Where friends stand', 'See how grouping nearby friends changes private deliveries and Sherwood’s local meter.'],
-    ['SQUADS', 'Squad sizes and radio placement', 'See how group membership, private GPS and where radios are carried affect a broadcast.'],
-    ['SHERWOOD', 'Broadcasting from Sherwood Court', 'Compare 250 and 500 handhelds at the rail, follow individual misses and test the 40% theory.'],
-    ['SHERWOOD-FIRMWARE', 'What fills the channel?', 'Check EF27 forwarding, private GPS, radio power and the local airtime meter against source and paired runs.'],
-    ['CHANNEL-USE', 'Why utilization looks high', 'Compare a radio’s counter, detectable signal time and reports received from other radios.'],
-    ['CAMP-AUDIT', 'Ten camp radios', 'Try the paired results for different crowds, camp layouts and EF27 experiments.'],
-    ['DEMAND-VALIDATION', 'Traffic and GPS checks', 'Check what changes when a camp radio joins or a phone requests a text.'],
-    ['RF-VALIDATION', 'Receiver and meter checks', 'Inspect weak links, radio timing and the comparison against the EF27 source.'],
+  ['Coverage and beacon placement', [
+    ['SITE-AUDIT','Six sources of uncertainty in the radio model'],
+    ['STRUCTURES','Stages, fences and vendors'], ['TREES','Tree cover'], ['BEACONS','Choosing beacon sites'],
+    ['CAMP-AUDIT','Compare camp radio setups'], ['SHERWOOD','Broadcasting from Sherwood Court'],
+    ['BACK40','Back 40 to GA'], ['RANCH','Misses at Ranch Arena'],
   ]],
-  ['Radio planning', [
-    ['SIMULATION', 'How the model works'], ['CONFIGURATION','Which settings to try'], ['BEACONS','Camp beacon placement'],
-    ['FESTIVAL','Festival planning'], ['FIELD','Field profiles'], ['BACK40','Back 40 to GA'], ['RANCH','Misses at Ranch Arena'],
-  ]],
-  ['Utilization and delivery', [
+  ['Network load and delivery', [
+    ['CHANNEL-USE','Why channel use looks high'], ['SHERWOOD-FIRMWARE','What fills the channel?'],
     ['OCCUPANCY','Where airtime goes'], ['BROADCAST','Message timing'], ['TRAFFIC','125 simultaneous requests'],
     ['GROWTH','Scaling to 800 radios'], ['QUEUE-AUDIT','Long group relays'], ['QUEUE-PRESSURE','What keeps queues full?'],
     ['TRAFFIC-AUDIT','Live traffic checks'],
   ]],
-  ['Firmware', [
-    ['FIRMWARE','EF27 and Meshtastic'], ['EF27-TRIAL','First firmware trials'], ['experiments/README','Patch review and build checks'],
-    ['RECEIVER','Receiver timing'], ['LIVE-AUDIT','Firmware and RF audit'],
+  ['Movement, groups and GPS', [
+    ['DYNAMICS','What happens when a set ends?'], ['MOVEMENT','Who moves between stages?'],
+    ['GPS-DYNAMICS','What triggers a position update?'], ['SQUAD-DYNAMICS','Where friends stand'],
+    ['SQUADS','Squad sizes and radio placement'], ['DEMAND-VALIDATION','Traffic and GPS checks'],
   ]],
-  ['Map and methods', [
-    ['TREES','Tree cover'], ['STRUCTURES','2026 vendors and structures'], ['RADIO-AUDIT','Path loss and site surveys'],
-    ['PERFORMANCE','Phone performance'], ['REVIEW','Python simulator review'], ['REPORT','Original EF Mesh report'],
+  ['Firmware and receiver tests', [
+    ['FIRMWARE','EF27 and Meshtastic'], ['EF27-TRIAL','First firmware trials'], ['experiments/README','Experimental patches'],
+    ['RF-VALIDATION','Receiver and meter checks'], ['RECEIVER','Receiver timing'], ['LIVE-AUDIT','Firmware and RF audit'],
+  ]],
+  ['Methods and project history', [
+    ['FIELD','Field profiles'], ['RADIO-AUDIT','Path loss and site surveys'], ['PERFORMANCE','Phone performance'],
+    ['REVIEW','Python simulator review'], ['REPORT','Original EF Mesh report'],
   ]],
 ];
-const reports = sections.flatMap(([section, entries]) => entries.map(([id, name, description]) =>
-  ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, description, section })));
+const reports = sections.flatMap(([section, entries]) => entries.map(([id, name]) =>
+  ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, section })));
+const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'SIMULATION', 'FIRMWARE', 'experiments/README',
+  'STRUCTURES', 'TREES', 'MOVEMENT', 'DYNAMICS', 'GPS-DYNAMICS', 'SQUAD-DYNAMICS', 'SQUADS',
+  'SHERWOOD', 'SHERWOOD-FIRMWARE', 'CHANNEL-USE', 'CAMP-AUDIT', 'DEMAND-VALIDATION', 'RF-VALIDATION']
+  .map(id => id + '.md'));
 const git = 'https://github.com/cuuush/sim/';
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const top = `<a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
@@ -55,9 +58,10 @@ function layout(name, content) {
 <main class="wrap" id="main">${content}</main>
 <footer><div class="wrap">Independent simulation of Electric Forest · <a href="${git}">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>`;
 }
-const nav = current => sections.map(([section]) =>
-    `<div class="section"><h2>${escape(section)}</h2><ul>${reports.filter(r => r.section===section).map(r =>
-      `<li><a href="${r.file}"${current===r?' aria-current="page"':''}>${escape(r.name)}</a></li>`).join('')}</ul></div>`).join('');
+const nav = current => sections.map(([section, entries]) =>
+    `<details class="section"${current?.section === section ? ' open' : ''}><summary>${escape(section)} <small>${entries.length}</small></summary>
+    <ul>${reports.filter(r => r.section===section).map(r =>
+      `<li><a href="${r.file}"${current===r?' aria-current="page"':''}>${escape(r.name)}</a></li>`).join('')}</ul></details>`).join('');
 const compare = `<section class="compare" aria-label="Paired trial results" hidden>
   <div class="eyebrow">Explore the results</div><h2>What changes at Ranch Arena?</h2>
   <div class="fields"><label>Test<select id="case"></select></label><label>Change<select id="change"></select></label></div>
@@ -128,12 +132,12 @@ export async function buildWiki(root, pages) {
     const parser = new Marked().setOptions({ renderer: new Report() });
     const faq = r.src === 'FAQ.md';
     const html = faq ? renderFAQ(parser, md, r, index) : parser.parse(md.replace(/src="(charts\/[^"]+)"/g, (_,url) => 'src="'+route(url)+'"'));
-    const historical = !faq && !r.description && !['README.md','SIMULATION.md','FIRMWARE.md','experiments/README.md'].includes(r.src);
+    const historical = !guides.has(r.src);
     const body = `<div class="reading"><aside><a class="back" href="./">← Wiki home</a>
       <details class="browse"><summary>Browse the wiki</summary>${nav(r)}</details>
-      ${toc.length ? '<div class="toc"><b>On this page</b>'+toc.join('')+'</div>' : ''}</aside>
+      ${toc.length ? '<details class="toc"><summary>On this page</summary>'+toc.join('')+'</details>' : ''}</aside>
       <article><div class="meta"><a href="./">${escape(r.section)}</a><a href="${git}blob/main/${r.src}">Markdown →</a></div>
-${historical?'<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>':''}
+${historical?'<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="site-audit.html">See the model audit</a>.</p>':''}
       ${html.replace('<!-- compare -->',compare)}
       <div class="end"><a href="./">← Wiki home</a><a href="${git}edit/main/${r.src}">Suggest an edit →</a></div></article></div>`;
     await writeFile(join(out,r.file),layout(r.name,body));
@@ -150,15 +154,22 @@ ${historical?'<p class="notice">Earlier study · Its settings and timing can dif
     if (!question) throw Error('Missing FAQ shortcut: '+id);
     return `<a href="${question.file}">${escape(question.title)}<span aria-hidden="true">→</span></a>`;
   }).join('');
+  const highlights = [
+    ['site-audit.html', 'What could skew a result?', 'Six checks on the map, crowds and radios, with a plan for testing them in the field.'],
+    ['channel-use.html', 'Why the airtime readings differ', 'See how two radios can hear the same traffic and report different channel use.'],
+    ['camp-audit.html', 'Compare camp radio setups', 'Explore earlier trials of how beacon count and radio settings affected delivery at Ranch.'],
+  ].map(([url, title, text]) => `<a class="feature" href="${url}"><b>${title}</b><p>${text}</p><span aria-hidden="true">→</span></a>`).join('');
   const home = `<div class="intro">
     <div><div class="eyebrow">Electric Forest · Simulator guide</div>
-    <h1>How the mesh works</h1><p>Tap a radio on the map, choose <strong>Everyone</strong>, <strong>Group</strong> or <strong>Direct</strong>, then tap <strong>Transmit</strong>. Open <strong>Delivery</strong> to see who heard the message and where it got stuck.</p></div>
-    <section class="shortcuts" aria-label="Frequently asked questions"><div><h2>Common questions</h2><a href="faq.html">Full FAQ →</a></div>${shortcuts}</section>
+    <h1>How the mesh works</h1><p>Pick a radio on the map, choose who should hear it, then tap <strong>Transmit</strong>. Open <strong>Delivery</strong> to trace each hop.</p>
+    <form role="search" action="./"><label for="search">Search</label><input type="search" id="search" name="q" placeholder="Try airtime, GPS or Sherwood"></form></div>
+    <section class="shortcuts" aria-label="Frequently asked questions"><div><h2>Common questions</h2><a href="faq.html">All FAQs →</a></div>${shortcuts}</section>
     </div>
-    <form role="search" action="./"><label for="search">Search the wiki</label><input type="search" id="search" name="q" placeholder="Try “relay”, “GPS” or “Ranch”" autocomplete="off"></form>
     <div id="matches" hidden aria-live="polite"></div>
-    <div id="library"><h2 class="directory">Current research</h2><div class="features">${reports.filter(r=>r.description).map((r,i)=>`<a href="${r.file}"><span>0${i+1} <i>→</i></span><b>${escape(r.name)}</b><p>${escape(r.description)}</p></a>`).join('')}</div>
-    ${compare}<h2 class="directory">All guides and reports</h2><div class="catalog">${nav()}</div></div>`;
+    <div id="library">
+      <section><h2>Current research</h2>${highlights}</section>
+      <section class="catalog"><h2>Browse by topic</h2>${nav()}</section>
+    </div>`;
   await writeFile(join(out,'index.html'),layout('Simulator help and research',home));
   console.log('Built '+reports.length+' wiki pages and '+index.filter(r=>r.file.includes('#')).length+' searchable questions');
 }

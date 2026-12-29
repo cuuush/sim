@@ -13,7 +13,7 @@ import { drawEffortless } from './effortless.mjs';
 import { drawMarket } from './visitor-art.mjs';
 import { drawGuide, venueCamera } from './venue-guide.mjs';
 import { createAreaLabels } from './area-labels.mjs';
-import { Festival, drawFootways, drawNames } from './festival.mjs';
+import { Festival, drawFootways, drawGarden, drawNames } from './festival.mjs';
 import { roundedRect } from './canvas.mjs';
 import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
@@ -576,6 +576,7 @@ export class MapView {
     $('scale').textContent = Math.round(m / 0.3048) + ' ft';
   }
   foreground(ctx, { sx, sy, z, w, h }, opacity) {
+    const showStructures = this.c.structures && this.layers.structures;
     if (this.c.venue2026 && this.layers.cars) {
       ctx.save();
       ctx.translate(sx(0), sy(0));
@@ -583,7 +584,7 @@ export class MapView {
       drawEffortless(ctx, { sx, sy, z, w, h });
       ctx.restore();
     }
-    if (this.c.structures && this.layers.structures) {
+    if (showStructures) {
       ctx.save();
       ctx.translate(sx(0), sy(0));
       ctx.scale(z, z);
@@ -591,10 +592,17 @@ export class MapView {
       drawStructures(ctx, z, { sx, sy, w, h, festival: this.style === 'festival' }, this.c.venue2026);
       if (this.c.venue2026) {
         drawMarket(ctx, { sx, sy, z, w, h }, true);
-        if (this.c.forestFence) drawPerimeter(ctx, z);
         drawSherwood(ctx, { sx, sy, z, w, h });
         drawSideStages(ctx, { sx, sy, z, w, h }, this.c.scene !== 'day');
       }
+      ctx.restore();
+    }
+    if (this.c.venue2026) {
+      ctx.save();
+      ctx.translate(sx(0), sy(0));
+      ctx.scale(z, z);
+      if (this.style !== 'festival' || !this.layers.camps) drawGarden(ctx, { sx, sy, z, w, h });
+      drawPerimeter(ctx, z, showStructures && z >= 0.85);
       ctx.restore();
     }
     if (this.layers.lines && this.lines?.width) {

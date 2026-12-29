@@ -1,5 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const toc = document.querySelector('details.toc');
+if (toc && matchMedia('(min-width: 901px)').matches) toc.open = true;
 // Open a linked answer on first load, same-page jumps and browser history.
 function revealAnswer() {
   const target = document.getElementById(location.hash.slice(1));

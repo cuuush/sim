@@ -15,7 +15,7 @@ export const venueGates = [
 // checks on the venue side using the open approaches in the orthophoto,
 // then connect across the verge to the corresponding camping areas.
 // The public guides do not give surveyed gate or queue coordinates.
-const goodLifeApproaches = [
+export const goodLifeApproaches = [
   [...venueGates[1], 1328,393, 1347,394, 1361,392, 1372,391],
   [...venueGates[2], 1359,644, 1363,632, 1367,622, 1383,622],
   [...venueGates[3], 1349,719, 1365,722, 1376,734, 1383,738],
@@ -28,7 +28,9 @@ export const avenueWidth = 9,
 export const avenues = [
   // Follow the concourse from Main Street through Tripolee's sponsor
   // row, across Water Road, then along the south side of Ranch.
-  [670,998, 810,998, 851,992, 879,980.74, 904,968, 916,961, 943,957, 970,943, 994,923,
+  // Pass north of the Brainery and its flanking shade sails.
+  [670,998, 711,996, 737,992, 757,991, 778,991.5, 810,994, 835,994, 851,992,
+    879,980.74, 904,968, 916,961, 943,957, 970,943, 994,923,
     1027,893, 1057,868, 1086,837, 1115,824, 1147,815, 1181,817],
   [943,957, 959,966, 980,984],
   // West approach past Ranch merchandise and the general store.

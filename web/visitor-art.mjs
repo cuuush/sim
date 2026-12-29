@@ -1,10 +1,9 @@
 import { M } from './map-scale.mjs';
 import { structures } from './structures.mjs';
-import { ga, audienceTent, sunArch, sunShades, gateWings } from './entrance.mjs';
+import { ga, audienceTent, brainery, sunArch, sunShades, gateWings } from './entrance.mjs';
 
 const fabrics = ['#e64e49', '#ff9737', '#ffd34a', '#e9833d', '#ee6794', '#3d8cf2'];
 const ink = '#372d3d';
-const brainery = structures.find(s => s.name === 'Main Street · Brainery');
 const barn = structures.find(s => s.name === 'Horse arena · south roof');
 const gatehouse = structures.find(s => s.name === 'Horse arena · gatehouse');
 
@@ -91,14 +90,14 @@ function shade(g, s, color, z) {
   g.restore();
 }
 
-// A smaller, side-facing presentation platform with covered seating.
+// One continuous white ridge, with the smaller platform at its south end.
 function workshop(g, z) {
   place(g, audienceTent);
   const { width: w, depth: d } = audienceTent;
   box(g, '#f9f7ef', -w / 2, -d / 2, w, d);
   box(g, '#ced9e4', 0, -d / 2, w / 2, d);
   if (z >= 2) {
-    for (let j = 1; j < 6; j++) box(g, '#8998a5', -w / 2, -d / 2 + j * d / 6, w, 0.13);
+    for (let j = 1; j < 9; j++) box(g, '#8998a5', -w / 2, -d / 2 + j * d / 9, w, 0.13);
     box(g, '#ffffed', -0.23, -d / 2, 0.46, d);
   }
   g.strokeStyle = ink;
@@ -250,7 +249,7 @@ export function drawMarket(g, { sx, sy, w, h, z }, foreground) {
     g.restore();
     return;
   }
-  if (visible(brainery, 20)) workshop(g, z);
+  if (visible(audienceTent, 17)) workshop(g, z);
   if (visible(barn, 12)) rodeo(g, barn, z);
   if (visible(gatehouse, 9)) rodeo(g, gatehouse, z);
   for (let i = 0; i < sunShades.length; i++) {
@@ -269,8 +268,8 @@ export function drawMarket(g, { sx, sy, w, h, z }, foreground) {
     eaves = new Path2D();
     flags = fabrics.map(() => new Path2D());
     for (let k = 0; k < 2; k++) for (let j = 0; j < 8; j++) {
-      if (k && j === 2) continue; // The Brainery occupies this bay.
       const x = 683 + j * 20 + k * 6, y = 986 + j * 0.33 + k * 28;
+      if (k && Math.abs(x + 10 - audienceTent.x) < 10 + audienceTent.width / (2 * M)) continue;
       eaves.moveTo(x, y);
       eaves.quadraticCurveTo(x + 10, y + 2.5, x + 20, y + 0.33);
       for (let i = 1; i < 10; i++) {

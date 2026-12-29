@@ -16,10 +16,10 @@ This example uses 50,000 people, 500 handhelds, the mapped 2026 venue, crowd see
 
 | Crowd | Movement | People who left a stage | Handhelds that moved | Handhelds at least 200 m away |
 | --- | --- | ---: | ---: | ---: |
-| Afternoon | During sets | 1,052 | 8 | 5 |
-| Afternoon | Sherwood Court ends | 2,522 | 27 | 24 |
-| Peak night | During sets | 2,250 | 18 | 11 |
-| Peak night | Sherwood Court ends | 6,345 | 56 | 49 |
+| Afternoon | During sets | 1,052 | 9 | 5 |
+| Afternoon | Sherwood Court ends | 2,522 | 28 | 24 |
+| Peak night | During sets | 2,250 | 17 | 10 |
+| Peak night | Sherwood Court ends | 6,345 | 55 | 48 |
 
 In the afternoon, Sherwood starts with 4,200 people. Changing its departure rate from 5% to 40% adds 1,470 walkers. At night its audience is 11,700 and the same change adds 4,095 walkers. People leaving early may already be at another stage by minute ten.
 
@@ -29,18 +29,18 @@ The slider controls how many **start** a trip. How many are still going depends 
 
 | Crowd | Movement | Mean walking at once | Share of 500 | Peak counts |
 | --- | --- | ---: | ---: | ---: |
-| Afternoon | During sets | 5.5 | 1.1% | 5–18 |
-| Afternoon | Sherwood Court ends | 16.5 | 3.3% | 15–34 |
-| Peak night | During sets | 12.3 | 2.5% | 17–31 |
-| Peak night | Sherwood Court ends | 44.2 | 8.8% | 49–68 |
+| Afternoon | During sets | 5.3 | 1.1% | 5–16 |
+| Afternoon | Sherwood Court ends | 16.3 | 3.3% | 15–32 |
+| Peak night | During sets | 12.2 | 2.4% | 16–32 |
+| Peak night | Sherwood Court ends | 44.2 | 8.8% | 48–68 |
 
-With radio seed 42 at night, 56 handhelds left a stage when Sherwood ended. As many as 52 were walking at once and 45 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The [GPS trigger](GPS-DYNAMICS.md) is displacement from the last accepted position, so someone can spend minutes walking without sending.
+With radio seed 42 at night, 55 handhelds left a stage when Sherwood ended. As many as 51 were walking at once and 44 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The [GPS trigger](GPS-DYNAMICS.md) is displacement from the last accepted position, so someone can spend minutes walking without sending.
 
 Run [the walker count](scripts/set_walkers.mjs) with `node scripts/set_walkers.mjs` to reproduce the [80 rows](out/set-walkers.csv) for radio seeds 42–61. This checks variation in who has a radio. It does not estimate uncertainty in the actual departure rates, paths or pace.
 
 ## How the model works
 
-1. The simulator ranks people separately on each floor, then selects the nearest whole number for the chosen percentage. Increasing the share adds walkers without changing existing routes. People at camp and on paths, fixed beacons and manually placed radios stay put.
+1. The simulator ranks people separately on each floor, then selects the nearest whole number for the chosen percentage. Increasing the share adds walkers without changing existing routes. People at camp and on paths, fixed beacons and manually placed radios stay put. The [gate audit](SITE-AUDIT.md#crowd-bottlenecks) explains what this means for congestion studies.
 2. Half the people use choices shared within a 10 m square on the same floor. The other half choose individually. Nearby friends can leave together or split up. Group membership never forces a distant friend to move. Other stages attract walkers in proportion to their initial audience weights. A custom layout with only one stage populated sends walkers to the next stage in the list.
 3. Walkers approach a nearby entrance, follow connected paths and reach different points on the next dance floor. The simulator checks routes against stage barriers and [estimated vendor, truck and building footprints](STRUCTURES.md). It leaves a person in place if no safe route exists. Each route has its own offset within the trail.
 4. Free walking speed ranges from 1.09 to 1.59 m/s. The starting density in a 12 m square reduces speed using the [Weidmann relation](https://transp-or.epfl.ch/documents/technicalReports/PedCTM_2013.pdf#page=8). The slowdown decays with a two-minute time constant. The spread of speeds and recovery time are assumptions.

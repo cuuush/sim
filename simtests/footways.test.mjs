@@ -4,11 +4,29 @@ import { traceFootways, venueGates, avenueWidth, trailWidth, avenues, trails, en
 import { LOW, M, W } from '../web/scene.mjs';
 import { grid } from '../scripts/radio_audit.mjs';
 import { structures } from '../web/structures.mjs';
-import { fencePanels } from '../web/perimeter.mjs';
+import { fencePanels, fenceRuns } from '../web/perimeter.mjs';
+import { ga, gatePosition, gateWings } from '../web/entrance.mjs';
 import { campAt } from '../web/camping.mjs';
 import { mainFloorAt, obstructed, walkable } from '../web/venue-crowd.mjs';
 import { drawGuide, venueCamera } from '../web/venue-guide.mjs';
 import { sherwoodFixtures } from '../web/sherwood-art.mjs';
+
+test('the public boundary connects the GA wings with just three gaps at Good Life', () => {
+  const tips = gateWings.map(s => gatePosition(0, s.side * (ga.bays * ga.bay / 2 + s.width)));
+  const ends = [];
+  let last = [tips[0].x, tips[0].y];
+  for (const [, ...xy] of fenceRuns) {
+    if (last[0] !== xy[0] || last[1] !== xy[1]) ends.push([last, xy.slice(0, 2)]);
+    last = xy.slice(-2);
+  }
+  assert.deepEqual(last, [tips[1].x, tips[1].y]);
+  assert.equal(ends.length, 3);
+  for (const [i, [a, b]] of ends.entries()) {
+    const [x, y] = venueGates[i+1];
+    assert.ok(a[0] > x && b[0] > x && Math.abs(a[1] - y) < 20 && Math.abs(b[1] - y) < 20);
+    assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > trailWidth);
+  }
+});
 
 test('the three Good Life lines start by the venue and point back along the camp approaches', () => {
   const checks = entries.slice(1);

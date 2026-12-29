@@ -8,8 +8,8 @@ import { gateFences, gatePosition } from '../web/entrance.mjs';
 import { legacyStructures } from '../web/structures.mjs';
 import { presetTents } from '../web/effortless.mjs';
 import { obstructed, walkable } from '../web/venue-crowd.mjs';
-import { fencePanels } from '../web/perimeter.mjs';
-import { venueGates } from '../web/footways.mjs';
+import { fencePanels, venueBarriers } from '../web/perimeter.mjs';
+import { goodLifeApproaches } from '../web/footways.mjs';
 
 // Bare site isolates the extra screen loss from crowd, vegetation and hills.
 const empty = new Float32Array(W * W);
@@ -47,32 +47,39 @@ test('the slab and conductor estimates obey transparent and reflective limits', 
   assert.ok(mesh > meshReflection(wavelength, 0.05, 0.001));
 });
 
-test('the optional forest boundary preserves gate openings and screens only crossing links', () => {
-  const test = { ...c, forestFence: true };
-  assert.equal(c.forestFence, false);
-  for (const [x,y] of venueGates.slice(1)) {
-    const hits = crossings(x - 11, y, 22, 0, true);
-    assert.ok(!hits?.some(hit => hit.s.scrim));
+test('both sides of every Good Life approach are screened with an open walk down the middle', () => {
+  for (const [x, y, u, v] of goodLifeApproaches) {
+    // A 12-unit chord spans the two flanks but stops before the
+    // separate returns behind the Court bar and store.
+    const dx = u - x, dy = v - y, r = 6 / Math.hypot(dx, dy);
+    assert.ok(!crossings(x, y, dx, dy)?.some(hit => hit.s.cover));
+    const hits = crossings(x + 0.5*dx - r*dy, y + 0.5*dy + r*dx, 2*r*dy, -2*r*dx);
+    const flanks = hits.filter(h => h.s.cover === 'fabric').map(h => h.u).sort((a,b) => a-b);
+    assert.equal(flanks.length, 2);
+    assert.ok(flanks[0] < 0.5 && flanks[1] > 0.5);
   }
-  for (const s of fencePanels) {
-    const [a,b] = pair(s, 1.22, 8);
-    const dx = b.x - a.x, dy = b.y - a.y;
-    assert.ok(!crossings(a.x, a.y, dx, dy)?.some(hit => hit.s.scrim));
-    const h = crossings(a.x, a.y, dx, dy, true).find(hit => hit.s === s);
+});
+
+test('all boundary and turf panels obstruct walking and are present in both RF directions by default', () => {
+  const bare = { ...site, auditWithoutBoundary: true };
+  for (const s of venueBarriers) {
+    const [a,b] = pair(s, 1.22, 0.8);
+    const h = crossings(a.x, a.y, b.x - a.x, b.y - a.y).find(hit => hit.s === s);
+    assert.ok(h, s.name);
     near(h.u, 0.5);
-    const d = pathLoss(site, test, a, b, []);
-    near(d.loss, pathLoss(site, test, b, a));
-    assert.ok(d.structure >= pathLoss(site, c, a, b, []).structure);
+    assert.ok(obstructed(s) && !walkable(a.x, a.y, b.x, b.y));
+    const d = pathLoss(site, c, a, b, []);
+    near(d.loss, pathLoss(site, c, b, a));
+    assert.ok(d.structure >= pathLoss(bare, c, a, b, []).structure);
+    const fencesOnly = pathLoss(site, { ...c, structures: false }, a, b, []);
+    assert.ok(fencesOnly.structure > 0 && fencesOnly.footprints >= 1, s.name);
+    assert.equal(fencesOnly.forest, 0);
   }
-  const panel = fencePanels.at(-1), nodes = pair(panel, 1.22, 8);
-  const current = snapshot(site, c, nodes);
-  const fenced = snapshot(site, test, nodes, current);
-  const delta = fenced.loss[1] - current.loss[1];
+  const panel = fencePanels.find(s => s.name.endsWith('West forest walk'));
+  const nodes = pair(panel, 1.22, 8);
+  const delta = snapshot(site, c, nodes).loss[1] - matrix(bare, c, nodes)[1];
   assert.ok(delta > 3.9 && delta < 4);
-  assert.notEqual(current.tag, fenced.tag);
-  assert.notEqual(rasterKey(current, c, 0), rasterKey(fenced, test, 0));
-  assert.deepEqual(snapshot(site, c, nodes, fenced).loss, current.loss);
-  assert.equal(pathLoss(site, test, ...pair(panel, 3, 8), []).structure, 0);
+  assert.equal(pathLoss(site, c, ...pair(panel, 3, 8), []).structure, 0);
   const dry = slabTransmission(wavelength, 0.130 / 950, 2.3, 0.0005);
   assert.ok(-10 * Math.log10(dry) < 0.001);
 });
@@ -88,7 +95,7 @@ test('every physical screen intersects a centre chord in either direction, regar
     }
     const details = pathLoss(site, c, a, b, []);
     near(details.loss, pathLoss(site, c, b, a));
-    near(details.loss - pathLoss(site, { ...c, structures: false }, a, b), details.structure);
+    near(details.loss - pathLoss(site, { ...c, structures: false, venue2026: false }, a, b), details.structure);
   }
 });
 

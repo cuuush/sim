@@ -22,7 +22,8 @@ export const topics = {
   placement: ['beacons.html#choosing-camp-sites-with-optimize-placement', 'How beacon placement is tested'],
   incoming: ['beacons.html#who-can-reach-this-radio', 'Testing incoming messages'],
   buildings: ['structures.html', 'How vendor rows and buildings are modeled'],
-  fences: ['structures.html#chain-link-and-black-fabric', 'What a perimeter fence can change'],
+  fences: ['structures.html#chain-link-and-black-fabric', 'Venue fences and the maze'],
+  audit: ['site-audit.html', 'Where the radio model is uncertain'],
 };
 
 export function wikiLinks(...keys) {

@@ -19,14 +19,17 @@ function browser() {
   return { app, base, tab, data };
 }
 
-test('the perimeter sensitivity setting persists locally and linked comparisons leave it alone', () => {
-  const { app, base, tab } = browser();
-  app.remember({ ...defaults, structures: true, venue2026: true, forestFence: true }, base);
-  assert.equal(tab().current.settings.forestFence, true);
-  const comparison = tab('?map=forest&fences=0');
-  assert.equal(comparison.linked, true);
-  comparison.remember({ ...defaults, forestFence: false }, base);
-  assert.equal(tab().current.settings.forestFence, true);
+test('retired perimeter preferences cannot disable venue fences or suppress an existing save', () => {
+  const { app, base, tab, data } = browser();
+  app.remember({ ...defaults, structures: true, venue2026: true, power: 9 }, base);
+  const key = 'forest-mesh.current.v1';
+  const old = JSON.parse(data.get(key));
+  old.settings.forestFence = false;
+  data.set(key, JSON.stringify(old));
+  const current = tab('?map=forest&fences=0').current.settings;
+  assert.equal(current.power, 9);
+  assert.equal(current.venue2026, true);
+  assert.ok(!('forestFence' in current));
 });
 
 test('Resumes advanced values, traffic and custom beacon positions without storing simulated messages', () => {
