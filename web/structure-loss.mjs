@@ -9,7 +9,7 @@ import { structures as extended, legacyStructures } from './structures.mjs';
 export const screening = { building: 0.95, stage: 0.85, vendor: 0.5, tent: 0.15, food: 0.8, truck: 0.97 };
 export const structureRevision = (venue2026, buildings = true) => {
   if (!venue2026) return 'EF26-markets-3';
-  return buildings ? 'EF26-venue-10' : 'EF26-barriers-2';
+  return buildings ? 'EF26-venue-11' : 'EF26-barriers-3';
 };
 export const structureRegistry = venue2026 => venue2026 ? extended : legacyStructures;
 

@@ -758,18 +758,18 @@ export class MapView {
     }
     // People pass underneath the sun arch and willow. Keep the landmarks
     // above the crowd, with radio markers and selectable paths on top.
-    if (this.c.venue2026 && z >= 0.52) {
+    if (this.c.venue2026 && (z >= 0.52 || (festival && this.layers.trees))) {
       ctx.save();
       ctx.translate(sx(0), sy(0));
       ctx.scale(z, z);
       if (view === 'crowd' || (view === 'signal' && this.signalVisible)) ctx.globalAlpha = 0.64;
-      if (this.c.structures && this.layers.structures) drawObservatoryRoof(ctx, { sx, sy, z, w, h });
+      if (z >= 0.52 && this.c.structures && this.layers.structures) drawObservatoryRoof(ctx, { sx, sy, z, w, h });
       drawLandmarks(ctx, { sx, sy, z, w, h }, this.c.structures && this.layers.structures, festival && this.layers.trees);
       ctx.restore();
     }
     // Until the packet model returns, the selected endpoints are just
     // markers. A line must identify an actual simulated reception.
-    if (festival && this.layers.labels && this.layers.camps && z <= 8)
+    if (festival && this.layers.labels && this.layers.camps && z <= 23)
       drawNames(ctx, { sx, sy, z, w, h, skip: this.readings?.names });
     if (!festival && this.layers.labels) {
       ctx.textAlign = 'center';

@@ -15,6 +15,7 @@ const sections = [
   ]],
   ['Coverage and beacon placement', [
     ['SHERWOOD-RF','Sherwood Court with 500 radios'], ['LOSS-OVERLAP','Ground, trees and crowd loss'],
+    ['WATER-ROAD','Water Road and the Giving Tree'],
     ['TERRAIN-AUDIT','Elevation and radio paths between stages'],
     ['SITE-AUDIT','Six sources of uncertainty in the radio model'],
     ['STRUCTURES','Stages, fences and vendors'], ['TREES','Tree cover'], ['BEACONS','Choosing beacon sites'],
@@ -47,7 +48,7 @@ const sections = [
 const reports = sections.flatMap(([section, entries]) => entries.map(([id, name]) =>
   ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, section })));
 const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'REALISM', 'EVIDENCE', 'FIELD-DATA',
-  'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE',
+  'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE', 'WATER-ROAD',
   'CHANNEL-PRESSURE', 'TIMING-AUDIT', 'TERRAIN-AUDIT', 'CROWD-AUDIT', 'SIMULATION', 'FIRMWARE', 'experiments/README',
   'STRUCTURES', 'TREES', 'MOVEMENT', 'DYNAMICS', 'GPS-DYNAMICS', 'SQUAD-DYNAMICS', 'SQUADS',
   'SHERWOOD', 'SHERWOOD-FIRMWARE', 'CHANNEL-USE', 'CAMP-AUDIT', 'DEMAND-VALIDATION', 'RF-VALIDATION']
@@ -119,7 +120,8 @@ export async function buildWiki(root, pages) {
   const out = join(pages, 'wiki');
   await mkdir(out, { recursive: true });
   for (const file of ['wiki.css','wiki.js']) await cp(join(root,'wiki',file),join(out,file));
-  const data = ['camp-summary.csv','camp-audit.csv','court-delivery.jsonl','sherwood-rf.csv','sherwood-replay.csv','sherwood-paths.csv'];
+  const data = ['camp-summary.csv','camp-audit.csv','court-delivery.jsonl','sherwood-rf.csv','sherwood-map.csv',
+    'sherwood-replay.csv','sherwood-paths.csv'];
   for (const file of data) await cp(join(root,'out',file),join(out,file));
   const assets = new Set(), index = [];
   for (const r of reports) {

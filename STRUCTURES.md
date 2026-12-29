@@ -1,6 +1,6 @@
 # Electric Forest 2026 structure estimates
 
-The web map and radio model share **310 main footprints** covering about 20,745 m². The radio model also checks 37 open or thin structures, 260 pre-set tents and 176 fence segments separately. Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
+The web map and radio model share **310 main footprints** covering about 20,745 m². The radio model also checks 37 open or thin structures, 260 pre-set tents and 184 fence segments separately. Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
 
 ## Explore the venue
 
@@ -25,7 +25,13 @@ The 2022 aerial shows the service road and clearings beyond the north field. The
 
 The Observatory drawing uses [a daytime view](https://edmidentity.com/wp-content/uploads/2018/07/EF2018_0628_195219-8813_TEV.jpg), [a second view](https://edmidentity.com/wp-content/uploads/2018/07/EFF2018_0624_012441-9489_JSL.jpg) and the 2022 gallery above. The portal and galleries help orient the floor. The registered stage footprint represents the obstruction. Decorative railings and individual balconies have no separate loss.
 
-The [Giving Tree tradition](https://edmidentity.com/2023/06/20/elements-electric-forest-one-of-a-kind/) and [location account](https://edmidentity.com/2017/07/13/electric-forest-2017-carlos-wknd-1/) place the tree on the Tripolee–Ranch walk. The map uses an existing canopy patch near that path. Its identity is uncertain. The crown already contributes to the forest model. Gifts and ribbons add no second obstruction. The [Main Street arch](https://edmidentity.com/wp-content/uploads/2025/06/SX22106-1024x683.jpg) uses the aerial reference for orientation and the ground photo for its three spans. The overhead metalwork is an open elevated screen. The ornamentation is visual only.
+The [Giving Tree tradition](https://edmidentity.com/2023/06/20/elements-electric-forest-one-of-a-kind/) and [location account](https://edmidentity.com/2017/07/13/electric-forest-2017-carlos-wknd-1/) place the tree on the Tripolee–Ranch walk. Three visitor photos show an open approach across worn grass with a black privacy fence behind the tree and around the sides. Following the attendee’s directions, the [Giving Tree clearing](https://cuuush.github.io/sim/?map=givingtree) opens on the right just beyond Water Road toward Ranch. Its approximate 23 m mouth stays open for both walking and radio paths. The [fence](web/perimeter.mjs) follows the recess. We placed the trunk in an existing 18 m canopy cell. The exact trunk position and fence dimensions remain estimates. The crown already contributes to the forest model. Gifts and ribbons add no second obstruction.
+
+[Visit the clearing](https://cuuush.github.io/sim/?map=givingtree) · [Check the hill at Water Road](WATER-ROAD.md)
+
+One in eight walkers within 65 m pauses in the clearing or on its approach in the starting snapshot, capped at 54. This is an illustrative share. It draws from the existing crowd and keeps its radios and body density in the same locations. In the afternoon starting layout 21 people are within 8 m of the tree. At peak night four remain that close.
+
+The [Main Street arch](https://edmidentity.com/wp-content/uploads/2025/06/SX22106-1024x683.jpg) uses the aerial reference for orientation and the ground photo for its three spans. The overhead metalwork is an open elevated screen. The ornamentation is visual only.
 
 ## What changed from each photo
 
@@ -91,7 +97,7 @@ A chain-link fence can weaken a radio link at head or backpack height. At 915 MH
 
 **Fences are part of the 2026 map and radio model.** The [boundary](web/perimeter.mjs) follows the edges of the public walkways, leaving the visitor side of stalls, stages and dance floors open. It links both wings of [GA security](https://cuuush.github.io/sim/?map=entrance) via [Tripolee and Water Road](https://cuuush.github.io/sim/?map=tripolee), the two sides of the market walk, [Ranch Arena](https://cuuush.github.io/sim/?map=ranch), the [forest](https://cuuush.github.io/sim/?map=forest) and [Sherwood Court](https://cuuush.github.io/sim/?map=sherwood). The eastern line follows the woods between Honeycomb and the Court. The three [Good Life approaches](https://cuuush.github.io/sim/?map=goodlife) have fences along both sides and an open passage down the middle.
 
-The 125 boundary segments total about 4.10 km. [Wander Whirled](web/maze.mjs) adds 51 segments, about 580 m of wall, with an assumed height of 2.44 m. A festival attendee identified the walls as tall fences with synthetic grass. We model the supporting mesh with no live-tree loss or extra turf penalty. The heights, wire type, routing and actual effect of the facing remain uncertain. These lines are for testing the network. They are unsuitable for navigation.
+The 133 boundary segments total about 4.17 km. [Wander Whirled](web/maze.mjs) adds 51 segments, about 580 m of wall, with an assumed height of 2.44 m. A festival attendee identified the walls as tall fences with synthetic grass. We model the supporting mesh with no live-tree loss or extra turf penalty. The heights, wire type, routing and actual effect of the facing remain uncertain. These lines are for testing the network. They are unsuitable for navigation.
 
 Walkers and radio paths use the same segments. The map exaggerates narrow panels at low zoom. Even with buildings disabled, the 2026 radio model retains the fences. Use **Link details → What crosses this link?** to inspect a path. The radio calculation uses the strongest additional obstruction on that path. It does not add a fixed loss for every fence crossing.
 
@@ -101,7 +107,7 @@ Walkers and radio paths use the same segments. The map exaggerates narrow panels
 
 ### What happened in the simulation
 
-The [paired test](scripts/fence_audit.mjs) removes the boundary and maze screens from the radio calculation for one run, then restores them. Both runs keep the same buildings, GA checkpoint, walking layout, people, radios, shadowing and text requests. This comparison runs only in the research script.
+These results use the [earlier map](https://github.com/cuuush/sim/tree/0f2bf6c822fc55b689bc6b3aac9b60fbd54bf6ae) with 125 perimeter segments, before the Giving Tree recess. The [paired test](scripts/fence_audit.mjs) removes the boundary and maze screens from the radio calculation for one run, then restores them. Both runs keep the same buildings, GA checkpoint, walking layout, people, radios, shadowing and text requests. This comparison runs only in the research script.
 
 We used five radio layouts per crowd, 50,000 people, 500 handhelds, ten camp clients, Medium Turbo, EF27, three hops and 400 routine text requests per hour. The first check considers each direction separately and uses the [receiving device’s sensitivity](web/receivers.mjs). It counts only directions that intersect a boundary or maze panel and started above sensitivity. The earlier estimate used a common camp threshold and just five short sections. These results replace it.
 

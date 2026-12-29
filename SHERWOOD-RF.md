@@ -1,14 +1,31 @@
 # What gets out of Sherwood Court?
 
-**Everyone assigned to Sherwood Court received the public broadcast in all 24 default runs.** Outside that audience, 54% of handhelds received it in the afternoon and 58% at peak night. One night send reached 210 of 499 people across the festival. Another reached 497. A single utilization percentage cannot tell you whether a message will get out.
+**Everyone assigned to Sherwood Court received the public broadcast in all 24 checks on the revised map.** Outside that audience, 63% of handhelds received it in the afternoon and 51% at peak night. Wide differences across runs make the local meter a poor predictor of how far one message will get.
 
 [Open Sherwood Court](https://cuuush.github.io/sim/?map=sherwood) · [Download the runs](out/sherwood-rf.csv) · [Reproduce the study](#method)
+
+## The map with the Giving Tree clearing
+
+We reran the same 12 layouts in each scene after updating the [fence and crowd near Water Road](WATER-ROAD.md). The new clearing draws 27 people from the path in the afternoon and six at night. The ground data did not change.
+
+| [Revised map](out/sherwood-map.csv) | Afternoon | Peak night |
+| --- | ---: | ---: |
+| Sherwood map listener’s radio meter | 37.4% | 35.9% |
+| Detectable time | 48.3% | 46.5% |
+| Received at Sherwood | 492/492 | 1,392/1,392 |
+| Received across the festival | 3,934/5,988 | 3,732/5,988 |
+| Festival-wide delivery | 65.7% | 62.3% |
+| Recipients per send | 226–489 | 214–449 |
+
+The average direct reach was unchanged and both meter means moved by less than 0.3 percentage points. Yet the final recipient counts changed in every run. Small changes to a busy mesh can change which relay wins a slot and which copies collide. These trials cannot establish a benefit or penalty from that particular fence.
+
+Choose **Revised map** to compare those sends. All other changes and the tables below use the earlier map throughout, keeping geometry fixed for the radio experiments.
 
 <!-- rf -->
 
 ## What the sender and a nearby radio heard
 
-The same front-of-stage sender made one public broadcast in each comparison. We reran the whole network when we changed a setting, so a new decode could trigger a relay, cancel an existing one or change the next radio’s wait. Figures are means across 12 matched layouts per scene.
+For each layout we kept the same front-of-stage sender. We reran the whole network when we changed a setting, so a new decode could trigger a relay, cancel an existing one or change the next radio’s wait. Figures are means across 12 matched layouts per scene on the original study map.
 
 | Default mix | Afternoon | Peak night |
 | --- | ---: | ---: |
@@ -97,7 +114,9 @@ We tested 18 configurations × 12 seeds × two scenes, **432 distinct simulated 
 * In the explorer, direct reach counts cards above sensitivity before interference. First send counts successful direct decodes. The 3 and 9 dB capture tests change the whole frame. Payload tests change only interference starting after header validation. The combined case changes coherence, shared loss and the payload threshold together.
 * Resampling ranges are the middle 95% of 10,000 paired bootstrap means across 12 seeds within each scene. They describe these simulated layouts only. We tested many changes without a multiple-comparison correction. The small sample, shared crowd and uncertain physics rule out precise festival forecasts.
 
-To reproduce from the repository root, run the commands below in Bash. [Simulation](scripts/sherwood_rf.mjs) · [Receiver replay](scripts/receiver_replay.mjs) · [Checks and intervals](scripts/sherwood_summary.py)
+To reproduce the 24 revised-map checks, run `node scripts/sherwood_rf.mjs --baseline {42..53} > map.jsonl` and `python3 scripts/sherwood_summary.py --map map.jsonl` in Bash at the project root.
+
+For the 432 comparisons before the Giving Tree update, use [revision 0f2bf6c](https://github.com/cuuush/sim/tree/0f2bf6c822fc55b689bc6b3aac9b60fbd54bf6ae). Run the commands below in Bash at that revision. [Simulation](scripts/sherwood_rf.mjs) · [Receiver replay](scripts/receiver_replay.mjs) · [Checks and intervals](scripts/sherwood_summary.py)
 
 ```bash
 node scripts/sherwood_rf.mjs {42..53} > runs.jsonl

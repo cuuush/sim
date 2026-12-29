@@ -1,7 +1,7 @@
 import { stages, distribution, maxCount, slowdown } from './audiences.mjs';
 import { setMovement, isSetMotion, invalidateMotion } from './set-motion.mjs';
 export { stages, distribution };
-import { publicSpaces } from './public-spaces.mjs';
+import { publicSpaces, nearbyWalkers, treeStop } from './public-spaces.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
 import { assignCrews } from './squads.mjs';
@@ -467,6 +467,22 @@ export function generate(c, site) {
         people[2 * p.person] = p.x;
         people[2 * p.person + 1] = p.y;
         group[k] = p;
+      }
+      if (i === 8) {
+        // Take one in eight nearby walkers after all ordinary draws. Their
+        // original slots stay empty. Radios are sampled from the new crowd
+        // below, so this changes real local density without adding a node.
+        const walkers = nearbyWalkers(group);
+        const gather = random(c.crowdSeed + 71537);
+        const stops = Math.min(54, Math.round(walkers.length / 8));
+        for (let k = 0; k < stops; k++) {
+          const original = walkers[k * 8];
+          const p = festivalPoint(i, gather, site, occupied, false, pop[i], false, treeStop, k);
+          p.person = original.person;
+          people[2 * p.person] = p.x;
+          people[2 * p.person + 1] = p.y;
+          group[p.person - start] = p;
+        }
       }
     }
     for (let k = 0; k < counts[i]; k++) {

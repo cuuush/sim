@@ -168,6 +168,7 @@ if ($('court-study')) {
 function sherwoodRF(rows) {
   const scene = $('rf-scene'), mode = $('rf-change');
   const choices = {
+    givingtree: 'Revised map',
     filing: 'X1 at 10 dBm', older: 'All T1000-E', newer: 'All X1', allFiling: 'All X1 at 10 dBm',
     antenna: 'Antenna efficiency', antennaFiling: 'Efficiency + X1 at 10 dBm',
     sixSymbols: 'Six symbols to lock', payload3: 'Payload margin 3 dB', payload0: 'Payload margin 0 dB',
@@ -177,6 +178,7 @@ function sherwoodRF(rows) {
     combined: 'Three changes together',
   };
   const notes = {
+    givingtree: 'Same radio assumptions, updated fence and crowd at the Giving Tree.',
     antenna: 'Substitute −3.5 dBi on T1000-E and −3 dBi on X1 for the shared −2 dBi gain.',
     antennaFiling: 'Use the antenna estimates and reduce X1 output to 10 dBm.',
     shared: 'Discount the smaller share of crowd and tree loss on overlapping terrain.',
@@ -208,7 +210,7 @@ function sherwoodRF(rows) {
     const line = (r,i) => '<tr><td>' + Number(r.seed) + '</td><td>' + Number(r.delivered) +
       '</td><td>' + Number(b[i].delivered) + '</td><td>' + percent(r.meter) + ' → ' + percent(b[i].meter) + '</td></tr>';
   const count = v => v.toFixed(2);
-    $('rf-results').innerHTML = bar(a, 'Default mix') + bar(b, choices[mode.value]) +
+    $('rf-results').innerHTML = bar(a, 'Study baseline') + bar(b, choices[mode.value]) +
       (notes[mode.value] ? '<p class="fine">'+notes[mode.value]+'</p>' : '') +
       '<p>More people received the message in <b>'+more+' of '+a.length+'</b> layouts. Fewer received it in <b>'+
       fewer+'</b>. '+ (a.length > more+fewer ? (a.length-more-fewer)+' tied.' : '') + '</p>' +
@@ -225,6 +227,7 @@ function sherwoodRF(rows) {
   $('rf-study').hidden = false;
 }
 if ($('rf-study')) {
-  fetch('sherwood-rf.csv').then(r => r.text()).then(csv).then(sherwoodRF)
+  Promise.all(['sherwood-rf.csv','sherwood-map.csv'].map(file => fetch(file).then(r => r.text()).then(csv)))
+    .then(([rows, updated]) => sherwoodRF([...rows, ...updated.map(r => ({...r, mode: 'givingtree'}))]))
     .catch(() => { $('rf-study').hidden = true; }); // Keep the static comparison.
 }

@@ -19,6 +19,7 @@ export const topics = {
   settings: ['configuration.html', 'Choosing radio settings'],
   route: ['simulation.html#reading-a-route', 'How the simulator traces a route'],
   terrain: ['simulation.html#ground-trees-and-camps', 'Terrain, trees and parked cars'],
+  waterRoad: ['water-road.html', 'Elevation near the Giving Tree'],
   battery: ['simulation.html#hardware-and-battery', 'Hardware and battery estimates'],
   beacons: ['beacons.html#why-a-beacon-can-stay-silent', 'When a beacon forwards a packet'],
   placement: ['beacons.html#choosing-camp-sites-with-optimize-placement', 'How beacon placement is tested'],

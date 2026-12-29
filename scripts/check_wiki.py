@@ -122,7 +122,7 @@ def check_site(url):
             page.goto(url+'sherwood-rf.html')
             expect(page.locator('#rf-study')).to_be_visible()
             cases = page.locator('#rf-change option').evaluate_all('items => items.map(item=>item.value)')
-            assert len(cases) == 17
+            assert len(cases) == 18
             for scene in ['day','night']:
                 page.locator('#rf-scene').select_option(scene)
                 for change in cases:

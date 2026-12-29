@@ -1,6 +1,7 @@
 """Combine the three sherwood_rf runs and check the complete matched design.
 
 python3 scripts/sherwood_summary.py runs.jsonl extra.jsonl understory.jsonl
+python3 scripts/sherwood_summary.py --map map.jsonl
 Without arguments, review the archived CSVs in out/. All records are simulations.
 """
 import csv
@@ -100,6 +101,26 @@ def interval(values):
     return f'{mean(values):+.1f} [{draws[249]:+.1f}, {draws[9749]:+.1f}]'
 
 
+def map_check(path):
+    """A new map gets its own check, never overwriting historic controls."""
+    original = {(r['seed'],r['scene']):r for r in load('sherwood-rf.csv') if r['mode'] == 'baseline'}
+    new = []
+    for row in map(json.loads, Path(path).read_text().splitlines()):
+        base = original.pop((row['seed'],row['scene']))
+        assert row['mode'] == 'baseline' and row['source'] == base['source']
+        assert row['localTargets'] == base['localTargets'] and row['sender'] == base['sender']
+        assert row['delivered'] + sum(row[k] for k in ('weak','collision','locked','halfDuplex')) == 499
+        row.pop('paths')
+        new.append(row)
+    assert not original
+    save('sherwood-map.csv', new)
+    for scene in SCENES:
+        group = [x for x in new if x['scene']==scene]
+        print(scene, {k:round(mean(x[k] for x in group),3) for k in
+              ['meter','busy','local','localTargets','viable','first','delivered','relayAir','airSum']},
+              'reached %', round(mean(x['delivered'] for x in group) * 100 / 499,2))
+
+
 def report(rows, replay):
     for scene in SCENES:
         group = {m: sorted((r for r in rows if r['scene'] == scene and r['mode'] == m),key=lambda r:r['seed'])
@@ -123,6 +144,9 @@ def report(rows, replay):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--map']:
+        map_check(sys.argv[2])
+        sys.exit()
     if len(sys.argv)>1:
         convert(sys.argv[1:])
     network, passive = load('sherwood-rf.csv'), load('sherwood-replay.csv')

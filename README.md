@@ -8,6 +8,8 @@
 
 **[500 radios at Sherwood Court](SHERWOOD-RF.md)** Compare receiver collisions, ground reflection, crowd loss and the two Seeed cards. The [earlier trials](SHERWOOD.md) compare 250 and 500 handhelds.
 
+**[Visit the Giving Tree](https://cuuush.github.io/sim/?map=givingtree)** or [follow the elevation profile along the Water Road crossing](WATER-ROAD.md).
+
 **[2026 realism audit](REALISM.md)** Read the new Sherwood delivery trials, terrain checks, firmware comparisons and test priorities. [Six site checks](SITE-AUDIT.md) explain what to measure in the field. The [fence study](STRUCTURES.md#what-happened-in-the-simulation) measures the impact of the venue perimeter and the turf-covered maze.
 
 **[Why does channel utilization look high?](CHANNEL-USE.md)** Compare the chart with the firmware counter, test precise GPS participation and see how repeat receptions affect local readings. The [interactive camp study](https://cuuush.github.io/sim/wiki/camp-audit.html) compares delivery and airtime at 100–800 handhelds. [View the trial data](out/camp-summary.csv).

@@ -1996,7 +1996,7 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
     false,
     `<p>The graph describes one direct radio link. <b>Packet trace</b> follows the simulated message, including any relays.</p>
     <p>A positive margin puts the typical signal above the receiver threshold. Another transmission can still prevent a decode.</p>
-    ${wikiLinks('route', 'terrain', 'buildings', 'sherwoodRF')}`,
+    ${wikiLinks('route', 'terrain', 'buildings', 'sherwoodRF', 'waterRoad')}`,
   );
   if ($('backDelivery')) $('backDelivery').onclick = back;
   if ($('linkCamp')) $('linkCamp').onclick = () => startPlacement([id]);

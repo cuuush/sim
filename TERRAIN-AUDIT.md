@@ -4,6 +4,8 @@
 
 ## How closely does the elevation map match the source?
 
+For a short, steep section, see the [Water Road profile](WATER-ROAD.md). It traces the Tripolee to Ranch walk past the Giving Tree and tests signal paths at two antenna heights.
+
 **The ground under the modeled Sherwood Court stage is about 7.8 m higher than the ground under Ranch Arena.** A radio 1.22 m above grade starts that much higher at the Court, but it can still face a ridge, vegetation and other obstructions. The festival artwork cannot tell us where the latest stage footprint sits to the metre.
 
 | Mapped location | Model elevation | Mean ground return in the same 3 m cell | Returns |

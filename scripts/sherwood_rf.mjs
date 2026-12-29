@@ -1,6 +1,7 @@
 // node scripts/sherwood_rf.mjs 42 43 … > runs.jsonl
 // node scripts/sherwood_rf.mjs --extra 42 43 … > extra.jsonl
 // node scripts/sherwood_rf.mjs --understory 42 43 … > understory.jsonl
+// --baseline reruns only the public message on the current map.
 // One geometry and offered load per seed and scene, fresh protocol state for every intervention.
 import assert from 'node:assert/strict';
 import { siteData } from './radio_audit.mjs';
@@ -12,9 +13,11 @@ import { auditLoad } from '../web/network.mjs';
 import { messageRate } from '../web/traffic-mix.mjs';
 import { replayFrames } from './receiver_replay.mjs';
 
-const extra = process.argv.includes('--extra');
-const understory = process.argv.includes('--understory');
-assert(!(understory && extra));
+const flags = process.argv.slice(2).filter(arg => arg.startsWith('--'));
+assert(flags.length <= 1 && flags.every(arg => ['--baseline', '--extra', '--understory'].includes(arg)));
+const extra = flags[0] === '--extra';
+const understory = flags[0] === '--understory';
+const baselineOnly = flags[0] === '--baseline';
 
 // Assume complete redundancy only in samples containing both canopy and
 // non-owner crowd exposure. Apportion the two saturating terms by exposure.
@@ -48,7 +51,7 @@ function geometry(terrain, c, nodes, source) {
   // efficiency. Keep camp gains and the reference listener unchanged.
   const radio = receivers(c, nodes);
   const penalty = nodes.map((node,i) => node.beacon ? 0 : c.cardGain + (radio.isX1[i] ? 3 : 3.5));
-  const changes = extra ? ['antenna'] : understory ? ['understory'] : Object.keys(tweaks);
+  const changes = baselineOnly ? [] : extra ? ['antenna'] : understory ? ['understory'] : Object.keys(tweaks);
   const alternatives = Object.fromEntries(changes.map(key => {
     const loss = new Float32Array(n * n);
     for (let i = 0; i < n; i++) loss[i * n + i] = Infinity;
@@ -134,8 +137,8 @@ function experiment(base, geometry, source, mode) {
 
 const site = siteData();
 const [x, y] = stages[1].front;
-const seeds = process.argv.slice(2).filter(arg => arg !== '--extra' && arg !== '--understory').map(Number);
-const modes = extra ? ['baseline', 'antenna', 'antennaFiling'] : understory ? ['understory'] :
+const seeds = process.argv.slice(2).filter(arg => !arg.startsWith('--')).map(Number);
+const modes = baselineOnly ? ['baseline'] : extra ? ['baseline', 'antenna', 'antennaFiling'] : understory ? ['understory'] :
   ['baseline', 'older', 'newer', 'filing', 'allFiling', 'sixSymbols', 'payload3', 'payload0', 'capture3', 'capture9', ...Object.keys(tweaks)];
 for (const seed of seeds.length ? seeds : [42]) for (const scene of ['day', 'night']) {
   assert(Number.isSafeInteger(seed));

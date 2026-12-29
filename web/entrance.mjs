@@ -38,10 +38,16 @@ export const sunArch = open('Main Street · sun arch', 855, 990.4, 26, 4, 68, 8,
 // These transverse bay limits are estimates within the existing open span.
 export const sunBays = [-sunArch.width / 2, -7.4, 7.4, sunArch.width / 2];
 
-// Both the 2017 and 2023 accounts put the gifting willow on the walk
-// between Tripolee and Ranch. Use an existing crown near that path, not
-// a second RF obstacle. Its exact trunk position is not surveyed.
-export const givingTree = { x: 1037, y: 894 };
+// On the right after crossing Water Road toward Ranch. The trunk uses
+// an existing 18 m canopy cell. Photos place the privacy fence behind
+// the willow and at both sides. Exact dimensions are estimates.
+export const givingTree = { x: 1037, y: 900 };
+// Shared by the clearing, the walking perimeter and radio screens.
+// The first and last posts flank the open mouth beside the avenue.
+export const givingClearing = [
+  1041,890, 1049,898, 1050,902, 1043,909, 1035,910, 1031,907, 1029,900,
+];
+
 // The overhead view places the long, white Brainery between the two
 // orange sails and the rainbow row. Its platform backs onto the south
 // frontage. The covered audience extends into the middle of Main Street.
