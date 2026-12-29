@@ -4,6 +4,8 @@
 
 [Open Sherwood Court](https://cuuush.github.io/sim/?map=sherwood) · [See every run](out/court-delivery.jsonl) · [Field priorities](#what-to-measure-first)
 
+The [500-radio follow-up](SHERWOOD-RF.md) tests the receiver, ground model and overlapping losses across 12 layouts per crowd, including the five below.
+
 <!-- court -->
 
 ## The same sender with three kinds of traffic

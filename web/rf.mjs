@@ -89,8 +89,23 @@ function contribution(cell, owner) {
 }
 function ownerCell(p) {
   return !p.beacon && Number.isInteger(p.person) && p.person >= 0
-    ? index(Math.fround(p.x), Math.fround(p.y))
+    ? p.crowdCell ?? index(Math.fround(p.x), Math.fround(p.y))
     : -1;
+}
+// A 5×5 density kernel cannot extend beyond three 3 m cell diagonals.
+const ownerReach = 13;
+
+// The packet pose may lead or lag the crowd snapshot. Remove the wearer's
+// kernel where that snapshot placed them, even if it's now well down the
+// path. Do not subtract a bystander at the radio's current location.
+export function radioAtPose(snapshot, pose) {
+  const radio = { ...snapshot, ...pose };
+  const cell = ownerCell(snapshot);
+  if (cell >= 0 && cell !== ownerCell(radio)) {
+    radio.crowdCell = cell;
+    radio.crowdReach = ownerReach + distance(snapshot, radio);
+  }
+  return radio;
 }
 export function crowdLoss(c, people) {
   const cap = c.crowdCap ?? 24;
@@ -109,17 +124,17 @@ export const freeSpace = (d) => 20 * Math.log10((4 * Math.PI * d) / wavelength);
 
 // Smooth local plane joining the terminal grounds. Vertical polarization,
 // relative permittivity 15. Fresnel field coefficient, not a second packet.
-export function reflection(d, a, b) {
+export function reflection(d, a, b, permittivity = 15, coherence = 1) {
   const direct = Math.hypot(d, a - b),
     reflected = Math.hypot(d, a + b);
   const sin = (a + b) / reflected,
-    root = Math.sqrt(14 + sin * sin);
-  const gamma = (15 * sin - root) / (15 * sin + root);
+    root = Math.sqrt(permittivity - 1 + sin * sin);
+  const gamma = (permittivity * sin - root) / (permittivity * sin + root);
   const relative = (gamma * direct) / reflected;
   return (
     -10 *
     Math.log10(
-      1 + relative * relative + 2 * relative * Math.cos((2 * Math.PI * (reflected - direct)) / wavelength),
+      1 + relative * relative + 2 * relative * coherence * Math.cos((2 * Math.PI * (reflected - direct)) / wavelength),
     )
   );
 }
@@ -140,6 +155,8 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
     hb = antennaHeight(c, b);
   const carrierA = ownerCell(a),
     carrierB = a.person === b.person ? -1 : ownerCell(b);
+  const reachA = a.crowdReach ?? ownerReach,
+    reachB = b.crowdReach ?? ownerReach;
   const d = Math.max(1, distance(a, b)),
     ax = a.x,
     ay = a.y,
@@ -162,6 +179,8 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
   const curvature = (d * d) / (2 * (4 / 3) * 6371000);
   let canopy = 0,
     people = 0,
+    sharedCanopy = 0,
+    sharedPeople = 0,
     v = -Infinity,
     carV = -Infinity,
     ridge = 0,
@@ -178,6 +197,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
     if (pass && !left) break;
     canopy = 0;
     people = 0;
+    sharedCanopy = sharedPeople = 0;
     for (let i = 0; i < steps; i++) {
       const u = (i + 0.5) / steps,
         q = 1 - u;
@@ -240,11 +260,17 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
       if (h < 2.05 || (profile && !pass)) {
         let rho = density[cell];
         if (rho) {
-          // A 5x5 kernel cannot reach farther than three cell diagonals.
-          if (carrierA >= 0 && u * d < 13) rho -= contribution(cell, carrierA);
-          if (carrierB >= 0 && q * d < 13) rho -= contribution(cell, carrierB);
+          if (carrierA >= 0 && u * d < reachA) rho -= contribution(cell, carrierA);
+          if (carrierB >= 0 && q * d < reachB) rho -= contribution(cell, carrierB);
           rho = Math.max(0, rho);
-          if (h < 2.05) people += rho * step * clamp((2.05 - h) / 0.6, 0, 1);
+          if (h < 2.05) {
+            const amount = rho * step * clamp((2.05 - h) / 0.6, 0, 1);
+            people += amount;
+            if (exposure && top && h < top && amount > 0) {
+              sharedCanopy += step;
+              sharedPeople += amount;
+            }
+          }
         }
         if (profile && !pass) {
           const sample = { u, earth, top, car, ray, r, density: rho, path: ray };
@@ -347,6 +373,15 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
   const facing = (wearable(a, ux, uy) + wearable(b, -ux, -uy)) * c.bodies;
   const body = c.wear * facing;
   if (exposure) {
+    exposure.d = d;
+    exposure.ha = ha;
+    exposure.hb = hb;
+    exposure.bounce = bounce;
+    exposure.terrain = terrain;
+    exposure.canopy = canopy;
+    exposure.crowd = crowd;
+    exposure.sharedCanopy = sharedCanopy;
+    exposure.sharedPeople = sharedPeople;
     exposure.people = people;
     exposure.forest = forest;
     // The sensitivity study removes cars while leaving structures in place.
@@ -493,7 +528,7 @@ export function matrix(
       const first = slots[i] > slots[j] ? i : j;
       const second = first === i ? j : i;
       const budget = pathLoss(site, c, nodes[first], nodes[second], null, terms) + normal * c.shadow;
-      if (record) record(i, j, terms);
+      if (record) record(i, j, terms, budget);
       loss[i * n + j] = loss[j * n + i] = budget;
     }
   }

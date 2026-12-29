@@ -6,7 +6,7 @@
 
 **[How big is a squad?](SQUADS.md)** New sessions put every handheld in an active squad. See how the festival survey translates to radios and compare [108 sends at Sherwood](out/squad-broadcasts.csv).
 
-**[Earlier Sherwood Court trials](SHERWOOD.md)** Compare the same sender at 250 and 500 handhelds. See how [forwarding, GPS participation and radio power](SHERWOOD-FIRMWARE.md) affect the local meter.
+**[500 radios at Sherwood Court](SHERWOOD-RF.md)** Compare receiver collisions, ground reflection, crowd loss and the two Seeed cards. The [earlier trials](SHERWOOD.md) compare 250 and 500 handhelds.
 
 **[2026 realism audit](REALISM.md)** Read the new Sherwood delivery trials, terrain checks, firmware comparisons and test priorities. [Six site checks](SITE-AUDIT.md) explain what to measure in the field. The [fence study](STRUCTURES.md#what-happened-in-the-simulation) measures the impact of the venue perimeter and the turf-covered maze.
 

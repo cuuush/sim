@@ -64,8 +64,17 @@ test('cached motion uses its own poses and occupancy without replacing active pa
     );
   }
   assert.deepEqual(sent[2].grid, expected(frames[1], cacheConfig));
+  // The radio walked >30 m from its snapshot position into a bystander's
+  // grid cell. The anonymous reference contains just that bystander.
+  const senderPose = { x: 1338.75, y: 450.5 };
+  dispatch({ id: 2, key: 2, c: cacheConfig,
+    waveRequests: [{ from: 0, snapshot: 1, walk: 85, senderPose }] });
+  while (timers.length) timers.shift()();
+  const bystander = { nodes: [senderPose], people: frames[1].people.slice(2) };
+  assert.deepEqual(sent.at(-1).grid, expected(bystander, cacheConfig));
+  const replayCount = sent.length;
   dispatch({ id: 3, key: 1, source: 0, friend: -1, frame: 0, live: true });
-  assert.deepEqual(sent[3].direct, sent[0].direct);
+  assert.deepEqual(sent[replayCount].direct, sent[0].direct);
   dispatch({ id: 3, key: 1, waveRequests: [{ from: 0, snapshot: 0 }] });
   while (timers.length) timers.shift()();
   assert.deepEqual(sent.at(-1).grid, expected(base, c));

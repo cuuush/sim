@@ -58,7 +58,7 @@ import {
   clearParking,
   clearSpot,
 } from './scene.mjs';
-import { presets, readSite, densityOf, modem, pathLoss, txPower } from './rf.mjs';
+import { presets, readSite, densityOf, modem, pathLoss, radioAtPose, txPower } from './rf.mjs';
 import { MapView } from './map.mjs';
 import { setup, journeys, relocate } from './journeys.mjs';
 import { campAt } from './camping.mjs';
@@ -1644,7 +1644,7 @@ function metrics() {
       '. The two models have different batteries and currents. The fleet median may fall between them. Adjust board currents for other hardware or TX power.</p><button id="tune" class="outline">Change assumptions</button>',
     false,
     `<p>This report runs its own traffic test. The battery estimate projects four minutes of simulated use over a full charge. GPS, listening current and transmit time all matter.</p>
-    ${wikiLinks('battery', 'meter')}`,
+    ${wikiLinks('cards', 'battery', 'meter')}`,
   );
   $('tune').onclick = advanced;
 }
@@ -1693,7 +1693,7 @@ function relocateMode(id) {
 // radio endpoints can use a finer routed pose.
 function radioPose(moment, index, walk) {
   if (walk == null) return moment.nodes[index];
-  return { ...moment.nodes[index], ...wearerAt(base, c, index, walk) };
+  return radioAtPose(moment.nodes[index], wearerAt(base, c, index, walk));
 }
 function poseLabel(snapshot, walk) {
   if (!c.move) return '';
@@ -1996,7 +1996,7 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
     false,
     `<p>The graph describes one direct radio link. <b>Packet trace</b> follows the simulated message, including any relays.</p>
     <p>A positive margin puts the typical signal above the receiver threshold. Another transmission can still prevent a decode.</p>
-    ${wikiLinks('route', 'terrain', 'buildings', 'sherwood')}`,
+    ${wikiLinks('route', 'terrain', 'buildings', 'sherwoodRF')}`,
   );
   if ($('backDelivery')) $('backDelivery').onclick = back;
   if ($('linkCamp')) $('linkCamp').onclick = () => startPlacement([id]);
@@ -2251,6 +2251,8 @@ function advanced() {
       (stock ? '' : input('keepalive', 'Forest keepalive (s)')) +
       '<h3>Handheld fleet</h3><p>A new crowd starts with the selected split. Resizing keeps each wearer’s card, so the actual mix can vary. Network &amp; battery shows current counts.</p>' +
       input('x1Share', 'Initial MeshTracker X1 share (%)') +
+      '<p class="sub">The two cards have different receive sensitivities. Handheld TX and antenna gain apply to both.</p>' +
+      wikiLinks('cards', 'sherwoodRF') +
       input('gpsSeconds', 'GPS interval (s, 0 for off)') +
       '<h3>SenseCAP T1000-E</h3>' +
       input('battery', 'Battery (mAh)') +

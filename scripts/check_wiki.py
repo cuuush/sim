@@ -119,6 +119,21 @@ def check_site(url):
                     expect(page.locator('#court-bars .track i')).to_have_count(15)
                     expect(page.locator('#court-bars')).to_contain_text('of '+str(count-1))
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.goto(url+'sherwood-rf.html')
+            expect(page.locator('#rf-study')).to_be_visible()
+            cases = page.locator('#rf-change option').evaluate_all('items => items.map(item=>item.value)')
+            assert len(cases) == 17
+            for scene in ['day','night']:
+                page.locator('#rf-scene').select_option(scene)
+                for change in cases:
+                    page.locator('#rf-change').select_option(change)
+                    result = page.locator('#rf-results')
+                    expect(result.locator('.track i')).to_have_count(24)
+                    expect(result.locator('.stats strong')).to_have_count(6)
+                    result.locator('summary').click()
+                    expect(result.locator('tbody tr')).to_have_count(12)
+                    assert all(token not in result.inner_text() for token in ['undefined','NaN','Infinity'])
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,scene,change)
             for path in sorted(WIKI.glob('*.html')):
                 if path.name=='index.html':
                     continue

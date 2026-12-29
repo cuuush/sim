@@ -13,6 +13,8 @@ export const topics = {
   dynamics: ['dynamics.html', 'Movement, squads and GPS traffic'],
   squads: ['squads.html', 'Squad sizes and radio placement'],
   sherwood: ['sherwood.html', 'Test a broadcast from Sherwood Court'],
+  sherwoodRF: ['sherwood-rf.html', 'Compare collisions and coverage at Sherwood'],
+  cards: ['card-evidence.html', 'T1000-E and X1 radio measurements'],
   meter: ['channel-use.html#read-the-chart', 'How to read channel utilization'],
   settings: ['configuration.html', 'Choosing radio settings'],
   route: ['simulation.html#reading-a-route', 'How the simulator traces a route'],

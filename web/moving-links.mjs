@@ -1,4 +1,4 @@
-import { pathLoss, shadowNormal, shadowSlots } from './rf.mjs';
+import { pathLoss, radioAtPose, shadowNormal, shadowSlots } from './rf.mjs';
 import { wearerAt } from './set-motion.mjs';
 
 // At 1.59 m/s the nearest five-second pose is within four metres of the
@@ -34,7 +34,7 @@ export function movingLinks(c, base) {
         walkers[count++] = i;
         // wearerAt returns just a pose for walkers. Keep the physical
         // radio, carry position and owner used by the ordinary matrix.
-        poses[i] = { ...base.nodes[i], ...p };
+        poses[i] = radioAtPose(q, p);
       }
     }
   }

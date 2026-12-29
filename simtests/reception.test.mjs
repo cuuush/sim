@@ -6,9 +6,9 @@ import { streamMeter } from '../web/stream-meter.mjs';
 
 // Times below are in symbols. Use a nonzero clock and real frame lengths
 // to catch rounding at the 28.25-symbol header boundary across presets.
-function observe(signals, { interrupts, extra = [], preset = 'MediumFast' } = {}) {
+function observe(signals, { interrupts, extra = [], preset = 'MediumFast', study } = {}) {
   const { symbol, air } = modem({ preset, extraNoise: 0 });
-  const rx = decoder(signals.length + 1, symbol, (frame) => frame.power, 6, interrupts);
+  const rx = decoder(signals.length + 1, symbol, (frame) => frame.power, 6, interrupts, study);
   const at = (offset) => 114.8 + offset * symbol;
   const frames = signals.map(([offset, power], i) => ({
     from: i + 1,
@@ -28,6 +28,24 @@ function observe(signals, { interrupts, extra = [], preset = 'MediumFast' } = {}
   }
   return frames.map((f) => [receptionFailure(f, 0), radioReadout(f, 0)]);
 }
+
+test('a relaxed payload threshold never helps acquire the preamble or a damaged header', () => {
+  const trial = (at, study, extra = []) => observe([[0, -80], [at, -83]],
+    { interrupts: true, preset: 'MediumTurbo', study, extra })[0];
+  assert.deepEqual(trial(28.25), ['collision', true]);
+  assert.deepEqual(trial(28.25, { payloadDb: 3 }), ['', true]);
+  assert.deepEqual(trial(28.249, { payloadDb: 0 }, [28.25]), ['collision', false]);
+  assert.deepEqual(trial(0, { payloadDb: 0 }), ['collision', false]);
+  // Two simultaneous -85 dBm frames add up to -81.99 dBm.
+  const both = observe([[0, -80], [30, -85], [30, -85]], { interrupts: true, study: { payloadDb: 3 } });
+  assert.deepEqual(both[0], ['collision', true]);
+});
+
+test('an extra acquisition symbol changes which of two preambles captures the receiver', () => {
+  const trial = acquire => observe([[0, -98], [5, -83]], { interrupts: true, study: { acquire } });
+  assert.deepEqual(trial(5), [['collision', false], ['locked', false]]);
+  assert.deepEqual(trial(6), [['collision', false], ['', true]]);
+});
 
 test('a preamble lock alone yields no RX_DONE when the explicit header fails', () => {
   const failed = [
@@ -130,6 +148,26 @@ test('after release the next preamble can acquire a fresh lock before a third tr
     ['collision', false],
     ['locked', false],
   ]);
+});
+
+test('the interfering packet and its lock use the request clock, including traceroute time', () => {
+  const { symbol, air } = modem({ preset: 'MediumTurbo', extraNoise: 0 });
+  const rx = decoder(3, symbol, f => f.power, 6, true);
+  const root = { requestedAt: 130, born: 130.2 };
+  const a = { from: 1, audible: [0], power: -90, t: 130.18, end: 130.18 + air(60), packet: { kind: 'text' } };
+  const b = { from: 2, audible: [0], power: -80, t: 130.22, end: 130.22 + air(60),
+    packet: { root, details: [{ at: null, best: null }] }, diagnostics: true };
+  const active = new Set();
+  rx.advance(active, a.t);
+  active.add(a);
+  rx.advance(active, b.t);
+  active.add(b);
+  rx.advance(active, a.end);
+  assert.equal(receptionFailure(b, 0), 'locked');
+  const evidence = b.rx.evidence[0];
+  assert.equal(evidence.start, a.t - root.requestedAt);
+  assert.equal(evidence.end, a.end - root.requestedAt);
+  assert.equal(evidence.lockedAt, a.t + 5 * symbol - root.requestedAt);
 });
 
 test('passive radio meters skip failed headers without reducing detectable airtime', () => {

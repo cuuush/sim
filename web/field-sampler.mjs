@@ -1,6 +1,6 @@
 import { fieldId } from './wave-window.mjs';
 import { sensitivities } from './receivers.mjs';
-import { field } from './rf.mjs';
+import { field, radioAtPose } from './rf.mjs';
 import { marginCode } from './pulse.mjs';
 import { LOW, HIGH } from './scene.mjs';
 
@@ -101,7 +101,7 @@ export function sampler(send, progressive = false) {
       if (!scan?.nodes[from]) continue;
       const key = fieldId(request);
       if (sent.has(key) || next.has(key)) continue;
-      const point = senderPose ? { ...scan.nodes[from], ...senderPose } : scan.nodes[from];
+      const point = senderPose ? radioAtPose(scan.nodes[from], senderPose) : scan.nodes[from];
       next.set(key, pending.get(key) ?? { scan, c, request, point, row: 0 });
     }
     pending.clear();

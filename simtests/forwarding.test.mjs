@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simulate } from '../web/network.mjs';
-import { defaults, interactiveDefaults } from '../web/scene.mjs';
+import { defaults, interactiveDefaults, webDefaults } from '../web/scene.mjs';
 import { modem } from '../web/rf.mjs';
 import { ackFrame } from '../web/frames.mjs';
 import {
@@ -32,6 +32,26 @@ function fixture(users, edges, options = {}) {
   return (changes = {}, dest = -1, dm = false, isolated = true, monitor = true) =>
     simulate({ ...c, ...changes }, [{ nodes, loss }], 0, dest, dm, monitor, isolated);
 }
+
+test('many distinct opaque relays can fill a channel even with one hop and no retries', () => {
+  // A fully connected control isolates queue cancellation from geography.
+  const users = 101;
+  const nodes = Array.from({ length: users }, (_, i) => ({ x: i + 600, y: 990 }));
+  const loss = new Float32Array(users * users).fill(105);
+  for (let i = 0; i < users; i++) loss[i * users + i] = Infinity;
+  for (const hops of [1, 3]) {
+    for (const probeGroup of [[], [1, 2, 3, 4]]) {
+      const config = { ...webDefaults, seed: 42, users, beacons: 0, probeAt: 130, hops, probeGroup };
+      const t = simulate(config, [{ nodes, loss }], 0, -1, false, true, true).trials[0];
+      assert.equal(t.events[0].received.length, 100);
+      assert.equal(t.originAttempts, 1);
+      assert.equal(t.events.length, new Set(t.events.map(e => e.from)).size);
+      assert.equal(t.events.length, probeGroup.length ? 97 : 9);
+      assert.equal(t.events.filter(e => e.opaque).length, probeGroup.length ? 96 : 0);
+      assert.equal(t.messageHits, probeGroup.length || 100);
+    }
+  }
+});
 
 test('opaque relay FIFO uses 32 insertions per radio and duplicates never refresh a slot', () => {
   const writes = new Uint32Array(2);

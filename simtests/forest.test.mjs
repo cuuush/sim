@@ -148,6 +148,16 @@ test('Semtech AN1200.13 airtime vectors for explicit header, CRC and 16-symbol p
   near(modem({ ...defaults, extraNoise: 10 }).threshold, modem(defaults).threshold + 10);
 });
 
+test('coherence acts on the cross term in linear power, with the historic smooth plane at 1', () => {
+  const power = db => 10 ** (-db / 10);
+  for (const distance of [30, 100, 500, 1000]) {
+    const value = k => reflection(distance, 1.22, 1.22, 15, k);
+    assert.equal(value(1), reflection(distance, 1.22, 1.22));
+    near(power(value(.99)), .99 * power(value(1)) + .01 * power(value(0)));
+  }
+  for (const soil of [4, 15, 30]) near(reflection(2.44 * Math.sqrt(soil), 1.22, 1.22, soil), 0);
+});
+
 test('915 MHz free-space loss, ITU-R P.526 knife edge and coherent reflection', () => {
   near(freeSpace(1000), 91.6762, 0.0001);
   near(freeSpace(1000) - freeSpace(100), 20);

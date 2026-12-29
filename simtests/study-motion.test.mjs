@@ -6,7 +6,7 @@ import { simulate } from '../web/network.mjs';
 import { optimizePlacement, placementCoverage } from '../web/optimization.mjs';
 import { siteTag, snapshot } from '../web/paths.mjs';
 import { planStudy, scorePlan, siteCandidate } from '../web/planning.mjs';
-import { densityOf, matrix } from '../web/rf.mjs';
+import { densityOf, matrix, radioAtPose } from '../web/rf.mjs';
 import { generate, movement, webDefaults } from '../web/scene.mjs';
 import { adjustLinks, outcome, raiseRadios, sensitivity } from '../web/sensitivity.mjs';
 
@@ -79,7 +79,8 @@ test('sensitivity changes both the cached and the in-motion RF model without mov
     const n = base.nodes.length;
     for (const t of [150, 180]) {
       const nodes = movement(expected[0].movementBase, settings, t).nodes;
-      const reference = matrix(expected[3].terrain, settings, nodes);
+      const poses = nodes.map((p, i) => radioAtPose(expected[3].nodes[i], p));
+      const reference = matrix(expected[3].terrain, settings, poses);
       for (let i = 0; i < n; i++) {
         const { loss, dynamic } = links(i, t, paths[3]);
         assert.equal(dynamic, t === 150);
