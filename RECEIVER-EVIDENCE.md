@@ -38,7 +38,7 @@ The model releases a damaged header at symbol 28.25. This is a timing assumption
 
 ## How to check
 
-Run `node --test simtests/reception.test.mjs` for boundary cases. Run `node scripts/sherwood_rf.mjs --extra 42` for [fixed-traffic replay](scripts/receiver_replay.mjs) on both passive cards. The six-symbol, 3 or 9 dB capture and 0 or 3 dB payload-only alternatives are sensitivity tests. Run without `--extra` to let changed receptions affect subsequent traffic.
+Run `node --test simtests/reception.test.mjs` for boundary cases. To reproduce the example below, use [revision 0f2bf6c](https://github.com/cuuush/sim/tree/0f2bf6c822fc55b689bc6b3aac9b60fbd54bf6ae) and run `node scripts/sherwood_rf.mjs --extra 42` for [fixed-traffic replay](scripts/receiver_replay.mjs) on both passive cards. The [Giving Tree map revision](SHERWOOD-RF.md) changes which copies arrive. The six-symbol, 3 or 9 dB capture and 0 or 3 dB payload-only alternatives are sensitivity tests. Run without `--extra` to let changed receptions affect subsequent traffic.
 
 The [radio meter](web/radio-time.mjs) credits whole milliseconds on completion across six ten-second buckets divided by 60 seconds. A partial current bucket gives 50–60 seconds of history. Detectable busy time counts overlapping intervals once over a full minute. Summed airtime counts each audible copy. Passive listeners never transmit. An active sender also counts its own transmissions.
 

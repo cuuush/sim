@@ -16,7 +16,7 @@ The [probe](scripts/overlap_probe.mjs) sampled 1,000 directed links from 58 movi
 
 ## How often do the losses overlap?
 
-Run `node scripts/overlap_probe.mjs` from the repository root. We sampled 1,000 distinct handheld pairs per scene with 500 handhelds and 50,000 attendees. The probe reconstructs both loss terms from link profiles. Results below are before interference, shadow and relays.
+To reproduce this sample, run `node scripts/overlap_probe.mjs` from the repository root at [revision 0f2bf6c](https://github.com/cuuush/sim/tree/0f2bf6c822fc55b689bc6b3aac9b60fbd54bf6ae). We sampled 1,000 distinct handheld pairs per scene with 500 handhelds and 50,000 attendees. The probe reconstructs both loss terms from link profiles. Results below are before interference, shadow and relays.
 
 | Quantity | Afternoon | Peak night |
 | --- | ---: | ---: |

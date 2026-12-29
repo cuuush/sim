@@ -19,6 +19,18 @@ We reran the same 12 layouts in each scene after updating the [fence and crowd n
 
 The average direct reach was unchanged and both meter means moved by less than 0.3 percentage points. Yet the final recipient counts changed in every run. Small changes to a busy mesh can change which relay wins a slot and which copies collide. These trials cannot establish a benefit or penalty from that particular fence.
 
+**Why did some radios miss the message?** In the afternoon, 86.5% of missed recipients never heard a copy strong enough to decode. At peak night that share was 82.4%. We classified each miss by the strongest copy at that radio. An earlier collision can still stop a nearby relay from sending.
+
+| Reason at the receiving radio | Afternoon | Peak night |
+| --- | ---: | ---: |
+| All copies below sensitivity | 1,776 | 1,859 |
+| Collision | 153 | 189 |
+| Already receiving another packet | 124 | 208 |
+| Transmitting | 1 | 0 |
+| Total missed deliveries | 2,054 | 2,256 |
+
+Relays accounted for 99.2% of the summed transmission time the listener could detect in the minute before the afternoon sends and 99.0% at night. This counts simultaneous transmissions separately. The radio meter above measures how busy one receiver was.
+
 Choose **Revised map** to compare those sends. All other changes and the tables below use the earlier map throughout, keeping geometry fixed for the radio experiments.
 
 <!-- rf -->
