@@ -32,7 +32,7 @@ A broadcast has no receipt for each person. Hearing another radio repeat it can 
 
 **Direct** means one intended receiver. A DM can still cross several radio links. With **Auto**, a radio can reuse a learned next hop. Without one, it can let nearby radios forward the packet. The reply may find a different route.
 
-The test assumes both friends already have each other’s public keys. Reopen **Direct** to try **Fresh** (forget between sends) or **Trace** (try a traceroute first). [How radios learn a route](SIMULATION.md#reading-a-route)
+The test assumes both friends already have each other’s public keys. Reopen **Direct** to try **Fresh** (forget between sends) or **Trace** (try a traceroute first). In a single test with background traffic, the delivery clock includes route discovery. [See timing examples](TIMING-AUDIT.md) · [How radios learn a route](SIMULATION.md#reading-a-route)
 
 ### Who can reach the radio I selected?
 

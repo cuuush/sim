@@ -1,0 +1,17 @@
+seed,scenario,preset,activity,targets,delivered,wait_s,airtime_ms,first_delivery_s,last_delivery_s,ack_s,last_tx_end_s,attempts,direct_heard,hop1_tx_radios,hop2_tx_radios,hop3_tx_radios,distinct_forwarders,opaque_tx,forward_tx,reply_tx,tx_started_after_last_delivery,of_which_no_new_receivers,slowest_wait_on_last_path_s,first_at_front_s,initially_ahead,overtaken,receive_restarts,busy_checks,truncated
+42,stages,MediumFast,routine,1,1,1.1436,201.216,115.2866,115.2866,,619.4026,1,24,24,116,79,216,221,222,14,23,20,67.7668,9.8446,1,2,151,6,false
+42,stages,MediumFast,isolated,1,1,0.0572,201.216,1.6577,1.6577,,75.2454,1,142,140,99,166,405,405,406,8,390,383,0.2652,0,0,0,0,0,false
+42,stages,MediumTurbo,routine,1,1,0.0808,100.608,2.0596,2.0596,,251.8433,1,141,141,24,173,338,338,339,13,319,313,1.1472,0,0,0,5,0,false
+42,stages,MediumTurbo,isolated,1,1,0.0406,100.608,1.2489,1.2489,,47.6701,1,141,141,47,147,335,335,336,10,322,318,0.3526,0,0,0,0,0,false
+42,gate,MediumFast,routine,4,4,0.8578,221.696,1.0795,42.2058,,4454.3603,1,53,42,86,198,277,444,446,0,430,396,30.0701,0,0,2,42,6,false
+42,gate,MediumFast,isolated,4,4,0.0252,221.696,0.2469,1.3967,,59.9425,1,147,146,153,207,506,505,507,0,484,479,0.3612,0,0,0,0,0,false
+42,gate,MediumTurbo,routine,4,4,0.1225,110.848,0.2333,76.3181,,5056.163,1,99,56,128,277,333,715,717,0,639,630,70.6885,69.7149,7,2,3,1,false
+42,gate,MediumTurbo,isolated,4,4,0.0166,110.848,0.1275,1.0978,,32.6042,1,135,134,167,205,506,505,507,0,478,468,0.2326,0,0,0,0,0,false
+42,day,MediumFast,routine,499,433,0.6405,190.976,0.8315,7.213,,29.5165,1,148,10,10,5,25,0,26,0,4,4,3.6065,0,0,0,7,3,false
+42,day,MediumFast,isolated,499,499,0.1052,190.976,0.2962,3.3292,,6.6653,1,175,14,10,18,42,0,43,0,2,2,1.9136,0,0,0,3,3,false
+42,day,MediumTurbo,routine,499,378,0.3036,95.488,0.3991,23.278,,23.278,1,129,4,9,6,19,0,20,0,0,0,21.938,0,0,1,91,4,false
+42,day,MediumTurbo,isolated,499,498,0.0766,95.488,0.1721,1.5805,,3.0445,1,165,19,8,11,38,0,39,0,6,6,0.4047,0,0,0,1,0,false
+42,lone,MediumFast,routine,1,1,0.5642,180.736,5.4217,5.4217,,28.4773,1,89,1,7,2,10,0,11,0,2,2,1.7971,0,0,0,3,1,false
+42,lone,MediumFast,isolated,1,1,0.1052,180.736,1.6579,1.6579,,3.4778,1,500,8,2,1,11,0,12,0,3,3,0.6652,0,0,0,0,0,false
+42,lone,MediumTurbo,routine,1,1,0.3674,90.368,1.9124,1.9124,,4.2166,1,488,6,1,2,9,0,10,0,2,2,0.9693,0,0,0,5,0,false
+42,lone,MediumTurbo,isolated,1,1,0.0766,90.368,0.562,0.562,,1.4839,1,499,9,2,0,11,0,12,0,4,4,0.3046,0,0,0,0,0,false

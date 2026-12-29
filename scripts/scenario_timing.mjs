@@ -1,7 +1,8 @@
 // node scripts/scenario_timing.mjs > out/receivers/scenarios.csv
+// Add --current for the 2026 web defaults. Without it, preserve the reference study.
 // Mirror the four primary cards on first launch. Keep queue and RF time separate.
 import { grid, siteData } from './radio_audit.mjs';
-import { interactiveDefaults, generate } from '../web/scene.mjs';
+import { interactiveDefaults, webDefaults, festivalScenarios, generate } from '../web/scene.mjs';
 import { setup } from '../web/journeys.mjs';
 import { storyConfig, scenarioMessage } from '../web/scenarios.mjs';
 import { campLayout, restoreCamp } from '../web/settings.mjs';
@@ -15,7 +16,9 @@ import { probeSize } from '../web/frames.mjs';
 
 const site = siteData();
 site.tag = siteTag(site);
-const defaults = interactiveDefaults;
+const defaults = process.argv.includes('--current')
+  ? { ...webDefaults, scene: 'day', ...festivalScenarios.day }
+  : interactiveDefaults;
 const camp = campLayout(generate(defaults, site));
 let header;
 for (const key of ['stages', 'gate', 'day', 'lone']) {

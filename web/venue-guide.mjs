@@ -1,8 +1,9 @@
 import { drawSherwoodLabels } from './sherwood-art.mjs';
 import { structures } from './structures.mjs';
-import { audienceTent } from './entrance.mjs';
+import { audienceTent, givingTree } from './entrance.mjs';
 import { stages } from './audiences.mjs';
 import { venueGates } from './footways.mjs';
+import { serviceGate } from './perimeter.mjs';
 
 // The guide is illustrated and non-uniformly scaled. All anchors use the
 // same local coordinates as the crowd, paths and RF production buildings.
@@ -62,7 +63,7 @@ const positions = [roof('Ranch Arena'), roof('Sherwood Court'), roof('Tripolee')
   roof('Grand Artique Trading Post'), roof('Good Life Stage')];
 const mint = '#a3f5d9', parchment = '#fff1b8';
 
-export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures, edition,
+export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures, showTrees, edition,
   context, selected, live, preview }) {
   if (z >= 11) return;
   const occupied = [];
@@ -155,6 +156,12 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
     drawSherwoodLabels(g, { sx, sy, z, free, reserve });
   }
   if (festival && context && z >= 0.52) {
+    if (edition && z >= 3 && visible(sx(serviceGate.x), sy(serviceGate.y), 0))
+      text('SERVICE GATE · EST.', sx(serviceGate.x), sy(serviceGate.y), 10,
+        parchment, ['s', 'n', 'e'], 0, 2 * z);
+    if (edition && showTrees && z >= 1.05 && visible(sx(givingTree.x), sy(givingTree.y), 5))
+      text('GIVING TREE', sx(givingTree.x), sy(givingTree.y), Math.min(13, 9 + z),
+        parchment, ['s', 'se', 'e', 'w'], 8 * z, 3 * z);
     if (z < 3.6) {
       // Off the main line through the trees, to keep the stage audiences clear.
       text('SHERWOOD\nFOREST', sx(1210), sy(647), Math.min(16, 10 + 3 * z),

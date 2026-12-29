@@ -4,10 +4,32 @@ import { traceFootways, venueGates, avenueWidth, trailWidth, avenues, trails, en
 import { LOW, M, W } from '../web/scene.mjs';
 import { grid } from '../scripts/radio_audit.mjs';
 import { structures } from '../web/structures.mjs';
-import { fencePanels, fenceRuns } from '../web/perimeter.mjs';
-import { ga, gatePosition, gateWings } from '../web/entrance.mjs';
+import { fencePanels, fenceRuns, insideVenue, serviceGate } from '../web/perimeter.mjs';
+import { clearQueueRail, ga, gatePosition, gateWings } from '../web/entrance.mjs';
 import { campAt } from '../web/camping.mjs';
 import { mainFloorAt, obstructed, walkable } from '../web/venue-crowd.mjs';
+
+test('the north service lane stops at a closed gate between the two stages', () => {
+  const { x, y } = serviceGate;
+  assert(!insideVenue(x, y - 2) && insideVenue(x, y + 2));
+  assert(!walkable(x, y - 2, x, y + 2));
+  const north = structures.filter(s => s.name.startsWith('North lot'));
+  assert.equal(north.length, 7);
+  for (const s of north) assert(!insideVenue(s.x, s.y), s.name);
+});
+
+test('the main avenue keeps passersby clear of the queue divider metal', () => {
+  for (let i = 0; i <= ga.lanes; i++) {
+    const v = (i - ga.lanes / 2) * ga.pitch;
+    for (const sign of [1, -1]) {
+      const p = clearQueueRail(gatePosition(-12, v + sign * 0.01));
+      const center = gatePosition(-12, v);
+      assert.ok(Math.hypot(p.x - center.x, p.y - center.y) * M > 0.2);
+      assert.deepEqual(clearQueueRail({ ...p }), p);
+    }
+  }
+  assert.deepEqual(clearQueueRail(gatePosition(-30, 0)), gatePosition(-30, 0));
+});
 import { drawGuide, venueCamera } from '../web/venue-guide.mjs';
 import { sherwoodFixtures } from '../web/sherwood-art.mjs';
 
@@ -23,7 +45,11 @@ test('the public boundary connects the GA wings with just three gaps at Good Lif
   assert.equal(ends.length, 3);
   for (const [i, [a, b]] of ends.entries()) {
     const [x, y] = venueGates[i+1];
-    assert.ok(a[0] > x && b[0] > x && Math.abs(a[1] - y) < 20 && Math.abs(b[1] - y) < 20);
+    const line = trails.find(p => p[0] === x && p[1] === y);
+    for (const [u,v] of [a,b]) {
+      assert.ok(u > x && Math.hypot(u - line.at(-2), v - line.at(-1)) < 6,
+        'each fence must reach the camp junction');
+    }
     assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > trailWidth);
   }
 });

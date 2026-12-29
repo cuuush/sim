@@ -10,21 +10,25 @@ import { Marked, Renderer } from 'marked';
 const sections = [
   ['Using the simulator', [
     ['FAQ','Common questions'], ['README','Simulator guide'], ['SIMULATION','How the model works'],
+    ['REALISM','2026 simulation audit'], ['EVIDENCE','Lessons from other simulators'], ['FIELD-DATA','Public LoRa measurements'],
     ['CONFIGURATION','Which settings to try'], ['FESTIVAL','Festival planning'],
   ]],
   ['Coverage and beacon placement', [
+    ['TERRAIN-AUDIT','Elevation and radio paths between stages'],
     ['SITE-AUDIT','Six sources of uncertainty in the radio model'],
     ['STRUCTURES','Stages, fences and vendors'], ['TREES','Tree cover'], ['BEACONS','Choosing beacon sites'],
     ['CAMP-AUDIT','Compare camp radio setups'], ['SHERWOOD','Broadcasting from Sherwood Court'],
     ['BACK40','Back 40 to GA'], ['RANCH','Misses at Ranch Arena'],
   ]],
   ['Network load and delivery', [
+    ['CHANNEL-PRESSURE','What fills the queues?'], ['TIMING-AUDIT','Packet timing and live playback'],
     ['CHANNEL-USE','Why channel use looks high'], ['SHERWOOD-FIRMWARE','What fills the channel?'],
     ['OCCUPANCY','Where airtime goes'], ['BROADCAST','Message timing'], ['TRAFFIC','125 simultaneous requests'],
     ['GROWTH','Scaling to 800 radios'], ['QUEUE-AUDIT','Long group relays'], ['QUEUE-PRESSURE','What keeps queues full?'],
     ['TRAFFIC-AUDIT','Live traffic checks'],
   ]],
   ['Movement, groups and GPS', [
+    ['CROWD-AUDIT','Crowds and position reports'],
     ['DYNAMICS','What happens when a set ends?'], ['MOVEMENT','Who moves between stages?'],
     ['GPS-DYNAMICS','What triggers a position update?'], ['SQUAD-DYNAMICS','Where friends stand'],
     ['SQUADS','Squad sizes and radio placement'], ['DEMAND-VALIDATION','Traffic and GPS checks'],
@@ -40,7 +44,8 @@ const sections = [
 ];
 const reports = sections.flatMap(([section, entries]) => entries.map(([id, name]) =>
   ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, section })));
-const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'SIMULATION', 'FIRMWARE', 'experiments/README',
+const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'REALISM', 'EVIDENCE', 'FIELD-DATA',
+  'CHANNEL-PRESSURE', 'TIMING-AUDIT', 'TERRAIN-AUDIT', 'CROWD-AUDIT', 'SIMULATION', 'FIRMWARE', 'experiments/README',
   'STRUCTURES', 'TREES', 'MOVEMENT', 'DYNAMICS', 'GPS-DYNAMICS', 'SQUAD-DYNAMICS', 'SQUADS',
   'SHERWOOD', 'SHERWOOD-FIRMWARE', 'CHANNEL-USE', 'CAMP-AUDIT', 'DEMAND-VALIDATION', 'RF-VALIDATION']
   .map(id => id + '.md'));
@@ -62,6 +67,13 @@ const nav = current => sections.map(([section, entries]) =>
     `<details class="section"${current?.section === section ? ' open' : ''}><summary>${escape(section)} <small>${entries.length}</small></summary>
     <ul>${reports.filter(r => r.section===section).map(r =>
       `<li><a href="${r.file}"${current===r?' aria-current="page"':''}>${escape(r.name)}</a></li>`).join('')}</ul></details>`).join('');
+const court = `<section id="court-study" class="compare" aria-label="Sherwood Court delivery trials" hidden>
+  <div class="eyebrow">Sherwood Court · Public broadcast</div><h2>Who received a copy?</h2>
+  <div class="fields"><label>Crowd<select id="court-scene"><option value="day">Afternoon</option><option value="night">Peak night</option></select></label>
+    <label>Handhelds<select id="court-users"><option>250</option><option selected>500</option></select></label></div>
+  <div id="court-bars" aria-live="polite"></div>
+  <p class="fine">Bars show average delivery. Each tick marks a radio layout. Overlapping ticks can look like one. All runs include the test broadcast and its relays.</p>
+</section>`;
 const compare = `<section class="compare" aria-label="Paired trial results" hidden>
   <div class="eyebrow">Explore the results</div><h2>What changes at Ranch Arena?</h2>
   <div class="fields"><label>Test<select id="case"></select></label><label>Change<select id="change"></select></label></div>
@@ -97,7 +109,7 @@ export async function buildWiki(root, pages) {
   const out = join(pages, 'wiki');
   await mkdir(out, { recursive: true });
   for (const file of ['wiki.css','wiki.js']) await cp(join(root,'wiki',file),join(out,file));
-  for (const file of ['camp-summary.csv','camp-audit.csv']) await cp(join(root,'out',file),join(out,file));
+  for (const file of ['camp-summary.csv','camp-audit.csv','court-delivery.jsonl']) await cp(join(root,'out',file),join(out,file));
   const assets = new Set(), index = [];
   for (const r of reports) {
     const md = await readFile(join(root,r.src),'utf8');
@@ -111,7 +123,7 @@ export async function buildWiki(root, pages) {
         assets.add(file);
         return file;
       }
-      return (local?.file ?? (['out/camp-summary.csv','out/camp-audit.csv'].includes(file) ? file.slice(4) :
+      return (local?.file ?? (['out/camp-summary.csv','out/camp-audit.csv','out/court-delivery.jsonl'].includes(file) ? file.slice(4) :
         git + (file.endsWith('/') || !file.split('/').pop().includes('.') && file !== 'LICENSE' ? 'tree/' : 'blob/') + 'main/' + file)) + (hash ? '#'+hash : '');
     }
     class Report extends Renderer {
@@ -137,8 +149,8 @@ export async function buildWiki(root, pages) {
       <details class="browse"><summary>Browse the wiki</summary>${nav(r)}</details>
       ${toc.length ? '<details class="toc"><summary>On this page</summary>'+toc.join('')+'</details>' : ''}</aside>
       <article><div class="meta"><a href="./">${escape(r.section)}</a><a href="${git}blob/main/${r.src}">Markdown →</a></div>
-${historical?'<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="site-audit.html">See the model audit</a>.</p>':''}
-      ${html.replace('<!-- compare -->',compare)}
+${historical?'<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="realism.html">See the model audit</a>.</p>':''}
+      ${html.replace('<!-- compare -->',compare).replace('<!-- court -->',court)}
       <div class="end"><a href="./">← Wiki home</a><a href="${git}edit/main/${r.src}">Suggest an edit →</a></div></article></div>`;
     await writeFile(join(out,r.file),layout(r.name,body));
     index.push({title:r.name, file:r.file, section:r.section, body:faq ? plain(html.split('<h2')[0]) : plain(html)});
@@ -155,7 +167,7 @@ ${historical?'<p class="notice">Earlier study · Its settings and timing can dif
     return `<a href="${question.file}">${escape(question.title)}<span aria-hidden="true">→</span></a>`;
   }).join('');
   const highlights = [
-    ['site-audit.html', 'What could skew a result?', 'Six checks on the map, crowds and radios, with a plan for testing them in the field.'],
+    ['realism.html', '2026 simulation audit', 'Compare broadcasts from Sherwood Court and see what we could verify about coverage, traffic and timing.'],
     ['channel-use.html', 'Why the airtime readings differ', 'See how two radios can hear the same traffic and report different channel use.'],
     ['camp-audit.html', 'Compare camp radio setups', 'Explore earlier trials of how beacon count and radio settings affected delivery at Ranch.'],
   ].map(([url, title, text]) => `<a class="feature" href="${url}"><b>${title}</b><p>${text}</p><span aria-hidden="true">→</span></a>`).join('');

@@ -38,14 +38,14 @@ The [simulator](web/network.mjs) uses a common noise increase across the grounds
 
 ## Crowd bottlenecks
 
-We tracked individual positions in all four security queues every five seconds for a ten-minute Sherwood Court set change. **Nobody entered or left those queue rectangles.** Afternoon counts stayed at 531 at GA and 34, 36 and 34 at the three Good Life entrances. At night they stayed at 24, 1, 6 and 3. Counts include bystanders. The [route planner](web/set-motion.mjs) selects walkers from seven stage audiences. It leaves people assigned to paths, gates and camps in place.
+We tracked individual positions in all four security queues every five seconds for a ten-minute Sherwood Court set change. **Nobody entered or left those queue rectangles.** Afternoon counts stayed at 538 at GA and 36, 35 and 37 at the three Good Life entrances. At night they stayed at 17, 2, 4 and 1. Counts include bystanders. The [route planner](web/set-motion.mjs) selects walkers from seven stage audiences. It leaves people assigned to paths, gates and camps in place.
 
 [Moving radios](web/moving-links.mjs) update position every five seconds. The surrounding crowd on those paths uses the nearest minute, which can be 30 seconds early or late. We recomputed crowd loss every five seconds for nine 12 m paths at backpack height. The table shows absolute differences from that reference, with 1,089 comparisons per crowd.
 
 | Crowd | Median difference | 95th percentile | Maximum | 95th percentile if updated every 15 s |
 | --- | ---: | ---: | ---: | ---: |
-| Afternoon | 0.16 dB | 1.77 dB | 5.00 dB | 0.98 dB |
-| Peak night | 0.36 dB | 4.06 dB | 8.35 dB | 2.04 dB |
+| Afternoon | 0.15 dB | 1.76 dB | 4.91 dB | 0.96 dB |
+| Peak night | 0.36 dB | 4.11 dB | 8.33 dB | 2.00 dB |
 
 The biggest difference occurred 210 seconds into the night run on the Tripolee–Ranch approach. These numbers measure the effect of sampling frequency in one simulated crowd. They do not measure field error or imply a particular change in channel use.
 
@@ -74,9 +74,9 @@ We sampled 120 positions on each of four Camp Bass aisles. Each test subtracted 
 | Across, receiver raised to 3 m | 3.3 dB | 229/480 |
 | Across, receiver shifted sideways 3 m at 1.22 m | 12.8 dB | 34/480 |
 
-Service trucks have a separate geometry issue. Across 50,000 handheld-to-camp paths, exact horizontal intersections identified 6,986 paths through at least one of the 41 vehicle footprints. The [1.5 m grid](web/structure-loss.mjs) missed 346 and marked 387 more where the line cleared every truck. Whether those differences matter for delivery depends on height and signal margin.
+The earlier 1.5 m grid missed 346 paths through trucks and marked 387 clear paths as blocked in the 41-vehicle layout. The 2026 solver now clips the line against each rotated roof. In the updated 44-vehicle layout a second intersection method identified 7,043 of 50,000 handheld-to-camp paths through at least one truck. The solver agreed on every path. This checks horizontal geometry. Roof heights and diffraction still need field readings.
 
-**Next check.** Compare continuous truck intersections to grid sampling in the link budget. Repeat camp placement tests with several parking alignments. Measure paths along and across real aisles at backpack and canopy heights before ranking sites.
+**Next check.** Repeat camp placement tests with several parking alignments. Measure paths along and across real aisles at backpack and canopy heights before ranking sites.
 
 ## Stage wings and production gear
 
@@ -86,9 +86,9 @@ To find potentially sensitive paths we placed an imaginary 5 × 1 m strip just b
 
 | Direct links to camp | Afternoon | Peak night |
 | --- | ---: | ---: |
-| Crossed a strip, out of 25,000 | 106 | 132 |
-| Crossed a strip and exceeded camp sensitivity | 24 | 44 |
-| Handhelds whose only audible routes to camp crossed strips, out of 2,500 | 2 | 18 |
+| Crossed a strip, out of 25,000 | 105 | 130 |
+| Crossed a strip and exceeded camp sensitivity | 24 | 50 |
+| Handhelds whose only audible routes to camp crossed strips, out of 2,500 | 3 | 22 |
 
 The test suggests a localized risk near stage edges. It excludes handheld relays, reflections and interference. Measure the lower and upper edges of solid screens, then compare paths on each side during setup and a set. Record idle noise to distinguish physical screening from interference.
 

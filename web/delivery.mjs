@@ -35,8 +35,10 @@ function routingEvidence(routing, name, firstOverheard) {
   const ackSends = ackAttempts + (ackAttempts === 1 ? ' ACK send' : ' ACK sends');
   return `<details id="routeEvidence">
     <summary>${first} · ${sends}${fallback ? ' · Flood fallback' : ''}</summary>
-    <p class="sub"><b>${routingModes[mode]}</b> · ${reason}${routing.neighborAge == null ? '' : ' Neighbor last heard directly ' + seconds(routing.neighborAge) + ' before the request.'}</p>
-    ${trace ? '<p class="sub">Traceroute · ' + trace + '</p>' : ''}
+    <p class="sub"><b>${routingModes[mode]}</b> · ${reason}${routing.neighborAge == null ? '' : ' Neighbor last heard directly ' + seconds(routing.neighborAge) + ' before route selection.'}</p>
+    ${trace ? '<p class="sub">Traceroute · ' + trace +
+      (routing.traceWait == null ? '' : ' Discovery took ' + seconds(routing.traceWait) +
+       ' before DM submission. Delivery times include that wait.') + '</p>' : ''}
     <p class="sub">${sends} from the sender · ${ackSends} from the recipient. Counts include retries.</p>
     ${fallback ? '<p class="sub">A retry used flooding so other eligible relays could help.</p>' : ''}
     ${(firstOverheard ?? echo) != null ? '<p class="sub">The sender overheard a relay at ' + seconds(firstOverheard ?? echo) + (echo == null ? ' after retries stopped' : '') + '. Only a return ACK confirms delivery.</p>' : ''}
@@ -453,7 +455,7 @@ export function deliveryReport({
           first
             ? `<details id="order"><summary>Transmission order · ${t.events.length} ${t.events.length === 1 ? 'send' : 'sends'}</summary>
           ${group.length ? `<p class="sub">${blindRelays} radios forwarded a copy without the group key.</p>` : ''}
-          <p class="sub">Tap a send to jump to its start. A weaker signal generally gives a relay fewer random slots to choose from. Two radios can pick the same slot. SNR is an estimate. Total wait includes time in the queue, busy checks and the final timer. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList"></div></details>`
+          <p class="sub">Tap a send to jump to its start. A weaker signal generally gives a relay fewer random slots to choose from. Two radios can pick the same slot. SNR is an estimate. Total wait includes ${t.routing?.traceWait != null ? 'route discovery, ' : ''}time in the queue, busy checks and the final timer. Wait ${seconds(first.t)} · airtime ${((first.end - first.t) * 1000).toFixed(3)} ms for the first packet.${receipts ? ' An ACK of ACK is a local reply from the original sender.' : ''} New receivers count each radio once per direction, including camp clients.</p><div id="eventList"></div></details>`
             : ''
         }
         ${comparison()}

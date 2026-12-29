@@ -84,7 +84,7 @@ test('festival map paints the complete maze at overview and individual-radio zoo
     const map = Object.create(Festival.prototype);
     map.texture = { setTransform() {} };
     const ctx = {
-      save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, fillRect() {}, fill() {}, clip() {},
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, fillRect() {}, fill() {}, clip() {}, setLineDash() {},
       createRadialGradient() { return { addColorStop() {} }; },
       stroke(path) {
         if (path.lines?.[0]?.[0] === maze.walls[0][0] && this.globalAlpha === 1) {

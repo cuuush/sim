@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { siteData } from '../scripts/radio_audit.mjs';
 import { auditLoad, openNetwork, simulate } from '../web/network.mjs';
 import { liveProbeReading } from '../web/live.mjs';
+import { replayPlan } from '../web/replay.mjs';
 import { festivalDefaults } from '../web/scene.mjs';
 import { densityOf } from '../web/rf.mjs';
 
@@ -59,6 +60,55 @@ test('a failed live traceroute finishes its retries before the DM falls back to 
   const result = samples.at(-1).test;
   assert.equal(result.at, 0);
   assert.ok(result.done && !result.ack && !result.received);
+});
+
+for (const loss of [99, Infinity]) {
+  test('single loaded Trace and Live release the DM at the same time with ' + loss + ' dB loss', () => {
+    const c = { ...config, probeAt: 5 };
+    const scans = links(2, loss);
+    const live = openNetwork(c, scans, 0, 1, true);
+    const prior = live.advance(5).at(-1);
+    const samples = live.advance(60, true);
+    const frames = samples.flatMap(s => s.transmissions);
+    const response = frames.find(e => e.kind === 'traceReply');
+    const sends = frames.filter(e => e.kind === 'probe');
+    const { trials: [trial] } = simulate(c, scans, 0, 1, true, true);
+    const outgoing = trial.events.filter(e => !e.reply);
+    assert.equal(trial.at, c.probeAt);
+    assert.equal(trial.senderMeter, prior.row.observer.meter);
+    assert.ok(trial.routing.traceWait > 0);
+    if (Number.isFinite(loss)) {
+      assert.equal(trial.routing.traceWait, response.end - c.probeAt);
+      assert.equal(trial.forward[1].at, sends[0].end - c.probeAt);
+      assert.ok(trial.backward[0].at > trial.forward[1].at);
+    } else {
+      assert.equal(response, undefined);
+      const last = frames.filter(e => e.kind === 'trace').at(-1);
+      assert.equal(trial.routing.traceWait, Math.ceil(last.end) - c.probeAt);
+      assert.equal(outgoing.length, 5);
+    }
+    assert.equal(outgoing[0].queuedAt, trial.routing.traceWait);
+    assert.deepEqual(outgoing.map(e => e.t), sends.map(e => e.t - c.probeAt));
+    const plan = replayPlan({ trial, users: 2, audience: [1], source: 0 });
+    assert.equal(plan.at(trial.routing.traceWait / 2).queued, 0);
+    assert.equal(plan.at(trial.routing.traceWait).queued, 1);
+    assert.equal(plan.at(outgoing[0].t).queued, 0);
+    assert.equal(plan.at(outgoing[0].t).received, 0);
+  });
+}
+
+test('archived series, fixed-window studies and isolated probes retain prior traceroute evidence', () => {
+  const scans = links(2, 99);
+  const series = simulate(config, scans, 0, 1, true, true);
+  assert.equal(series.trials.length, 8);
+  const fixed = simulate({ ...config, probeAt: 5, timedStudy: true }, scans, 0, 1, true, true);
+  const isolated = simulate({ ...config, probeAt: 5 }, scans, 0, 1, true, false, true);
+  for (const run of [series, fixed, isolated]) {
+    const trial = run.trials[0];
+    assert.equal(trial.routing.traceWait, undefined);
+    assert.match(trial.routing.trace, /confirmed/);
+    assert.equal(trial.events[0].queuedAt, 0);
+  }
 });
 
 test('overlapping sends keep earlier retries alive and retire each result exactly once', () => {

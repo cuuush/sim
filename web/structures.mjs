@@ -276,6 +276,15 @@ export const structures = [
   wheelBase,
   truck('Ferris wheel · service trailer', 910, 1003, 7.6, 2.5, wheelBase.angle, 3.6),
   ...mainStages.flatMap(backstage),
+  // A sparse service yard on the two open lots north of the gravel
+  // lane. This is an assumed event fit-out, not a permanent inventory.
+  tent('North lot · west canopy', 1147, 289, 13, 7, 1, 3.7),
+  tent('North lot · crew tent', 1169, 289, 16, 9, 1, 4),
+  tent('North lot · gate booth', 1155, 307, 3, 3, 0, 2.8),
+  tent('North lot · stage support', 1237, 281, 18, 8, 0, 4),
+  truck('North lot · west van', 1156, 290, 5.4, 2.1, 88, 2.3),
+  truck('North lot · east trailer', 1217, 293, 7.6, 2.5, 0, 3.6),
+  truck('North lot · stage delivery', 1225, 293, 7.6, 2.5, 0, 3.6),
   ...forestStructures,
 
   // The Ranch booth sits on the pale pad in the 2022 NAIP aerial.

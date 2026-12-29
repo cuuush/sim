@@ -1,4 +1,7 @@
 out/*.jsonl
+!out/court-delivery.jsonl
+!out/2026-fence.jsonl
+!out/2026-pressure.jsonl
 out/*.db*
 __pycache__/
 .pytest_cache/

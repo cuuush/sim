@@ -5,7 +5,7 @@ import { matrix, pathLoss, wavelength } from '../web/rf.mjs';
 import { packPaths, rasterKey, snapshot, unpackPaths } from '../web/paths.mjs';
 import { radioScreens, crossings, meshReflection, slabTransmission } from '../web/radio-screens.mjs';
 import { gateFences, gatePosition } from '../web/entrance.mjs';
-import { legacyStructures } from '../web/structures.mjs';
+import { legacyStructures, structures } from '../web/structures.mjs';
 import { presetTents } from '../web/effortless.mjs';
 import { obstructed, walkable } from '../web/venue-crowd.mjs';
 import { fencePanels, venueBarriers } from '../web/perimeter.mjs';
@@ -48,15 +48,38 @@ test('the slab and conductor estimates obey transparent and reflective limits', 
 });
 
 test('both sides of every Good Life approach are screened with an open walk down the middle', () => {
-  for (const [x, y, u, v] of goodLifeApproaches) {
-    // A 12-unit chord spans the two flanks but stops before the
-    // separate returns behind the Court bar and store.
-    const dx = u - x, dy = v - y, r = 6 / Math.hypot(dx, dy);
-    assert.ok(!crossings(x, y, dx, dy)?.some(hit => hit.s.cover));
-    const hits = crossings(x + 0.5*dx - r*dy, y + 0.5*dy + r*dx, 2*r*dy, -2*r*dx);
-    const flanks = hits.filter(h => h.s.cover === 'fabric').map(h => h.u).sort((a,b) => a-b);
-    assert.equal(flanks.length, 2);
-    assert.ok(flanks[0] < 0.5 && flanks[1] > 0.5);
+  for (const line of goodLifeApproaches) {
+    for (let i = 0; i < line.length - 2; i += 2) {
+      const [x, y, u, v] = line.slice(i);
+      const dx = u - x, dy = v - y, length = Math.hypot(dx, dy), r = 6 / length;
+      // The last pair of posts stops before the cross aisle.
+      const k = i === line.length - 4 ? 0.5 * (1 - 4.5 / length) : 0.5;
+      assert.ok(!crossings(x, y, dx, dy)?.some(hit => hit.s.cover));
+      const hits = crossings(x + k*dx - r*dy, y + k*dy + r*dx, 2*r*dy, -2*r*dx);
+      const flanks = hits.filter(h => h.s.cover === 'fabric').map(h => h.u).sort((a,b) => a-b);
+      assert.equal(flanks.length, 2, [x, y, u, v].join(','));
+      assert.ok(flanks[0] < 0.5 && flanks[1] > 0.5);
+    }
+    const [x, y, u, v] = line.slice(-4);
+    const r = 6 / Math.hypot(u-x, v-y);
+    assert.ok(!crossings(u-r*(v-y), v+r*(u-x), 2*r*(v-y), -2*r*(u-x))?.some(h => h.s.cover));
+  }
+});
+
+test('every roof is clipped once in both directions and truck edges resolve below the old grid size', () => {
+  for (const s of structures) {
+    const offsets = s.kind === 'truck' ? [0, s.width / 2 - 0.02, s.width / 2 + 0.02] : [0];
+    for (const offset of offsets) {
+      const [a, b] = pair(s, 1.22, s.depth / 2 + 5, offset);
+      for (const [p, q] of [[a,b], [b,a]]) {
+        const hits = (crossings(p.x, p.y, q.x - p.x, q.y - p.y) ?? []).filter(h => h.s === s);
+        assert.equal(hits.length, +(offset < s.width / 2), s.name);
+        if (!hits.length) continue;
+        const { entry, exit } = hits[0];
+        near((exit - entry) * (s.depth + 10), s.depth);
+        near(entry + exit, 1);
+      }
+    }
   }
 });
 

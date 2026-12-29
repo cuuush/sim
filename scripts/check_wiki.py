@@ -74,7 +74,7 @@ def check_site(url):
             expect(page.locator('.catalog details[open]')).to_have_count(0)
             page.locator('.catalog summary').filter(has_text='Coverage').click()
             expect(page.locator('.catalog a[href="structures.html"]')).to_be_visible()
-            page.locator('.feature[href="site-audit.html"]').click()
+            page.locator('.feature[href="realism.html"]').click()
             expect(page.locator('article h1')).to_be_visible()
             page.locator('.logo').click()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -109,6 +109,16 @@ def check_site(url):
             page.locator('#case').select_option('gradual')
             page.locator('#change').select_option('pair')
             expect(page.locator('#results')).to_contain_text('90.8%')
+            page.goto(url+'realism.html')
+            expect(page.locator('#court-study')).to_be_visible()
+            for scene in ['day','night']:
+                page.locator('#court-scene').select_option(scene)
+                for count in [250,500]:
+                    page.locator('#court-users').select_option(str(count))
+                    expect(page.locator('#court-bars .track')).to_have_count(3)
+                    expect(page.locator('#court-bars .track i')).to_have_count(15)
+                    expect(page.locator('#court-bars')).to_contain_text('of '+str(count-1))
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             for path in sorted(WIKI.glob('*.html')):
                 if path.name=='index.html':
                     continue

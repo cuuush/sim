@@ -61,7 +61,7 @@ select{background:#1c3c36;color:white;border:1px solid #4d7266;font-weight:550;f
 .track{background:#33524c;height:12px;position:relative;border-radius:5rem;margin:.4rem 0 1.1rem}
 .track div{background:#a1cfc4;height:100%;border-radius:inherit}.track.after div{background:var(--leaf)}
 .track i{position:absolute;top:-3px;bottom:-3px;width:2px;background:#f9fff5;box-shadow:0 0 0 1px #0e282598;border-radius:1px}
-#results{margin-top:1.3rem}#results p{margin:.75rem 0}.compare .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin:1.25rem 0 0}
+#court-bars,#results{margin-top:1.3rem}#results p{margin:.75rem 0}.compare .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin:1.25rem 0 0}
 .stats div{border-top:1px solid #446059;padding-top:.8rem;font-size:.88rem;color:#c6dad0}
 .stats strong{display:block;font-size:clamp(1rem,2vw,1.22rem);color:white;letter-spacing:-.02em}
 #library:not([hidden]){display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(2rem,5vw,4.5rem);border-top:1px solid var(--rule);padding-top:1.75rem}

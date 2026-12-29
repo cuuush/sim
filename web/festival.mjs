@@ -63,8 +63,24 @@ const highway = path('M241 -900Q113 -40 63 407Q-4 927 367 1350L1249 2390');
 const lanes = path(
   'M285 756L289 951L683 968L882 974M551 518L562 768L563 964L555 1282L559 1300' +
     'M685 777L685 1189M438 959L446 1187L1130 1198M187 1024L449 1039L879 1047L1079 1046' +
-    'M880 973L880 1306M357 1185L445 1187M1245 258L1238 296M1382 644L1614 654M1348 342L1355 643M1359 733L1359 798',
+    'M880 973L880 1306M357 1185L445 1187M1382 644L1614 654M1348 342L1355 643M1359 733L1359 798',
 );
+// Cleveland Road and the light-coloured service lanes visible on the
+// aerial. The two back lots flank a stand of trees. Keep the rear lane
+// separate from pedestrian routes. The last spur ends at a closed gate.
+const northLanes = path(
+  'M1130 262L1133 280L1129 293L1112 296' +
+  'M1133 280L1161 280L1161 303L1191 303L1224 302Q1231 295 1239 292L1268 292' +
+  'M1274 263Q1279 281 1273 300L1274 322L1276 337' +
+  'M1273 300L1297 313L1306 322M1310 263L1309 300L1312 322L1306 355' +
+  'M1161 303L1161 310M1211 302L1211 285',
+);
+const northLots = path(
+  'M1136 279L1179 279L1184 299L1133 299Z' +
+  'M1213 274L1268 274L1269 300L1249 300L1231 292L1224 300L1211 300Z' +
+  'M1259 312L1277 305L1282 334L1272 350L1261 327Z',
+);
+const courtVerge = path('M1161 310L1160 335Q1160 348 1159 357');
 const avenues = new Path2D();
 const trails = new Path2D();
 traceFootways(avenues, trails);
@@ -77,7 +93,7 @@ const lawns = path(
     // Ranch, open to the west between the two approaches.
     'M1074 846Q1091 791 1115 752L1171 742L1227 727Q1259 716 1269 761L1261 803Q1248 827 1198 826L1143 824Q1111 827 1074 846Z' +
     // Sherwood Court and the field beside it.
-    'M1090 378Q1074 332 1097 309Q1134 283 1191 290L1261 295Q1292 307 1286 367Q1265 413 1271 456Q1247 482 1195 476L1139 453Z',
+    'M1092 378Q1082 331 1109 307L1141 297L1151 312L1174 312L1221 308L1233 299L1264 326Q1292 348 1286 367Q1265 413 1271 456Q1247 482 1195 476L1139 453Z',
 );
 const fields = path(
   'M938 963Q978 944 1007 925L1047 1002Q1022 1024 969 1022L933 1006Z' +
@@ -790,6 +806,20 @@ export class Festival {
         stroke(ctx, p, '#fff2a14f', 1.2);
       }
       if (sx(1380) > 0 && sx(650) < w && sy(1040) > 0 && sy(260) < h) drawLawns(ctx);
+      if (viewport.venue2026 && sx(1320) > 0 && sx(1090) < w && sy(358) > 0 && sy(258) < h) {
+        fill(ctx, northLots, '#a497537d');
+        stroke(ctx, northLanes, '#4d492ebe', 5.2);
+        stroke(ctx, northLanes, '#b1a376', 4.35);
+        stroke(ctx, northLanes, '#e3d4ac6b', 3.05);
+        stroke(ctx, courtVerge, '#b1e35277', 8);
+        stroke(ctx, courtVerge, '#f3d77e72', 3.1);
+        if (z > 2.3) {
+          ctx.save();
+          ctx.setLineDash([0.75, 2.5]);
+          stroke(ctx, northLanes, '#9980528a', 0.3);
+          ctx.restore();
+        }
+      }
     }
     drawLakes(ctx, viewport);
     ctx.restore();

@@ -65,7 +65,7 @@ function crosses(a, b, s, wing = 0) {
 }
 for (const scene of ['day', 'night']) {
   const totals = { uplinks: 0, heard: 0, heardNoCars: 0, anyCamp: 0, anyCampNoCars: 0,
-    wing: 0, wingAudible: 0, wingSoleAccess: 0, trucks: 0, gridMiss: 0, gridExtra: 0 };
+    wing: 0, wingAudible: 0, wingSoleAccess: 0, trucks: 0, missed: 0, extra: 0 };
   for (let seed = 42; seed <= 46; seed++) {
     const c = { ...webDefaults, ...festivalScenarios[scene], scene, seed };
     const { nodes, people } = generate(c, site);
@@ -92,15 +92,18 @@ for (const scene of ['day', 'night']) {
         totals.wingAudible += heard && wing;
         viaWing += heard && wing;
         const exact = trucks.some(s => crosses(a, b, s));
-        const grid = obstacles.some(q => q.screen.kind === 'truck');
+        const reported = obstacles.some(q => q.screen.kind === 'truck');
         totals.trucks += exact;
-        totals.gridMiss += exact && !grid;
-        totals.gridExtra += !exact && grid;
+        totals.missed += exact && !reported;
+        totals.extra += !exact && reported;
       }
       totals.anyCamp += audible > 0;
       totals.anyCampNoCars += noCars > 0;
       totals.wingSoleAccess += audible > 0 && audible === viaWing;
     }
   }
+  assert.equal(totals.missed, 0);
+  assert.equal(totals.extra, 0);
+  assert(totals.trucks > 0 && totals.trucks < totals.uplinks);
   console.log(scene, totals);
 }

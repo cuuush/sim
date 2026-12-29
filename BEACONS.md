@@ -12,7 +12,7 @@ The simulator uses 24.5 dBm, about 282 mW, as a planning ceiling at the antenna 
 
 We assume 3 m (about 10 ft) above local ground and +2 dBi net antenna gain including cable loss. The [kit overview](https://docs.rakwireless.com/product-categories/meshtastic/wismesh-starter-kit-rak3401/overview/) lists a 2 dBi antenna. PeakMesh offers a different 5 dBi option. Neither rating measures the installed gain in a given direction. Use only an authorized, safely mounted camp location and check the actual feed line. Keep the antenna connected before powering up.
 
-Use **Traffic → 5 camp · 10 ft** to change the number of camp clients and their height above local ground. The 2.4 m canopy, 3 m support and 5 m pole presets represent possible mounting points. Actual mounting heights at Electric Forest are unknown. The [growth study](GROWTH.md) compares all three under load.
+Use **Crowd & radios → Camp beacons** to change the number of camp clients. Select a beacon in **Camp coverage** to adjust its height above local ground. The 2.4 m canopy, 3 m support and 5 m pole presets represent possible mounting points. Actual mounting heights at Electric Forest are unknown. The [growth study](GROWTH.md) compares all three under load.
 
 ## Why one pole looks so strong
 

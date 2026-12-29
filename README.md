@@ -6,9 +6,9 @@
 
 **[How big is a squad?](SQUADS.md)** New sessions put every handheld in an active squad. See how the festival survey translates to radios and compare [108 sends at Sherwood](out/squad-broadcasts.csv).
 
-**[Can a broadcast get out of Sherwood Court?](SHERWOOD.md)** Compare the same sender at 250 and 500 handhelds. See how [forwarding, GPS participation and radio power](SHERWOOD-FIRMWARE.md) affect the local meter.
+**[Earlier Sherwood Court trials](SHERWOOD.md)** Compare the same sender at 250 and 500 handhelds. See how [forwarding, GPS participation and radio power](SHERWOOD-FIRMWARE.md) affect the local meter.
 
-**[Where could the model be wrong?](SITE-AUDIT.md)** Review six checks on parking, production gear, gate queues, vegetation, local interference and antenna placement. The [fence study](STRUCTURES.md#what-happened-in-the-simulation) measures the impact of the venue perimeter and the turf-covered maze.
+**[2026 realism audit](REALISM.md)** Read the new Sherwood delivery trials, terrain checks, firmware comparisons and test priorities. [Six site checks](SITE-AUDIT.md) explain what to measure in the field. The [fence study](STRUCTURES.md#what-happened-in-the-simulation) measures the impact of the venue perimeter and the turf-covered maze.
 
 **[Why does channel utilization look high?](CHANNEL-USE.md)** Compare the chart with the firmware counter, test precise GPS participation and see how repeat receptions affect local readings. The [interactive camp study](https://cuuush.github.io/sim/wiki/camp-audit.html) compares delivery and airtime at 100–800 handhelds. [View the trial data](out/camp-summary.csv).
 
@@ -35,7 +35,7 @@ To see what the hop limit changes, run **Broadcast to everyone**, open **Review 
 
 The new settings stay active. Tap the previous choice in Review to switch back. Each result describes one simulated message. For a wider check, open **More scenarios** and enable **Test eight send times**.
 
-The starting scenario puts 500 handhelds (assumed 80% outside a pack, 20% inside, 0% in clothing pockets) among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 303 main footprints plus entry screens and pre-set tents. [See how each of nine photos shaped the map](STRUCTURES.md#what-changed-from-each-photo). Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
+The starting scenario puts 500 handhelds (assumed 80% outside a pack, 20% inside, 0% in clothing pockets) among 50,000 people and ten camp clients at 3 m above local ground in Rothbury. The 2025 base layout uses measured terrain and an estimated tree canopy. The [2026 venue and camp layer](STRUCTURES.md) adds 310 main footprints plus entry screens and pre-set tents. [See how each of nine photos shaped the map](STRUCTURES.md#what-changed-from-each-photo). Zoom into Main Street for market stalls, food counters and the service trucks behind them. Zoom closer to see individual people, backpacks and walking poses. The [static images and zoom levels](PERFORMANCE.md#pinch-zoom-at-ranch-arena) keep the same simulated positions at every scale. The layer button controls visibility. **Advanced → 2026 buildings and vendors** changes the radio model.
 
 ### Receiver and timing studies
 
@@ -150,7 +150,7 @@ python3 -m http.server 3002 --directory out/raw/pages
 
 In another terminal, run `python3 scripts/check_startup.py` and `FOREST_MESH_URL=http://localhost:3002/ python3 scripts/check_ui.py` with Playwright and Chromium installed. Publish the contents of **`out/raw/pages/`**, including `.nojekyll`, at the root of `gh-pages`. Each push to that branch triggers a [Pages deployment](https://github.com/cuuush/sim/actions).
 
-**Try again** reloads the same link and keeps saved presets. The map needs the terrain and canopy grids. If the optional radio path cache fails, the worker computes those paths from the grids. Older browsers without native gzip support use the local [Pako inflater](web/vendor/pako-inflate.mjs). The browser loads the geometry matching the selected structure setting. To regenerate the additional 2026 caches after a geometry change, run `EF_STRUCTURES=1 node scripts/build_paths.mjs` and then `EF_STRUCTURES=1 node scripts/build_extensions.mjs`. Run both without that variable for the original geometry.
+**Try again** reloads the same link and keeps saved presets. The map needs the terrain and canopy grids. If the optional radio path cache fails, the worker computes those paths from the grids. Older browsers without native gzip support use the local [Pako inflater](web/vendor/pako-inflate.mjs). The browser loads the geometry matching the selected structure setting. To regenerate the additional 2026 caches after a geometry change, run `EF_STRUCTURES=1 node scripts/build_paths.mjs`, `EF_STRUCTURES=1 node scripts/build_extensions.mjs` and `node scripts/build_set_paths.mjs`. For the original geometry run just the first two without that variable.
 
 ## Find coverage gaps
 
@@ -241,7 +241,7 @@ The final two commands check the paired totals and rebuild the standalone result
 
 The original preset and rate sweeps used [this earlier scheduler and layout](https://github.com/cuuush/sim/tree/716d3e1). Use that revision with `scripts/study.mjs` and `scripts/load_study.mjs` to reproduce the archived values in FIELD.md.
 
-After changing geometry or radio paths, run `EF_STRUCTURES=1 node scripts/build_paths.mjs` followed by `EF_STRUCTURES=1 node scripts/build_extensions.mjs` to regenerate the current path caches. Omit the environment variable for historical fixtures. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
+After changing geometry or radio paths, run `EF_STRUCTURES=1 node scripts/build_paths.mjs` followed by `EF_STRUCTURES=1 node scripts/build_extensions.mjs` and `node scripts/build_set_paths.mjs` for the current path caches. They store physical losses and received power. Every packet run uses the current settings. With the local server running, [the browser test](scripts/check_ui.py) uses Python Playwright and Chromium to exercise touch input and desktop controls. See [the performance checks](PERFORMANCE.md) for profiling, result equivalence and the offline [WebAssembly experiment](scripts/wasm/README.md).
 
 For focused phone checks, run `python3 scripts/check_audience.py` for receiver selection and `python3 scripts/check_incoming.py` for incoming DMs and direction changes. [Saved presets](scripts/check_settings.py) and [beacon placement](scripts/check_placement.py) have separate checks on the same server.
 

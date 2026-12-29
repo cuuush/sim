@@ -1,6 +1,6 @@
 # Electric Forest 2026 structure estimates
 
-The web map and radio model share **303 main footprints** covering about 20,308 m². The radio model also checks 37 open or thin structures, 260 pre-set tents and 149 fence segments separately. Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
+The web map and radio model share **310 main footprints** covering about 20,745 m². The radio model also checks 37 open or thin structures, 260 pre-set tents and 176 fence segments separately. Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use **Advanced → 2026 buildings and vendors** to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.
 
 ## Explore the venue
 
@@ -18,6 +18,14 @@ We compared the [2024 guide](https://edmidentity.com/2024/06/16/electric-forest-
 * [Sherwood Forest](https://cuuush.github.io/sim/?map=forest) has a roughly square Observatory lawn with a cut corner at the trail and [side galleries](https://edmidentity.com/2022/07/09/electric-forest-2022-review/). [Grand Artique photos](https://grandartique.com/gallery/) inspired the central stage, timber wings and courtyard. The three enclosed shop sections count as buildings. At [Honeycomb](https://edmidentity.com/2026/08/02/costa-lowdown-interview/), people can stand behind the booth as well as in front.
 * The festival’s [experiences guide](https://www.electricforest.com/experiences-and-activities/) informed the living arches around Center Stage and the [headphone dance floor](https://media.web.aegpresents.com/content/filtered_tile_images/860/cNYKjeTA3v5yfKnhl3VeA2ZZVTJJqcvhFCnEKZhy.jpg) at Silent Disco. Wander Whirled has tall fence panels covered with artificial grass. The poster inspired the lake creature. The exact maze layout is illustrative.
 * The [2024 Tripolee aerial](https://edmidentity.com/wp-content/uploads/2024/06/EF2024_0621_172450-1280_ALIVECOVERAGE-1024x683.jpg) shows a wide audience toward the Ferris wheel. The simulated crowd thins toward the back. [Main Street](https://edmidentity.com/2024/06/15/electric-forest-side-quests/) has through traffic, shoppers at both rows of stalls and short queues near kitchens.
+
+## The north field and visitor landmarks
+
+The 2022 aerial shows the service road and clearings beyond the north field. The 2025 legend and map place an accessibility shuttle symbol between the former Carousel Club and Sherwood Court. The 2026 guide does not identify a staff entrance there. The [drawing](web/festival.mjs) therefore marks an **estimated service gate**. The model closes this 9 m gap to festivalgoers with a screened barrier. Two aprons, four covers and three service vehicles illustrate possible uses of the clearing. Their placement and occupancy remain assumptions. The three Good Life approaches run between two fences almost to the camp cross aisles. The last posts leave turning space.
+
+The Observatory drawing uses [a daytime view](https://edmidentity.com/wp-content/uploads/2018/07/EF2018_0628_195219-8813_TEV.jpg), [a second view](https://edmidentity.com/wp-content/uploads/2018/07/EFF2018_0624_012441-9489_JSL.jpg) and the 2022 gallery above. The portal and galleries help orient the floor. The registered stage footprint represents the obstruction. Decorative railings and individual balconies have no separate loss.
+
+The [Giving Tree tradition](https://edmidentity.com/2023/06/20/elements-electric-forest-one-of-a-kind/) and [location account](https://edmidentity.com/2017/07/13/electric-forest-2017-carlos-wknd-1/) place the tree on the Tripolee–Ranch walk. The map uses an existing canopy patch near that path. Its identity is uncertain. The crown already contributes to the forest model. Gifts and ribbons add no second obstruction. The [Main Street arch](https://edmidentity.com/wp-content/uploads/2025/06/SX22106-1024x683.jpg) uses the aerial reference for orientation and the ground photo for its three spans. The overhead metalwork is an open elevated screen. The ornamentation is visual only.
 
 ## What changed from each photo
 
@@ -47,8 +55,8 @@ Use the links to inspect the corresponding locations in the simulation. The phot
 | Stage-specific roofs | `stage` | 8 | 2,982 m² | 5–11 m |
 | Amber, teal awnings | `vendor` | 106 | 4,873 m² | 3–7 m |
 | Orange, red awnings | `food` | 74 | 1,819 m² | 3.4–4 m |
-| White, silver and red ride chassis | `truck` | 41 | 721 m² | 1.1–3.6 m |
-| Cream | `tent` | 50 | 4,573 m² | 3–6 m |
+| White, silver and red ride chassis | `truck` | 44 | 770 m² | 1.1–3.6 m |
+| Cream | `tent` | 54 | 4,961 m² | 3–6 m |
 
 [The registry and drawing code](web/structures.mjs) use one center, width, depth, orientation and height per object. The vendor category includes retail booths, bars, lockers and stores. Food rows include kitchen equipment and steel prep counters. Tents include lighter covers, service points and four apparently open horse arena stands. Personal camping tents are outside this inventory.
 
@@ -62,7 +70,7 @@ The supplied **Effortless** photograph shows tightly spaced red and cream tents 
 
 ## What the trucks represent
 
-For this scenario, ten food locations and seven other vendors have a parked metal box truck behind them. The model also places seven more box trucks and nine shorter vans behind Main Street, with more vehicles behind food stalls as in the overhead photo. The 5.4 × 2.1 × 2.3 m vans stand in for smaller enclosed vehicles. The standard box truck measures 7.6 × 2.5 m with a 2.4 m service gap behind a row. Some delivery vehicles face across the stalls. The loading side, setback, dimensions and number of trucks are assumptions. The guides give no verified vehicle locations. In addition to the vendor vehicles listed below, the web model places two production trucks and a service tent behind each of Ranch Arena, Sherwood Court and Tripolee.
+For this scenario, ten food locations and seven other vendors have a parked metal box truck behind them. The model also places seven more box trucks and nine shorter vans behind Main Street, with more vehicles behind food stalls as in the overhead photo. The 5.4 × 2.1 × 2.3 m vans stand in for smaller enclosed vehicles. The standard box truck measures 7.6 × 2.5 m with a 2.4 m service gap behind a row. Some delivery vehicles face across the stalls. The loading side, setback, dimensions and number of trucks are assumptions. The guides give no verified vehicle locations. In addition to the vendor vehicles listed below, the web model places two production trucks and a service tent behind each of Ranch Arena, Sherwood Court and Tripolee. Three more vehicles sit on the estimated north service aprons.
 
 | Area | Food locations | Trucks | Placement in the model |
 | --- | ---: | ---: | --- |
@@ -73,7 +81,7 @@ For this scenario, ten food locations and seven other vendors have a parked meta
 | Good Life | 2 | 2 | Behind village food and Woodland Kitchen & Bar |
 | Other camp hubs | 1 | 3 | Behind the Barn Concessions and the Higher Love and Golden Road stores |
 
-The [radio model](web/rf.mjs) samples ordinary building, tent, booth and truck footprints on a [1.5 m grid](web/structure-loss.mjs). It compares the roof height above local ground to the sloping radio path. Each footprint contributes its highest diffraction estimate. Of the additional losses above terrain and parked cars, only the strongest contributes to the link budget. The model assumes a larger screened fraction for a truck (97%) or food row (80%) than for retail (50%) or a light cover (15%). These values describe how much power encounters the obstruction. Actual attenuation depends on clearance. A path through the service gap can still graze a roof because of raster resolution.
+The [radio model](web/rf.mjs) clips the direct path against each rotated footprint. On the 2026 map it samples the intercepted roof along that exact horizontal span. The archived model retains the [1.5 m grid](web/structure-loss.mjs). It compares the roof height above local ground to the sloping radio path. Each footprint contributes its highest diffraction estimate. Of the additional losses above terrain and parked cars, only the strongest contributes to the link budget. The model assumes a larger screened fraction for a truck (97%) or food row (80%) than for retail (50%) or a light cover (15%). These values describe how much power encounters the obstruction. Actual attenuation depends on clearance. A line just inside a corner now counts as a crossing. Ground height, obstruction height and the fraction of power screened still carry uncertainty.
 
 For each object, let `D` be its positive excess diffraction in dB and `f` the screened power fraction. The estimated added loss in dB is `−10 log10((1 − f) + f × 10^(−D/10))`. Buildings use 95% and stages 85%. This approximation combines power through the gaps with diffracted power. It avoids charging the same obstruction at every grid point. The strongest excess along a path can understate the combined effect of several separated obstacles.
 
@@ -83,7 +91,7 @@ A chain-link fence can weaken a radio link at head or backpack height. At 915 MH
 
 **Fences are part of the 2026 map and radio model.** The [boundary](web/perimeter.mjs) follows the edges of the public walkways, leaving the visitor side of stalls, stages and dance floors open. It links both wings of [GA security](https://cuuush.github.io/sim/?map=entrance) via [Tripolee and Water Road](https://cuuush.github.io/sim/?map=tripolee), the two sides of the market walk, [Ranch Arena](https://cuuush.github.io/sim/?map=ranch), the [forest](https://cuuush.github.io/sim/?map=forest) and [Sherwood Court](https://cuuush.github.io/sim/?map=sherwood). The eastern line follows the woods between Honeycomb and the Court. The three [Good Life approaches](https://cuuush.github.io/sim/?map=goodlife) have fences along both sides and an open passage down the middle.
 
-The 98 boundary segments total about 3.79 km. [Wander Whirled](web/maze.mjs) adds 51 segments, about 580 m of wall, with an assumed height of 2.44 m. A festival attendee identified the walls as tall fences with synthetic grass. We model the supporting mesh with no live-tree loss or extra turf penalty. The heights, wire type, routing and actual effect of the facing remain uncertain. These lines are for testing the network. They are unsuitable for navigation.
+The 125 boundary segments total about 4.10 km. [Wander Whirled](web/maze.mjs) adds 51 segments, about 580 m of wall, with an assumed height of 2.44 m. A festival attendee identified the walls as tall fences with synthetic grass. We model the supporting mesh with no live-tree loss or extra turf penalty. The heights, wire type, routing and actual effect of the facing remain uncertain. These lines are for testing the network. They are unsuitable for navigation.
 
 Walkers and radio paths use the same segments. The map exaggerates narrow panels at low zoom. Even with buildings disabled, the 2026 radio model retains the fences. Use **Link details → What crosses this link?** to inspect a path. The radio calculation uses the strongest additional obstruction on that path. It does not add a fixed loss for every fence crossing.
 
@@ -99,10 +107,10 @@ We used five radio layouts per crowd, 50,000 people, 500 handhelds, ten camp cli
 
 | Crowd | Crossing directions lost | Sherwood Court meter | Good Life meter |
 | --- | ---: | ---: | ---: |
-| Afternoon | 2,397 of 75,400 (3.2%) | 38.16% → 38.09% | 26.33% → 27.06% |
-| Peak night | 1,935 of 55,467 (3.5%) | 35.74% → 36.66% | 15.43% → 15.86% |
+| Afternoon | 2,586 of 79,470 (3.3%) | 38.16% → 38.49% | 26.68% → 27.72% |
+| Peak night | 2,011 of 57,277 (3.5%) | 36.08% → 36.47% | 15.69% → 16.20% |
 
-Meter values average four minutes after a one-minute warm-up, then average the five layouts. The largest absolute change in these means across 14 listeners was 0.92 percentage points, at Sherwood Court at night. A single night layout saw an increase of 3.00 points at GA camping. A blocked path can prevent a relay cancellation as well as a delivery.
+Meter values average four minutes after a one-minute warm-up, then average the five layouts. The largest absolute change in these means across 14 listeners was 1.20 percentage points, at Ranch Arena at night. One night layout saw a decrease of 3.14 points at Ranch. A blocked path can prevent a relay cancellation as well as a delivery.
 
 These scenarios show a risk for weak direct links. They give little support for fences as the main cause of the gap between high simulated airtime and a lower observer recording. A direct link falling below threshold does not establish a lost message. Alternate routes, collisions and queues all matter. Run `node scripts/fence_audit.mjs 42` and repeat with seeds 43–46.
 
@@ -116,7 +124,7 @@ For the fence itself, repeat the same radio separation through a panel, through 
 
 **Link details → What crosses this link?** shows the estimated loss of each group of obstacles along the direct path. The largest incremental structure loss enters the link budget. These are estimates of excess path loss. A reflected or diffracted signal can reach a receiver even when the direct line crosses metal. We have no site measurements that separate absorption, reflection and diffraction.
 
-The [screen solver](web/radio-screens.mjs) clips the radio segment against rotated outlines. This catches narrow rails even between grid samples. It uses terrain height at the midpoint of each crossing, antenna heights and the first Fresnel radius. The reference horizon includes terrain and vehicles. For raised structures the solver subtracts the portion below the underside from the top-edge screening fraction. The 451 detailed screens include five structures also in the main inventory. Each contributes only once.
+The [screen solver](web/radio-screens.mjs) clips the radio segment against rotated outlines. This catches narrow rails even between grid samples. It uses terrain height at the midpoint of each crossing, antenna heights and the first Fresnel radius. The reference horizon includes terrain and vehicles. For raised structures the solver subtracts the portion below the underside from the top-edge screening fraction. The 478 detailed screens include five structures also in the main inventory. Each contributes only once.
 
 | Feature | Evidence and assumptions |
 | --- | --- |
@@ -180,7 +188,7 @@ The afternoon snapshot assigns up to 4% of the path population to twenty GA entr
 
 ## Checks and limitations
 
-* The [structure tests](simtests/structures.test.mjs) verify each footprint on the radio grid and rule out overlapping interiors. The [crowd tests](simtests/crowd.test.mjs) check the initial 50,000 attendees in the afternoon and peak night snapshots for clearance from cars, stage rails and other structures. Extreme custom crowd densities can exhaust the placement retries.
+* The [structure tests](simtests/structures.test.mjs) and [line checks](simtests/radio-screens.test.mjs) verify the registry and bidirectional intersections and rule out overlapping interiors. The [crowd tests](simtests/crowd.test.mjs) check the initial 50,000 attendees in the afternoon and peak night snapshots for clearance from cars, stage rails and other structures. Extreme custom crowd densities can exhaust the placement retries.
 * To repeat a roof check, sample the final byte grid in `web/data/site.bin.gz` on a 3 m lattice centered on the rectangle and rotated along its axes. Include offsets up to half each side. Use column `floor((x − 60) / 2)` and row `floor((y − 60) / 2)`. The Back 40 main roof had 116 positive samples out of 117 with a median height of 5 m. The pool wing had 41 of 45 with a median of 5 m. The Clay Road long roof had 47 of 55 with a median of 6 m. Nearby trees can raise these values. The grid filters out returns below 4 m. For some bright roofs, including both northeast and south roofs by the horse arena, the older grid supplies no positive height evidence. Low-confidence estimates generally use 4 m.
 * The photographs cannot establish which sidewalls were open, which vehicles served food, or which material blocked a signal. Canopy classification may include roof edges. Small location errors matter most for a path grazing a corner or passing through a narrow gap. Crowd placement and walking routes are approximate.
 * A missed delivery alone cannot identify a blocking wall. Check competing traffic, elevation and tree cover. For a critical link, measure signal level and delivery on both sides of the suspected obstruction at the intended radio heights. A current site plan, field observations of materials and matched link readings would improve these estimates.

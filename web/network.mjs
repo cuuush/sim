@@ -459,7 +459,7 @@ function run(
   const routing = c.routing;
   const hints = routing ? nextHops(c, scans[0].nodes) : null;
   let traceResult = '';
-  let afterTrace;
+  let afterTrace, discovery;
   const isTest = (p) => p.kind === 'probe' || p.kind === 'reply';
   function selectHop(p, now) {
     if (isTest(p) && routing === 'fresh') return { via: -1, reason: 'Route memory disabled for this test.' };
@@ -551,7 +551,10 @@ function run(
     if (kind === 'probe') {
       // Read the same six uptime buckets as Live at the request, before
       // any queue delay. senderBusy remains the separate RF time union.
-      p.senderMeter = isolated ? null : shared.meters.milliseconds(from, t) / 600;
+      // The timeline includes explicit route discovery. Packet lifetime
+      // and retry timers still start only when the DM enters the radio.
+      p.requestedAt = discovery?.at ?? t;
+      p.senderMeter = isolated ? null : (discovery?.meter ?? shared.meters.milliseconds(from, t) / 600);
       if (audit) {
         audit.atRequest = shared.queues.map(q => ({
           waiting: q.length,
@@ -597,6 +600,7 @@ function run(
             fallback: false,
             echo: null,
             trace: traceResult,
+            ...(discovery && { traceWait: t - discovery.at }),
           };
       }
     }
@@ -699,8 +703,8 @@ function run(
       else counts.cancelled++;
     }
     root.removals?.push({
-      t: time - root.born, from, wave, reply: !!p.answered, reason,
-      queuedAt: entry ? entry.queuedAt - root.born : null,
+      t: time - root.requestedAt, from, wave, reply: !!p.answered, reason,
+      queuedAt: entry ? entry.queuedAt - root.requestedAt : null,
       wait: entry ? time - entry.queuedAt : 0,
     });
   }
@@ -918,7 +922,7 @@ function run(
         const tx = {
           from,
           wave,
-          t: t - root.born,
+          t: t - root.requestedAt,
           parent: branch?.from ?? -1,
           parentTx: branch?.tx ?? -1,
           parentDbm: branch?.dbm ?? null,
@@ -931,14 +935,14 @@ function run(
         // Log the timer that actually fired. A new front packet can
         // inherit a pending opportunity from an earlier queue entry.
         Object.assign(tx, entry.stats);
-        tx.queuedAt = entry.queuedAt - root.born;
+        tx.queuedAt = entry.queuedAt - root.requestedAt;
         tx.waitMs = (t - entry.queuedAt) * 1000;
         tx.slots = scheduled === entry ? count : null;
         tx.slotMs = radio.slot * 1000;
         if (entry.duplicateTx != null) tx.duplicateTx = entry.duplicateTx;
         if (branch) tx.snr = Math.trunc(clamp(branch.dbm - timerNoise, -20, 10));
         txIndex = root.events.length;
-        event = { ...tx, end: finish - root.born, received: [], snapshot: scan, ...correction };
+        event = { ...tx, end: finish - root.requestedAt, received: [], snapshot: scan, ...correction };
         const sender = p.details?.[from];
         if (sender) {
           if (sender.tx < 0) sender.tx = txIndex;
@@ -1110,7 +1114,7 @@ function run(
           // observation. Only an active pending entry can act on the echo.
           if (event && wave && i === p.from && p.root === p && p.firstOverheard == null &&
               capable(frame, i) && !receptionFailure(frame, i))
-            p.firstOverheard = now - p.born;
+            p.firstOverheard = now - p.requestedAt;
           const echo = i === p.from && p.pending;
 
           const repeat = !wave && p.tries > 1 && (i === p.to || (originRepeat && relay[i]));
@@ -1202,8 +1206,8 @@ function run(
             continue;
           }
           if (echo) {
-            if (p.routeInfo) p.routeInfo.echo = now - p.born;
-            p.echo = now - p.born;
+            p.echo = now - (p.requestedAt ?? p.born);
+            if (p.routeInfo) p.routeInfo.echo = p.echo;
             retries.overheard(p, air, !opaqueAt(p, i));
             continue;
           }
@@ -1743,8 +1747,40 @@ function run(
   function sendProbe(t) {
     send(t, source, 'probe', probeSize(c, dmProbe), dmProbe ? friend : -1);
   }
-  if (traceFirst && !c.omitProbes) events.add(-50, startTrace);
-  for (const t of probeTimes) events.add(t, sendProbe);
+  // Discovery is an explicit simulator action. EF27 can learn from the
+  // response, but never requires a traceroute before every ordinary DM.
+  function traceThenSend(t) {
+    afterTrace = (now) => {
+      afterTrace = null;
+      events.add(now, sendProbe);
+    };
+    events.add(t, startTrace);
+  }
+  function finishDiscovery(t) {
+    // A returned trace releases the DM at the exact decode time. Failing
+    // that, release on the first second after all possible copies finish.
+    if (afterTrace && !tracesOnAir && !hasWork((p) => p.tracing)) afterTrace(t);
+  }
+  let backgroundThrough = drainEnd;
+  if (traceFirst && follow && probeTimes.length === 1) {
+    const [at] = probeTimes;
+    events.run(at, true);
+    discovery = { at, meter: shared.meters.milliseconds(source, at) / 600 };
+    traceThenSend(at);
+    let tick = at;
+    while (afterTrace) {
+      events.run(++tick, true);
+      finishDiscovery(tick);
+    }
+    // Even an exceptionally delayed failed trace must release its DM
+    // before the drain loop checks the DM's queue and in-flight copies.
+    backgroundThrough = Math.max(backgroundThrough, Math.ceil(tick / 10) * 10);
+  } else {
+    // Historical series and isolated path studies start with prior route
+    // evidence. Keep their preflight and scheduled send times reproducible.
+    if (traceFirst && !c.omitProbes) events.add(-50, startTrace);
+    for (const t of probeTimes) events.add(t, sendProbe);
+  }
   if (rolling) {
     let clock = 0,
       requestedAt;
@@ -1863,22 +1899,15 @@ function run(
           // Live has no scheduled probes. The first explicit DM can
           // request discovery on this same channel, with normal retries.
           if (requestedAt != null && !probes.length) throw Error('Route discovery in progress');
-          if (requestedAt == null && traceFirst) {
-            afterTrace = (now) => {
-              afterTrace = null;
-              events.add(now, sendProbe);
-            };
-            events.add(clock, startTrace);
-          } else events.add(clock, sendProbe);
+          if (requestedAt == null && traceFirst) traceThenSend(clock);
+          else events.add(clock, sendProbe);
           requestedAt = clock;
         }
         const samples = [];
         for (let i = 0; i < seconds; i++) {
           if (retuned) offerSecond();
           events.run(++clock, true);
-          // A reply releases the DM at its exact receive time. If discovery
-          // fails, fall back at the first tick after its last possible copy.
-          if (afterTrace && !tracesOnAir && !hasWork((p) => p.tracing)) afterTrace(clock);
+          finishDiscovery(clock);
           const sample = read();
           if (i === 0 && edits) sample.row.edits = edits;
           samples.push(sample);
@@ -1887,13 +1916,12 @@ function run(
       },
     };
   }
-  let backgroundThrough = drainEnd;
-  events.run(drainEnd);
+  events.run(backgroundThrough);
   // Check only work descended from selected requests. Routine traffic
   // continues indefinitely, so the whole event heap never becomes empty.
   // Chunk size only affects progress notifications, never the event clock.
   if (follow) {
-    let through = drainEnd;
+    let through = backgroundThrough;
     while (airborne || hasWork((p) => p.root)) {
       through += 10;
       if (progress && through % 60 === 10) {
@@ -1927,7 +1955,7 @@ function run(
       for (const { wave, p, queuedAt } of q) {
         if (p.root) {
           p.root.truncated = true;
-          (p.root.openWaits ??= []).push(queuedAt - p.root.born);
+          (p.root.openWaits ??= []).push(queuedAt - p.root.requestedAt);
         }
         if (!wave && p.message && p.message.start == null) p.message.queued = true;
         if (!wave && p.born >= 0 && p.born < end) unsent++;
@@ -1951,7 +1979,7 @@ function run(
     return distance(nodes[source], nodes[friend]);
   }
   const trials = probes.map((p, i) => ({
-    at: p.born,
+    at: p.requestedAt,
     senderMeter: p.senderMeter,
     senderBusy: senderAir ? clamp((senderAir[i] * 100) / 60, 0, 100) : null,
     busyDeferrals: p.busyDeferrals,
@@ -1969,7 +1997,7 @@ function run(
     truncated: !!p.truncated,
     // Last observed TX end can precede the cutoff (queued) or exceed it
     // (in flight). Report the actual observation limit on the same clock.
-    observationEnd: p.truncated ? drainEnd - p.born : undefined,
+    observationEnd: p.truncated ? drainEnd - p.requestedAt : undefined,
     distanceAtSend: distanceAtSend(p.events[0]),
     forward: p.details,
     backward: p.reply?.details ?? null,
@@ -2025,7 +2053,7 @@ function run(
     probes: probes.length,
     trace: sample?.trace ?? [],
     parent: sample?.parent ?? new Int32Array(n).fill(-1),
-    exampleAt: sample?.born ?? null,
+    exampleAt: sample?.requestedAt ?? null,
     mesh: probes.length ? pct(mean, receivers) : null,
     text: pct(textHits, textPairs),
     positions: pct(uplinkHits, uplink),

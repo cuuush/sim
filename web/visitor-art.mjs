@@ -1,6 +1,6 @@
 import { M } from './map-scale.mjs';
 import { structures } from './structures.mjs';
-import { ga, audienceTent, brainery, sunArch, sunShades, gateWings } from './entrance.mjs';
+import { ga, audienceTent, brainery, sunArch, sunBays, givingTree, sunShades, gateWings } from './entrance.mjs';
 
 const fabrics = ['#e64e49', '#ff9737', '#ffd34a', '#e9833d', '#ee6794', '#3d8cf2'];
 const ink = '#372d3d';
@@ -113,30 +113,135 @@ function workshop(g, z) {
   g.restore();
 }
 
-// The golden sun gate is distinct from the double tower at the queue.
-// The 2025 photo shows gold wings, pale blue trim and a central sign.
+// The Main Street arch is separate from the security towers. The elevated
+// photo shows depth through all three spans. Project the barrels in plan,
+// with the gold and turquoise fascia facing the approach (+local y).
 // https://edmidentity.com/wp-content/uploads/2025/06/SX22106-1024x683.jpg
-let arch, wing, trim, halo;
+let crown, feathers, tassels;
 function sunlight(g, z) {
   place(g, sunArch);
-  arch ??= new Path2D('M-12.8 2Q-11 -5 -6 2Q0 -12 6 2Q11 -5 12.8 2');
-  trim ??= new Path2D('M-6 2Q0 -10 6 2');
-  wing ??= new Path2D('M5 .7Q5 -5.2 2 -8.2Q8 -6.8 9 -1.4L7.5 -2L8.8 -1L6.1 .8Z');
-  halo ??= new Path2D('M2.7 -7.7Q7 -5.6 7.2 -1.1M4 -6Q6 -4 6.1 -1');
-  line(g, arch, ink, 2.8);
-  line(g, arch, '#ffb43e', 2.15);
-  line(g, trim, '#83e3d8', 0.78);
-  for (const dir of [1, -1]) {
+  const d = sunArch.depth / 2;
+  g.lineJoin = 'round';
+  // A low side tunnel casts a shorter shadow than the central span.
+  for (let i = 0; i < 3; i++) {
+    const x = sunBays[i], w = sunBays[i + 1] - x, h = i === 1 ? 2.8 : 1.35;
+    box(g, '#251d365c', x + h, -d - h / 2, w, 2 * d);
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = sunBays[i], w = sunBays[i + 1] - x;
+    // Crown lighting across the curved roof, with ribs along its depth.
+    const gold = g.createLinearGradient(x, 0, x + w, 0);
+    gold.addColorStop(0, '#a3481b');
+    gold.addColorStop(0.18, '#ffb026');
+    gold.addColorStop(0.42, '#fff6ac');
+    gold.addColorStop(0.63, '#ffd552');
+    gold.addColorStop(0.87, '#ee8a1e');
+    gold.addColorStop(1, '#903218');
+    box(g, gold, x, -d, w, 2 * d);
+    g.strokeStyle = ink;
+    g.lineWidth = z < 3 ? 0.55 : 0.18;
+    g.strokeRect(x, -d, w, 2 * d);
+    if (z >= 3) {
+      const count = i === 1 ? 14 : 6;
+      for (let j = 1; j < count; j++) {
+        const u = x + w * (1 - Math.cos(j * Math.PI / count)) / 2;
+        box(g, '#9e451768', u - 0.04, -d, 0.08, 2 * d);
+      }
+      box(g, '#ac5518', x, -d, w, 0.19);
+      box(g, '#fffcdf', x, -d + 0.19, w, 0.11);
+      box(g, '#7cdadf', x, d - 0.5, w, 0.44);
+    }
+  }
+  for (const x of sunBays) {
+    box(g, '#412d31', x - 0.39, -d - 0.3, 0.78, 2 * d + 0.6);
+    box(g, '#a77536', x - 0.23, -d, 0.46, 2 * d);
+    for (const y of [-d, d]) {
+      box(g, '#f39a23', x - 0.39, y - 0.28, 0.78, 0.56);
+      box(g, '#ffd579', x - 0.25, y - 0.17, 0.5, 0.34);
+    }
+  }
+  // The two feather fans and centre plaque are compressed into the
+  // approach edge. Their upright silhouette is never laid across the path.
+  crown ??= new Path2D('M.6 1.26Q3 0 6.3 -.33Q8.9 .4 10.7 1.84L7.4 2.32Q4.3 1.85 .6 2Z');
+  feathers ??= new Path2D('M2.4 1.25L4.9 .2L4 1.22L6.2 -.1L5.7 1.36L7.35 .43L7.18 1.55L8.3 .87L8.8 1.77Z');
+  tassels ??= new Path2D('M2.2 1.69L5.8 1.63L7.4 1.95L10.1 1.68');
+  for (const side of [-1, 1]) {
     g.save();
-    g.scale(dir, 1);
-    fill(g, wing, '#ffd354');
-    line(g, wing, '#ad6029', 0.23);
-    if (z > 2) line(g, halo, '#fff4d0', 0.59);
+    g.scale(side, 1);
+    fill(g, crown, '#ffbb39');
+    line(g, crown, '#803f26', 0.12);
+    fill(g, feathers, '#fffae0');
+    line(g, tassels, '#7be6df', 0.35);
     g.restore();
   }
-  box(g, '#994b22', -4.4, -5.8, 8.8, 1.75);
-  if (z >= 8) text(g, 'ELECTRIC FOREST', 0.83, 0, -4.86);
+  box(g, '#512820', -2.98, 0.94, 5.96, 1.28);
+  box(g, '#b15522', -2.86, 1.03, 5.72, 1.09);
+  if (z >= 7) text(g, 'ELECTRIC FOREST', 0.48, 0, 1.62);
   g.restore();
+}
+
+// Ground-level details come from the willow photo in EDM Identity's
+// February 2026 trinkets feature. Cache the painted landmark like the
+// pine plates so pendant branches and individual gifts cost one blit.
+function willowPlate() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const g = canvas.getContext('2d');
+  g.translate(256, 400);
+  g.scale(16, 16);
+  g.lineJoin = g.lineCap = 'round';
+  const bark = '#342a27';
+  const trunk = new Path2D('M-3 .8Q-1.2 -.8 -1.5 -5L-4.8 -12L-3.8 -13L-.7 -9L-1 -16L1 -16L1.2 -8L5 -12L5.7 -11L1.7 -5Q1.2 -.4 3 .9Z');
+  const leaves = new Path2D('M-11 1Q-10 -10 -8 -15Q-6 -21 -.2 -21Q8 -21 9 -12L11 .7L8.5 -3L8.1 -.8L6 -6L5.3 -3Q4 -10 0 -12Q-4 -10 -5.5 -2L-6 -5L-8 .3L-8 -3Z');
+  fill(g, new Path2D('M-9 1Q-3 -3 6 -1L15 3L4 3.8L-7 3Z'), '#17332677');
+  line(g, trunk, bark, 0.78);
+  fill(g, trunk, '#a16c3f');
+  line(g, new Path2D('M-1.25 -.3Q-.4 -3.6 -1 -6L-3 -10M.6 -4L1 -6L3 -9'), '#f2cd9b', 0.43);
+  line(g, leaves, '#122f2d', 1.15);
+  fill(g, leaves, '#285e3c');
+  const sprig = new Path2D('M0 0Q-3 -8 2 -10Q6 -9 4 .7L2.9 -2L2.1 2L1.5 -3Z');
+  const glint = new Path2D('M-.1 -3Q-.9 -8 1.6 -8.7M1 -5L1.6 -7.6M3.6 -2.7L3.6 -3.7');
+  for (const [x,y,r,s,color] of [
+    [-10, -3, .15, 1.28, '#78ab42'], [5, -4, -.09, 1.31, '#468448'],
+    [-7, -7, .13, 1.33, '#a2c848'], [1, -9, -.13, 1.19, '#73ae47'],
+    [-3.5, -11, .08, 1.17, '#a6c94a'], [-5, -6, .21, 1, '#79a73e'],
+    [1.9, -6.5, -.15, 1, '#559143'], [-2, -8.2, -.04, .96, '#83b942'],
+  ]) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(r);
+    g.scale(s, s);
+    line(g, sprig, '#265537', 0.46);
+    fill(g, sprig, color);
+    line(g, glint, '#f3fba9', 0.24);
+    g.restore();
+  }
+  // Coloured cords around the trunk, log shelves and bead bracelets.
+  line(g, new Path2D('M-1.6 -2Q0 -1.8 1.4 -3M-1.6 -6L1.6 -7'), '#71ffd2', 0.26);
+  line(g, new Path2D('M1.4 -4L-1.6 -5'), '#ff81cf', 0.23);
+  for (const [x,y] of [[-5,0],[1.6,.3],[-1.8,1.7]]) {
+    box(g, bark, x, y, 3.4, 1.27);
+    box(g, '#d39d5f', x + 0.12, y + .12, 3.16, .57);
+    box(g, '#ff6e8c', x + .22, y - .42, .69, .56);
+    box(g, '#f9ee77', x + 1.07, y - .72, .68, .82);
+    const beads = new Path2D();
+    beads.arc(x + 2.52, y - .24, .51, 0, 2 * Math.PI);
+    line(g, beads, '#70e8fb', .22);
+  }
+  return canvas;
+}
+
+let willow;
+export function drawLandmarks(g, { sx, sy, z, w, h }, arch, tree) {
+  if (arch && z >= 0.85 && sx(sunArch.x - 15) < w && sx(sunArch.x + 15) > 0 &&
+      sy(sunArch.y - 15) < h && sy(sunArch.y + 15) > 0) sunlight(g, z);
+  if (!tree) return;
+  const { x, y } = givingTree;
+  const side = Math.min(32, 20 + 12 / z, 260 / z);
+  if (z < 0.52 || sx(x - side / 2) > w || sx(x + side / 2) < 0 ||
+      sy(y - side) > h || sy(y + side / 4) < 0) return;
+  willow ??= willowPlate();
+  g.drawImage(willow, x - side / 2, y - side * 25 / 32, side, side);
 }
 
 // From the elevated view down Main Street the multicolour pennants
@@ -258,7 +363,6 @@ export function drawMarket(g, { sx, sy, w, h, z }, foreground) {
     shade(g, s, i < 2 ? '#ec7130' : i < 8 ? fabrics[i - 2] : '#7ad3d9c7', z);
   }
   if (z >= 0.85) {
-    if (visible(sunArch, 15)) sunlight(g, z);
     if (visible(ga, 30)) arrival(g, z);
   }
   g.restore();

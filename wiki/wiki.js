@@ -129,3 +129,36 @@ if ($('results')) {
       panel.hidden = false;
     });
 }
+
+// Render only the saved matched sends. The bars don't simulate new packets.
+function courtResults(rows) {
+  const scene = $('court-scene'), fleet = $('court-users');
+  function render() {
+    const runs = rows.filter(r => r.scene === scene.value && r.users === Number(fleet.value));
+    if (runs.length !== 5) throw Error('Expected five matched layouts');
+    const total = Number(fleet.value) - 1;
+    const percent = count => 100 * count / total;
+    function row(mode, title) {
+      const counts = runs.map(r => r[mode].delivered);
+      const mean = percent(counts.reduce((a,b) => a+b) / runs.length);
+      const ticks = counts.map((n,i) =>
+        '<i style="left:'+percent(n)+'%" title="Seed '+Number(runs[i].seed)+' · '+Number(n)+' of '+total+'"></i>').join('');
+      const label = mean < 100 && mean > 99.9 ? '>99.9' : mean.toFixed(1);
+      return '<div class="barlabel"><span>'+title+'</span><strong>'+label+'%</strong></div>'+
+        '<div class="track '+(mode === 'routine' ? 'after' : '')+'"><div style="width:'+mean+'%"></div>'+ticks+'</div>';
+    }
+    const counts = runs.map(r => r.routine.delivered);
+    $('court-bars').innerHTML = row('isolated','Quiet channel') + row('automatic','Automatic traffic') +
+      row('routine','Automatic + '+Number(runs[0].rate)+' texts/h') +
+      '<p>With routine texts, <b>'+Math.min(...counts)+' to '+Math.max(...counts)+' of '+total+
+      '</b> handhelds received the message. The five results were '+counts.join(', ')+'.</p>';
+  }
+  render();
+  scene.onchange = fleet.onchange = render;
+  $('court-study').hidden = false;
+}
+if ($('court-study')) {
+  fetch('court-delivery.jsonl').then(response=>response.text())
+    .then(text => courtResults(text.trim().split(/\r?\n/).map(line => JSON.parse(line))))
+    .catch(() => { $('court-study').hidden = true; }); // The static table follows.
+}

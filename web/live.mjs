@@ -137,11 +137,12 @@ export function demandTrace(series) {
 
 // A queue event is about one packet copy. A request is unsent only once
 // every chance to put its first copy on air has passed.
-export function liveProbeReading(test, submitting = false) {
+export function liveProbeReading(test, submitting = false, sendAt = null) {
+  const request = sendAt == null ? 'Submitting…' : 'Request at ' + clock(sendAt);
   if (!test || test.tracing)
-    return { latest: submitting ? 'Submitting…' : test ? 'Finding route…' : 'Ready to send' };
+    return { latest: submitting ? request : test ? 'Finding route…' : 'Ready to send' };
   const status = [];
-  if (submitting) status.push('Submitting…');
+  if (submitting) status.push(request);
   status.push('#' + test.number);
   if (test.dropped) status.push('Dropped before send');
   else if (test.retrying) status.push('Retry pending');
@@ -282,8 +283,12 @@ export function createLive(element, {
     state();
   });
   function state() {
-    const status = stream.tuning ? (timer.playing ? 'Applying' : 'On play') : timer.playing ? 'Live' : 'Paused';
-    text(find('state'), status);
+    const label = find('state');
+    const status = stream.tuning ? 'Edit ' + clock(stream.editAt) : timer.playing ? 'Live' : 'Paused';
+    text(label, status);
+    label.title = stream.tuning
+      ? 'Latest edit takes effect at ' + clock(stream.editAt) + ' on the simulation clock. Earlier traffic is already computed.'
+      : '';
     bar.dataset.running = timer.playing;
   }
   function showChart() {
@@ -343,7 +348,7 @@ export function createLive(element, {
     state();
     text(find('time'), clock(timer.time));
     send.disabled = stream.sending || !!load.test?.tracing;
-    const probe = liveProbeReading(load.test, stream.sending);
+    const probe = liveProbeReading(load.test, stream.sending, stream.sendAt);
     find('probe').hidden = !load.test && !stream.sending;
     text(find('latest'), stream.sender() + ' · ' + probe.latest);
     text(find('copies'), probe.copies ?? '');

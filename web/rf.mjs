@@ -147,15 +147,17 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
     dy = b.y - ay;
   const za = ground[index(ax, ay)] + ha,
     zb = ground[index(b.x, b.y)] + hb;
-  const screens = c.structures ? structureGrid(c.venue2026) : null;
-  const structures = screens && structureRegistry(c.venue2026);
+  // Preserve the historical raster for the archived layout. Every
+  // registered 2026 footprint uses its rotated outline below.
+  const screens = c.structures && !c.venue2026 ? structureGrid(false) : null;
+  const structures = screens && structureRegistry(false);
   let peaks, dominant;
   // Clear central venue has no camp parcels. Use the finer roof grid only
   // where the segment's bounding box can intersect parking.
   const parking = cars && !(Math.min(ax, b.x) > 918 && Math.max(ax, b.x) < 1361 && Math.max(ay, b.y) < 1040);
   // Roof sensitivity keeps the same sample positions for every other loss.
   const sampleCars = parking && !site.ignoreRoofs;
-  const steps = Math.ceil(d / (parking ? 0.75 : fine || screens ? 1.5 : 3)),
+  const steps = Math.ceil(d / (parking ? 0.75 : fine || c.structures ? 1.5 : 3)),
     step = d / steps;
   const curvature = (d * d) / (2 * (4 / 3) * 6371000);
   let canopy = 0,
@@ -281,9 +283,41 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
       if (exposure) noCars = Math.max(noCars, partialLoss(aboveTerrain, s.kind));
     }
   }
-  const hits = c.venue2026 && crossings(ax, ay, dx, dy, !!screens, site.auditWithoutBoundary);
+  const hits = c.venue2026 && crossings(ax, ay, dx, dy, c.structures === true, site.auditWithoutBoundary);
   if (hits) for (const hit of hits) {
     const { s, u } = hit, q = 1 - u;
+    if (!s.rfClass) {
+      // Integrate only inside the clipped chord. Use at least one sample
+      // even for corner grazes and the same subdivisions in reverse.
+      // Keep the highest edge per roof, then the strongest excess overall.
+      const span = hit.exit - hit.entry;
+      const n = Math.max(1, Math.ceil(span * steps - 1e-9));
+      let peak = -Infinity;
+      for (let k = 0; k < n; k++) {
+        const t = hit.entry + (k + 0.5) * span / n, r = 1 - t;
+        const groundAt = ground[index(ax + dx*t, ay + dy*t)] + curvature*t*r;
+        const clearance = za*r + zb*t - groundAt - s.height;
+        peak = Math.max(peak, -Math.SQRT2 * clearance / Math.sqrt(wavelength*d*t*r));
+        if (profile) {
+          const sample = profile[Math.min(steps - 1, Math.floor(t*steps))];
+          if (!sample.screen || (sample.screenHeight ?? sample.screen.height) < s.height) {
+            sample.screen = s;
+            sample.screenHeight = s.height;
+            sample.screenBottom = 0;
+          }
+          if (clearance <= 0) canReflect = false;
+        }
+      }
+      const aboveTerrain = knife(peak) - flat - terrain;
+      const excess = partialLoss(aboveTerrain - vehicle, s.kind);
+      if (obstacles) obstacles.push({ screen: s, excess });
+      if (excess > structure) {
+        structure = excess;
+        dominant = s.name;
+      }
+      if (exposure) noCars = Math.max(noCars, partialLoss(aboveTerrain, s.kind));
+      continue;
+    }
     const earth = ground[index(ax + dx*u, ay + dy*u)] + curvature*u*q;
     hit.above = za*q + zb*u - earth;
     hit.factor = Math.SQRT2 / Math.sqrt(wavelength*d*u*q);
