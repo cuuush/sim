@@ -1,6 +1,6 @@
 import { M } from './map-scale.mjs';
 import { structures } from './structures.mjs';
-import { hedges } from './maze.mjs';
+import { venueBarriers } from './perimeter.mjs';
 import { forestFloors } from './forest-stages.mjs';
 
 // Index rotated rectangles once, outside the person sampling loop. Grow
@@ -8,7 +8,7 @@ import { forestFloors } from './forest-stages.mjs';
 // exclusion at a single point still permits people on both ends of a stage.
 const blocks = new Map();
 const corners = [];
-for (const s of [...structures, ...hedges]) {
+for (const s of [...structures, ...venueBarriers]) {
   if (s.walkThrough) continue;
   const angle = s.angle * Math.PI / 180;
   const margin = s.kind === 'stage' ? 4 : 0.25;
@@ -118,7 +118,7 @@ export function audienceWeight(i, p) {
   return Math.exp(-2.6 * depth) * (1 - 0.5 * lateral ** 2);
 }
 
-// Smaller venues have distinct plans. The topiary surrounds an open
+// Smaller venues have distinct plans. The maze surrounds an open
 // forecourt, and the woodland stages use the actual shapes we render.
 const garden = {
   roof: structures.find(s => s.name === 'Center Stage · Wander Whirled'),

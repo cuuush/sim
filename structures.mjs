@@ -3,7 +3,7 @@
 // heights are meters. Angles are clockwise from east along the width.
 import { M } from './map-scale.mjs';
 import { paintMix, paintShade } from './field-art.mjs';
-import { gaBuildings, wheelBase } from './entrance.mjs';
+import { brainery, gaBuildings, wheelBase } from './entrance.mjs';
 import { forestFloors, forestStructures, isForestStage, drawForestStages } from './forest-stages.mjs';
 
 const roof = (kind) => (name, x, y, width, depth, angle, height) => ({
@@ -237,7 +237,7 @@ const village = new Map([
 // long continuous awnings with service trucks behind them. The workshop
 // platform sits in the southern frontage, with shade out over its apron.
 const mainStreet = new Map([
-  tent('Main Street · Brainery', 727, 1021.25, 15, 8, 181, 4.5),
+  brainery,
   vendor('GA gate · lockers', 878, 965, 11, 5, -20, 3),
 ].map(s => [s.name, s]));
 export const structures = [
@@ -254,10 +254,10 @@ export const structures = [
   arcade('northeast arcade', 816.3, 826, true, 983.5),
   arcade('east awnings', 834, 846, true, 984),
   arcade('south end', 687, 701.55, false, 1020.6),
-  arcade('backstage store', 718.4, 721.7, false, 1021.2),
+  arcade('backstage store', 718.4, 732, false, 1021.2),
   arcade('southwest arcade', 732.3, 741, false, 1021.4),
-  arcade('south arcade', 741.4, 762, false, 1021.8),
-  arcade('south central arcade', 766.5, 793.5, false, 1022.4),
+  arcade('south arcade', 741.4, 761.75, false, 1021.8),
+  arcade('south central arcade', 772.25, 793.5, false, 1022.4),
   arcade('southeast arcade', 810.5, 837.3, false, 1023.5),
   arcade('southeast end', 846.6, 853, false, 1024.1),
   truck('Main Street · north delivery 1', 701, 974, 7.6, 2.5, 1, 3.6),

@@ -236,7 +236,7 @@ export const interactiveDefaults = {
 export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
 // The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
 export const webDefaults = {
-  ...planningDefaults, preset: 'MediumTurbo', venue2026: true, forestFence: false,
+  ...planningDefaults, preset: 'MediumTurbo', venue2026: true,
   nearbySquads: true, stableDevices: true, setMotion: 'during', moveShare: 5, departShare: 40, setStage: 1,
   carryMix: { clip: 80, pack: 20, pocket: 0 }, squadShare: 100, variedSquads: true,
 };

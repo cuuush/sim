@@ -113,10 +113,6 @@ function settingsFrom(c) {
     if (typeof c.venue2026 !== 'boolean') return null;
     settings.venue2026 = c.venue2026;
   }
-  if (c.forestFence !== undefined) {
-    if (typeof c.forestFence !== 'boolean') return null;
-    settings.forestFence = c.forestFence;
-  }
   if (c.carryMix !== undefined) {
     if (!carryKeys.every(k => inRange(c.carryMix?.[k], [0, 100])) ||
         carryKeys.reduce((sum, k) => sum + c.carryMix[k], 0) !== 100) return null;
@@ -220,7 +216,7 @@ const scenarioGroups = [
 ];
 
 export function settingsStore(params, storage = () => localStorage) {
-  const linked = ['scenario', 'source', 'inspect', 'fences'].some((key) => params.has(key)) ||
+  const linked = ['scenario', 'source', 'inspect'].some((key) => params.has(key)) ||
     Object.hasOwn(builds, params.get('firmware')) || Object.hasOwn(presets, params.get('preset'));
   let error = '',
     previous,

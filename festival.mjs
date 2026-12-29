@@ -4,6 +4,7 @@
 import { camps, clamp, LOW, random, stages, W } from './scene.mjs';
 import { traceFootways, entries, venueGates, avenueWidth, trailWidth } from './footways.mjs';
 import { maze } from './maze.mjs';
+import { M } from './map-scale.mjs';
 import { canopyStats } from './trees.mjs';
 import { wheelBase } from './entrance.mjs';
 
@@ -172,7 +173,7 @@ const names = [
   [790, 554, 'HIGHER LOVE', 0.215, 3.6, 193],
   [1483, 660, 'GOOD LIFE', 0.35, 3.4, 191],
   [763, 837, 'MAPLEWOODS', 0.48, 3.4, 142],
-  [770, 1001, 'MAIN STREET', 0.54, 3.4, 150],
+  [727, 993, 'MAIN STREET', 0.54, 3.4, 150],
   [780, 1556, 'LUCKY LAKE', 0, 5, 175],
   [1312, 985, 'WILDWOOD LAKE', 0.38, 5, 179],
   [1200, 1390, 'SOUTH\nENTRANCE', 0.45, 4, 116],
@@ -409,64 +410,41 @@ function ferrisWheel(ctx) {
   fill(ctx, ring(3), '#fff0b4');
 }
 
-// The same paths locate the hedge walls for the walking model. Batch the
-// scalloped crowns, leaves and lamps by colour once. No scaled bitmaps at
-// walking zoom, and no foliage work outside this small corner of the map.
+// Use the walking and RF polylines for the artificial grass panels.
+// Work in local coordinates so the install rotates as a single piece.
 let garden;
 function gardenPaths() {
-  const spine = new Path2D(), crowns = new Path2D(), leaves = new Path2D();
-  const light = new Path2D(), lamps = new Path2D(), stars = new Path2D();
-  const blooms = new Path2D(), pollen = new Path2D();
-  const rng = random(173);
-  function disc(shape, x, y, r) {
-    shape.moveTo(x + r, y);
-    shape.arc(x, y, r, 0, 2 * Math.PI);
-    shape.closePath();
-  }
+  const spine = new Path2D(), seams = new Path2D(), tips = new Path2D();
   for (const line of maze.walls) {
     spine.moveTo(line[0], line[1]);
     for (let i = 2; i < line.length; i += 2) {
       const x = line[i], y = line[i + 1], dx = line[i - 2] - x, dy = line[i - 1] - y;
       spine.lineTo(x, y);
-      const n = Math.ceil(Math.hypot(dx, dy) / 0.83);
+      const n = Math.ceil(Math.hypot(dx, dy) * M / 3.05);
       for (let j = 0; j < n; j++) {
         const u = x + dx * j / n, v = y + dy * j / n;
-        disc(crowns, u, v, 0.73 + 0.18 * rng());
-        disc(leaves, u - 0.17, v - 0.25, 0.32 + 0.13 * rng());
-        disc(leaves, u + 0.28, v - 0.17, 0.21 + 0.13 * rng());
-        disc(light, u + 0.44 * (rng() - 0.5), v - 0.48, 0.08 + rng() * 0.12);
-        // Small white flowers among the foliage in the event photo.
-        if (j && rng() < 0.33) {
-          const px = u + 0.6 * (rng() - 0.5), py = v - 0.18 + 0.48 * (rng() - 0.5);
-          for (let k = 0; k < 5; k++) {
-            const a = k * Math.PI * 2 / 5;
-            disc(blooms, px + Math.cos(a) * 0.13, py + Math.sin(a) * 0.13, 0.1);
-          }
-          disc(pollen, px, py, 0.087);
-        }
+        const a = dx ? 0 : 0.17, b = dy ? 0 : 0.17;
+        seams.moveTo(u - a, v - b);
+        seams.lineTo(u + a, v + b);
       }
     }
-    const x = line.at(-2), y = line.at(-1);
-    disc(lamps, x, y, 0.66);
-    stars.moveTo(x, y - 0.56);
-    for (let j = 1; j < 8; j++) {
-      const a = j * Math.PI / 4, r = j % 2 ? 0.19 : 0.56;
-      stars.lineTo(x + r * Math.sin(a), y - r * Math.cos(a));
+    for (const i of [0, line.length - 2]) {
+      tips.moveTo(line[i] + 0.22, line[i + 1]);
+      tips.arc(line[i], line[i + 1], 0.22, 0, 2 * Math.PI);
     }
-    stars.closePath();
   }
   const lawn = path('M-40 24Q-40 9 -26 -9Q-19 -23 -10 -32Q1 -39 14 -32L31 -32Q43 -33 41 -20' +
     'Q40 11 19 23Q-6 34 -32 28Q-40 28 -40 24Z');
-  // Worn entrance between the southern hedge ends joins the approach
+  // Worn entrance between the southern fence ends joins the approach
   // from the forest, without projecting another trail through the crowd.
   const entry = path('M-6 32Q1 29 -1 19Q-2 13 4 11Q8 15 7 19Q5 25 8 28Z');
-  return { lawn, entry, spine, crowns, leaves, light, lamps, stars, blooms, pollen };
+  return { lawn, entry, spine, seams, tips };
 }
-function drawGarden(ctx, { sx, sy, z, w, h }) {
+export function drawGarden(ctx, { sx, sy, z, w, h }) {
   if (sx(maze.x + 54) < 0 || sy(maze.y + 54) < 0 || sx(maze.x - 54) > w || sy(maze.y - 54) > h) return;
   garden ??= gardenPaths();
-  const { lawn, spine, crowns, leaves, light, lamps, stars } = garden;
-  const width = maze.thickness + clamp(1.3 / z - 0.7, 0, 1.25);
+  const { lawn, spine, seams, tips } = garden;
+  const width = Math.max(maze.thickness, Math.min(2.5, 3.5 / z));
   ctx.save();
   ctx.translate(maze.x, maze.y);
   ctx.rotate(maze.angle * Math.PI / 180);
@@ -474,26 +452,20 @@ function drawGarden(ctx, { sx, sy, z, w, h }) {
   stroke(ctx, lawn, '#def57a60', 1.2);
   fill(ctx, garden.entry, '#ebd689a1');
   stroke(ctx, garden.entry, '#f8dc8c64', 1.3);
-  ctx.translate(0, 1);
-  stroke(ctx, spine, '#244c228f', width + 0.75);
-  ctx.translate(0, -1);
-  stroke(ctx, spine, '#0e3329', width + 0.48);
-  stroke(ctx, spine, '#096247', width);
-  ctx.translate(0, -0.24);
-  stroke(ctx, spine, '#48ad58', width * 0.67);
-  if (z >= 1.4) {
-    fill(ctx, crowns, '#268b51');
-    fill(ctx, leaves, '#6bc94b');
-    if (z >= 4) {
-      fill(ctx, light, '#d0f37a');
-      fill(ctx, garden.blooms, '#fffdea');
-      if (z >= 9) fill(ctx, garden.pollen, '#f4ac36');
-    }
-  }
-  if (z >= 2.4) {
-    stroke(ctx, lamps, '#133936', 0.35);
-    fill(ctx, lamps, '#cb7625');
-    fill(ctx, stars, '#fff49c');
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'square';
+  // Dark vertical face under a slim edge of illuminated green turf.
+  ctx.translate(0, 0.54);
+  stroke(ctx, spine, '#24492266', width + 0.36);
+  ctx.translate(0, -0.54);
+  stroke(ctx, spine, '#103e31', width + 0.28);
+  stroke(ctx, spine, '#318351', width);
+  ctx.translate(0, -0.075);
+  stroke(ctx, spine, '#a5d651', width * 0.46);
+  if (z >= 3.5) {
+    stroke(ctx, seams, '#284d3f', 0.085);
+    stroke(ctx, tips, '#193328', 0.13);
+    fill(ctx, tips, '#f3bc62');
   }
   ctx.restore();
 }

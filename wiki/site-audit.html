@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Six sources of uncertainty in the radio model · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>5</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section" open><summary>Coverage and beacon placement <small>8</small></summary>
+    <ul><li><a href="site-audit.html" aria-current="page">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>9</small></summary>
+    <ul><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>6</small></summary>
+    <ul><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#what-to-trust">What to trust</a><a href="#local-interference">Local interference</a><a href="#crowd-bottlenecks">Crowd bottlenecks</a><a href="#card-orientation-and-beacon-mounts">Card orientation and beacon mounts</a><a href="#camp-lanes-and-service-parking">Camp lanes and service parking</a><a href="#stage-wings-and-production-gear">Stage wings and production gear</a><a href="#understory-and-wet-vegetation">Understory and wet vegetation</a><a href="#reproduce-the-checks">Reproduce the checks</a></details></aside>
+      <article><div class="meta"><a href="./">Coverage and beacon placement</a><a href="https://github.com/cuuush/sim/blob/main/SITE-AUDIT.md">Markdown →</a></div>
+
+      <h1 id="six-sources-of-uncertainty-in-the-radio-model">Six sources of uncertainty in the radio model</h1>
+<p><strong>For channel use, first check what the radio counted. For coverage, test both directions and move the radios a few metres.</strong> Those checks address the biggest risks we found when interpreting the simulator. Entry queues also need a separate model before we can use this tool to predict a gate rush.</p>
+<p>We tested the updated 2026 <a href="structures.html">venue map</a> with 50,000 attendees, 500 handhelds, ten camp radios and Medium Turbo. The results below come from code checks and controlled simulations. We have no simultaneous field measurements for these paths. The tests do not establish a festival-wide airtime target.</p>
+<h2 id="what-to-trust">What to trust</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>What the checks tell us</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="#local-interference">Can I compare the meter to an observer?</a></td>
+<td>The meter arithmetic matched EF27. Which frames reached the observer is still a major uncertainty.</td>
+</tr>
+<tr>
+<td><a href="#crowd-bottlenecks">Will a set change jam the gates?</a></td>
+<td>The model moves stage audiences. The same people remained in the gate queues throughout the test.</td>
+</tr>
+<tr>
+<td><a href="#card-orientation-and-beacon-mounts">Will a camp beacon hear my reply?</a></td>
+<td>Even with an identical path, a return transmission can have 7–8.5 dB less margin in the model.</td>
+</tr>
+<tr>
+<td><a href="#camp-lanes-and-service-parking">Where should I put it?</a></td>
+<td>Test several spots near the proposed mount. Regular parking rows create unusually clear paths.</td>
+</tr>
+<tr>
+<td><a href="#stage-wings-and-production-gear">Are the sides of the stage blocked?</a></td>
+<td>The map includes the production core and mixing booth. We need heights and positions for the side equipment.</td>
+</tr>
+<tr>
+<td><a href="#understory-and-wet-vegetation">What changes after rain?</a></td>
+<td>The canopy map cannot tell how much wet vegetation sits at backpack height.</td>
+</tr>
+</tbody></table>
+</div><h2 id="local-interference">Local interference</h2>
+<p><strong>The meter can miss a busy channel.</strong> Detectable airtime is the fraction of the last 60 seconds covered by at least one signal above a listener’s threshold. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L35-L61">EF27’s meter</a> counts transmissions and completed reads in six rotating ten-second buckets. A duplicate or damaged payload can count. A lost header with no completed read earns nothing. The map listeners are passive, so they add no transmissions of their own.</p>
+<p>We ran <a href="https://github.com/cuuush/sim/blob/main/scripts/noise-probe.mjs">100 controlled events</a> spaced 400 milliseconds apart. Each frame was 60 bytes on air, took 100.608 ms and reached the listener at −90 dBm. We gave the competing frame equal power.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Frames per event</th>
+<th align="right">Detectable airtime</th>
+<th align="right">Meter</th>
+<th align="right">Time credited as bad reads</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>One clean frame</td>
+<td align="right">16.77%</td>
+<td align="right">16.67%</td>
+<td align="right">0 s</td>
+</tr>
+<tr>
+<td>Two starting together</td>
+<td align="right">16.77%</td>
+<td align="right">0%</td>
+<td align="right">0 s</td>
+</tr>
+<tr>
+<td>Second starts 10 ms later</td>
+<td align="right">18.43%</td>
+<td align="right">0%</td>
+<td align="right">0 s</td>
+</tr>
+<tr>
+<td>Second starts 40 ms later</td>
+<td align="right">23.43%</td>
+<td align="right">16.67%</td>
+<td align="right">10 s</td>
+</tr>
+</tbody></table>
+</div><p>In the last case the receiver had acquired the first header before the second frame arrived. The collision spoiled the payload. The meter credited that damaged read in whole milliseconds. These deliberately extreme overlaps illustrate the counting rule. They give no estimate of how frequently festival traffic collides.</p>
+<p>A <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef_meter.mjs">replay through EF27’s C++ counter</a> matched all <strong>19,280 readings</strong> to the millisecond for the afternoon and night runs. That verifies the arithmetic given the simulated radio events. It leaves open the question of which events a real receiver would produce.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">simulator</a> uses a common noise increase across the grounds and a 6 dB capture rule for overlapping mesh signals. EF27 checks ongoing reception and uses chip-specific channel detection on the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.cpp#L711-L781">LR1110</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp#L763-L815">LR2021</a>. Turning up global noise also changes simulated forwarding delays. It cannot reproduce local bursts or receiver overload.</p>
+<p><strong>Field check.</strong> Record local counters, in-band power, header errors, bad reads and duplicates simultaneously at a stage and in camp. Include modem settings, uptime and known test sends. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/Telemetry/DeviceTelemetry.cpp#L24-L51">Remote telemetry</a> can omit busy periods. Compare the same device, location and time window before adjusting the model.</p>
+<h2 id="crowd-bottlenecks">Crowd bottlenecks</h2>
+<p>We tracked individual positions in all four security queues every five seconds for a ten-minute Sherwood Court set change. <strong>Nobody entered or left those queue rectangles.</strong> Afternoon counts stayed at 531 at GA and 34, 36 and 34 at the three Good Life entrances. At night they stayed at 24, 1, 6 and 3. Counts include bystanders. The <a href="https://github.com/cuuush/sim/blob/main/web/set-motion.mjs">route planner</a> selects walkers from seven stage audiences. It leaves people assigned to paths, gates and camps in place.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/web/moving-links.mjs">Moving radios</a> update position every five seconds. The surrounding crowd on those paths uses the nearest minute, which can be 30 seconds early or late. We recomputed crowd loss every five seconds for nine 12 m paths at backpack height. The table shows absolute differences from that reference, with 1,089 comparisons per crowd.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Crowd</th>
+<th align="right">Median difference</th>
+<th align="right">95th percentile</th>
+<th align="right">Maximum</th>
+<th align="right">95th percentile if updated every 15 s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td align="right">0.16 dB</td>
+<td align="right">1.77 dB</td>
+<td align="right">5.00 dB</td>
+<td align="right">0.98 dB</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">0.36 dB</td>
+<td align="right">4.06 dB</td>
+<td align="right">8.35 dB</td>
+<td align="right">2.04 dB</td>
+</tr>
+</tbody></table>
+</div><p>The biggest difference occurred 210 seconds into the night run on the Tripolee–Ranch approach. These numbers measure the effect of sampling frequency in one simulated crowd. They do not measure field error or imply a particular change in channel use.</p>
+<p><strong>Next check.</strong> Try refreshing changed crowd cells every 15 seconds during departures, keeping each wearer’s own density contribution aligned with their location. Benchmark delivery and phone workload. At each gate, record arrivals, exits, open lanes and line length every 30 seconds. Use actual processing rates to test queue buildup and drainage on another set.</p>
+<h2 id="card-orientation-and-beacon-mounts">Card orientation and beacon mounts</h2>
+<p><strong>Hearing a camp beacon does not guarantee a reply will get back.</strong> At 24.5 dBm camp power and 20 dBm handheld power, the model gives the downlink 7.2 dB more margin for a T1000-E and 8.5 dB for an X1. That includes <a href="https://github.com/cuuush/sim/blob/main/web/receivers.mjs">modeled receive thresholds</a> of −123.51 dBm at camp, −126.2 dBm for the T1000-E and −127.5 dBm for the X1.</p>
+<p>The camp threshold is generic. <a href="https://store.rakwireless.com/products/meshtastic-1w-lora-booster-kit-rak3401">RAK’s kit</a> includes a receive amplifier and filter. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/BUILD.md#L67-L75">EF27’s build notes</a> leave the exact board uncertain. Camp map labels sample a direction-averaged handheld at that spot.</p>
+<p>Both <a href="https://wiki.seeedstudio.com/t1000_e_intro/">T1000-E</a> and <a href="https://wiki.seeedstudio.com/meshtracker_x1_intro/">X1</a> use internal antennas. Both get −2 dBi in the model. Turning a wearer from facing away to facing the other radio raises assumed body loss from 2.75 to 8.25 dB for an exterior clip and from 4.13 to 9.63 dB inside a pack. The <a href="https://docs.rakwireless.com/product-categories/meshtastic/wismesh-starter-kit-rak3401/overview/">camp antenna</a> gets 2 dBi without a separate cable, tilt or metal canopy correction.</p>
+<p><strong>Field check.</strong> Swap cards on the same wearer and rotate in 90° steps. Compare an exterior clip, bottle sleeve and inside-pack placement at equal height. At camp, keep the cable and height fixed while moving the antenna away from the metal canopy. Test height separately. Alternate transmission directions and record misses.</p>
+<h2 id="camp-lanes-and-service-parking">Camp lanes and service parking</h2>
+<p><strong>Moving one endpoint 3 m along its aisle changed modeled roof loss by at least 6 dB on 271 of 480 paths.</strong> The <a href="https://github.com/cuuush/sim/blob/main/web/vehicles.mjs">parking generator</a> aligns adjacent rows with 5.5 m aisles. The <a href="https://aegwebprod.blob.core.windows.net/content/electric-forest/2025/photo-carousels/ga-amenities/1.jpg">GA aerial</a> supports rows of cars. The <a href="https://www.electricforest.com/pass-types/">pass guide</a> gives approximately 12 × 35 ft per GA car site. Actual row offsets, RV mixtures and companion parking remain uncertain.</p>
+<p>We sampled 120 positions on each of four Camp Bass aisles. Each test subtracted a calculation with the same path and parked roofs disabled. There was no crowd or packet traffic in this comparison.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Path of about 54 m</th>
+<th align="right">Median extra loss</th>
+<th align="right">Zero extra loss</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Along an aisle at 1.22 m</td>
+<td align="right">0 dB</td>
+<td align="right">480/480</td>
+</tr>
+<tr>
+<td>Across two aisle spacings at 1.22 m</td>
+<td align="right">9.5 dB</td>
+<td align="right">225/480</td>
+</tr>
+<tr>
+<td>Across, receiver raised to 3 m</td>
+<td align="right">3.3 dB</td>
+<td align="right">229/480</td>
+</tr>
+<tr>
+<td>Across, receiver shifted sideways 3 m at 1.22 m</td>
+<td align="right">12.8 dB</td>
+<td align="right">34/480</td>
+</tr>
+</tbody></table>
+</div><p>Service trucks have a separate geometry issue. Across 50,000 handheld-to-camp paths, exact horizontal intersections identified 6,986 paths through at least one of the 41 vehicle footprints. The <a href="https://github.com/cuuush/sim/blob/main/web/structure-loss.mjs">1.5 m grid</a> missed 346 and marked 387 more where the line cleared every truck. Whether those differences matter for delivery depends on height and signal margin.</p>
+<p><strong>Next check.</strong> Compare continuous truck intersections to grid sampling in the link budget. Repeat camp placement tests with several parking alignments. Measure paths along and across real aisles at backpack and canopy heights before ranking sites.</p>
+<h2 id="stage-wings-and-production-gear">Stage wings and production gear</h2>
+<p>All three main stages have a production core, mixing booth and backstage equipment. The footprints omit separate speaker arrays, LED wings and low speaker stacks. The photographs show their presence but cannot establish the gaps underneath.</p>
+<p>To find potentially sensitive paths we placed an imaginary 5 × 1 m strip just beyond each end of the three stage fronts. We counted paths through a strip that missed all three cores. We assigned no signal loss to the strips.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Direct links to camp</th>
+<th align="right">Afternoon</th>
+<th align="right">Peak night</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Crossed a strip, out of 25,000</td>
+<td align="right">106</td>
+<td align="right">132</td>
+</tr>
+<tr>
+<td>Crossed a strip and exceeded camp sensitivity</td>
+<td align="right">24</td>
+<td align="right">44</td>
+</tr>
+<tr>
+<td>Handhelds whose only audible routes to camp crossed strips, out of 2,500</td>
+<td align="right">2</td>
+<td align="right">18</td>
+</tr>
+</tbody></table>
+</div><p>The test suggests a localized risk near stage edges. It excludes handheld relays, reflections and interference. Measure the lower and upper edges of solid screens, then compare paths on each side during setup and a set. Record idle noise to distinguish physical screening from interference.</p>
+<h2 id="understory-and-wet-vegetation">Understory and wet vegetation</h2>
+<p>The <a href="trees.html">canopy map</a> combines 2017 lidar with 2022 imagery. The model assigns the same loss below open trunks and dense brush under the same crown. Unmapped brush contributes none. These simplifications can bias different links in opposite directions.</p>
+<p><a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I%21%21PDF-E.pdf#page=5">ITU-R P.833-10</a> describes the curve using 949 MHz mixed woodland measurements with one terminal in the woods. Applying it near 915 MHz to several tree stands is an extrapolation. The roughly 20% change discussed there concerns the loss rate for leaf-on versus leafless trees. It supplies no rain adjustment.</p>
+<p>On a 259 m Sherwood path, 223 m of modeled woodland produced 20.16 dB of vegetation loss. Halving the effective depth gave 13.54 dB. Raising the per-metre rate 20% gave 21.74 dB. Raising the entire loss by 20% gave 24.19 dB because the current slider also raises the ceiling. These are sensitivity tests.</p>
+<p><strong>Field check.</strong> Compare clear-trunk, brushy and open paths when dry and after rain. Hold crowd density, fence crossings and orientation as constant as possible. Record misses as well as signal levels. Verify any adjustment on separate routes and days.</p>
+<h2 id="reproduce-the-checks">Reproduce the checks</h2>
+<p>Run these commands from the simulator repository. The <a href="https://github.com/cuuush/sim/blob/main/scripts/camps-obstructions.mjs">camp and stage checks</a> use five radio layouts per scene, seeds 42–46. The <a href="https://github.com/cuuush/sim/blob/main/scripts/gates-probe.mjs">crowd check</a> uses radio seed 42, with 40% leaving Sherwood and 5% leaving other stages. The crowd seed is 2025. The last command needs a local EF27 Git checkout containing commit <code>5741a58</code> and a C++17 compiler.</p>
+<pre><code class="language-sh">node scripts/camps-obstructions.mjs
+node scripts/gates-probe.mjs
+node scripts/noise-probe.mjs
+node scripts/check_ef_meter.mjs ../firmware --current
+</code></pre>
+<p>See also the <a href="structures.html#what-happened-in-the-simulation">fence comparison</a> and the <a href="channel-use.html">guide to airtime readings</a>.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/SITE-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

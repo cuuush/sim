@@ -17,7 +17,7 @@ export function siteTag(site) {
 
 function pathSettings(c) {
   return [c.seed, c.shadow, c.handheld, c.cardGain, c.wear, c.crowdSlope, c.crowdCap, c.bodies, c.forest,
-    ...(c.structures ? [structureRevision(c.venue2026, c.forestFence)] : [])];
+    ...(c.structures || c.venue2026 ? [structureRevision(c.venue2026, !!c.structures)] : [])];
 }
 
 export function geometryTag(terrain, c, nodes, density = checksum(terrain.density)) {
@@ -262,7 +262,7 @@ export function rasterKey(scan, c, source) {
     c.crowdCap,
     c.bodies,
     c.forest,
-    ...(c.structures ? [structureRevision(c.venue2026, c.forestFence)] : []),
+    ...(c.structures || c.venue2026 ? [structureRevision(c.venue2026, !!c.structures)] : []),
     node.x,
     node.y,
     node.fx,

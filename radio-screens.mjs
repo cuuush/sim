@@ -4,7 +4,7 @@
 import { M } from './map-scale.mjs';
 import { entranceScreens } from './entrance.mjs';
 import { presetTents } from './effortless.mjs';
-import { fencePanels } from './perimeter.mjs';
+import { venueBarriers } from './perimeter.mjs';
 import { structures } from './structures.mjs';
 
 // ITU-R P.2040-4 §2.2.2.2, normal incidence on an air/slab/air interface.
@@ -48,19 +48,23 @@ function indexScreens(screens) {
   }
   return [...all.values()];
 }
-const groups = indexScreens(radioScreens);
-const withPerimeter = groups.concat(indexScreens(fencePanels));
+const buildings = indexScreens(radioScreens.filter(s => s.rfClass !== 'fence'));
+const security = indexScreens(radioScreens.filter(s => s.rfClass === 'fence'));
+const barriers = security.concat(indexScreens(venueBarriers));
+const groups = buildings.concat(barriers);
+const auditBaseline = buildings.concat(security);
 
 // Parametric slab clipping in the plane. Using midpoint of the intercepted
 // segment makes the height calculation independent of transmission direction.
 // Sample count and map zoom cannot erase a 5 cm-wide fence.
-export function crossings(ax, ay, dx, dy, forestFence = false) {
+export function crossings(ax, ay, dx, dy, buildingsOn = true, auditWithoutBoundary = false) {
   const length = Math.hypot(dx, dy);
   if (!length) return;
   const mx = ax + dx / 2, my = ay + dy / 2;
   const rx = Math.abs(dx)/2, ry = Math.abs(dy)/2;
   let hits;
-  for (const g of forestFence ? withPerimeter : groups) {
+  const index = auditWithoutBoundary ? (buildingsOn ? auditBaseline : security) : (buildingsOn ? groups : barriers);
+  for (const g of index) {
     if (Math.abs(g.x - mx) > rx + g.radius || Math.abs(g.y - my) > ry + g.radius ||
         Math.abs((g.x - ax)*dy - (g.y - ay)*dx) > length*g.radius) continue;
     for (const { s, w, h, radius, co, si } of g.rows) {
@@ -95,7 +99,7 @@ export function crossings(ax, ay, dx, dy, forestFence = false) {
       }
       // At a shared corner the two adjoining panels can intercept the
       // same chord. Report it only once in the link inspector.
-      if (s.scrim && hits?.some(h => h.s.name === s.name && Math.abs(h.u - u) * length * M < 2 * s.depth)) continue;
+      if (s.cover && hits?.some(h => h.s.cover === s.cover && Math.abs(h.u - u) * length * M < 2 * s.depth)) continue;
       (hits ??= []).push({ s, u, height });
     }
   }
@@ -121,7 +125,9 @@ export function screenLoss(hit, reference, knife, wave) {
       const metal = s.height > 1.5 ? meshReflection(wave, 0.05, 0.0025) : 0.016 / 0.125;
       // Dry 130 g/m² polyethylene windscreen, approximated as a uniform
       // equal-mass film. Apply only to the power passing the wire grid.
-      const cloth = s.scrim ? slabTransmission(wave, 0.130 / 950, 2.3, 0.0005) : 1;
+      // No measured turf properties. Use the metal backing alone in the
+      // maze, without applying live foliage loss to artificial grass.
+      const cloth = s.cover === 'fabric' ? slabTransmission(wave, 0.130 / 950, 2.3, 0.0005) : 1;
       blocked = top * (1 - (1 - metal) * cloth);
       break;
     }

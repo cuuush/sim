@@ -6,9 +6,15 @@
   <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
   <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
 <main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
-      <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html" aria-current="page">Who moves between stages?</a></li><li><a href="gps-dynamics.html">Which movement triggers a position?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
-      <div class="toc"><b>On this page</b><a href="#choose-a-question">Choose a question</a><a href="#a-ten-minute-example">A ten-minute example</a><a href="#is-5-walking-at-once">Is 5% walking at once?</a><a href="#how-the-model-works">How the model works</a><a href="#what-evidence-is-missing">What evidence is missing?</a></div></aside>
-      <article><div class="meta"><a href="./">Current research</a><a href="https://github.com/cuuush/sim/blob/main/MOVEMENT.md">Markdown →</a></div>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>5</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>8</small></summary>
+    <ul><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>9</small></summary>
+    <ul><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section" open><summary>Movement, groups and GPS <small>6</small></summary>
+    <ul><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html" aria-current="page">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#choose-a-question">Choose a question</a><a href="#a-ten-minute-example">A ten-minute example</a><a href="#is-5-walking-at-once">Is 5% walking at once?</a><a href="#how-the-model-works">How the model works</a><a href="#what-evidence-is-missing">What evidence is missing?</a></details></aside>
+      <article><div class="meta"><a href="./">Movement, groups and GPS</a><a href="https://github.com/cuuush/sim/blob/main/MOVEMENT.md">Markdown →</a></div>
 
       <h1 id="who-moves-when-a-set-ends">Who moves when a set ends?</h1>
 <p>At Electric Forest, the stages rarely empty together. On Friday, June 26, 2026, the 9 pm Sherwood Court set ended at 10:15 pm. Tripolee ran to 10:45 pm and Ranch ran to 11 pm. See the <a href="https://electricforest.com/set-times/">official timetable</a> and <a href="https://plursky.com/past/electric-forest-2026/">text schedule</a>.</p>
@@ -35,29 +41,29 @@
 <td>Afternoon</td>
 <td>During sets</td>
 <td align="right">1,052</td>
-<td align="right">8</td>
+<td align="right">9</td>
 <td align="right">5</td>
 </tr>
 <tr>
 <td>Afternoon</td>
 <td>Sherwood Court ends</td>
 <td align="right">2,522</td>
-<td align="right">27</td>
+<td align="right">28</td>
 <td align="right">24</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>During sets</td>
 <td align="right">2,250</td>
-<td align="right">18</td>
-<td align="right">11</td>
+<td align="right">17</td>
+<td align="right">10</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>Sherwood Court ends</td>
 <td align="right">6,345</td>
-<td align="right">56</td>
-<td align="right">49</td>
+<td align="right">55</td>
+<td align="right">48</td>
 </tr>
 </tbody></table>
 </div><p>In the afternoon, Sherwood starts with 4,200 people. Changing its departure rate from 5% to 40% adds 1,470 walkers. At night its audience is 11,700 and the same change adds 4,095 walkers. People leaving early may already be at another stage by minute ten.</p>
@@ -76,37 +82,37 @@
 <tbody><tr>
 <td>Afternoon</td>
 <td>During sets</td>
-<td align="right">5.5</td>
+<td align="right">5.3</td>
 <td align="right">1.1%</td>
-<td align="right">5–18</td>
+<td align="right">5–16</td>
 </tr>
 <tr>
 <td>Afternoon</td>
 <td>Sherwood Court ends</td>
-<td align="right">16.5</td>
+<td align="right">16.3</td>
 <td align="right">3.3%</td>
-<td align="right">15–34</td>
+<td align="right">15–32</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>During sets</td>
-<td align="right">12.3</td>
-<td align="right">2.5%</td>
-<td align="right">17–31</td>
+<td align="right">12.2</td>
+<td align="right">2.4%</td>
+<td align="right">16–32</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>Sherwood Court ends</td>
 <td align="right">44.2</td>
 <td align="right">8.8%</td>
-<td align="right">49–68</td>
+<td align="right">48–68</td>
 </tr>
 </tbody></table>
-</div><p>With radio seed 42 at night, 56 handhelds left a stage when Sherwood ended. As many as 52 were walking at once and 45 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The <a href="gps-dynamics.html">GPS trigger</a> is displacement from the last accepted position, so someone can spend minutes walking without sending.</p>
+</div><p>With radio seed 42 at night, 55 handhelds left a stage when Sherwood ended. As many as 51 were walking at once and 44 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The <a href="gps-dynamics.html">GPS trigger</a> is displacement from the last accepted position, so someone can spend minutes walking without sending.</p>
 <p>Run <a href="https://github.com/cuuush/sim/blob/main/scripts/set_walkers.mjs">the walker count</a> with <code>node scripts/set_walkers.mjs</code> to reproduce the <a href="https://github.com/cuuush/sim/blob/main/out/set-walkers.csv">80 rows</a> for radio seeds 42–61. This checks variation in who has a radio. It does not estimate uncertainty in the actual departure rates, paths or pace.</p>
 <h2 id="how-the-model-works">How the model works</h2>
 <ol>
-<li>The simulator ranks people separately on each floor, then selects the nearest whole number for the chosen percentage. Increasing the share adds walkers without changing existing routes. People at camp and on paths, fixed beacons and manually placed radios stay put.</li>
+<li>The simulator ranks people separately on each floor, then selects the nearest whole number for the chosen percentage. Increasing the share adds walkers without changing existing routes. People at camp and on paths, fixed beacons and manually placed radios stay put. The <a href="site-audit.html#crowd-bottlenecks">gate audit</a> explains what this means for congestion studies.</li>
 <li>Half the people use choices shared within a 10 m square on the same floor. The other half choose individually. Nearby friends can leave together or split up. Group membership never forces a distant friend to move. Other stages attract walkers in proportion to their initial audience weights. A custom layout with only one stage populated sends walkers to the next stage in the list.</li>
 <li>Walkers approach a nearby entrance, follow connected paths and reach different points on the next dance floor. The simulator checks routes against stage barriers and <a href="structures.html">estimated vendor, truck and building footprints</a>. It leaves a person in place if no safe route exists. Each route has its own offset within the trail.</li>
 <li>Free walking speed ranges from 1.09 to 1.59 m/s. The starting density in a 12 m square reduces speed using the <a href="https://transp-or.epfl.ch/documents/technicalReports/PedCTM_2013.pdf#page=8">Weidmann relation</a>. The slowdown decays with a two-minute time constant. The spread of speeds and recovery time are assumptions.</li>

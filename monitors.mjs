@@ -149,7 +149,6 @@ export function listeners(c, scans, threshold, routeTime = t => t, rolling = fal
     c.forest,
     !!c.structures,
     !!c.venue2026,
-    !!c.forestFence,
     c.carryMix,
     c.crowdSlope,
     c.crowdCap,

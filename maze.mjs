@@ -1,11 +1,11 @@
 import { M } from './map-scale.mjs';
 
-// Approximate the stepped garden, open sides and southwest-to-northeast
-// axis on the illustrated 2026 venue map. These interior turns and the
-// hedge thickness are assumptions. They constrain walkers, not RF.
+// The green walls are tall fences faced with artificial grass. The
+// 2026 illustration gives the orientation, not the exact maze plan.
 export const maze = {
   x: 1119, y: 341, angle: -30,
-  thickness: 1.8, // map units
+  thickness: 0.12 / M, // panel with facing, in map units
+  height: 2.44, // estimated 8 ft
   walls: [
     // Western garden steps around the tree line. Leave the south end
     // and the centre open to the path leading from Sherwood Forest.
@@ -29,14 +29,15 @@ export const maze = {
 // Generate the same rotated rectangles as the other pedestrian barriers.
 // Touching runs overlap at the corners to avoid diagonal pinch points.
 const a = maze.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-export const hedges = [];
+export const mazePanels = [];
 for (const line of maze.walls) {
   for (let i = 2; i < line.length; i += 2) {
     const x = line[i], y = line[i + 1];
     const u = (x + line[i - 2]) / 2, v = (y + line[i - 1]) / 2;
     const length = Math.hypot(x - line[i - 2], y - line[i - 1]);
-    hedges.push({
-      kind: 'hedge', name: 'Wander Whirled',
+    mazePanels.push({
+      kind: 'fence', name: 'Wander Whirled · turf fence',
+      rfClass: 'fence', cover: 'turf', height: maze.height,
       x: maze.x + u * c - v * s, y: maze.y + u * s + v * c,
       angle: maze.angle + (x === line[i - 2] ? 90 : 0),
       width: (length + maze.thickness) * M, depth: maze.thickness * M,
