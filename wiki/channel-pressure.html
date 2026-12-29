@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What fills the queues? · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section" open><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html" aria-current="page">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#what-to-verify-first">What to verify first</a><a href="#checks">Checks</a></details></aside>
+      <article><div class="meta"><a href="./">Network load and delivery</a><a href="https://github.com/cuuush/sim/blob/main/CHANNEL-PRESSURE.md">Markdown →</a></div>
+
+      <h1 id="why-the-meter-can-fall-while-queues-get-worse">Why the meter can fall while queues get worse</h1>
+<p>Starting a transmission does not guarantee delivery. In one four-minute run, all 37 requested texts got on air both afternoon and night. The peak night scene still had 5,813 packets waiting at the end. With shorter messages, peak night queue drops rose to 3,333, yet all 37 text requests still started and the longest wait to first transmission fell from 3.94 to 0.52 seconds. A lower meter reading alone cannot establish faster delivery.</p>
+<p>The live worker ran the revised 2026 stationary map, seed 42, 500 handhelds, ten camp clients and 50,000 attendees. The two card models split evenly. Every handheld joined a squad with private GPS enabled. The model requested 400 texts per hour on average. Each measured run drew the same 11 public, 22 squad and four DM requests. The model ran 60 seconds of warmup before four measured minutes, with no probe or burst. <a href="https://github.com/cuuush/sim/blob/main/out/2026-pressure.jsonl">Raw results</a> cover all sixteen tests. Numbers below are paired afternoon / peak night. The meter is the mean of one-second samples at a passive Sherwood Court listener. Queue drops count rejected or displaced copies across the fleet, including retries, ACKs and relays.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Local meter %</th>
+<th>Detectable %</th>
+<th>Queue drops</th>
+<th>Of which, origin copies</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27 MediumTurbo</td>
+<td>37.25 / 38.34</td>
+<td>47.93 / 51.15</td>
+<td>1,050 / 794</td>
+<td>2 / 8</td>
+</tr>
+<tr>
+<td>Shorter texts</td>
+<td>34.54 / 35.43</td>
+<td>43.72 / 46.77</td>
+<td>1,420 / 3,333</td>
+<td>4 / 18</td>
+</tr>
+<tr>
+<td>MediumFast</td>
+<td>45.54 / 47.26</td>
+<td>60.43 / 63.90</td>
+<td>139 / 1,104</td>
+<td>0 / 1</td>
+</tr>
+<tr>
+<td>EF27 coarse GPS only</td>
+<td>36.33 / 37.06</td>
+<td>46.86 / 49.56</td>
+<td>39 / 523</td>
+<td>0 / 6</td>
+</tr>
+<tr>
+<td>EF27 GPS disabled</td>
+<td>36.31 / 37.76</td>
+<td>46.97 / 50.26</td>
+<td>33 / 686</td>
+<td>0 / 6</td>
+</tr>
+<tr>
+<td>Stock 2.8.4 alpha simulator settings on Turbo</td>
+<td>36.31 / 37.76</td>
+<td>46.97 / 50.26</td>
+<td>33 / 686</td>
+<td>0 / 6</td>
+</tr>
+<tr>
+<td>Online count fixed at 40</td>
+<td>38.51 / 39.34</td>
+<td>49.73 / 51.12</td>
+<td>1,398 / 2,500</td>
+<td>10 / 22</td>
+</tr>
+<tr>
+<td>Online count fixed at 120</td>
+<td>38.61 / 38.18</td>
+<td>49.16 / 50.64</td>
+<td>332 / 657</td>
+<td>0 / 7</td>
+</tr>
+</tbody></table>
+</div><p>The baseline produced 7,515 / 5,869 transmissions. Of these, 7,454 / 5,810 were relays and 6,904 / 5,483 were relays without the key. Group texts contributed 15.98 / 22.13 percentage points to the meter, private position reports 14.73 / 9.99 and DMs 2.95 / 4.45. Copies relayed without a key contributed 33.37 / 36.21 points <strong>across</strong> categories. Only simulator ground truth can label every encrypted or damaged packet. With shorter texts the simulation produced 7,953 / 6,130 transmissions and private GPS rose to 16.27 / 15.51 points. No single trial predicts the direction of a setting change across seeds or at equilibrium.</p>
+<h2 id="what-to-verify-first">What to verify first</h2>
+<ol>
+<li><strong>Recent traffic history.</strong> <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L3899-L3912">EF27 counts nodes seen within two hours</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Default.h#L119-L157">scales intervals</a>. Two hours is the firmware’s recency window. The simulator starts with just 60 seconds of traffic and substitutes the initial count of direct links above sensitivity for that history, capped at 120. The last two rows force 40 or 120 known online nodes per radio in the interval calculation. Neither row ran for two hours. On Turbo, 40 versus 120 online changes a scheduled 900-second position interval to 3,849 seconds before the channel gate. Changing that input alone roughly halved afternoon private GPS credit, while the total moved by only 0.10 points. Sample the online count, opt-ins and position ages together. Historical planning runs assumed 65% squad membership. The current map assumes everyone joins.</li>
+<li><strong>Profiles and keys.</strong> <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L1-L37">The EF27 draft</a> starts on MediumFast. Its placeholder squad cannot share precise fixes until provisioned. The app starts on MediumTurbo. The stock comparison uses the app’s 2.8.4 alpha settings on the same modem. No channel shares GPS in that profile. Its totals matched EF27 with fixes disabled in both runs. That does not establish identical behavior with other traffic or configurations. DM keys are assumed known. The synthetic byte examples in <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">frames</a> and <a href="https://github.com/cuuush/sim/blob/main/web/traffic-mix.mjs">traffic mix</a> account for UTF-8, protobuf, the 16-byte header and 12-byte PKI overhead. Cold starts, missing keys, unscheduled NodeInfo replies, GNSS outages and optional metadata need separate tests.</li>
+<li><strong>Readout and interference.</strong> The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L116-L139">firmware meter</a> credits completed reads including damaged payloads. Detectable time integrates a moving 60-second union. A missed header may contribute only to the latter. The decoder sums overlapping powers, but a shared noise offset, a fixed capture margin and the 4.5-symbol carrier check cannot predict chip-specific reception in interference. Compare both cards at one location with synchronized good and failed reads, TX, queue and drop counters before fitting RF.</li>
+</ol>
+<h2 id="checks">Checks</h2>
+<p><a href="https://github.com/meshtastic/Meshtasticator/issues/85">Meshtasticator issue 85</a> identifies an extra coding-rate offset in the cited simulator revision. Here <a href="https://github.com/cuuush/sim/blob/main/web/rf.mjs">the simulator</a> stores offsets 1 or 4, adding four once. A 56-byte MediumFast frame takes 190.976 ms. The compiled <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L837-L868">EF27 function</a> matched all 2,400 integer-ms values. The pinned EF27 and <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.h#L110-L124">2.8.4 alpha</a> ReliableRouter.cpp, NextHopRouter.cpp, FloodingRouter.cpp, MeshPacketQueue.cpp and RadioInterface.cpp match byte for byte. Both allow three originating broadcast attempts and five acknowledged unicast attempts. A repeated copy can prevent another opaque insertion while leaving the queued relay intact. <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioLibInterface.cpp#L962-L997">The stock driver</a> adds FIFO and missing-CRC checks. Rare hardware failures, intermediate directed retries and route memory under eviction deserve separate replay.</p>
+<p>Reproduce from the simulation root with <code>node scripts/channel_pressure.mjs day</code> and <code>node scripts/channel_pressure.mjs night</code>. Each run verifies its map cache key and every category sum against every one of the 14 meter readings per second. The two online-count variations override only the interval-scaling count in a temporary module held in memory. Run <code>python3 scripts/check_ef27_queue.py /path/to/ef27 --stock /path/to/2.8.4 --radiolib /path/to/LR_common.cpp --gate</code> to check pinned firmware decisions, airtimes and retry timers. Queue replay supplies the admission and service opportunities to the firmware. These checks establish internal consistency. Field calibration remains open.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/CHANNEL-PRESSURE.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lessons from other simulators · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section" open><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html" aria-current="page">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#three-receiver-assumptions-worth-challenging">Three receiver assumptions worth challenging</a><a href="#cross-checks-against-other-projects">Cross-checks against other projects</a><a href="#what-firmware-issues-tell-us">What firmware issues tell us</a><a href="#community-leads-and-their-limits">Community leads and their limits</a><a href="#what-could-the-festival-add-to-the-radio-environment">What could the festival add to the radio environment?</a></details></aside>
+      <article><div class="meta"><a href="./">Using the simulator</a><a href="https://github.com/cuuush/sim/blob/main/EVIDENCE.md">Markdown →</a></div>
+
+      <h1 id="where-radio-simulations-go-wrong">Where radio simulations go wrong</h1>
+<p>The <a href="realism.html">2026 study</a> replays firmware decisions and compares predicted paths to terrain models. Independent implementations and papers help identify which assumptions to test. A GitHub issue describes behavior reported against a particular revision. It cannot establish how often it happens in Rothbury.</p>
+<h2 id="three-receiver-assumptions-worth-challenging">Three receiver assumptions worth challenging</h2>
+<p><strong>Overlaps late in a packet.</strong> <a href="https://doi.org/10.3390/s17061193">Haxhibeqiri and colleagues</a> varied the offset between two transmissions. In the equal-power experiment most first packets survived a second signal that started after their preamble. The second receiver acquisition depended on about six clean preamble symbols. Table 1 used 868.3 MHz, 125 kHz, SF7 or SF12 and coding 4/8. The <a href="https://github.com/cuuush/sim/blob/main/web/reception.mjs">current decoder</a> allows acquisition with five clean upchirps remaining and uses a 6 dB power margin against the sum of simultaneous interference. In our <a href="site-audit.html#local-interference">controlled overlap</a>, a 40 ms late equal-power signal spoiled every first payload. That suggests a possible bias toward too many failures. Medium Turbo uses SF9, 500 kHz and 4/5. Repeating the timing sweep on both tracker models would tell us whether a change is warranted.</p>
+<p><strong>Receiver implementation.</strong> <a href="https://doi.org/10.1109/ACCESS.2021.3108021">Garlisi and colleagues</a> show why frequency offset, clock drift and signal timing matter to interference cancellation at a gateway. A card has one half-duplex decoder in this model. We give it no gateway cancellation capability. The <a href="https://github.com/signetlabdei/lorawan/blob/HEAD/model/lora-interference-helper.cc">ns-3 LoRaWAN helper</a> integrates interfering energy over overlap time per spreading factor. Our simulation uses timed preamble, header and payload decisions on one channel. The two methods can disagree on a brief strong interferer. Measure a power and offset sweep with late arrivals and record header failures separately from CRC failures.</p>
+<p><strong>Body loss.</strong> A <a href="https://doi.org/10.1109/ACCESS.2023.3239896">915 MHz outdoor tracker study</a> measured an average RSSI drop of about 3 dB with body shadowing. That supports testing orientation. It cannot set a loss for 100 m of shoulder-to-shoulder dancers. Our <a href="crowd-audit.html">crowd sensitivity tests</a> found many links close to the assumed 24 dB crowd ceiling. Compare pairs with and without nearby people at the same actual radio height. Treat posture, pack shielding, internal antenna gain and path blockage as potentially correlated.</p>
+<h2 id="cross-checks-against-other-projects">Cross-checks against other projects</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Report or implementation</th>
+<th>Failure to look for</th>
+<th>Check in this simulator</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/meshtastic/Meshtasticator/issues/85">Meshtasticator #85</a> and <a href="https://github.com/meshtastic/Meshtasticator/blob/HEAD/lib/phy.py">PHY code</a></td>
+<td>Adding four twice to a coding rate</td>
+<td>The source we read multiplies by the denominator. Our modem stores an offset and adds four once. Firmware and RadioLib durations agree for the tested sizes.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/meshtastic/Meshtasticator/issues/65">Meshtasticator #65</a></td>
+<td>Counting a collision twice</td>
+<td>A receiver can have at most one lock. The controlled simultaneous equal-power case produced zero completed reads. The firmware meter replay checks subsequent credit arithmetic separately.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/signetlabdei/lorawan/issues/123">ns-3 LoRaWAN #123</a></td>
+<td>Missing on-air bytes</td>
+<td>We count the <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">Meshtastic header, serialized payload and DM overhead</a>. Packet lengths still depend on synthetic message choices. LoRaWAN has different headers.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/florasim/flora/issues/86">FLoRa #86</a> and <a href="https://github.com/florasim/flora/blob/HEAD/src/LoRaPhy/LoRaTransmitter.cc">transmitter</a></td>
+<td>Using another stack’s packet timing</td>
+<td>The inspected transmitter sets an eight-symbol preamble. This model uses 16 plus the LoRa fixed part, with receiver interrupts modeled separately.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/florasim/flora/issues/82">FLoRa #82</a></td>
+<td>Combining logarithmic ratios incorrectly</td>
+<td>Our interference sweep sums powers in linear units while the interferers coexist. We still assume a common noise offset.</td>
+</tr>
+<tr>
+<td><a href="https://www.nsnam.org/docs/release/3.46/models/html/propagation.html">ns-3 two-ray documentation</a></td>
+<td>Treating an asymptotic far-distance formula as universal</td>
+<td>We examined the smooth-ground term separately. <a href="https://vbn.aau.dk/ws/files/293132166/08468151.pdf">Woodland measurements at 917.5 MHz</a> challenge our predicted mast advantage in woods.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/NTIA/itm/issues/21">NTIA ITM #21</a> and <a href="https://github.com/NTIA/itm/issues/25">#25</a></td>
+<td>Terrain resolution and reference-vector discrepancies</td>
+<td>The <a href="terrain-audit.html">pinned build</a> reproduced all five reference cases within 0.005 dB. We excluded paths below 1 km and reported warning cases separately. This does not validate short stage links.</td>
+</tr>
+<tr>
+<td><a href="https://www.itu.int/rec/R-REC-P.526/en">ITU-R P.526-16</a> §5.1</td>
+<td>Treating a narrow truck as an infinite ridge</td>
+<td>The <a href="terrain-audit.html#why-the-sides-of-metal-screens-matter">finite-screen example</a> shows how side-edge diffraction could reduce loss. The current model estimates the fraction screened and takes the largest extra loss along each path.</td>
+</tr>
+<tr>
+<td><a href="https://www.itu.int/rec/R-REC-P.833/en">ITU-R P.833-10</a></td>
+<td>Applying a forest curve to every type of vegetation</td>
+<td>The <a href="trees.html">canopy grid</a> cannot resolve wet undergrowth, gaps beneath branches or effects of separated stands. A leaf-on multiplier cannot measure wetness.</td>
+</tr>
+</tbody></table>
+</div><h2 id="what-firmware-issues-tell-us">What firmware issues tell us</h2>
+<ul>
+<li><a href="https://github.com/meshtastic/firmware/issues/12435">Queue starvation #12435</a> reports long waits in ROUTER_LATE and CLIENT_BASE. Our camps use CLIENT. The report motivates a test for delayed service. It cannot confirm the extreme private-message tails seen here.</li>
+<li><a href="https://github.com/meshtastic/firmware/issues/12635">Opaque next-hop request #12635</a> and <a href="https://github.com/meshtastic/firmware/issues/11934">duplicate ACK report #11934</a> show why it matters who can read a frame, whether the addressed recipient replied and whether the reply got back. A private group send uses a channel broadcast. The group membership defines the intended readers. It does not confine the radio transmission to those friends.</li>
+<li><a href="https://github.com/meshtastic/firmware/issues/12816">Backoff proposal #12816</a> describes restarting a pending delay after a reception. We retained the tested firmware behavior. Random delays use discrete slots and received signal quality. Ties can happen. Successfully hearing a duplicate may cancel a readable queued relay. An undecipherable repeat can leave an already queued copy in place.</li>
+<li>See <a href="channel-pressure.html">the actual queue and airtime checks</a>. To decide whether experimental changes help, log queue admission, cancellations, time to first transmission, eventual delivery, the long tail and the meter together.</li>
+</ul>
+<h2 id="community-leads-and-their-limits">Community leads and their limits</h2>
+<p>The Stack Overflow questions about <a href="https://stackoverflow.com/questions/59639346/calculate-lora-message-length-with-code-rate">LoRa packet length</a>, <a href="https://stackoverflow.com/questions/67000188/problems-receiving-all-lora-packets">larger packets going missing</a> and <a href="https://stackoverflow.com/questions/47137941/can-i-simulate-lora-technology-using-omnet">simulation framework support</a> suggested practical checks. Calculate complete symbol blocks, count attempted sends and separate the simulator framework from the radio model. The first two pages gave no authoritative receiver measurements. The old framework answer predates the current FLoRa implementation.</p>
+<p>Direct Reddit access was blocked during this review. <a href="https://github.com/meshtastic/firmware/issues/8844">Firmware discussion #8844</a> links a community discussion about favored relays. The <a href="beacons.html">camp guide review</a> also cites an earlier Electric Forest planning thread. We could verify the <a href="https://efmesh.com/docs/camp-nodes.html">organizers’ camp guidance</a> independently. Keep an elevated camp client on CLIENT unless the organizers coordinate a role change. The Reddit references supplied no numerical inputs.</p>
+<h2 id="what-could-the-festival-add-to-the-radio-environment">What could the festival add to the radio environment?</h2>
+<p>The photos show production structures. They cannot identify deployed transmitters, active carriers, timing or received power. No measurements justify assigning a fixed noise penalty to stages, entrances or vendor rows.</p>
+<ul>
+<li><a href="https://electricforest.frontkb.com/en/articles/8700289">Electric Forest’s cashless policy</a> describes debit and credit payments. <a href="https://electricforest.frontkb.com/en/articles/8700417">Some vendors support phone taps</a>. <a href="https://nfc-forum.org/learn/nfc-technology/">NFC</a> uses 13.56 MHz. A <a href="https://www.zebra.com/us/en/products/spec-sheets/rfid/rfid-readers/fx9600.html">US UHF RFID reader</a> can use 902–928 MHz. The gate wristband technology and any UHF deployment remain unverified.</li>
+<li>Wireless lighting is equipment-specific. <a href="https://www.citytheatrical.com/docs/default-source/manuals/5910-multiverse-transmitter.pdf?sfvrsn=a6231405_34#page=23">Multiverse 5910</a> supports 902–928 MHz. <a href="https://lumenradio.com/products/stardust/">Stardust</a> uses 2402–2480 MHz. <a href="https://www.quietevents.com/faq/">Quiet Events</a> offers 600 and 900 MHz Silent Disco systems. Count audio transmitters separately from listening headsets. <a href="https://www.crowdcompass.io/pages/faqs">Crowd Compass</a> describes 915 MHz LoRa for attendee trackers. These are examples of available equipment. No supplier, usage count or active channel at the festival has been confirmed.</li>
+<li>A speaker array can include <a href="https://www.l-acoustics.com/products/k1/">steel grille, timber, polymer and steel rigging</a>. An <a href="https://www.roevisual.com/en/products/black-pearl">LED panel</a> can have a magnesium frame. The map models stage cores, mix booths, support trucks and tents. The <a href="https://github.com/cuuush/sim/blob/main/web/structures.mjs">main-stage footprints</a> exclude open wings and speaker towers. The <a href="https://github.com/cuuush/sim/blob/main/web/structure-loss.mjs">current partial obstruction</a> caps a stage core’s incremental loss at about 8.24 dB. Separate lower and upper heights for flown arrays and video walls would let a path pass underneath. Open trusses and suspended solid panels should not share a solid-wall assumption.</li>
+</ul>
+<p>With a blank primary, US region, no override and zero offset, <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/RadioInterface.cpp#L1445-L1478">EF27 resolves the slot</a> using the <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/DisplayFormatters.cpp#L27-L31">preset name</a>. The resulting centers are 913.125 MHz on MediumFast and 925.250 MHz on MediumTurbo. Relative to the model’s common 915 MHz wavelength, the free-space differences are −0.018 and +0.097 dB respectively. Actual background signals could differ more between carriers. Only simultaneous frequency and time overlap, receiver selectivity and relative power can resolve that question.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/rf.mjs">model</a> uses one noise increment and <a href="https://github.com/cuuush/sim/blob/main/web/reception.mjs">sums modeled overlapping LoRa signals</a>. A useful field check would log passive noise and successful and failed radio reads simultaneously at the gate, stage and campsite, with timestamps, preset and actual center frequency. Keep raw spectrum occupancy, packet readout and queue pressure separate. Foreign energy may spoil a packet without becoming a counted frame.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/EVIDENCE.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

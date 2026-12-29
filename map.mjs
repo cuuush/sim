@@ -10,7 +10,8 @@ import { drawPerimeter } from './perimeter.mjs';
 import { drawSherwood } from './sherwood-art.mjs';
 import { drawSideStages } from './side-stages.mjs';
 import { drawEffortless } from './effortless.mjs';
-import { drawMarket } from './visitor-art.mjs';
+import { drawLandmarks, drawMarket } from './visitor-art.mjs';
+import { drawObservatoryRoof } from './forest-stages.mjs';
 import { drawGuide, venueCamera } from './venue-guide.mjs';
 import { createAreaLabels } from './area-labels.mjs';
 import { Festival, drawFootways, drawGarden, drawNames } from './festival.mjs';
@@ -755,6 +756,17 @@ export class MapView {
         ctx.globalAlpha = 1;
       } else if (z < 3) this.figures.release();
     }
+    // People pass underneath the sun arch and willow. Keep the landmarks
+    // above the crowd, with radio markers and selectable paths on top.
+    if (this.c.venue2026 && z >= 0.52) {
+      ctx.save();
+      ctx.translate(sx(0), sy(0));
+      ctx.scale(z, z);
+      if (view === 'crowd' || (view === 'signal' && this.signalVisible)) ctx.globalAlpha = 0.64;
+      if (this.c.structures && this.layers.structures) drawObservatoryRoof(ctx, { sx, sy, z, w, h });
+      drawLandmarks(ctx, { sx, sy, z, w, h }, this.c.structures && this.layers.structures, festival && this.layers.trees);
+      ctx.restore();
+    }
     // Until the packet model returns, the selected endpoints are just
     // markers. A line must identify an actual simulated reception.
     if (festival && this.layers.labels && this.layers.camps && z <= 8)
@@ -907,6 +919,7 @@ export class MapView {
       drawGuide(ctx, {
         sx, sy, z, w, h, mobile: this.mobile, festival, live: !!this.live,
         showStructures: this.c.structures && this.layers.structures,
+        showTrees: this.layers.trees,
         edition: this.c.venue2026, context: this.layers.camps,
         preview: !!preview, selected: this.signalVisible && nodes[this.selected] && this.screen(nodes[this.selected]),
       });

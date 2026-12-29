@@ -33,9 +33,9 @@ export function streamView(load, pull, sender) {
   load.transmissions = first.transmissions;
   load.meter = first.meter;
   const pending = [];
-  let requested = false,
+  let requested = 0,
     edits,
-    editing = false,
+    editAt = null,
     send = false,
     sendAt = null,
     horizon = 0,
@@ -48,6 +48,7 @@ export function streamView(load, pull, sender) {
     load.meter = sample.meter;
     load.test = sample.test;
     if (sample.test?.at === sendAt) sendAt = null;
+    if (sample.row.edits && sample.t === editAt + 1) editAt = null;
     const q = sample.health;
     health.depth = q.depth;
     health.drops = q.drops;
@@ -79,13 +80,16 @@ export function streamView(load, pull, sender) {
   return {
     sender,
     ceiling: () => horizon,
-    // Only affect the next unsimulated second. Multiple pointer events
-    // while one pull is in flight produce a single coherent edit.
+    // An in-flight pull has already reserved its full interval. A speed
+    // change can make that interval last many wall seconds. Report the
+    // exact request time even before the worker returns those samples.
     tune(patch) {
       edits = { ...edits, ...patch };
+      editAt = horizon + requested;
     },
+    get editAt() { return editAt; },
     get tuning() {
-      return !!edits || pending.some(sample => sample.row.edits) || editing;
+      return editAt != null;
     },
     motionAt(t) {
       const to = pending[0];
@@ -94,12 +98,14 @@ export function streamView(load, pull, sender) {
     },
     inject() {
       send = true;
+      sendAt = horizon + requested;
     },
+    get sendAt() { return sendAt; },
     get sending() {
-      return send || sendAt != null;
+      return sendAt != null;
     },
     accept(samples) {
-      requested = editing = false;
+      requested = 0;
       horizon = samples.at(-1).t;
       pending.push(...samples);
       load.transmissions = load.transmissions
@@ -109,10 +115,8 @@ export function streamView(load, pull, sender) {
     step(time, playing, speed) {
       while (pending.length && pending[0].t <= time) append(pending.shift());
       if (!playing || requested || horizon - time > 0.25 * speed) return;
-      requested = true;
-      if (send) sendAt = horizon;
-      editing = !!edits;
-      pull(Math.ceil(speed / 5), send, edits);
+      requested = Math.ceil(speed / 5);
+      pull(requested, send, edits);
       edits = undefined;
       send = false;
     },

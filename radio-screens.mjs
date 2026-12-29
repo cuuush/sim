@@ -48,7 +48,10 @@ function indexScreens(screens) {
   }
   return [...all.values()];
 }
-const buildings = indexScreens(radioScreens.filter(s => s.rfClass !== 'fence'));
+// Clip solid roofs too. Sampling the old 1.5 m raster could skip a real
+// corner crossing and hit an adjacent parallel truck on the same link.
+// The five open/technical roofs in structures have a specialized RF class.
+const buildings = indexScreens([...structures, ...entranceScreens.filter(s => s.rfClass !== 'fence'), ...presetTents]);
 const security = indexScreens(radioScreens.filter(s => s.rfClass === 'fence'));
 const barriers = security.concat(indexScreens(venueBarriers));
 const groups = buildings.concat(barriers);
@@ -100,7 +103,7 @@ export function crossings(ax, ay, dx, dy, buildingsOn = true, auditWithoutBounda
       // At a shared corner the two adjoining panels can intercept the
       // same chord. Report it only once in the link inspector.
       if (s.cover && hits?.some(h => h.s.cover === s.cover && Math.abs(h.u - u) * length * M < 2 * s.depth)) continue;
-      (hits ??= []).push({ s, u, height });
+      (hits ??= []).push({ s, u, height, entry, exit });
     }
   }
   return hits;

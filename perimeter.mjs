@@ -11,29 +11,30 @@ function tip(wing) {
   return [x, y];
 }
 
-// Offset both sides of each camp approach, including its bends. End the
-// fences before the first public crossing on the Good Life side. Keep
-// space for the rounded trail edges and the displaced queue positions.
-function flank(line, end, side) {
+// Follow both sides to the camp junction. Set back the last posts by a
+// turning radius so that the cross aisle on the camp side stays open.
+function flank(line, side) {
   const pts = [];
   let prev;
+  const end = line.length - 2;
   for (let i = 0; i < end; i += 2) {
     const x = line[i], y = line[i + 1];
     const a = Math.atan2(line[i + 3] - y, line[i + 2] - x);
     const half = (a - (prev ?? a)) / 2;
-    const d = side * 4.4 / Math.cos(half);
+    const d = side * 3.7 / Math.cos(half);
     pts.push([x - d * Math.sin(a - half), y + d * Math.cos(a - half)]);
     prev = a;
   }
+  const c = Math.cos(prev), s = Math.sin(prev);
+  pts.push([line[end] - 4.5 * c - side * 3.7 * s, line[end + 1] - 4.5 * s + side * 3.7 * c]);
   return pts;
 }
-const [court, forest, ranch] = goodLifeApproaches.map((line, i) => {
-  const end = [6, 4, 6][i];
-  return [flank(line, end, -1).flat(), flank(line, end, 1).reverse().flat()];
-});
+const [court, forest, ranch] = goodLifeApproaches.map(line =>
+  [flank(line, -1).flat(), flank(line, 1).reverse().flat()]);
 // The Court trail approaches at an angle. Set back the southern return
 // to keep the entire two-way walking corridor clear through the bend.
 court[1][court[1].length - 2] += 3;
+forest[0][1] -= 1.4;
 
 export const fenceRuns = [];
 function edge(start) {
@@ -52,18 +53,23 @@ west('Market walk', 1021,871, 1040,850, 1068,826, 1065,800, 1088,788);
 west('Ranch west approach', 1098,757, 1106,729, 1105,701);
 west('West forest walk', 1108,660, 1119,634, 1114,603, 1118,574, 1121,540,
   1118,504, 1112,470, 1102,462, 1104,406, 1110,390);
-west('Wander Whirled outside', 1094,384, 1086,355, 1088,324, 1108,300, 1131,294, 1152,289);
-west('Sherwood Court north', 1199,286, 1244,286, 1273,298, 1288,318, 1302,348,
-  1321,370, 1320,384, ...court[0]);
+west('Wander Whirled outside', 1093,384, 1088,372, 1086,350, 1089,324,
+  1107,304, 1114,301, 1128,298, 1139,292, 1145,296, 1152,310, 1158,310);
+// The lane is visible on NAIP and the 2025 shuttle symbol is nearby.
+// A closed pair of service leaves is an assumption, not a public route.
+west('Assumed service gate', 1164,310);
+west('Sherwood Court north', 1173,310, 1178,307, 1208,307, 1225,304, 1231,295,
+  1256,308, 1266,325, 1272,333, 1270,342, 1286,358, 1308,364,
+  1318,370, 1319,384, ...court[0]);
 
 const east = edge(court[1].slice(0, 2));
-east('Sherwood Court east', ...court[1].slice(2), 1318,401, 1316,417, 1310,447,
-  1285,462, 1256,454, 1242,450, 1233,461, 1228,483);
-east('Court to Honeycomb', 1229,509, 1243,521, 1274,524, 1305,526,
-  1326,542, 1334,573, 1335,606, 1332,630, 1330,649, ...forest[0]);
+east('Sherwood Court east', ...court[1].slice(2), 1316,401, 1315,417, 1309,447,
+  1283,458, 1256,451, 1242,446, 1231,461, 1226,483);
+east('Court to Honeycomb', 1227,509, 1243,521, 1274,524, 1305,526,
+  1326,542, 1334,573, 1335,606, 1329,630, 1320,648, ...forest[0]);
 
 const gl = edge(forest[1].slice(0, 2));
-gl('Good Life forest walk', ...forest[1].slice(2), 1336,676, 1336,697,
+gl('Good Life forest walk', ...forest[1].slice(2), 1321,658, 1336,676, 1336,697,
   1325,707, ...ranch[0]);
 
 const south = edge(ranch[1].slice(0, 2));
@@ -101,6 +107,7 @@ export const fencePanels = fenceRuns.flatMap(([name, ...xy]) => {
   return panels;
 });
 export const venueBarriers = [...fencePanels, ...mazePanels];
+export const serviceGate = fencePanels.find(s => s.name.endsWith('Assumed service gate'));
 
 // A dark privacy screen, top seam and individual posts. Use one cached
 // path per detail level, with a minimum width for the overview.
@@ -147,6 +154,22 @@ export function drawPerimeter(g, z, gateDrawn = false) {
     if (z >= 7) {
       g.fillStyle = '#a1a79c';
       g.fill(posts);
+    }
+    // The double gate is a closed part of the boundary. Draw it from
+    // the same panel tested by pedestrians and the propagation model.
+    const { x, y, width } = serviceGate;
+    const half = width / (2 * M);
+    g.fillStyle = '#242d32';
+    g.fillRect(x - half, y - 0.37, 2 * half, 0.74);
+    g.fillStyle = '#e5bd65';
+    for (const dx of [-half, 0, half]) g.fillRect(x + dx - 0.18, y - 0.46, 0.36, 0.92);
+    if (z > 4) {
+      g.fillStyle = '#b4c7bd';
+      g.fillRect(x - half, y - 0.12, 2 * half, 0.15);
+      for (const offset of [-2, -1, 1, 2]) {
+        g.fillStyle = '#ffb651';
+        g.fillRect(x + offset - 0.18, y + 0.04, 0.36, 0.16);
+      }
     }
   }
   g.restore();

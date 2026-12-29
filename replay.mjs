@@ -385,6 +385,7 @@ export function createReplay(element, options) {
   }
   function describe() {
     const { index, active, received, total, confirmed, forwarders, lastArrival } = state;
+    const tracing = state.time < trial.routing?.traceWait;
     const done = state.done;
     const running = timer.playing;
     const event = events[index];
@@ -405,9 +406,11 @@ export function createReplay(element, options) {
     if (simple) {
       write(
         progress,
-        index < 0 && !done && events.length
-          ? 'Queued · sends at ' + compactSeconds(events[0].t) + ' s'
-          : scenarioProgress(state, options, dm),
+        tracing
+          ? 'Finding route'
+          : index < 0 && !done && events.length
+            ? 'Queued · sends at ' + compactSeconds(events[0].t) + ' s'
+            : scenarioProgress(state, options, dm),
       );
       progress.dataset.tone = finalMiss ? 'miss' : received === total ? 'source' : '';
       if (packets.hidden) return;
@@ -433,7 +436,10 @@ export function createReplay(element, options) {
       action = 'Waiting',
       note = events.length ? 'First send at ' + seconds(events[0].t) + ' s' : '',
       color = 'wait';
-    if (!events.length) {
+    if (tracing) {
+      action = 'Finding route';
+      note = 'DM submission at ' + seconds(trial.routing.traceWait) + ' s';
+    } else if (!events.length) {
       action = !done ? 'Queued' : cutoff ? 'Pending' : 'Unsent';
       const failure = { rejected: 'Queue full', evicted: 'Replaced in queue' };
       note = !done
@@ -561,6 +567,7 @@ export function createReplay(element, options) {
     if (
       !timer.playing ||
       before.index !== index ||
+      (before.time < trial.routing?.traceWait && time >= trial.routing.traceWait) ||
       before.active !== active ||
       before.received !== received ||
       before.forwarders !== state.forwarders ||

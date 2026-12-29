@@ -139,9 +139,9 @@ export const roads = [
 ];
 
 export const scenarios = {
-  day: { title: 'Afternoon', time: '4:00 PM', stage: 42, camp: 33, split: [33, 24, 21, 9, 6, 4, 3] },
-  night: { title: 'Peak night', time: '12:30 AM', stage: 90, camp: 6, split: [43, 30, 27, 0, 0, 0, 0] },
-  solo: { title: 'Lone camper', time: '12:30 AM', stage: 90, camp: 6, split: [43, 30, 27, 0, 0, 0, 0] },
+  day: { title: 'Afternoon', time: 'Mixed activity', stage: 42, camp: 33, split: [33, 24, 21, 9, 6, 4, 3] },
+  night: { title: 'Peak night', time: 'Concurrent sets', stage: 90, camp: 6, split: [43, 30, 27, 0, 0, 0, 0] },
+  solo: { title: 'Lone camper', time: 'One outlier', stage: 90, camp: 6, split: [43, 30, 27, 0, 0, 0, 0] },
 };
 export const defaults = {
   scene: 'night',

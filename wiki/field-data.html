@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Public LoRa measurements · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section" open><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html" aria-current="page">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#how-much-do-the-two-ends-of-a-link-disagree">How much do the two ends of a link disagree?</a><a href="#does-a-higher-antenna-always-improve-delivery">Does a higher antenna always improve delivery?</a><a href="#can-we-check-sf9-receiver-readings">Can we check SF9 receiver readings?</a><a href="#what-to-record-at-the-festival">What to record at the festival</a></details></aside>
+      <article><div class="meta"><a href="./">Using the simulator</a><a href="https://github.com/cuuush/sim/blob/main/FIELD-DATA.md">Markdown →</a></div>
+
+      <h1 id="public-measurements-for-radio-checks">Public measurements for radio checks</h1>
+<p>Three field experiments can help test specific assumptions. None measured Electric Forest crowd density, a Meshtastic flood or the fraction of time that a festival radio heard a busy channel. We examined the linked files directly. These checks leave simulator defaults unchanged.</p>
+<h2 id="how-much-do-the-two-ends-of-a-link-disagree">How much do the two ends of a link disagree?</h2>
+<p>Oliveira, Chaves and Silva recorded outdoor LoRaWAN traffic on a campus in Juiz de Fora, Brazil. The <a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/campus_walking_by_foot/2022-11-26_15-49-57_GW-MQTT-API-data.txt">walking radio log</a> lists uplinks at 915.2–916.6 MHz, SF12 and 125 kHz. This is close to our carrier frequency. Medium Turbo uses SF9 and 500 kHz.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Paired data</th>
+<th align="right">Rows</th>
+<th align="right">Median gateway RSSI</th>
+<th align="right">Median absolute difference</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/campus_walking_by_foot/2022-11-26_15-49-57_Full-Collected-data.csv">Walking</a></td>
+<td align="right">511</td>
+<td align="right">−110 dBm</td>
+<td align="right">5 dB</td>
+</tr>
+<tr>
+<td><a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/campus_by_car/2022-11-26_22-00-00_Full-Collected-data.csv">Car</a></td>
+<td align="right">498</td>
+<td align="right">−119 dBm</td>
+<td align="right">6 dB</td>
+</tr>
+<tr>
+<td><a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/static_LOS_near_GW/2022-12-12_15-21-47_Full-Collected-data.csv">Near, clear view</a></td>
+<td align="right">496</td>
+<td align="right">−73 dBm</td>
+<td align="right">5 dB</td>
+</tr>
+<tr>
+<td><a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/static_LOS_away_from_GW/2022-11-29_14-11-42_Full-Collected-data.csv">Far, clear view</a></td>
+<td align="right">501</td>
+<td align="right">−95 dBm</td>
+<td align="right">6 dB</td>
+</tr>
+<tr>
+<td><a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/static_NLOS/2022-11-30_10-57-02_Full-Collected-data.csv">Obstructed</a></td>
+<td align="right">508</td>
+<td align="right">−119 dBm</td>
+<td align="right">3 dB</td>
+</tr>
+</tbody></table>
+</div><p>Subtract <code>GW RSSI</code> from <code>ED RSSI</code> in each matched row and take the median of the absolute differences. On foot the median <strong>signed</strong> difference was −1 dB. Uplink and downlink can differ in transmit power, frequency, timing and receiver calibration. Keep reciprocal path loss and compare radio readings separately. The <a href="https://github.com/oliveiraleo/LoRa-RSSI-dataset-outdoor/blob/4c3cd274f8b94c01f7e8edbb9d466709de6f5cbd/README.md">authors</a> excluded unmatched packets. These rows cannot establish a delivery rate or isolate the effect of a car.</p>
+<h2 id="does-a-higher-antenna-always-improve-delivery">Does a higher antenna always improve delivery?</h2>
+<p>The <a href="https://github.com/eancalapit/Range-Characterization-of-a-LoRa-Equipped-Decentralized-WSN-for-Monitoring-Forest-Areas/blob/1858ad1bebcba17f2ca3586ee82d2c704b1c0b6b/data-2-node-setup.csv">two-node measurements</a> include 8,772 rows near Manila, Philippines. Filter to <code>Foliage=1</code> and <code>Distance=83.19</code>, then average RSSI in dBm across both directions at each recorded height. Read the <a href="https://github.com/eancalapit/Range-Characterization-of-a-LoRa-Equipped-Decentralized-WSN-for-Monitoring-Forest-Areas/blob/1858ad1bebcba17f2ca3586ee82d2c704b1c0b6b/per-2-node-setup.csv">error rates</a> separately for each direction.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Height</th>
+<th align="right">Received samples</th>
+<th align="right">Mean RSSI</th>
+<th align="right">Packet error rate 1 → 2</th>
+<th align="right">Packet error rate 2 → 1</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1 m</td>
+<td align="right">268</td>
+<td align="right">−102.69 dBm</td>
+<td align="right">0.60%</td>
+<td align="right">1.87%</td>
+</tr>
+<tr>
+<td>2.5 m</td>
+<td align="right">388</td>
+<td align="right">−93.59 dBm</td>
+<td align="right">1.52%</td>
+<td align="right">1.03%</td>
+</tr>
+</tbody></table>
+</div><p>A 9.1 dB difference in received signal did not produce a consistent change in error rate across directions. Losses were rare and the sample counts differ. Check sensitivity at several heights and report both delivery and received signal. The open tests stop at 70 m, the exact carrier was unverified and some GPS fields are malformed. These data cannot isolate a per-metre foliage penalty.</p>
+<h2 id="can-we-check-sf9-receiver-readings">Can we check SF9 receiver readings?</h2>
+<p><a href="https://github.com/Selma-Pontes/LoRa-868MHz-Dataset/blob/012fbc5472674cb325acf1fd377f72af5a0aec9f/README.md">ISEL in Lisbon</a> used Heltec WiFi LoRa 32 V3 radios at 868 MHz. Under <code>SF9/freq1/payload15/POTENCIA20</code>, count rows containing a numeric <code>RSSI_dBm</code> and <code>SNR_dB</code>. <a href="https://github.com/Selma-Pontes/LoRa-868MHz-Dataset/blob/012fbc5472674cb325acf1fd377f72af5a0aec9f/outdoor_tests/PONTO1/PONTO1/SF9/freq1/payload15/POTENCIA20/log_serial_parse_20260512_152509.csv">Point 1</a> has 50 readings and <a href="https://github.com/Selma-Pontes/LoRa-868MHz-Dataset/blob/012fbc5472674cb325acf1fd377f72af5a0aec9f/outdoor_tests/PONTO3/SF9/freq1/payload15/POTENCIA20/log_serial_parse_20260526_140338.csv">Point 3</a> has 47. <a href="https://github.com/Selma-Pontes/LoRa-868MHz-Dataset/blob/012fbc5472674cb325acf1fd377f72af5a0aec9f/outdoor_tests/PONTO2/SF9/freq1/payload15/POTENCIA20/log_serial_parse_20260518_152530.csv">Point 2</a> logged only receiver initialization. There is no transmitted count in these captures. An empty log cannot establish 100% packet loss. The distance column is estimated, and the bandwidth was unverified.</p>
+<h2 id="what-to-record-at-the-festival">What to record at the festival</h2>
+<p>Log attempted packet IDs at the sender and successful IDs, RSSI, SNR and local busy time at receivers. Repeat the same route with fixed power, preset and carrying position before and during a set. Compare the share delivered, signal levels of successful packets and busy time separately. The missing packets are essential to distinguish weak coverage from congestion.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/FIELD-DATA.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

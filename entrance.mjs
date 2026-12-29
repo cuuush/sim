@@ -34,6 +34,14 @@ const open = (name, x, y, width, depth, angle, height, rfClass = 'openCanopy') =
   ({ name, kind: 'tent', x, y, width, depth, angle, height, rfClass });
 
 export const sunArch = open('Main Street · sun arch', 855, 990.4, 26, 4, 68, 8, 'arch');
+// A large portal over the central avenue, with a smaller barrel each side.
+// These transverse bay limits are estimates within the existing open span.
+export const sunBays = [-sunArch.width / 2, -7.4, 7.4, sunArch.width / 2];
+
+// Both the 2017 and 2023 accounts put the gifting willow on the walk
+// between Tripolee and Ranch. Use an existing crown near that path, not
+// a second RF obstacle. Its exact trunk position is not surveyed.
+export const givingTree = { x: 1037, y: 894 };
 // The overhead view places the long, white Brainery between the two
 // orange sails and the rainbow row. Its platform backs onto the south
 // frontage. The covered audience extends into the middle of Main Street.
@@ -69,6 +77,20 @@ export const gateFences = [
     -(length + ga.depth / 2) / 2, i * pitch - half, length - ga.depth / 2, 0.05, 0, 1.2)),
   ...gateWings,
 ].map(s => s.rfClass ? s : { ...s, rfClass: 'fence' });
+// Visitors sampled along the main avenue can land on a queue divider.
+// Keep them on the same side of the nearest rail, leaving the lanes open.
+export function clearQueueRail(p) {
+  const dx = (p.x - ga.x) * M, dy = (p.y - ga.y) * M;
+  const u = dx * co + dy * si;
+  if (u < -length || u > -ga.depth / 2) return p;
+  const v = dy * co - dx * si;
+  const i = Math.round((v + half) / pitch);
+  if (i < 0 || i > lanes) return p;
+  const rail = i * pitch - half, radius = gateFences[i].depth / 2;
+  if (Math.abs(v - rail) <= radius + 1e-4)
+    Object.assign(p, gatePosition(u, rail + (v < rail ? -1 : 1) * (radius + 0.2)));
+  return p;
+}
 // RF-only shapes. They cannot be added to the solid walking obstacles.
 // Width is the length of a rail, depth its thickness, and height its top.
 export const entranceScreens = [

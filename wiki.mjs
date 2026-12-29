@@ -23,7 +23,7 @@ export const topics = {
   incoming: ['beacons.html#who-can-reach-this-radio', 'Testing incoming messages'],
   buildings: ['structures.html', 'How vendor rows and buildings are modeled'],
   fences: ['structures.html#chain-link-and-black-fabric', 'Venue fences and the maze'],
-  audit: ['site-audit.html', 'Where the radio model is uncertain'],
+  audit: ['realism.html', 'What the 2026 simulation can tell us'],
 };
 
 export function wikiLinks(...keys) {

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elevation and radio paths between stages · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section" open><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html" aria-current="page">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#how-closely-does-the-elevation-map-match-the-source">How closely does the elevation map match the source?</a><a href="#which-ground-assumption-matters-most">Which ground assumption matters most?</a><a href="#should-a-higher-radio-always-reach-farther">Should a higher radio always reach farther?</a><a href="#which-stages-can-hear-a-direct-signal-from-sherwood-court">Which stages can hear a direct signal from Sherwood Court?</a><a href="#what-does-another-simulator-predict">What does another simulator predict?</a><a href="#why-the-sides-of-metal-screens-matter">Why the sides of metal screens matter</a></details></aside>
+      <article><div class="meta"><a href="./">Coverage and beacon placement</a><a href="https://github.com/cuuush/sim/blob/main/TERRAIN-AUDIT.md">Markdown →</a></div>
+
+      <h1 id="ground-height-stage-links-and-radio-loss">Ground height, stage links and radio loss</h1>
+<p><strong>The elevation grid agrees closely with USGS data. The less certain prediction is how much signal survives near the ground and through trees.</strong> A single simulated transmission from the front of Sherwood Court clears receiver sensitivity at Center Stage by 22 dB and falls short at Ranch by 34 dB. Relays could still deliver the message. These are model results for specific points, before interference.</p>
+<h2 id="how-closely-does-the-elevation-map-match-the-source">How closely does the elevation map match the source?</h2>
+<p><strong>The ground under the modeled Sherwood Court stage is about 7.8 m higher than the ground under Ranch Arena.</strong> A radio 1.22 m above grade starts that much higher at the Court, but it can still face a ridge, vegetation and other obstructions. The festival artwork cannot tell us where the latest stage footprint sits to the metre.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mapped location</th>
+<th align="right">Model elevation</th>
+<th align="right">Mean ground return in the same 3 m cell</th>
+<th align="right">Returns</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Center Stage</td>
+<td align="right">222.9 m</td>
+<td align="right">222.94 m</td>
+<td align="right">18</td>
+</tr>
+<tr>
+<td>Sherwood Court</td>
+<td align="right">220.2 m</td>
+<td align="right">220.24 m</td>
+<td align="right">17</td>
+</tr>
+<tr>
+<td>Ranch Arena</td>
+<td align="right">212.4 m</td>
+<td align="right">212.42 m</td>
+<td align="right">16</td>
+</tr>
+<tr>
+<td>Tripolee</td>
+<td align="right">212.3 m</td>
+<td align="right">212.31 m</td>
+<td align="right">15</td>
+</tr>
+<tr>
+<td>GA entrance</td>
+<td align="right">212.4 m</td>
+<td align="right">212.45 m</td>
+<td align="right">30</td>
+</tr>
+</tbody></table>
+</div><p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ground.py">ground check</a> read all 16 <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a> lidar tiles and reproduced every one of the 705,600 packed elevations. The source headers give Michigan South coordinates in feet and NAVD88 heights in international feet. We converted heights at 0.3048 m per foot. Across 11,852,169 ground and water returns the median absolute difference from the model was 4.0 cm. The 95th percentile was 14.8 cm.</p>
+<p>We also compared the grid to the <a href="https://prd-tnm.s3.amazonaws.com/?list-type=2&prefix=StagedProducts/Elevation/1m/Projects/MI_31Co_Oceana_2016/TIFF/">USGS one-metre elevation product</a> averaged over the same 3 m cells. This checks a separate processing method using the same 2017 survey. It cannot verify changes since then. The unshifted overlay gave the best agreement among 49 offsets spanning ±9 m in both directions. That check covers the elevation grids. Temporary buildings, paths and fences still rely on visual estimates.</p>
+<ul>
+<li>The median absolute difference was 2.9 cm. The 95th percentile was 21.8 cm over the full site and 5.9 cm in the Sherwood Court sample.</li>
+<li>19,305 cells lacked a direct ground or water return. Their 95th percentile difference was 42.7 cm. Across the entire map 372 cells differed by more than half a metre.</li>
+<li>The <a href="trees.html">canopy survey</a> is separate. Crowns can extend over temporary roofs. When we omitted all vegetation samples falling in the rasterized structure footprints, the 95th percentile change was about 0.4 dB. We retained the canopy because a roof need not displace the branches above it.</li>
+</ul>
+<h2 id="which-ground-assumption-matters-most">Which ground assumption matters most?</h2>
+<p>We sampled 10,000 distinct radio pairs in the afternoon and 10,000 at night using the default Medium Turbo layout, 500 handhelds and ten camp radios. The <a href="https://github.com/cuuush/sim/blob/main/scripts/terrain_probe.mjs">path probe</a> independently reconstructed the horizon slopes and the knife-edge part of the <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=30">Bullington construction</a>. It matched the implemented terrain term within 0.000001 dB. The simulator omits other corrections in the complete method, as illustrated in <a href="https://github.com/eeveetza/p452/blob/main/matlab/private/dl_bull.m">this open implementation</a>.</p>
+<p>Interpolating the heights between cell centres instead of reading one elevation per cell changed the terrain term by about 0.3 dB at the 95th percentile. With every other term held fixed, only 18 of 20,000 afternoon directions and 8 of 20,000 nighttime directions moved across receiver sensitivity. This isolates terrain diffraction. It leaves roof and crowd calculations unchanged.</p>
+<p><strong>The smooth-ground reference deserves field testing first.</strong> The solver uses the loss over an ideal flat plane as a baseline, then adds excess losses. Only 390 afternoon and 1,087 night pairs passed the stricter test for drawing a possible reflection. Among the remaining pairs the reference term was a median 21.6 dB by day and 19.4 dB by night. These figures measure the size of the term, not the error. Removing it whenever the graphic disappears would assume free-space spreading near the ground and could inflate coverage.</p>
+<p>Compare received power and misses on matched open-field, sloping and wooded paths at 1.22 m and 3 m. Keep antenna orientation fixed and repeat at several distances. Separate errors that increase with distance from local effects at an individual crossing. <a href="https://github.com/Cloud-RF/Signal-Server">Signal Server</a> includes the <a href="https://github.com/NTIA/itm">NTIA Irregular Terrain Model</a>, whose documented range starts beyond 1 km. Most sampled links were shorter. Use that model as a cross-check only on eligible longer paths.</p>
+<h3 id="repeat-the-elevation-checks">Repeat the elevation checks</h3>
+<p>Run from the repository root with the same LAZ cache as the site build. Python requires Laspy with a LAZ backend, NumPy, SciPy, PyProj and Rasterio. The optional <code>--dem</code> directory can hold the four USGS GeoTIFFs for x54–55 and y482–483. Missing files use HTTP range requests.</p>
+<pre><code class="language-sh">python scripts/check_ground.py ../ef-site-cache --dem ../ef-site-cache
+node scripts/terrain_probe.mjs
+</code></pre>
+<h2 id="should-a-higher-radio-always-reach-farther">Should a higher radio always reach farther?</h2>
+<p>A mast can clear vehicles and get above a crowd. Its gain under trees is harder to predict. <a href="https://vbn.aau.dk/ws/files/293132166/08468151.pdf">Hejselbæk et al.</a> measured received power in a mixed Danish forest at 917.5 MHz. Across 265 observations at 1.5 m on both ends and 106 at 3.5 and 2.5 m, they found no significant difference between height combinations. Their test used a continuous signal and different trees from Rothbury.</p>
+<p>At 500 m, our smooth-ground term alone favors the taller pair by 11.2 dB. Raising only one end from 1.22 to 3 m gives 7.4 dB in that calculation. This is a reason to test height separately in the woods and across open camp. The <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.530-19-202509-I%21%21PDF-E.pdf#page=48">ITU guidance on reflection</a> addresses the size, roughness and location of the reflecting surface. A single smooth plane cannot capture those details. We also checked <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1411-13-202509-I%21%21PDF-E.pdf">P.1411 §4.3.1</a>. Its street-level model used antennas at 1.9–3.0 m, higher than our backpack radios.</p>
+<h2 id="which-stages-can-hear-a-direct-signal-from-sherwood-court">Which stages can hear a direct signal from Sherwood Court?</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/stage_profiles.mjs">stage probes</a> place two virtual radios on the centre lines, each 12 m in front of a stage. We used the 2026 afternoon crowd, a 20 dBm sender, both radios at 1.22 m, the average clip orientation and the T1000-E Medium Turbo threshold of −126.2 dBm. Margin means estimated received power minus that threshold. This isolates one transmission without pair shadow, background traffic, collisions or relays.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Other stage</th>
+<th align="right">Distance</th>
+<th align="right">Ground height change from Court</th>
+<th align="right">Terrain diffraction</th>
+<th align="right">Trees</th>
+<th align="right">Crowd</th>
+<th align="right">Structure</th>
+<th align="right">Direct margin</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Center Stage</td>
+<td align="right">170 m</td>
+<td align="right">+2.9 m</td>
+<td align="right">0 dB</td>
+<td align="right">0 dB</td>
+<td align="right">20.3 dB</td>
+<td align="right">3.0 dB</td>
+<td align="right">+22.1 dB</td>
+</tr>
+<tr>
+<td>Observatory</td>
+<td align="right">348 m</td>
+<td align="right">+1.3 m</td>
+<td align="right">0 dB</td>
+<td align="right">18.4 dB</td>
+<td align="right">22.4 dB</td>
+<td align="right">8.0 dB</td>
+<td align="right">−15.6 dB</td>
+</tr>
+<tr>
+<td>Grand Artique</td>
+<td align="right">384 m</td>
+<td align="right">−1.0 m</td>
+<td align="right">0 dB</td>
+<td align="right">15.9 dB</td>
+<td align="right">23.7 dB</td>
+<td align="right">11.9 dB</td>
+<td align="right">−20.0 dB</td>
+</tr>
+<tr>
+<td>Honeycomb</td>
+<td align="right">431 m</td>
+<td align="right">−1.5 m</td>
+<td align="right">9.0 dB</td>
+<td align="right">18.7 dB</td>
+<td align="right">23.7 dB</td>
+<td align="right">1.6 dB</td>
+<td align="right">−23.4 dB</td>
+</tr>
+<tr>
+<td>Good Life Stage</td>
+<td align="right">593 m</td>
+<td align="right">−7.1 m</td>
+<td align="right">10.8 dB</td>
+<td align="right">23.9 dB</td>
+<td align="right">23.9 dB</td>
+<td align="right">2.8 dB</td>
+<td align="right">−37.3 dB</td>
+</tr>
+<tr>
+<td>Ranch Arena</td>
+<td align="right">679 m</td>
+<td align="right">−7.6 m</td>
+<td align="right">9.6 dB</td>
+<td align="right">21.9 dB</td>
+<td align="right">24.0 dB</td>
+<td align="right">0 dB</td>
+<td align="right">−33.8 dB</td>
+</tr>
+<tr>
+<td>Tripolee</td>
+<td align="right">1,074 m</td>
+<td align="right">−7.7 m</td>
+<td align="right">5.4 dB</td>
+<td align="right">25.7 dB</td>
+<td align="right">23.6 dB</td>
+<td align="right">2.3 dB</td>
+<td align="right">−43.2 dB</td>
+</tr>
+</tbody></table>
+</div><p>The Honeycomb point uses a radial offset on the round floor. Good Life is an equipment location here, with no assumption that a set is in progress. The margin also includes free-space loss, the smooth-ground reference, antenna gains and body losses. On the Ranch link, the ground reference, tree and crowd terms alone add up to 67.1 dB. A slope and the difference in elevation between stages explain only part of the prediction. Trees, crowds and ground may alter the same reflected and diffracted paths. Whether these losses should add independently is a larger uncertainty than the precision of the elevation grid. Test the same path before a set and at peak attendance. Record missed packets to avoid measuring only successful links.</p>
+<h2 id="what-does-another-simulator-predict">What does another simulator predict?</h2>
+<p>We compiled <a href="https://github.com/NTIA/itm/tree/62168e686e8af4a234cf3f8067d80b543a5d52ef">NTIA&#39;s Irregular Terrain Model</a> and verified all five published point-to-point examples to within 0.005 dB. Of 20,000 sampled pairs, 4,121 exceeded ITM&#39;s 1 km lower distance limit. We compared just free space, the ground reference and terrain diffraction to ITM&#39;s median basic transmission loss. We excluded all people, trees, vehicles, buildings, antenna gains and added shadow. Positive differences mean more loss in Forest Mesh.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scene</th>
+<th align="right">Eligible paths</th>
+<th align="right">Median difference</th>
+<th align="right">Middle 90%</th>
+<th align="right">Unflagged paths</th>
+<th align="right">Median difference on unflagged paths</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td align="right">2,837</td>
+<td align="right">+3.95 dB</td>
+<td align="right">−0.87 to +11.91 dB</td>
+<td align="right">1,349</td>
+<td align="right">+5.95 dB</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">1,284</td>
+<td align="right">+3.14 dB</td>
+<td align="right">−0.65 to +9.26 dB</td>
+<td align="right">480</td>
+<td align="right">+2.25 dB</td>
+</tr>
+</tbody></table>
+</div><p>ITM <a href="https://github.com/NTIA/itm/blob/62168e686e8af4a234cf3f8067d80b543a5d52ef/ERRORS_AND_WARNINGS.md">flagged short horizon distances</a> at one or both ends of 2,292 paths. The comparison used 915 MHz vertical polarization, relative permittivity 15, conductivity 0.008 S/m, continental temperate climate, 301 N-units, mode 12, median time, location and situation, and terrain sampled at intervals no larger than 3 m. These reference inputs are assumptions. Neither model has measured these paths. Do not subtract the median difference from every link or infer channel use from it.</p>
+<h2 id="why-the-sides-of-metal-screens-matter">Why the sides of metal screens matter</h2>
+<p>The 2026 solver checks whether the ray intersects each rotated footprint. It uses an effective screened fraction and keeps the strongest excess obstruction. It does not calculate a separate diffracted field around each side. <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf">ITU-R P.526-16 §5.1, equation 72</a> allows a useful diagnostic for isolated, opaque thin screens.</p>
+<p>For a 3.6 m high panel halfway along a 100 m path between 1.22 m antennas, the first Fresnel radius is 2.9 m. An ideal top edge alone gives 15.0 dB. Including both side edges gives average diffraction estimates of 7.4 dB at 2.5 m width, 12.3 dB at 7.6 m and 14.8 dB at 36 m. These are ideal free-space screen calculations. An actual truck has thickness, ground clearance and nearby vehicles. A stage has hanging arrays and open trusses as well as opaque panels. Applying these numbers directly to all objects would be misleading.</p>
+<p><strong>Highest-value field checks</strong></p>
+<ol>
+<li>Compare matched open, wooded and sloping paths at 100, 300 and 500 m. Repeat with one elevated end, holding radio model and orientation fixed. Test a second day or route before changing the ground coefficient.</li>
+<li>Measure identical stage-to-stage points during low and high attendance. Check channel energy, packet counts, received power and both directions to separate interference from obstruction.</li>
+<li>Compare reception across the side and end of a parked service vehicle and around a stage wing. Include an adjacent clear line. Record width, lower edge height, clearance and whether the equipment is operating.</li>
+</ol>
+<h3 id="reproduce-the-ground-comparison">Reproduce the ground comparison</h3>
+<p>Use a local checkout of the linked NTIA commit, Python 3.10+ with NumPy, Node.js and g++ on Linux. The <a href="https://github.com/cuuush/sim/blob/main/scripts/ground_profiles.mjs">terrain profile generator</a> provides the inputs to the <a href="https://github.com/cuuush/sim/blob/main/scripts/compare_itm.py">ITM comparison</a>. The comparison compiles in a temporary folder. It changes only Windows include separators and the DLL export attribute for portability.</p>
+<pre><code class="language-sh">node scripts/stage_profiles.mjs
+node scripts/ground_profiles.mjs | python scripts/compare_itm.py ../itm
+</code></pre>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/TERRAIN-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

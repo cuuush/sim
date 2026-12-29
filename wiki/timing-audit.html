@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packet timing and live playback · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section" open><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html" aria-current="page">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#do-the-packet-and-live-tests-agree">Do the packet and live tests agree?</a><a href="#does-a-radio-normally-trace-before-a-dm">Does a radio normally trace before a DM?</a><a href="#what-happens-when-i-change-speed-or-traffic">What happens when I change speed or traffic?</a></details></aside>
+      <article><div class="meta"><a href="./">Network load and delivery</a><a href="https://github.com/cuuush/sim/blob/main/TIMING-AUDIT.md">Markdown →</a></div>
+
+      <h1 id="how-playback-relates-to-radio-time">How playback relates to radio time</h1>
+<p><strong>Use Timeline at 1× to inspect delays.</strong> The replay clock starts at your request, including the initial channel wait. Playback cues to the first transmission so you see the wave immediately. Drag back to zero to watch that initial wait. A received message appears only after a complete copy decodes. A later retransmission or acknowledgment can keep the radio trace going after the last delivery. The decorative wave fills the packet’s airtime and can fade after the packet ends. It does not measure wave travel time.</p>
+<h2 id="do-the-packet-and-live-tests-agree">Do the packet and live tests agree?</h2>
+<p>We compared three seeded EF27 Medium Turbo runs with ten camp beacons. We gave the packet test and Network Load the same layout, traffic history and request second. The transmitting radios and the starts and ends of all outgoing message copies matched within 0.00000001 s. The sender’s local meter, send attempts and recipient counts also agreed.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Test</th>
+<th align="right">Handhelds</th>
+<th align="right">Request at</th>
+<th align="right">Initial wait</th>
+<th align="right">Exchange ends after request</th>
+<th align="right">Outgoing copies</th>
+<th align="right">Delivered</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon public broadcast</td>
+<td align="right">500</td>
+<td align="right">130 s</td>
+<td align="right">0.125 s</td>
+<td align="right">19.88 s</td>
+<td align="right">18</td>
+<td align="right">384 of 499</td>
+</tr>
+<tr>
+<td>Meet at the gate</td>
+<td align="right">100</td>
+<td align="right">130 s</td>
+<td align="right">0.053 s</td>
+<td align="right">71.03 s</td>
+<td align="right">107</td>
+<td align="right">4 of 4</td>
+</tr>
+<tr>
+<td>Ranch exit</td>
+<td align="right">100</td>
+<td align="right">10 s</td>
+<td align="right">0.041 s</td>
+<td align="right">17.90 s</td>
+<td align="right">53</td>
+<td align="right">1 of 1</td>
+</tr>
+</tbody></table>
+</div><p>Outgoing copies exclude replies. The exchange clock includes replies and queue removals. These runs verify agreement between two uses of one simulator. They cannot establish real festival delivery times.</p>
+<ul>
+<li><strong>Warm-up.</strong> Network Load starts with 60 seconds of prior traffic. A map request at 130 seconds has 190 seconds of history, compared with 70 seconds for the early Ranch exit. The exit test also starts a departure wave. Returning to the map reuses the shared settings and rebuilds a seeded experiment. It does not preserve the live queue, learned routes or exact playhead.</li>
+<li><strong>Traceroute first.</strong> A loaded single DM and the first live DM now start optional discovery at the request. Previously the packet test used a traceroute during warm-up. On one 30-handheld layout with two beacons, Auto began the DM at 29 ms in both views. With Trace, discovery took 182 ms, the DM began at 278 ms and delivery took 394 ms from the request in both views. The prior packet test reported 145 ms because it had a head start. Archived series and isolated path studies still use prior route evidence.</li>
+<li><strong>Steps and Auto.</strong> Steps groups transmissions by hop, even if they overlap in real time. Each step has a 0.34-second sweep and a 0.26-second fade at 1×. Auto changes viewing speed by stretching or shortening activity and compressing long gaps. It showed the 71-second exchange in about 12.2 seconds. Timeline’s fixed rates from ¼× through 4× preserved the original timing.</li>
+</ul>
+<h2 id="does-a-radio-normally-trace-before-a-dm">Does a radio normally trace before a DM?</h2>
+<p><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L117-L137">EF27 chooses a next hop</a> using what it has already learned. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/TraceRouteModule.cpp#L536-L628">Traceroute is a separate request</a>. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/TraceRouteModule.cpp#L274-L338">corroborated return</a> may teach a route. The default Auto mode follows that distinction.</p>
+<p>Choosing Trace is a simulator experiment. It submits a DM immediately after the reply decodes or on the next simulation second once discovery has no possible transmissions left. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/TraceRouteModule.cpp#L853-L867">on-device screen</a> can display a timeout after ten seconds without cancelling outstanding radio retries. Real user reaction times and phone-app behavior can differ. The simulator includes discovery in the delivery clock, but each DM’s retry timers begin at DM submission. Timeline shows the DM and replies. Network Load can also show the discovery transmissions.</p>
+<h2 id="what-happens-when-i-change-speed-or-traffic">What happens when I change speed or traffic?</h2>
+<p>Network Load computes ahead to avoid stalling on a slow frame. A new request or edit takes effect at the next second the worker has yet to simulate. Pending actions now show the exact simulation time, including work already in progress. At 24× the buffer can reach 11 simulated seconds. In one test, slowing to ¼× with ten seconds buffered meant waiting about 40 wall seconds for a request scheduled at 0:10. The label marks the request time. Radio queueing and channel access can delay the first transmission further. Charts update on completed seconds. Playback stalls if it catches the worker.</p>
+<p>Fast playback can skip over short transmissions between screen refreshes. We sampled the live transmission intervals at ideal display rates. Of 4,071 transmissions in the first 130 seconds, the median lasted 101 ms. A count below shows how many transmissions intersected at least one screen refresh.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Speed</th>
+<th align="right">60 frames/s</th>
+<th align="right">30 frames/s</th>
+<th align="right">15 frames/s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>¼×</td>
+<td align="right">4,071</td>
+<td align="right">4,071</td>
+<td align="right">4,071</td>
+</tr>
+<tr>
+<td>½×</td>
+<td align="right">4,071</td>
+<td align="right">4,071</td>
+<td align="right">4,071</td>
+</tr>
+<tr>
+<td>1×</td>
+<td align="right">4,071</td>
+<td align="right">4,071</td>
+<td align="right">4,067</td>
+</tr>
+<tr>
+<td>2×</td>
+<td align="right">4,071</td>
+<td align="right">4,067</td>
+<td align="right">2,984</td>
+</tr>
+<tr>
+<td>4×</td>
+<td align="right">4,067</td>
+<td align="right">2,984</td>
+<td align="right">1,508</td>
+</tr>
+<tr>
+<td>12×</td>
+<td align="right">1,957</td>
+<td align="right">1,004</td>
+<td align="right">515</td>
+</tr>
+<tr>
+<td>24×</td>
+<td align="right">1,004</td>
+<td align="right">515</td>
+<td align="right">264</td>
+</tr>
+</tbody></table>
+</div><p>The radio calculations include every transmission. Use the meter and counts when fast-forwarding, then slow down to see individual senders. Device load, overlap and zoom can hide more of the action. These are ideal display samples, independent of phone performance.</p>
+<p>Run <code>node scripts/timing.mjs</code> from the repository root to reproduce the comparisons.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/TIMING-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

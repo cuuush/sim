@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 simulation audit · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section" open><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html" aria-current="page">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#the-same-sender-with-three-kinds-of-traffic">The same sender with three kinds of traffic</a><a href="#what-the-airtime-readings-mean">What the airtime readings mean</a><a href="#how-long-does-a-send-take">How long does a send take?</a><a href="#what-changed-in-the-simulator">What changed in the simulator</a><a href="#what-to-use-for-planning">What to use for planning</a><a href="#what-to-measure-first">What to measure first</a><a href="#audit-coverage">Audit coverage</a><a href="#reproduce-the-study">Reproduce the study</a></details></aside>
+      <article><div class="meta"><a href="./">Using the simulator</a><a href="https://github.com/cuuush/sim/blob/main/REALISM.md">Markdown →</a></div>
+
+      <h1 id="can-a-broadcast-get-out-of-sherwood-court">Can a broadcast get out of Sherwood Court?</h1>
+<p><strong>Yes, in all 20 tested layouts. How far it went varied sharply.</strong> With 500 handhelds in the afternoon, a public broadcast reached 1,451 of 2,495 intended recipients across five runs. With the same people, radios, modem and terrain on a quiet channel, it reached 2,494. The simulator predicts a real sensitivity to competing traffic. The size of that effect at Electric Forest remains unmeasured.</p>
+<p><a href="https://cuuush.github.io/sim/?map=sherwood">Open Sherwood Court</a> · <a href="court-delivery.jsonl">See every run</a> · <a href="#what-to-measure-first">Field priorities</a></p>
+<section id="court-study" class="compare" aria-label="Sherwood Court delivery trials" hidden>
+  <div class="eyebrow">Sherwood Court · Public broadcast</div><h2>Who received a copy?</h2>
+  <div class="fields"><label>Crowd<select id="court-scene"><option value="day">Afternoon</option><option value="night">Peak night</option></select></label>
+    <label>Handhelds<select id="court-users"><option>250</option><option selected>500</option></select></label></div>
+  <div id="court-bars" aria-live="polite"></div>
+  <p class="fine">Bars show average delivery. Each tick marks a radio layout. Overlapping ticks can look like one. All runs include the test broadcast and its relays.</p>
+</section>
+
+<h2 id="the-same-sender-with-three-kinds-of-traffic">The same sender with three kinds of traffic</h2>
+<p>We picked the actual handheld closest to the middle of the Sherwood Court front rail in each layout. These wearers stood about 5–29 m from the reference point. Each sent a public message at simulation second 130. We scored each other handheld once, after all copies finished. Ten camp clients could help relay. The simulation used EF27, Medium Turbo, three relay hops, stationary crowds of 50,000 and an assumed 80% of cards worn outside packs. Of the 20 selected senders, 15 wore the radio outside and five carried it in a pack. The simulator splits the fleet evenly between T1000-E and X1.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Crowd</th>
+<th align="right">Handhelds</th>
+<th align="right">Quiet</th>
+<th align="right">Automatic only</th>
+<th align="right">With routine texts</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Afternoon</td>
+<td align="right">250</td>
+<td align="right">99.92%</td>
+<td align="right">68.4%</td>
+<td align="right">63.2%</td>
+</tr>
+<tr>
+<td>Afternoon</td>
+<td align="right">500</td>
+<td align="right">99.96%</td>
+<td align="right">70.0%</td>
+<td align="right">58.2%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">250</td>
+<td align="right">90.4%</td>
+<td align="right">49.9%</td>
+<td align="right">48.8%</td>
+</tr>
+<tr>
+<td>Peak night</td>
+<td align="right">500</td>
+<td align="right">94.6%</td>
+<td align="right">56.8%</td>
+<td align="right">72.0%</td>
+</tr>
+</tbody></table>
+</div><p><strong>Quiet</strong> removes unrelated traffic. Copies of the selected packet still contend. <strong>Automatic only</strong> sets routine texts to zero and retains configured background activity, including location updates and forwarding. <strong>With routine texts</strong> adds an average of 200 or 400 new texts per hour for 250 or 500 people. Each pair uses the same sender and radio layout. Changing fleet size resamples radios and changes offered traffic. It cannot isolate the benefit of adding another relay.</p>
+<p><strong>Why did a nearby radio miss it?</strong> In the afternoon runs with 500 handhelds with texts, 790 of 1,044 missed recipients had no copy above sensitivity. For the strongest copy at the other 254, interference prevented 156 decodes, another reception occupied 96 radios and two radios were transmitting. A distant miss can originate at an earlier relay. Average distinct forwarders fell from 37.6 on a quiet channel to 13.8. This tally describes what reached each receiver, without attributing the entire failure to its final link.</p>
+<p>At peak night with 500 radios, automatic traffic alone produced <strong>lower</strong> delivery than the runs with texts. Changing traffic changes when relays defer, cancel or collide. With routine texts the five senders read roughly 31–33% on their own meters, yet their broadcasts reached anywhere from 227 to 482 other handhelds. Five radio seeds, one crowd and one send time per layout are insufficient to establish a benefit from extra texts or a failure threshold at 40%.</p>
+<h2 id="what-the-airtime-readings-mean">What the airtime readings mean</h2>
+<p><strong>A local 20% reading can coexist with failures elsewhere.</strong> The radio counts its own sends and completed reads, including duplicates and some damaged frames. Detectable airtime measures time covered by one or more strong signals. A collision can raise the latter without producing a read. A local utilization gate in the firmware governs specific automatic traffic. There is no universal healthy percentage.</p>
+<p>In a separate four-minute afternoon example the Court listener measured <strong>37.25%</strong> on its radio meter and <strong>47.93%</strong> detectable airtime. Of those 37.25 points, group texts contributed 15.98 and private position traffic 14.73. Across message types, copies forwarded by radios without the key contributed 33.37 points. Those categories overlap. Turning GPS off in a paired run yielded 36.31% because forwarding and contention changed too.</p>
+<p><strong>What could still be wrong?</strong> Three assumptions deserve priority. The simulator estimates the two-hour online population using potential one-hop neighbors. It assumes every squad has provisioned private GPS. The receiver also loses some late, equal-power overlaps that survived in a different LoRa lab setup. Each can change which copies get sent, heard and cancelled. See <a href="crowd-audit.html">GPS and count sensitivity</a> and the <a href="evidence.html">receiver tests</a>.</p>
+<p>The earlier observer estimate near 20% has no matched sender log, location, traffic and receiving conditions for these trials. A receiving log cannot reveal every failed or unheard transmission. We left the loss and utilization scales unchanged. <a href="channel-pressure.html">Load trial inputs and results</a> · <a href="channel-use.html">Meter definitions</a> · <a href="site-audit.html#local-interference">Collision controls</a></p>
+<h2 id="how-long-does-a-send-take">How long does a send take?</h2>
+<p>Here are the four primary scenarios on the updated map with routine traffic. Each row shows one seeded EF27 Medium Turbo run. The wait starts at request time. Last delivery is the last intended recipient to decode successfully. Final transmission includes replies and late relays. A radio wave traverses 1 km of open air in about 3 microseconds.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th align="right">First wait</th>
+<th align="right">One frame</th>
+<th align="right">Delivered</th>
+<th align="right">Last delivery</th>
+<th align="right">Final transmission ends</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DM a friend</td>
+<td align="right">81 ms</td>
+<td align="right">101 ms</td>
+<td align="right">1/1</td>
+<td align="right">2.06 s</td>
+<td align="right">251.84 s</td>
+</tr>
+<tr>
+<td>Text my group</td>
+<td align="right">123 ms</td>
+<td align="right">111 ms</td>
+<td align="right">4/4</td>
+<td align="right">76.32 s</td>
+<td align="right">5,056.16 s</td>
+</tr>
+<tr>
+<td>Gate broadcast</td>
+<td align="right">304 ms</td>
+<td align="right">95 ms</td>
+<td align="right">378/499</td>
+<td align="right">23.28 s</td>
+<td align="right">23.28 s</td>
+</tr>
+<tr>
+<td>Lone camper</td>
+<td align="right">367 ms</td>
+<td align="right">90 ms</td>
+<td align="right">1/1</td>
+<td align="right">1.91 s</td>
+<td align="right">4.22 s</td>
+</tr>
+</tbody></table>
+</div><p>The long group result deserves scrutiny. Of 717 outgoing transmissions, 639 began after the last friend received a copy. The first sender transmitted once. Most of the remaining senders could not read the private payload. A repeated packet can prevent a new insertion while leaving a queued relay intact. Higher-priority traffic can then overtake the relay for a long time. The pinned firmware reproduced the tested queue decisions, given the simulator’s service opportunities. It does <strong>not</strong> establish that 84-minute tails occur at the festival. We kept the full tail visible.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/2026-timing.csv">All sixteen scenario runs</a> include Medium Fast and the quiet controls. The gate broadcast reached 433/499 on Fast and 378/499 on Turbo here. One message cannot rank presets. Compare delivery by a useful deadline, return acknowledgments, original request failures and queue drainage across more send times. <a href="timing-audit.html">Live and replay timing</a> · <a href="queue-audit.html">Relay tests</a></p>
+<h2 id="what-changed-in-the-simulator">What changed in the simulator</h2>
+<ul>
+<li><strong>Roof crossings.</strong> A 1.5 m grid sometimes missed trucks or added a truck alongside the path. The new solver clips the radio line against rotated footprints. An independent check agreed on all 50,000 handheld-to-camp paths, including 7,043 crossing at least one truck. Tests cover both directions and 2 cm offsets on either side of a vehicle edge. The actual widths and screening properties are estimates.</li>
+<li><strong>North field.</strong> The model narrows the Court boundary, follows both sides of all three Good Life approaches and adds estimated service aprons, covers and vehicles. The aerial supports the lane. The staff entrance and exact closure remain unverified. <a href="structures.html">Photo evidence and RF inventory</a> cover the Observatory, Giving Tree, arch and remaining structures.</li>
+<li><strong>Timing.</strong> A single loaded DM with optional traceroute now starts discovery at the request in both the map and Network Load. Previously the map gave it a head start. Live controls show when a pending request will enter the simulated timeline. The two crowd layouts no longer imply specific set times. We moved a stray visitor off a queue divider at the GA entrance. Gate queues still have no throughput model.</li>
+<li><strong>What stayed uncertain.</strong> The elevation grid reproduced all 705,600 source cells. The USGS 1 m cross-check uses the same survey. The larger uncertainty lies in combining the ideal flat-ground reference with hills, vegetation and dense crowds. For example, at two specific stage-front points the model puts Ranch 33.8 dB below the direct threshold from Sherwood, before collisions. Another radio may bridge that gap. <a href="terrain-audit.html">Elevation and all stage paths</a></li>
+</ul>
+<h2 id="what-to-use-for-planning">What to use for planning</h2>
+<p>Follow the <a href="https://efmesh.com/docs/recommended-settings.html">organizers’ shared settings</a> for interoperability. The published EF27 draft uses <strong>Medium Fast</strong>, three hops and CLIENT. The simulator opens on Medium Turbo to compare alternatives. Changing the preset on an individual radio can isolate it from the rest of the group. The <a href="beacons.html">camp hardware check</a> uses 24.5 dBm and +2 dBi on a 3 m support. Handhelds use 20 dBm and −2 dBi. These are modeled connector powers and antenna gains. Measure actual radiated performance and test the return path.</p>
+<p>Use the model to shortlist beacon sites. Check several points along an aisle and across parked rows. Repeat at a realistic mounting height. For firmware work, compare completion within a deadline and the rate of unsent original requests alongside queue drops. A shorter packet can coexist with more dropped relay copies. The <a href="simulation.html#hardware-and-battery">battery estimate</a> projects observed transmit duty and assumes 85% usable capacity. Charging gaps, weather and GPS acquisition time can change who remains online over a weekend.</p>
+<h2 id="what-to-measure-first">What to measure first</h2>
+<ol>
+<li><strong>Separate packet generation from reception.</strong> For the same 30 minutes at Sherwood, Ranch and a camp, log anonymous offered message counts by type, queue admissions and drops, transmissions, completed and failed reads, duplicate cancellations, carrier frequency, meter samples and receiver uptime. Record the configured groups, GPS sharing, channel order and two-hour online count. Keep payloads, keys and identifying positions private.</li>
+<li><strong>Repeat a controlled send in both directions.</strong> Match height and orientation across the front, back and outside of the Court. Compare an open path, a screened fence, the nearest open gate, clear trunks and brush. Include an aisle and a cross-row camp link. Repeat before and during a set. Record every attempt, including silence.</li>
+<li><strong>Check the very long tail.</strong> Use a small set of instrumented cards on the exact build. Record when each copy entered, reached the front, deferred, cancelled and transmitted. Separate a full queue from a successful but late delivery. Repeat with and without shared keys. Do not change cancellation policy based on one utilization target.</li>
+<li><strong>Validate on different data.</strong> Fit each uncertain physical term on a subset of the measurements. Reserve a different time, path and radio group for checking delivery within 10 and 30 seconds, median and 95th-percentile delay, retries, misses, local meter and queue depth together. Compare modem choices only after these checks.</li>
+</ol>
+<h2 id="audit-coverage">Audit coverage</h2>
+<p>These 36 checks include the original six site concerns. Each row links to the evidence and identifies the remaining uncertainty. Some checks establish code behavior. Others identify what still needs a field measurement.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Checks</th>
+<th>Remaining risk</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="terrain-audit.html">Terrain</a></td>
+<td>1 Ground units and datum · 2 Horizontal registration · 3 Ridge diffraction · 4 Flat-ground reflection · 5 Mast height · 6 Terrain model comparison</td>
+<td>Survey age, slope changes and correlated losses</td>
+</tr>
+<tr>
+<td><a href="structures.html">Venue</a></td>
+<td>7 Boundary and gates · 8 Maze mesh · 9 Vendors and vans · 10 Stage wings and PA · 11 Camp lanes and RVs · 12 Canopies and tent rows</td>
+<td>Unknown heights, openings, side diffraction and temporary layout</td>
+</tr>
+<tr>
+<td><a href="crowd-audit.html">Wearers and crowds</a></td>
+<td>13 Carry and orientation · 14 Height and posture · 15 Squads · 16 Staggered departures · 17 Gate capacity · 18 Density sampling</td>
+<td>Static queues, walker overlap and limited movement after a set change</td>
+</tr>
+<tr>
+<td><a href="evidence.html">Radio environment</a></td>
+<td>19 Understory and moisture · 20 Receiver sensitivity · 21 Preamble acquisition · 22 Capture and overlap · 23 Local emitters · 24 Carrier and bandwidth</td>
+<td>A shared noise floor and simplified receiver cannot reproduce hardware-specific errors</td>
+</tr>
+<tr>
+<td><a href="channel-pressure.html">Firmware</a></td>
+<td>25 Frame size and coding · 26 TX power and modem · 27 Backoff and detection · 28 Duplicate history · 29 Queue priority · 30 ACKs, retries and route learning</td>
+<td>Service timing on real devices, key provisioning and unmodeled faults</td>
+</tr>
+<tr>
+<td><a href="timing-audit.html">Traffic and time</a></td>
+<td>31 Offered text rate · 32 GPS trigger and precision · 33 Online scaling · 34 Meter windows · 35 Background history · 36 Replay and buffering</td>
+<td>The short warm-up and current GPS assumptions can differ from an established network</td>
+</tr>
+</tbody></table>
+</div><p>The <a href="site-audit.html">six field checks</a> quantify the local effects of parking, stage wings, queues, wet vegetation, interference and antenna placement. The <a href="evidence.html">external evidence review</a> compares other simulators, issues and papers. <a href="field-data.html">Three open datasets</a> show what outside measurements can and cannot establish.</p>
+<h2 id="reproduce-the-study">Reproduce the study</h2>
+<p>Use the repository root. The scripts keep the default radio seeds 42–46 and crowd seed 2025 where applicable. The raw results contain synthetic simulation data only.</p>
+<pre><code class="language-sh">node scripts/court_delivery.mjs &gt; out/court-delivery.jsonl
+node scripts/scenario_timing.mjs --current &gt; out/2026-timing.csv
+for seed in 42 43 44 45 46
+do
+  node scripts/fence_audit.mjs &quot;$seed&quot;
+done &gt; out/2026-fence.jsonl
+node scripts/timing.mjs
+node scripts/dynamics.mjs
+node scripts/channel_pressure.mjs day
+node scripts/channel_pressure.mjs night
+npm test
+</code></pre>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/court_delivery.mjs">Sherwood script</a> uses full radio matrices and the same packet engine as a manual send. The <a href="https://github.com/cuuush/sim/blob/main/out/2026-fence.jsonl">fence trials</a> use a separate paired control in which only boundary and maze RF is removed. The app always includes those fences in its 2026 layout. Earlier reports retain their original fixtures and can give different numbers.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/REALISM.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crowds and position reports · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>9</small></summary>
+    <ul><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section" open><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html" aria-current="page">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>6</small></summary>
+    <ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#when-are-people-actually-at-the-stages">When are people actually at the stages?</a><a href="#what-controls-the-gps-burst">What controls the GPS burst?</a><a href="#a-bigger-uncertainty-than-walking">A bigger uncertainty than walking</a><a href="#where-the-moving-crowd-breaks-down">Where the moving crowd breaks down</a><a href="#how-often-does-body-placement-change-a-link">How often does body placement change a link?</a></details></aside>
+      <article><div class="meta"><a href="./">Movement, groups and GPS</a><a href="https://github.com/cuuush/sim/blob/main/CROWD-AUDIT.md">Markdown →</a></div>
+
+      <h1 id="crowds-movement-and-gps">Crowds, movement and GPS</h1>
+<p><strong>Check the recorded online count and channel order before changing how often people walk.</strong> In one controlled hour, those two inputs mattered more than the extra GPS traffic from a single set ending. The clock test measures original requests to queue packets. Computing airtime also requires queue admissions, forwarding, cancellations and collisions.</p>
+<h2 id="when-are-people-actually-at-the-stages">When are people actually at the stages?</h2>
+<p>The current afternoon and peak-night distributions assume several busy stages. The <a href="https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-2026-Friday-Set-Times.jpeg">Friday 2026 timetable</a> shows why we removed exact clock times from the two scenarios.</p>
+<ul>
+<li>Tripolee gates opened at noon and venue gates at 2 pm. Model a camp, Main Street and entry crowd separately before simulating those hours.</li>
+<li>The afternoon layout assigns 5,250 listeners to Ranch and 2,310 to the Observatory. Friday’s first sets there started at 4:30 pm, after the 4 pm time the simulator used to show. Waiting crowds are possible, but the model gives no evidence for their size.</li>
+<li>The peak-night layout places 11,700 people at Sherwood Court. On Friday night there was a break from midnight until 2:15 am there. The simultaneous-headliner distribution works best as a stress case.</li>
+</ul>
+<p>The destination model weights stages by their initial audience share. No artist timetable drives stage choices, destination changes or departure times. Campers and people assigned to paths or gates stay still. Stage departures eventually stop in continuous playback.</p>
+<h2 id="what-controls-the-gps-burst">What controls the GPS burst?</h2>
+<p>We ran 500 EF27 client clocks with separate phases, a fixed input of 120 online nodes per handset, all groups sharing precise positions, forest-chat second, 120 s GPS fixes and a clear meter. Each request entered its queue. No received messages changed the precision used by the clock. Movement came from actual simulated routes in each crowd. Both snapshots use 50,000 people, seed 42 for radios, 2025 for the crowd and Medium Turbo.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Ten-minute window</th>
+<th align="right">Afternoon requests</th>
+<th align="right">Night requests</th>
+<th align="right">Busiest night minute</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Stationary</td>
+<td align="right">241</td>
+<td align="right">241</td>
+<td align="right">30</td>
+</tr>
+<tr>
+<td>During sets, 5% depart</td>
+<td align="right">249</td>
+<td align="right">261</td>
+<td align="right">32</td>
+</tr>
+<tr>
+<td>Sherwood ends, 40% depart there</td>
+<td align="right">276</td>
+<td align="right">312</td>
+<td align="right">46</td>
+</tr>
+<tr>
+<td>Same, 30 s GPS fixes</td>
+<td align="right">280</td>
+<td align="right">323</td>
+<td align="right">43</td>
+</tr>
+<tr>
+<td>Same, 120 s fixes and meter held at 30%</td>
+<td align="right">37</td>
+<td align="right">82</td>
+<td align="right">21</td>
+</tr>
+<tr>
+<td>Every set ends, 40% depart each</td>
+<td align="right">351</td>
+<td align="right">484</td>
+<td align="right">73</td>
+</tr>
+</tbody></table>
+</div><p>The 82 requests at a fixed 30% meter comprised 47 fresh-fix triggers and 35 secondary copies. In the pinned <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L678-L745">EF27 source</a> the periodic poll waits when the meter reaches 25%. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/modules/PositionModule.cpp#L823-L876">fresh GPS callback</a> can still trigger a primary and a due secondary. Holding the meter high continuously is a diagnostic extreme.</p>
+<h2 id="a-bigger-uncertainty-than-walking">A bigger uncertainty than walking</h2>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.cpp#L3899-L3911">firmware</a> counts database entries seen within <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NodeDB.h#L196">two hours</a>. The simulator freezes the number of potentially audible one-hop senders at startup to estimate that count. A physically audible radio may be silent. A radio that moved away or reached the receiver through a relay can still be in its database.</p>
+<ul>
+<li>In the stationary, clear-meter check, changing the count from 120 to 40 increased total original GPS requests per hour from 1,474 to 3,000. Secondary copies remained at 1,000.</li>
+<li>With 120 entries, putting the coarse channel first reduced total requests to 1,081. The stationary check considers the first enabled channel even though the private channel has greater precision.</li>
+<li>Perfect fixes omit movement between adjacent coordinate cells from GPS noise. With independent errors of 5 m radial RMS on 120 s fixes, stationary coarse copies rose from 1,000 to 1,239 in the afternoon and 1,233 at night. With 0.9 correlation from one error to the next they reached 1,115 and 1,111. No 200 m movement trigger fired. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8838512/">Measurements under forest canopy</a> found substantial receiver variation, with 4.56 m DRMS on the best smartphone. These synthetic errors illustrate a mechanism. Neither the error magnitude nor its correlation has been established for the two tracker cards.</li>
+</ul>
+<h2 id="where-the-moving-crowd-breaks-down">Where the moving crowd breaks down</h2>
+<p>In the peak-night all-sets test, a 3 × 3 m cell near the approach between Tripolee and Ranch (1087, 837) briefly contained 76 people at six minutes, or 8.4 people/m². The initial maximum was 28 in a cell, and the highest count with only Sherwood ending was 44. Sampling used ten-second intervals. The <a href="https://github.com/cuuush/sim/blob/main/web/set-motion.mjs">speed model</a> slows walkers from starting density in a 12 × 12 m area. It recovers speed with elapsed time even as the path ahead fills. Arrivals can overlap stationary visitors. Do not infer a safe queue capacity from these results.</p>
+<p>A <a href="https://arxiv.org/pdf/1306.3133">Roskilde study</a> found recurring groups using Bluetooth co-occurrence. <a href="https://doi.org/10.1371/journal.pone.0010047">Observations of pedestrians</a> found lower speeds in larger groups. Neither establishes the fraction of Electric Forest friends who travel together. The simulator shares choices for half the visitors in a 10 m square. It gives no speed penalty to larger groups and does not guarantee a squad leaves together.</p>
+<h2 id="how-often-does-body-placement-change-a-link">How often does body placement change a link?</h2>
+<p>We tested the same 5,000 sampled handheld-to-handheld directions per snapshot, retaining shadowing and checking each receiving radio’s sensitivity. The baseline cleared 1,151 directions in the afternoon and 1,339 at night. A change can move a path above or below sensitivity. No other packets or relays were present.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from baseline</th>
+<th align="right">Afternoon directions changing outcome</th>
+<th align="right">Night directions changing outcome</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Turn the sender around</td>
+<td align="right">175</td>
+<td align="right">81</td>
+</tr>
+<tr>
+<td>Lower both radios by 30 cm</td>
+<td align="right">242</td>
+<td align="right">112</td>
+</tr>
+<tr>
+<td>Move both inside backpacks</td>
+<td align="right">193</td>
+<td align="right">99</td>
+</tr>
+<tr>
+<td>Lower surrounding body-blockage heights by 40 cm, radios unchanged</td>
+<td align="right">144</td>
+<td align="right">60</td>
+</tr>
+</tbody></table>
+</div><p>The last row is an assumed posture change. Loss from the surrounding crowd alone exceeded 23 dB on 1,033 afternoon and 3,414 night paths, close to the assumed 24 dB ceiling. The <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7249162/">Tomorrowland study</a> reported peaks of 19.6 and 19.0 dB in <strong>mean attenuation over fixed links</strong> on two days, with most Main Comfort radios about 1–1.6 m high. Those peaks cannot set a per-path cap at Electric Forest. The weighted density integral, endpoint facing penalty, open-gallery heights and posture remain estimates.</p>
+<p><strong>Measure next.</strong> At the same tracker and location, record online-node count, configured channel order, actual fixes and accuracy, precision-cell changes, fresh and periodic transmissions, local meter and queue failures. Repeat in camp, on a forest trail and in a crowd. Compare anonymous 30-second exit counts against the official set times. Test both directions at measured mounting heights on walkable paths, with people facing toward and away from one another.</p>
+<p>Reproduce the checks with <code>node scripts/dynamics.mjs</code>. All results describe one seeded layout. The experiment does not calibrate channel utilization to any target.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/CROWD-AUDIT.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

@@ -3,7 +3,7 @@
 // The current crowd sampler and during/end-of-set routes share these
 // corridors. Historical turnover follows its own broader routes.
 import { M } from './map-scale.mjs';
-import { ga } from './entrance.mjs';
+import { ga, clearQueueRail } from './entrance.mjs';
 export const venueGates = [
   [ga.x, ga.y], // Main Street
   [1305, 393], // Sherwood Court, between the east bar and general store
@@ -18,7 +18,7 @@ export const venueGates = [
 export const goodLifeApproaches = [
   [...venueGates[1], 1328,393, 1347,394, 1361,392, 1372,391],
   [...venueGates[2], 1359,644, 1363,632, 1367,622, 1383,622],
-  [...venueGates[3], 1349,719, 1365,722, 1376,734, 1383,738],
+  [...venueGates[3], 1349,719, 1365,722, 1376,738, 1383,738],
 ];
 
 export const avenueWidth = 9,
@@ -72,7 +72,9 @@ export const trails = [
   [1231,720, 1257,715, 1274,706, 1291,706, 1316,715, ...venueGates[3]],
   // Good Life food and market aisle to the outside edge of the stage lawn.
   // Connect the forest and Ranch approaches without cutting across a set.
-  [1363,632, 1368,639, 1369,669, 1374,679, 1378,695, 1379,722, 1376,734],
+  // Turn around the open ends of both fenced approaches. Joining them
+  // halfway up would require a side opening through the entrance queues.
+  [1383,622, 1383,641, 1369,642, 1369,669, 1374,679, 1378,695, 1383,716, 1383,738],
   ...goodLifeApproaches,
 ];
 
@@ -149,5 +151,6 @@ export function visitor(rng, k, afternoon) {
   const pick = rng() * area;
   const s = segments.find(s => pick < s.area);
   const distance = rng(), side = (rng() - 0.5) * s.spread;
-  return { x: s.x + distance * s.dx - side * s.dy, y: s.y + distance * s.dy + side * s.dx, name: 'Paths & gates' };
+  return clearQueueRail({ x: s.x + distance * s.dx - side * s.dy,
+    y: s.y + distance * s.dy + side * s.dx, name: 'Paths & gates' });
 }
