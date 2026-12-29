@@ -55,8 +55,13 @@ input{flex:1;border-left:1px solid var(--rule)}
 .compare .eyebrow,.compare a,.compare b{color:var(--leaf)}
 .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .fields label{color:#c3d9cd;font-size:.84rem}
-#rf-results{margin-top:1.4rem}
-#rf-study select{width:100%;min-width:0}
+#rf-results,#relay-results{margin-top:1.4rem}
+#rf-study select,#relay-study select{width:100%;min-width:0}
+#relay-study label{min-width:0}
+#relay-study .barlabel{flex-wrap:wrap;gap:.3rem}
+#relay-study .track{height:8px;margin:.4rem 0}
+#relay-study .track.after{margin-bottom:1.2rem}
+#relay-study .barlabel strong{color:var(--leaf)}
 #rf-study .fine{font-size:.9rem}
 #rf-study .barlabel{gap:1rem}
 #rf-study .barlabel strong{flex:none}

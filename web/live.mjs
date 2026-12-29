@@ -247,10 +247,8 @@ const markup = `
     <div class="live-clock"><b role="timer" class="live-time"></b><small class="live-state"></small></div>
     <select class="live-speed" aria-label="Traffic speed"></select>
     <button class="live-move"></button>
-    <button class="live-burst">Send</button>
     <button class="live-settings" aria-label="Traffic settings" title="Traffic settings">${settingsIcon}</button>
-  </div>
-  <div class="live-probe" hidden><strong class="live-latest"></strong><span class="live-copies"></span><span class="live-earlier"></span></div>`;
+  </div>`;
 
 export function createLive(element, {
   load, c, track, stream, onSettings, onClose, onMode, onInspect, onTune, onSeek,
@@ -275,8 +273,6 @@ export function createLive(element, {
   for (const [i, point] of monitors.entries()) monitor.add(new Option(point.name, i));
   for (const x of rates) rate.add(new Option(({ 0.25: '¼', 0.5: '½' }[x] ?? x) + '×', x));
   rate.value = timer.speed;
-  const send = find('burst');
-  send.title = 'Send in this network · ' + stream.sender();
   const walk = liveTuning(find, c, track, patch => {
     stream.tune(patch);
     onTune(patch);
@@ -284,7 +280,7 @@ export function createLive(element, {
   });
   function state() {
     const label = find('state');
-    const status = stream.tuning ? 'Edit ' + clock(stream.editAt) : timer.playing ? 'Live' : 'Paused';
+    const status = stream.tuning ? (timer.playing ? 'Updating' : 'On play') : timer.playing ? 'Live' : 'Paused';
     text(label, status);
     label.title = stream.tuning
       ? 'Latest edit takes effect at ' + clock(stream.editAt) + ' on the simulation clock. Earlier traffic is already computed.'
@@ -317,7 +313,7 @@ export function createLive(element, {
       text(types[i], mesh ? count : share(count, data.total));
     }
     text(find('relays'), data.total
-      ? (mesh ? data.relays + ' relays · ' + data.opaque + ' without key'
+      ? (mesh ? data.opaque + ' relays without a key'
         : share(data.relays, data.total) + ' relayed · ' + share(data.opaque, data.total) + ' relayed without key')
       : mesh ? 'No transmissions in this window' : 'No logged packets here');
     text(find('pending'), local.pending);
@@ -342,17 +338,18 @@ export function createLive(element, {
     find('point').hidden = chart.point == null;
     if (chart.point != null) find('point').style.top = chart.point + '%';
     find('history').setAttribute('aria-label', label + ', last 60 seconds. Vertical marks indicate traffic edits.');
-    text(find('demand'), 'Mesh · ' + (row ? textCount(row) : '—') + ' new texts/s');
-    if (!chart.stacks) text(find('peak'), 'Peak ' + chart.peak + '/s');
+    // Count requests even when the channel is busy. A queue can keep
+    // sending old copies for minutes after the last new text.
+    const recent = series.slice(-5);
+    const texts = recent.reduce((n, r) => n + textCount(r), 0);
+    const forwarded = recent.reduce((n, r) => n + r.relays, 0);
+    text(find('demand'), recent.length ? 'Last ' + recent.length + ' s · ' + texts + (texts === 1 ? ' new text' : ' new texts') : 'New texts');
+    text(find('peak'), recent.length ? forwarded + (forwarded === 1 ? ' relay' : ' relays') : 'Relays');
+    find('demand').title = 'New text requests across all radios' + (chart.peak ? ' · tallest blue bar ' + chart.peak + '/s' : '');
+    find('peak').title = 'Forwarded transmissions of all message types across the mesh in the same interval';
     walk(load.walk >= load.routeEnd);
     state();
     text(find('time'), clock(timer.time));
-    send.disabled = stream.sending || !!load.test?.tracing;
-    const probe = liveProbeReading(load.test, stream.sending, stream.sendAt);
-    find('probe').hidden = !load.test && !stream.sending;
-    text(find('latest'), stream.sender() + ' · ' + probe.latest);
-    text(find('copies'), probe.copies ?? '');
-    text(find('earlier'), probe.earlier ?? '');
   }
   function render() {
     stream.step(timer.time, timer.playing, timer.speed);
@@ -425,11 +422,6 @@ export function createLive(element, {
     const folded = bar.classList.toggle('chart-collapsed');
     find('fold').setAttribute('aria-expanded', !folded);
     find('fold').setAttribute('aria-label', (folded ? 'Expand' : 'Collapse') + ' load panel');
-  };
-  send.onclick = () => {
-    stream.inject();
-    if (!timer.playing) playback(true);
-    else { second = -1; render(); }
   };
   find('settings').onclick = onSettings;
   find('close').onclick = onClose;

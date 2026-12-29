@@ -1,5 +1,6 @@
 import { breakdown } from './local-observer.mjs';
 import { queueCapacity } from './health.mjs';
+import { wikiLinks } from './wiki.mjs';
 
 // Queue observations describe radios physically present in the selected
 // area at each whole second. An empty area has no observation, not a zero.
@@ -120,7 +121,7 @@ export function localAirtime(load, index, second) {
   };
 }
 
-export function airtimeReport(load, index, second) {
+export function airtimeReport(load, index, second, expandMix = false) {
   const { busy, total, extraSeconds, relayShare } = localAirtime(load, index, second);
   const i = Math.min(Math.floor(second), load.series.length) - 1;
   const mix = i < 0 ? load.initial.mix?.[index] : load.monitors[index].mix?.[i];
@@ -128,12 +129,14 @@ export function airtimeReport(load, index, second) {
   const percent = (n) => n == null ? '—' : n.toFixed(1) + '%';
   return `<h3>Local airtime</h3>
     ${metric('Channel use · local listener', percent(meter))}
-    ${mix ? '<details><summary>What used this meter?</summary>' + breakdown(mix) + '</details>' : ''}
+    ${mix ? '<details' + (expandMix ? ' open' : '') + '><summary>What used this meter?</summary>' + breakdown(mix) + '</details>' : ''}
     ${metric('Detectable · last 60 s', percent(busy))}
     ${metric('All signals added up', percent(total))}
     ${metric('Extra transmission time from overlap', extraSeconds.toFixed(1) + ' s')}
     ${metric('Relay share of signal time', percent(relayShare))}
-    <p class="sub">The chart counts completed packets in six rotating ten-second buckets, including payload errors after a valid header. Detectable counts each moment above sensitivity once, even when the listener never locked on. Adding every detectable signal can exceed 100%. Three radios transmitting together for one second add two extra seconds. Only transmissions that went on air count. Overlap alone does not tell us which messages arrived.</p>`;
+    <p class="sub">Channel use divides the listener’s credited time by 60 seconds. It includes completed packets and payload errors in six rotating ten-second buckets.</p>
+    <p class="sub">Detectable counts each busy moment once. Adding up signals counts overlaps separately and can exceed 100%. Relay share divides forwarded signal time by that sum.</p>
+    ${wikiLinks('relayMix')}`;
 }
 
 export function queueReport(health, index, second, queues = false) {

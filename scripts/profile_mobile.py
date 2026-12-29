@@ -114,8 +114,8 @@ def measure(browser, url, scale, stress=False, stationary_only=False):
         readings["rapid_edits"] = page.evaluate("updates")
         assert readings["rapid_edits"] == [[page.evaluate("jobs.at(-1)[0]"), 24000]], readings
         assert page.evaluate("jobs.map(j => j[1])") == [500, 800, 1000]
-        page.locator(".live-burst").tap()
-        frames("burst_frame")
+        page.wait_for_function("document.querySelector('.live-state').innerText === 'Live'")
+        frames("high_rate_frame")
         readings["page_all1000"] = sample()
         page.locator(".live-stop").tap()
     resize(500, "back_500")

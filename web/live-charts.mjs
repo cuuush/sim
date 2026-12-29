@@ -95,18 +95,10 @@ export function history(load, area, mode, mesh) {
   return { line, bars, changes, ceiling, peak, last, point: last == null ? null : y(last) };
 }
 
-export function mixReport(mix, series) {
+export function mixReport(series) {
   const mesh = meshMix(series);
-  const ms = n => (n / 1000).toFixed(2) + ' s';
-  const cells = (e) => '<tr><th scope="row">' + e.label + '</th><td>' + ms(e.ms) +
-    '</td><td>' + ms(e.relay) + '</td><td>' + ms(e.opaque) + '</td></tr>';
-  const rows = meterEntries(mix);
-  const sum = channelMix(mix);
-  return `<h3>What used the channel here?</h3>
-    <table class="live-table"><thead><tr><th>Type</th><th>All</th><th>Relayed</th><th>No key</th></tr></thead>
-    <tbody>${rows.map(cells).join('')}</tbody><tfoot>${cells({ label: 'Total', ms: sum.total, relay: sum.relays, opaque: sum.opaque })}</tfoot></table>
-    <p class="sub">Relayed time is part of the total. No key is the part relayed by radios that couldn’t read the payload. A radio can forward an encrypted frame using its header. The simulator knows the original type even if reception failed after the header.</p>
-    <h3>Across the mesh · last ${mesh.seconds} s</h3>
+  if (!mesh.seconds) return '';
+  return `<h3>Across the mesh · last ${mesh.seconds} s</h3>
     <p>${series.slice(-5).reduce((n, row) => n + textCount(row), 0)} new text requests. ${mesh.total} transmissions started, including ${mesh.relays} relays. ${mesh.opaque} relays lacked the key.</p>
     <p>${Object.entries(mesh.entries).map(([k, count]) => trafficLegend[k][1] + ' ' + count).join(' · ')}</p>`;
 }

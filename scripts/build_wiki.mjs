@@ -23,6 +23,7 @@ const sections = [
     ['BACK40','Back 40 to GA'], ['RANCH','Misses at Ranch Arena'],
   ]],
   ['Network load and delivery', [
+    ['RELAY-MIX','Why so many relays?'],
     ['CHANNEL-PRESSURE','What fills the queues?'], ['TIMING-AUDIT','Packet timing and live playback'],
     ['CHANNEL-USE','Why channel use looks high'], ['SHERWOOD-FIRMWARE','What fills the channel?'],
     ['OCCUPANCY','Where airtime goes'], ['BROADCAST','Message timing'], ['TRAFFIC','125 simultaneous requests'],
@@ -48,7 +49,7 @@ const sections = [
 const reports = sections.flatMap(([section, entries]) => entries.map(([id, name]) =>
   ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, section })));
 const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'REALISM', 'EVIDENCE', 'FIELD-DATA',
-  'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE', 'WATER-ROAD',
+  'RELAY-MIX', 'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE', 'WATER-ROAD',
   'CHANNEL-PRESSURE', 'TIMING-AUDIT', 'TERRAIN-AUDIT', 'CROWD-AUDIT', 'SIMULATION', 'FIRMWARE', 'experiments/README',
   'STRUCTURES', 'TREES', 'MOVEMENT', 'DYNAMICS', 'GPS-DYNAMICS', 'SQUAD-DYNAMICS', 'SQUADS',
   'SHERWOOD', 'SHERWOOD-FIRMWARE', 'CHANNEL-USE', 'CAMP-AUDIT', 'DEMAND-VALIDATION', 'RF-VALIDATION']
@@ -71,6 +72,13 @@ const nav = current => sections.map(([section, entries]) =>
     `<details class="section"${current?.section === section ? ' open' : ''}><summary>${escape(section)} <small>${entries.length}</small></summary>
     <ul>${reports.filter(r => r.section===section).map(r =>
       `<li><a href="${r.file}"${current===r?' aria-current="page"':''}>${escape(r.name)}</a></li>`).join('')}</ul></details>`).join('');
+const relay = `<section id="relay-study" class="compare" aria-label="Sherwood Court relay comparison" hidden>
+  <div class="eyebrow">Sherwood Court · 500 handhelds</div><h2>What fills the channel?</h2>
+  <div class="fields"><label>Crowd<select id="relay-scene"><option value="day">Afternoon</option><option value="night">Peak night</option></select></label>
+    <label>Compare with<select id="relay-change"></select></label></div>
+  <div id="relay-results" aria-live="polite"></div>
+  <p class="fine">The upper bar shows the default. The lower bar shows your selection. Each bar uses the same 0–50 percentage point scale. Delivery counts intended group recipients reached within 30 seconds.</p>
+</section>`;
 const rf = `<section id="rf-study" class="compare" aria-label="Compare Sherwood radio assumptions" hidden>
   <div class="eyebrow">Sherwood Court · 500 handhelds</div><h2>What changes delivery?</h2>
   <div class="fields"><label>Crowd<select id="rf-scene"><option value="day">Afternoon</option><option value="night">Peak night</option></select></label>
@@ -121,7 +129,7 @@ export async function buildWiki(root, pages) {
   await mkdir(out, { recursive: true });
   for (const file of ['wiki.css','wiki.js']) await cp(join(root,'wiki',file),join(out,file));
   const data = ['camp-summary.csv','camp-audit.csv','court-delivery.jsonl','sherwood-rf.csv','sherwood-map.csv',
-    'sherwood-replay.csv','sherwood-paths.csv'];
+    'sherwood-replay.csv','sherwood-paths.csv','relay-mix.csv','relay-types.csv','relay-history.csv'];
   for (const file of data) await cp(join(root,'out',file),join(out,file));
   const assets = new Set(), index = [];
   for (const r of reports) {
@@ -163,7 +171,7 @@ export async function buildWiki(root, pages) {
       ${toc.length ? '<details class="toc"><summary>On this page</summary>'+toc.join('')+'</details>' : ''}</aside>
       <article><div class="meta"><a href="./">${escape(r.section)}</a><a href="${git}blob/main/${r.src}">Markdown →</a></div>
 ${historical?'<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="realism.html">See the model audit</a>.</p>':''}
-      ${html.replace('<!-- compare -->',compare).replace('<!-- court -->',court).replace('<!-- rf -->',rf)}
+      ${html.replace('<!-- compare -->',compare).replace('<!-- court -->',court).replace('<!-- rf -->',rf).replace('<!-- relay -->',relay)}
       <div class="end"><a href="./">← Wiki home</a><a href="${git}edit/main/${r.src}">Suggest an edit →</a></div></article></div>`;
     await writeFile(join(out,r.file),layout(r.name,body));
     index.push({title:r.name, file:r.file, section:r.section, body:faq ? plain(html.split('<h2')[0]) : plain(html)});

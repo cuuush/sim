@@ -29,7 +29,7 @@ The average direct reach was unchanged and both meter means moved by less than 0
 | Transmitting | 1 | 0 |
 | Total missed deliveries | 2,054 | 2,256 |
 
-Relays accounted for 99.2% of the summed transmission time the listener could detect in the minute before the afternoon sends and 99.0% at night. This counts simultaneous transmissions separately. The radio meter above measures how busy one receiver was.
+[Relays by message type](RELAY-MIX.md) · Relays accounted for 99.2% of the summed transmission time the listener could detect in the minute before the afternoon sends and 99.0% at night. This counts simultaneous transmissions separately. The radio meter above measures how busy one receiver was.
 
 Choose **Revised map** to compare those sends. All other changes and the tables below use the earlier map throughout, keeping geometry fixed for the radio experiments.
 

@@ -8,13 +8,34 @@ import { openNetwork } from '../web/network.mjs';
 import { streamView } from '../web/stream-view.mjs';
 import { liveClock } from '../web/live.mjs';
 import { channelMix, meshMix, mixHistory, history, textCount } from '../web/live-charts.mjs';
-import { rateAt, ratePosition } from '../web/live-tuning.mjs';
+import { liveTuning, paceLabel, rateAt, ratePosition } from '../web/live-tuning.mjs';
 import { meterMix, meterEntries } from '../web/local-observer.mjs';
 import { trafficKind } from '../web/message-type.mjs';
 import { campAt } from '../web/camping.mjs';
 import { maxHourly } from '../web/traffic-mix.mjs';
 
 const site = siteData();
+
+test('live rate shows expected pace and resumes at the rate before a drag to zero', () => {
+  assert.equal(paceLabel(400), '≈1 / 9 s');
+  assert.equal(paceLabel(24000), '≈6.7/s');
+  const fields = { shares:{ querySelectorAll:() => [] }, exact:{}, pace:{},
+    volume:{ setAttribute() {} }, stop:{ setAttribute() {} }, move:{ setAttribute() {} } };
+  const changes = [];
+  liveTuning(key => fields[key], { ...interactiveDefaults, messagesPerHour:400 }, () => {},
+    ({ messagesPerHour }) => changes.push(messagesPerHour));
+  const { volume, stop, pace } = fields;
+  volume.onpointerdown();
+  for (const n of [400, 200, 3, 0]) {
+    volume.valueAsNumber = n;
+    volume.oninput();
+  }
+  volume.onchange();
+  assert.equal(pace.textContent, 'Off');
+  stop.onclick();
+  assert.equal(pace.textContent, '≈1 / 9 s');
+  assert.deepEqual(changes, [200, 3, 0, 400]);
+});
 site.tag = siteTag(site);
 const c = { ...interactiveDefaults, ...festivalScenarios.day, scene: 'day',
   seed: 73, users: 36, beacons: 2, messagesPerHour: 0, move: false, burst: 0 };

@@ -58,7 +58,6 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
           <p><b>During sets</b> spreads departures over ten minutes. <b>One set ends</b> concentrates departures at the chosen stage in five minutes. The other stages keep their usual pace. Both shares refer to people in each audience, including those without radios.</p>
           <p><b>All sets end</b> applies the departure share to each stage on the 2026 map. <b>Gradual</b> spreads departures for 20% of each audience over 15 minutes.</p>
           <p>Tap <b>Walk</b> to start movement without resetting queues. Walkers finish their trips after the departure window closes. Refresh keeps the plan and starts with a stationary crowd.</p>
-          <p><b>Send</b> uses the sender and audience selected on the map, with the current queues, radio clocks and interference.</p>
           ${wikiLinks('dynamics', 'traffic', 'firmware')}`);
       },
     });
@@ -73,13 +72,12 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
   $('dialog').addEventListener('close', afterModal);
   function inspect(index, second) {
     const { load } = data;
-    const mix = load.monitors[index].mix.at(-1) ?? load.initial.mix[index];
     const total = key => load.series.reduce((sum, r) => sum + r[key], 0);
     const row = load.series.at(-1) ?? load.initialSample.row;
     const mobility = row.movement ? `<p>Of ${c.users} handhelds, ${row.movement.departed} have left a stage since the walk began. ${row.movement.enRoute} are on a path${!row.walking && row.movement.enRoute ? ' with movement on hold' : ''}.</p>` : '';
     const gps = key => load.series.reduce((sum, r) => sum + (r.positionRequests?.[key] ?? 0), 0);
     open(load.monitors[index].name + ' · Network load',
-      airtimeReport(load, index, second) + mixReport(mix, load.series) +
+      airtimeReport(load, index, second, view === 'mix') + mixReport(load.series) +
       queueReport(load.health, index, second, view === 'loss' ? 'drops' : heat(view)) +
       observerReport(sender().split(' → ')[0], load.series) +
       `<details><summary>GPS activity · ${total('posTx')} original sends</summary>
@@ -93,11 +91,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
         ${wikiLinks('dynamics')}</details>
       <p>Across the mesh in the last ${second} s, ${total('relays')} relay copies went on air.
       ${total('opaque')} came from radios without the key, including ${total('kept')} sent after hearing another copy while waiting.
-      Radios canceled ${total('cancelled')} queued relays after hearing readable duplicates.</p>
-      <p>Send uses ${sender()}. The simulator can see who received each copy. A real group sender cannot.</p>`,
+      Radios canceled ${total('cancelled')} queued relays after hearing duplicates.</p>`,
       false, `<p><b>Channel use</b> estimates the packet time one listener logs in six rotating ten-second buckets. Tap any map percentage to follow that listener. The meter can drop in steps as old buckets expire. A busy channel alone doesn’t prove a message was lost.</p>
       <p><b>Mix → Mesh sends</b> counts transmissions per second across all radios. Each retry and relay counts separately. The key totals the latest five seconds. <b>Local airtime</b> splits the selected meter by type.</p>
-      <p><b>Stop</b> turns off new routine texts. Queued packets, retries, scheduled surges and automatic reports can still go out.</p>
+      <p><b>Texts/h</b> sets the average number of new texts across all radios. The counts below the blue bars show actual requests and relays over the last five seconds. <b>Stop</b> turns off new routine texts. Queued packets, retries, scheduled surges and automatic reports can still go out.</p>
       ${wikiLinks('meter', 'traffic', 'demand')}`);
   }
   function ready({ load }, motion) {

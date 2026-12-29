@@ -18,7 +18,7 @@ Those continuity rules apply to the default varied crews when resizing the exist
 | Find your group after dark | The Ranch sender texts their assigned squad. |
 | Text my group at the gate, shuffle friends or edit recipients | This creates a controlled audience. With mixed traffic, it replaces the participants' ordinary channel for the run, including private positions. Other members of affected crews can be reassigned. |
 | Send a direct message | The chosen radio is the sole target. An automatic DM from an active squad user chooses a squadmate. This assumes that the contact's public key is available. |
-| Open Network Load | Routine messages, live sends and ordinary tests use the same group logic. Changing who carries a radio can still change interference, DM choices and packet timing. |
+| Open Network Load | Routine messages and ordinary tests use the same group logic. Changing who carries a radio can still change interference, DM choices and packet timing. |
 
 A group text creates **one encrypted broadcast**. The recipient count tells us how many other handhelds have the key. Radios outside the group can hear and forward the packet. Group delivery here counts the recipients that decoded it. A real sender lacks a read receipt for each person. Camp radios stay outside routine squads.
 

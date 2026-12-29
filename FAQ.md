@@ -88,7 +88,9 @@ Tap **Channel use** to see seconds by type. **No key** is part of **Relayed**. T
 
 ### Why does traffic continue after I tap Stop?
 
-**Stop** sets routine texts to zero. Existing queues, retries, position updates, other automatic packets and any scheduled surge keep running. The blue bars count new text requests per second across the mesh. The channel meter remembers roughly the last minute, so it can stay high after a burst.
+**Texts/h** sets the average across the whole mesh. At 400 per hour, expect a new text about every nine seconds. Changes take effect on the next unsimulated second, or on **Play** if paused. The numbers below the chart count new requests and relay transmissions over five seconds.
+
+**Stop** sets routine texts to zero. Existing queues, retries, position updates, other automatic packets and any scheduled surge keep running. The blue bars count new text requests per second across the mesh. The channel meter remembers roughly the last minute, so it can stay high after a burst. [See what keeps the channel busy](RELAY-MIX.md).
 
 ### Does everyone send a GPS update when a set ends?
 
@@ -112,7 +114,7 @@ Keep the layout and text rate fixed. In **Advanced**, vary **Share precise GPS**
 
 ### Do map sends use the traffic I see in Live?
 
-Use **Network load → Send** to inject a message into the running queues. A map test uses your Live settings in a separate, repeatable simulation. Scenarios can add their own movement or traffic. They show the chosen exchange while unrelated traffic competes in the background.
+Exit **Network load** and tap **Transmit** on the map. It uses your saved traffic settings in a separate, repeatable simulation with fresh queues. Scenarios can add their own movement or traffic. They show the chosen exchange while unrelated traffic competes in the background.
 
 Rate and mix changes persist. The walk button controls this run only. Changing the modem, fleet or other advanced settings starts a new simulation. [How the simulation handles traffic](SIMULATION.md#traffic-and-delivery)
 

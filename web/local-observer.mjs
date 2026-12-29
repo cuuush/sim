@@ -23,27 +23,32 @@ export function breakdown(row) {
   const entries = meterEntries(row)
     .filter((entry) => entry.ms)
     .sort((a, b) => b.ms - a.ms);
+  // A relay without the channel key is already in the relay column.
+  // Never infer a per-type split from the aggregate in an older sample.
+  const seconds = ms => ms == null ? '—' : (ms / 1000).toFixed(2);
+  const cells = ({ label, ms, relay, opaque, color }) =>
+    `<tr><th scope="row"${color ? ' style="color:' + color + '"' : ''}>${label}</th>` +
+    `<td>${seconds(ms)}</td><td>${seconds(relay == null ? null : ms - relay)}</td>` +
+    `<td>${seconds(relay)}</td><td>${seconds(opaque)}</td></tr>`;
+  const opaque = row.opaqueMs?.reduce((a, b) => a + b, 0);
   return (
     '<div class="meter-mix"><div class="meter-stack" aria-hidden="true">' +
     entries.map(({ color, ms }) => '<i style="background:' + color + ';flex:' + ms + '"></i>').join('') +
     '</div>' +
-    entries
-      .map(
-        ({ color, label, ms }) =>
-          '<div><span style="color:' +
-          color +
-          '">' +
-          label +
-          '</span><b>' +
-          (ms / 1000).toFixed(2) +
-          ' s</b></div>',
-      )
-      .join('') +
+    '<table class="live-table" aria-label="Local radio time in seconds"><thead><tr>' +
+    '<th scope="col">Seconds</th><th scope="col">All</th><th scope="col">Source</th>' +
+    '<th scope="col">Relayed</th><th scope="col">No key</th></tr></thead>' +
+    '<tbody>' + entries.map(cells).join('') + '</tbody><tfoot>' +
+    cells({ label: 'Total', ms: total, relay: row.relayMs, opaque }) + '</tfoot></table>' +
     '<p class="sub">' +
     ((100 * row.relayMs) / total).toFixed(1) +
     '% of this meter came from relay copies. ' +
-    (row.badMs == null ? '' : ((100 * row.badMs) / total).toFixed(1) + '% came from failed payload checks. These shares can overlap. ') +
-    'The simulation knows the types of encrypted and damaged frames. A radio may only see their airtime.</p></div>'
+    (opaque && row.relayMs ? ((100 * opaque) / row.relayMs).toFixed(1) +
+      '% of relay time came from radios without the key.' : '') +
+    '</p><p class="sub">Source includes retries. “No key” counts the part of “Relayed” that the forwarding radio couldn’t read. ' +
+    'The simulator knows the type even when the listener can’t read it.' +
+    (row.badMs == null ? '' : ' This meter includes ' + seconds(row.badMs) + ' s from failed payload checks.') +
+    '</p></div>'
   );
 }
 // Virtual serial log on the selected handheld or beacon. Read counters before

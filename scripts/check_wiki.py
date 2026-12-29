@@ -119,6 +119,20 @@ def check_site(url):
                     expect(page.locator('#court-bars .track i')).to_have_count(15)
                     expect(page.locator('#court-bars')).to_contain_text('of '+str(count-1))
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.goto(url+'relay-mix.html')
+            expect(page.locator('#relay-study')).to_be_visible()
+            result = page.locator('#relay-results')
+            expect(result).to_contain_text('37.4% → 36.0%')
+            cases = page.locator('#relay-change option').evaluate_all('items => items.map(item=>item.value)')
+            assert len(cases) == 8
+            for scene in ['day','night']:
+                page.locator('#relay-scene').select_option(scene)
+                for change in cases:
+                    page.locator('#relay-change').select_option(change)
+                    expect(result.locator('.track')).to_have_count(10)
+                    assert ('No texts' in result.inner_text()) == change.startswith('noTexts')
+                    assert all(token not in result.inner_text() for token in ['undefined','NaN','Infinity'])
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,scene,change)
             page.goto(url+'sherwood-rf.html')
             expect(page.locator('#rf-study')).to_be_visible()
             cases = page.locator('#rf-change option').evaluate_all('items => items.map(item=>item.value)')

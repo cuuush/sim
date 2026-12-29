@@ -9,7 +9,7 @@ These measurements used [the previous crowd layout](https://github.com/cuuush/si
 1. Open **Network load → Traffic settings → Movement**. Choose **During sets** to spread departures over ten minutes. At 5%, one in twenty people at each stage starts a trip during that window.
 2. Choose **One set ends**, pick the stage and set how many leave in five minutes. This replaces that stage's ordinary rate. At 40%, the other 60% stay. Other stages keep their own slower rate. **All sets end** applies the chosen rate to each stage. Use 100% to test a complete departure.
 3. Tap **Watch traffic**. Start with **Walk** if movement is off. **Hold walk** freezes people while the radios keep running. Walkers still on the trail after minute ten finish their trips.
-4. Tap the stage percentage, then **Channel use → GPS activity**. This shows movement since the walk started and GPS activity from the rolling window. Compare requests, original transmissions, rejections and evictions. Use **Mix** for relays. Press **Send** to inject your own test into those same queues.
+4. Tap the stage percentage, then **Channel use → GPS activity**. This shows movement since the walk started and GPS activity from the rolling window. Compare requests, original transmissions, rejections and evictions. Use **Mix** for relays.
 
 Reloading starts with a stationary crowd. The movement plan stays saved. Tap **Walk** to begin again. The running queues stay with the live session. Changing the starting conditions runs a new simulation. To isolate movement, keep the texts per hour, surge settings, placement, firmware and modem unchanged.
 

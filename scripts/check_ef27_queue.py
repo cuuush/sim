@@ -3,8 +3,8 @@
 
 Usage: python3 check_ef27_queue.py /path/to/efmesh-firmware [--stock /path/to/meshtastic-firmware] [--gate] [--radiolib LR_common.cpp]
 Each repository must contain its pinned commit. Reads git objects, never the working tree.
-The simplified host provides packets already classified as unreadable, an unlicensed
-client in ALL mode, an unlimited allocator and an interface with no service until
+The simplified host provides packets already classified as unreadable, unlicensed
+clients (ALL unless testing a mode), an unlimited allocator and an interface with no service until
 the test explicitly dequeues a packet. --gate replays one synthetic run's queue operations.
 Offer times, service opportunities, cancellation requests and RF are inputs, not under test.
 """
@@ -59,7 +59,8 @@ enum ErrorCode {ERRNO_OK, ERRNO_SHOULD_RELEASE};
 enum { meshtastic_MeshPacket_decoded_tag=1, meshtastic_PortNum_ROUTING_APP,
        meshtastic_PortNum_TEXT_MESSAGE_APP, meshtastic_PortNum_ADMIN_APP,
        meshtastic_PortNum_POSITION_APP, meshtastic_PortNum_TEXT_MESSAGE_COMPRESSED_APP };
-constexpr NodeNum broadcast=0xffffffffu, us=2;
+constexpr NodeNum broadcast=0xffffffffu;
+NodeNum us=2;
 constexpr int NO_NEXT_HOP_PREFERENCE=0;
 struct meshtastic_MeshPacket {
     uint32_t tag=0; // Host-only tag for an individual queued copy
@@ -72,13 +73,18 @@ using Packet = meshtastic_MeshPacket;
 bool isBroadcast(NodeNum n){return n==broadcast;}
 bool isToUs(const Packet *p){return p->to==us;}
 bool isFromUs(const Packet *p){return p->from==us;}
-bool isRebroadcaster(){return true;}
 NodeNum getNodeNum(){return us;}
 NodeNum getFrom(const Packet *p){return p->from;}
 bool nodeInfoLiteHasUser(int){return false;}
 struct {int getMeshNode(NodeNum){return 0;} int getLastByteOfNodeNum(NodeNum n){return n&255;}} db;
 auto *nodeDB=&db;
-struct {struct {int rebroadcast_mode=0;} device; struct {uint8_t hop_limit=3;} lora;} config;
+struct {
+    struct {
+        meshtastic_Config_DeviceConfig_Role role=meshtastic_Config_DeviceConfig_Role_CLIENT;
+        meshtastic_Config_DeviceConfig_RebroadcastMode rebroadcast_mode=meshtastic_Config_DeviceConfig_RebroadcastMode_ALL;
+    } device;
+    struct {uint8_t hop_limit=3;} lora;
+} config;
 struct {bool is_licensed=false;} owner;
 struct {
     uint32_t released=0;
@@ -100,14 +106,66 @@ struct Router {
     }
     ~Router(){while(!tx.empty()) packetPool.release(tx.dequeue());}
 };
-struct NextHopRouter : Router {
+struct FloodingRouter : Router {
+    bool isRebroadcaster();
+};
+struct NextHopRouter : FloodingRouter {
     NextHopRouter();
     bool relayOpaquePacket(const Packet *p);
     bool opaqueWasSeenRecently(NodeNum from,PacketId id);
 """
 
 checks = r"""
+// One sender, four friends and 96 nonmembers. Inject the same unreadable
+// broadcast and four neighbor copies before servicing each nonmember's
+// queue. This isolates first-copy admission from duplicate cancellation.
+void checkOpaqueBroadcasts() {
+    const auto saved=config;
+    const NodeNum originalNode=us;
+    for (unsigned hops : {1u,3u}) {
+        Packet original;
+        original.hop_limit=original.hop_start=hops;
+        original.relay_node=original.from;
+        for (auto role : {meshtastic_Config_DeviceConfig_Role_CLIENT,
+                          meshtastic_Config_DeviceConfig_Role_CLIENT_MUTE}) {
+            config.device.role=role;
+            for (auto mode : {meshtastic_Config_DeviceConfig_RebroadcastMode_ALL,
+                              meshtastic_Config_DeviceConfig_RebroadcastMode_CORE_PORTNUMS_ONLY,
+                              meshtastic_Config_DeviceConfig_RebroadcastMode_LOCAL_ONLY,
+                              meshtastic_Config_DeviceConfig_RebroadcastMode_KNOWN_ONLY}) {
+                config.device.rebroadcast_mode=mode;
+                const bool accepts=role==meshtastic_Config_DeviceConfig_Role_CLIENT &&
+                    (mode==meshtastic_Config_DeviceConfig_RebroadcastMode_ALL ||
+                     mode==meshtastic_Config_DeviceConfig_RebroadcastMode_CORE_PORTNUMS_ONLY);
+                unsigned kept=0;
+                for (us=6;us<=101;++us) {
+                    NextHopRouter radio; // fresh history and TX queue for this nonmember
+                    assert(radio.relayOpaquePacket(&original)==accepts);
+                    Packet echo=original;
+                    --echo.hop_limit;
+                    for (echo.relay_node=2;echo.relay_node<=5;++echo.relay_node)
+                        assert(!radio.relayOpaquePacket(&echo));
+                    assert(radio.offered==unsigned(accepts));
+                    assert(radio.tx.getFree()==MAX_TX_QUEUE-unsigned(accepts));
+                    if (accepts) {
+                        const auto *copy=radio.tx.getFront();
+                        assert(copy->from==original.from && copy->id==original.id);
+                        assert(copy->relay_node==us && copy->hop_limit==hops-1);
+                        ++kept;
+                    }
+                }
+                assert(kept==(accepts ? 96u : 0u));
+            }
+        }
+    }
+    config=saved;
+    us=originalNode;
+    puts("PASS 1 and 3 hops, four neighbor copies before service, 96 opaque broadcasts queued "
+         "on CLIENT ALL or CORE, zero on LOCAL_ONLY, KNOWN_ONLY or CLIENT_MUTE");
+}
+
 int main() {
+    checkOpaqueBroadcasts();
     // Decoded messages that took the ordinary duplicate path only.
     // Busy meters are injected. The real module decides when to cancel.
     unsigned chat,channelMs,txMs,directNodes,first,second,rows=0;
@@ -206,9 +264,9 @@ def build_flags(read, profile):
 
 def queue_source(read, profile):
     return "".join([
-        build_flags(read, profile), f"#define EXPECTED_LIMIT {3 if profile == 'ef27' else 7}\n", stubs,
+        build_flags(read, profile), f"#define EXPECTED_LIMIT {3 if profile == 'ef27' else 7}\n",
+        read("src/mesh/generated/meshtastic/config.pb.h", 16, 96), stubs,
         read("src/mesh/generated/meshtastic/mesh.pb.h", 626, 651),
-        read("src/mesh/generated/meshtastic/config.pb.h", 78, 96),
         read("src/mesh/Default.h", 90, 104), read("src/mesh/Default.h", 114, 114), "};\n",
         read("src/mesh/Default.cpp", 92, 99),
         read("src/mesh/RadioInterface.h", 19, 19),
@@ -222,6 +280,7 @@ def queue_source(read, profile):
                        + read("src/mesh/Router.cpp", 666, 666)),
         read("src/mesh/NextHopRouter.h", 113, 115), read("src/mesh/NextHopRouter.h", 122, 122),
         read("src/mesh/NextHopRouter.h", 143, 148), "};\n",
+        read("src/mesh/FloodingRouter.cpp", 204, 208),
         read("src/mesh/NextHopRouter.cpp", 16, 100)
     ])
 

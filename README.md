@@ -204,7 +204,9 @@ Try a burst without resetting the simulation.
 4. **Walk** starts the selected movement. **Hold walk** freezes positions while the radio clock runs. Campers and manually placed radios stay put. Walkers finish their trips after the departure window closes. Playback ranges from ¼× to 24×.
 5. Tap **Channel use → GPS activity** to compare movement, fix samples, new position requests, rejections and packets actually sent. The [set-change audit](DYNAMICS.md) follows one queue from request to transmission.
 
-**Send** inserts the map’s selected message into the running network. Rate and mix changes apply to future requests and carry over to the map and later visits in this browser. Live walk progress, queues and clocks belong to this run. Shared example links leave local preferences alone. Changing the radio, fleet or starting conditions under **Traffic settings** starts a fresh simulation.
+The pace beside **texts/h** estimates how often someone starts a new text. Compare it with the last five seconds of requests and relays. [Why so many relays?](RELAY-MIX.md)
+
+Rate and mix changes apply to future requests and carry over to the map and later visits in this browser. Live walk progress, queues and clocks belong to this run. Shared example links leave local preferences alone. Changing the radio, fleet or starting conditions under **Traffic settings** starts a fresh simulation.
 
 Map broadcasts, groups, DMs and single-send scenarios run a fresh packet simulation with your load settings. They place a request at 2:10, ten seconds after the start of a configured surge. The scripted Ranch exit instead starts its rush at 0:00 and requests the DM at 0:10. Scenarios set their own crowd layouts. The walk scenarios also force motion. Queues, clocks and observed airtime belong to one run. **Propagation only** and the reverse reach survey deliberately omit unrelated traffic.
 
