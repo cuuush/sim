@@ -231,3 +231,50 @@ if ($('rf-study')) {
     .then(([rows, updated]) => sherwoodRF([...rows, ...updated.map(r => ({...r, mode: 'givingtree'}))]))
     .catch(() => { $('rf-study').hidden = true; }); // Keep the static comparison.
 }
+
+// Mean meter contributions add to the mean local meter. Delivery instead
+// pools actual recipient opportunities because squad sizes vary by layout.
+function relayResults([runs, types]) {
+  const scene = $('relay-scene'), change = $('relay-change');
+  const choices = {
+    noTexts: 'No routine texts', noPrivateGPS: 'Private GPS off',
+    noTextsOrPrivateGPS: 'Both off', mediumFast: 'Medium Fast',
+    experimental: 'Experimental patches', groupOnly: 'Cancel group copies only',
+    privateGPSOnly: 'Cancel private GPS only', broadcasts: 'Cancel both broadcasts',
+  };
+  for (const [key, name] of Object.entries(choices)) change.add(new Option(name, key));
+  const sum = (rows, key) => rows.reduce((a, r) => a + Number(r[key]), 0);
+  const pct = value => value.toFixed(1) + '%';
+  function read(mode) {
+    const match = r => +r.users === 500 && r.scene === scene.value && r.mode === mode;
+    const group = runs.filter(match), parts = types.filter(match);
+    if (group.length !== 12 || parts.length !== 9 * group.length) throw Error('Incomplete trial data');
+    const meter = sum(group, 'meter') / group.length;
+    const value = kind => sum(parts.filter(r => r.kind === kind), 'meterMs') / (600 * group.length);
+    const texts = value('group'), gps = value('privateFix'), dm = value('dm');
+    const targets = sum(group, 'group_targets');
+    return {
+      bars:[meter, texts, gps, dm, meter - texts - gps - dm],
+      delivery:targets ? pct(100 * sum(group, 'group_reached') / targets) : 'No texts',
+      relay:pct(100 * sum(parts, 'relayMs') / sum(parts, 'meterMs')),
+    };
+  }
+  function render() {
+    const before = read('normal'), after = read(change.value);
+    const labels = ['Channel use', 'Group texts', 'Private GPS', 'Direct messages', 'Other packets'];
+    const bar = (n, style) => '<div aria-hidden="true" class="track ' + style +
+      '"><div style="width:' + (n * 2) + '%"></div></div>';
+    $('relay-results').innerHTML = labels.map((label, i) =>
+      '<div class="barlabel">' + label + '<span>' + pct(before.bars[i]) + ' → <strong>' +
+      pct(after.bars[i]) + '</strong></span></div>' + bar(before.bars[i], '') + bar(after.bars[i], 'after')
+    ).join('') + '<p>Group delivery &nbsp; ' + before.delivery + ' → <b>' + after.delivery + '</b><br>' +
+      'Relay share of meter &nbsp; ' + before.relay + ' → <b>' + after.relay + '</b></p>';
+  }
+  scene.onchange = change.onchange = render;
+  render();
+  $('relay-study').hidden = false;
+}
+if ($('relay-study')) {
+  Promise.all(['relay-mix.csv','relay-types.csv'].map(file => fetch(file).then(r => r.text()).then(csv)))
+    .then(relayResults).catch(() => { $('relay-study').hidden = true; });
+}

@@ -12,7 +12,7 @@ export const ratePosition = n => n <= 1000 ? n : 1000 + (Math.sqrt(1 + 4 * bend 
 export const tuningPanel = `
   <div class="live-rate">
     <label><input type="number" class="live-exact" inputmode="decimal" min="0" max="${maxHourly}" step="0.01"
-      required aria-label="Exact network texts per hour"> texts/h</label>
+      required aria-label="Exact network texts per hour"><span>texts/h<small class="live-pace"></small></span></label>
     <input class="live-volume" type="range" min="0" max="2000" step="1" aria-label="Network texts per hour">
     <button class="live-stop"></button>
   </div>
@@ -25,29 +25,47 @@ export const tuningPanel = `
     }).join('')}
   </div>`;
 
+// Describe the fleet-wide Poisson rate immediately, before the next sample.
+// A target is an expectation, never a promise about the next arrival.
+export function paceLabel(rate) {
+  if (!rate) return 'Off';
+  if (rate >= 3600) return '≈' + +(rate / 3600).toFixed(1) + '/s';
+  if (rate >= 60) return '≈1 / ' + +(3600 / rate).toPrecision(2) + ' s';
+  if (rate >= 1) return '≈1 / ' + +(60 / rate).toPrecision(2) + ' min';
+  return '<1/h';
+}
+
 export function liveTuning(find, c, track, patch) {
   const exact = find('exact'), volume = find('volume'), stop = find('stop'), move = find('move');
   const sliders = [...find('shares').querySelectorAll('input')];
   let rate = +messageRate(c).toFixed(2);
   let previousRate = rate || +messageRate({ ...c, messagesPerHour: null, traffic: 1 }).toFixed(2);
+  let dragStart;
   let mix = splitTotals(100, textShares(c)), previous, last, anchor, moving = c.move;
   function drawRate(editing = false) {
     if (!editing) exact.value = rate;
     volume.value = ratePosition(rate);
     track(volume);
     volume.setAttribute('aria-valuetext', rate + ' new texts per hour across the mesh');
+    find('pace').textContent = paceLabel(rate);
+    find('pace').title = 'Expected pace of new texts across all radios. Queued traffic and GPS continue.';
     stop.textContent = rate ? 'Stop' : 'Resume';
     stop.title = rate ? 'Stop new routine texts. Radios keep transmitting queued and automatic packets.'
       : 'Resume at ' + previousRate + ' texts per hour';
     stop.setAttribute('aria-label', stop.title);
   }
-  function setRate(value, editing) {
-    if (rate && !value) previousRate = rate;
+  function setRate(value, editing, before = rate) {
+    if (rate === value) return;
+    if (before && !value) previousRate = before;
     rate = value;
     drawRate(editing);
     patch({ messagesPerHour: rate });
   }
-  volume.oninput = () => setRate(rateAt(volume.valueAsNumber));
+  // Dragging to zero can produce many intermediate values. Resume should
+  // restore the rate before the gesture, even on a very slow drag.
+  volume.onpointerdown = () => { dragStart = rate || previousRate; };
+  volume.onchange = volume.onpointercancel = volume.onpointerup = volume.onblur = () => { dragStart = undefined; };
+  volume.oninput = () => setRate(rateAt(volume.valueAsNumber), false, dragStart);
   exact.oninput = () => { if (exact.validity.valid) setRate(exact.valueAsNumber, true); };
   exact.onblur = () => drawRate();
   stop.onclick = () => setRate(rate ? 0 : previousRate);

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why so many relays? · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section" open><summary>Network load and delivery <small>12</small></summary>
+    <ul><li><a href="relay-mix.html" aria-current="page">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
+    <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#where-the-time-went">Where the time went</a><a href="#why-the-slider-can-feel-stuck">Why the slider can feel stuck</a><a href="#is-the-firmware-really-doing-this">Is the firmware really doing this?</a><a href="#which-radios-sent-the-extra-copies">Which radios sent the extra copies?</a><a href="#what-happens-if-we-let-the-queues-run">What happens if we let the queues run?</a><a href="#what-would-help">What would help?</a><a href="#comparing-with-a-real-observer">Comparing with a real observer</a><a href="#method-and-data">Method and data</a></details></aside>
+      <article><div class="meta"><a href="./">Network load and delivery</a><a href="https://github.com/cuuush/sim/blob/main/RELAY-MIX.md">Markdown →</a></div>
+
+      <h1 id="why-so-many-relays">Why so many relays?</h1>
+<p><strong>At Sherwood Court, relays accounted for 99% of the signal time we added up. The afternoon radio meter read 37.4% channel use.</strong> A group of five can create a lot of extra traffic because nearby radios can forward a message without knowing the group key. Private location updates travel the same way.</p>
+<p>In <strong>Network load</strong>, select <strong>Mix</strong> and tap <strong>Channel use</strong>. <strong>Source</strong> includes retries by the sender. <strong>Relayed</strong> counts packets sent by other radios. <strong>No key</strong> is the part of <strong>Relayed</strong> sent by radios that could not read the contents.</p>
+<h2 id="where-the-time-went">Where the time went</h2>
+<p>We repeated the <a href="sherwood-rf.html">Sherwood Court trial</a> without injecting a test message. All 24 default runs reproduced the six background measurements from the minute before the broadcast. The listener stayed at Sherwood. The senders could be anywhere on the map.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Message type</th>
+<th align="right">Afternoon meter</th>
+<th align="right">Of that, relayed</th>
+<th align="right">Night meter</th>
+<th align="right">Of that, relayed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Group text</td>
+<td align="right">9.37 s</td>
+<td align="right">9.31 s</td>
+<td align="right">9.89 s</td>
+<td align="right">9.76 s</td>
+</tr>
+<tr>
+<td>Private GPS</td>
+<td align="right">8.78 s</td>
+<td align="right">8.77 s</td>
+<td align="right">7.53 s</td>
+<td align="right">7.53 s</td>
+</tr>
+<tr>
+<td>Direct message</td>
+<td align="right">2.44 s</td>
+<td align="right">2.42 s</td>
+<td align="right">3.25 s</td>
+<td align="right">3.19 s</td>
+</tr>
+<tr>
+<td>Public text</td>
+<td align="right">0.58 s</td>
+<td align="right">0.53 s</td>
+<td align="right">0.40 s</td>
+<td align="right">0.34 s</td>
+</tr>
+<tr>
+<td>Coarse GPS</td>
+<td align="right">0.61 s</td>
+<td align="right">0.58 s</td>
+<td align="right">0.19 s</td>
+<td align="right">0.19 s</td>
+</tr>
+<tr>
+<td>Acknowledgments</td>
+<td align="right">0.26 s</td>
+<td align="right">0.26 s</td>
+<td align="right">0.16 s</td>
+<td align="right">0.12 s</td>
+</tr>
+<tr>
+<td>Node information</td>
+<td align="right">0.41 s</td>
+<td align="right">0.34 s</td>
+<td align="right">0.10 s</td>
+<td align="right">0.09 s</td>
+</tr>
+<tr>
+<td>Camp IDs and telemetry</td>
+<td align="right">0.00 s</td>
+<td align="right">0.00 s</td>
+<td align="right">0.00 s</td>
+<td align="right">0.00 s</td>
+</tr>
+<tr>
+<td><strong>Total per 60 s</strong></td>
+<td align="right"><strong>22.45 s</strong></td>
+<td align="right"><strong>22.21 s</strong></td>
+<td align="right"><strong>21.52 s</strong></td>
+<td align="right"><strong>21.23 s</strong></td>
+</tr>
+</tbody></table>
+</div><p>Values are means across 12 layouts per scene, rounded independently. A zero here can mean a transmission never registered at this listener. The afternoon relay total includes <strong>20.49 seconds</strong> from radios that lacked the key. The simulator follows each message from its source, even if the receiver cannot identify its type.</p>
+<p>Three readings describe the same afternoon minute.</p>
+<ul>
+<li>The <strong>radio meter</strong> credited 22.45 seconds, or <strong>37.4%</strong>. A packet counts when reception finishes, including a failed payload check after a usable header. Relays supplied 98.95% of the credit.</li>
+<li>A signal exceeded the detection threshold for <strong>48.3%</strong> of the minute. This counts each instant once, including activity that never became a readable packet.</li>
+<li>Adding the duration of every detectable signal separately gave <strong>36.32 seconds</strong>. Relays contributed 36.02 seconds, or <strong>99.18%</strong> of this sum. Simultaneous transmissions count separately here. This is the denominator in “Relay share of signal time.”</li>
+</ul>
+<h2 id="why-the-slider-can-feel-stuck">Why the slider can feel stuck</h2>
+<p>At 400 texts per hour across the festival, a new text arrives about once every nine seconds on average. The slider changes the rate for upcoming requests. The five-second counts show what actually happened. The <a href="channel-use.html">meter</a> carries older activity in six rotating ten-second buckets. <strong>Stop</strong> leaves the queues and automatic reports running.</p>
+<p>With routine texts off from the start, the afternoon meter still averaged <strong>36.0%</strong>. Private GPS alone accounted for <strong>33.2 percentage points</strong>. With both routine texts and private GPS off, channel use fell to <strong>4.0%</strong>. Those are comparisons across separate runs. Stopping a running simulation’s text demand leaves a backlog.</p>
+<section id="relay-study" class="compare" aria-label="Sherwood Court relay comparison" hidden>
+  <div class="eyebrow">Sherwood Court · 500 handhelds</div><h2>What fills the channel?</h2>
+  <div class="fields"><label>Crowd<select id="relay-scene"><option value="day">Afternoon</option><option value="night">Peak night</option></select></label>
+    <label>Compare with<select id="relay-change"></select></label></div>
+  <div id="relay-results" aria-live="polite"></div>
+  <p class="fine">The upper bar shows the default. The lower bar shows your selection. Each bar uses the same 0–50 percentage point scale. Delivery counts intended group recipients reached within 30 seconds.</p>
+</section>
+
+<h2 id="is-the-firmware-really-doing-this">Is the firmware really doing this?</h2>
+<p>For a five-person chat, the sender puts one group broadcast on the air. A nonmember can read the routing header. On EF27 a CLIENT with ALL forwarding can queue an eligible frame without reading its contents. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1966-L1999">The receive path returns early</a>, before the ordinary duplicate cancellation used for readable messages.</p>
+<p><a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">The separate history</a> remembers 32 sender and packet ID pairs. Another forwarded copy can be barred from joining the queue while the original stays queued. A direct repeat from the sender can qualify again. After 32 other insertions the old ID falls out, even if the radio is still waiting to transmit. A hop limit bounds the depth of each path. Hundreds of radios can share one hop.</p>
+<p>We compiled the <a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef27_queue.py">pinned firmware functions and transmit queue</a> for both EF27 and <a href="https://github.com/meshtastic/firmware/commit/24904d026546b3cab49344010a1948474e725d2f">Meshtastic 2.8.4</a>. Each of 96 nonmembers received one eligible group broadcast followed by four neighbor copies before any radio could send.</p>
+<ul>
+<li><strong>CLIENT with ALL or CORE_PORTNUMS_ONLY</strong> kept one pending copy on each of the 96 radios, with one or three initial hops. No radio added a second copy for those forwarded duplicates.</li>
+<li><strong>LOCAL_ONLY, KNOWN_ONLY and CLIENT_MUTE</strong> queued zero of these unreadable group broadcasts. These modes can also cut off useful delivery paths.</li>
+<li>Replaying 464,446 synthetic queue offers on EF27 and 282,393 on the stock build matched queue decisions for those inputs. This checks selected firmware functions. The test supplies RF decodes and service times and cannot establish how many radios at the festival would actually hear the frame.</li>
+</ul>
+<p>Older builds matter. <a href="https://github.com/meshtastic/firmware/blob/104df5f9e590119e99b289b8331e0ea59940514c/src/mesh/Router.cpp#L874-L883">Meshtastic 2.7.25</a> checked ordinary duplicates earlier. <a href="https://github.com/meshtastic/firmware/blob/104df5f9e590119e99b289b8331e0ea59940514c/src/mesh/FloodingRouter.cpp#L118-L146">A received duplicate could remove a pending relay</a>. The <a href="https://github.com/meshtastic/firmware/pull/11522">upstream change</a> documents the risk of repeated forwarding and history turnover.</p>
+<h2 id="which-radios-sent-the-extra-copies">Which radios sent the extra copies?</h2>
+<p>Across the 12 afternoon minutes, <strong>9,302 group relay transmissions</strong> started across the festival. Of those, 9,283 came from nonmembers. In 8,597 cases the radio had successfully heard another forwarded copy while its own was queued. Only 93 were another transmission of the same ID by a radio that had already sent it. Early on, the main cost came from many different radios each sending once.</p>
+<p>Dividing those 9,302 forwards by the new texts in the same minute would inflate the result. <strong>5,620</strong> were for messages created before their measurement window. Instead we followed every new text requested in the first 210 seconds for exactly 30 seconds each. The clock includes time waiting in a queue. Late arrivals stay in the simulation.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th align="right">Requests per scene</th>
+<th align="right">Afternoon sends per request</th>
+<th align="right">Night sends per request</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Group text</td>
+<td align="right">127</td>
+<td align="right">93.1</td>
+<td align="right">53.4</td>
+</tr>
+<tr>
+<td>Direct message</td>
+<td align="right">45</td>
+<td align="right">144.2</td>
+<td align="right">118.8</td>
+</tr>
+<tr>
+<td>Public text</td>
+<td align="right">89</td>
+<td align="right">23.2</td>
+<td align="right">16.9</td>
+</tr>
+</tbody></table>
+</div><p>The counts include the original, retries and relay transmissions for the message itself. A response or acknowledgment has its own ID. Even a DM can impose substantial load on the rest of the mesh.</p>
+<h2 id="what-happens-if-we-let-the-queues-run">What happens if we let the queues run?</h2>
+<p>We ran 60 continuous twenty-minute sessions, spanning six layouts, two crowds and five settings. For this check, a <strong>repeat</strong> means the same nonmember radio actually sent the same group text ID before, even if its earlier transmission was in a previous minute. The count includes retries by the original sender that triggered another relay. It excludes private GPS and DMs.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Minutes 11–20</th>
+<th align="right">Afternoon repeats</th>
+<th align="right">Night repeats</th>
+<th align="right">Afternoon meter</th>
+<th align="right">Night meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Default EF27</td>
+<td align="right">55.4%</td>
+<td align="right">49.6%</td>
+<td align="right">37.8%</td>
+<td align="right">35.2%</td>
+</tr>
+<tr>
+<td>Stop new texts after 120 s</td>
+<td align="right">81.9%</td>
+<td align="right">78.4%</td>
+<td align="right">36.8%</td>
+<td align="right">37.1%</td>
+</tr>
+<tr>
+<td>Private GPS off from start</td>
+<td align="right">39.5%</td>
+<td align="right">38.7%</td>
+<td align="right">37.4%</td>
+<td align="right">34.5%</td>
+</tr>
+<tr>
+<td>Remember 4,096 IDs instead of 32</td>
+<td align="right">4.0%</td>
+<td align="right">10.2%</td>
+<td align="right">38.3%</td>
+<td align="right">35.7%</td>
+</tr>
+<tr>
+<td>Experimental patches</td>
+<td align="right">8.5%</td>
+<td align="right">9.9%</td>
+<td align="right">29.6%</td>
+<td align="right">28.8%</td>
+</tr>
+</tbody></table>
+</div><p>In the first two minutes just <strong>2.0%</strong> of afternoon nonmember group transmissions were repeats. In minutes 11–20 the radios repeated <strong>34,686 out of 62,594</strong>. Stopping new texts cut this to <strong>8,886 out of 10,845</strong>. The fraction rose because fewer new IDs were arriving. The stop test verified zero new requests after second 120.</p>
+<p>Increasing the history to 4,096 IDs prevented all evictions in these trials. Repeats fell to <strong>2,107 out of 52,497</strong>, and the average number of queued entries across all radios fell from 6,643 to 4,319. The meter stayed high because radios could spend the available time sending other copies. The larger history is a diagnostic. The real firmware uses 32 entries.</p>
+<h2 id="what-would-help">What would help?</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change from default</th>
+<th align="right">Afternoon meter</th>
+<th align="right">Group delivery in 30 s</th>
+<th align="right">Night meter</th>
+<th align="right">Group delivery in 30 s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>None</td>
+<td align="right">37.4%</td>
+<td align="right">74.9%</td>
+<td align="right">35.9%</td>
+<td align="right">71.2%</td>
+</tr>
+<tr>
+<td>Withdraw queued group texts only</td>
+<td align="right">37.2%</td>
+<td align="right">64.8%</td>
+<td align="right">37.1%</td>
+<td align="right">58.3%</td>
+</tr>
+<tr>
+<td>Withdraw queued private GPS only</td>
+<td align="right">35.1%</td>
+<td align="right">91.8%</td>
+<td align="right">34.0%</td>
+<td align="right">88.7%</td>
+</tr>
+<tr>
+<td>Withdraw both</td>
+<td align="right">23.4%</td>
+<td align="right">86.6%</td>
+<td align="right">22.5%</td>
+<td align="right">83.4%</td>
+</tr>
+<tr>
+<td>Experimental patches</td>
+<td align="right">28.3%</td>
+<td align="right">90.1%</td>
+<td align="right">26.8%</td>
+<td align="right">90.8%</td>
+</tr>
+<tr>
+<td>Private GPS off</td>
+<td align="right">32.9%</td>
+<td align="right">90.8%</td>
+<td align="right">33.9%</td>
+<td align="right">91.5%</td>
+</tr>
+<tr>
+<td>Medium Fast</td>
+<td align="right">46.1%</td>
+<td align="right">63.8%</td>
+<td align="right">44.7%</td>
+<td align="right">51.2%</td>
+</tr>
+</tbody></table>
+</div><p><strong>A blanket change to group texts alone risks making delivery worse.</strong> Withdrawing a queued copy after one successful forwarded duplicate reduced group texts from 15.6 to 1.1 percentage points of the afternoon meter. Private GPS rose from 14.6 to 26.4 points. The remaining transmissions served fewer friends. These selective withdrawals use the simulator’s knowledge of hidden message types. A forwarding radio without the key cannot make that distinction.</p>
+<p><strong>The best candidate for a field test is the <a href="patches.html">experimental firmware</a>.</strong> It looks for two distinct relay identifiers with sufficient remaining hops before withdrawing a queued unreadable broadcast. It protects retries and DMs and also gates fresh position updates. The fresh-position change alone had no effect in these stationary trials. The combined model raised afternoon delivery from 302 to 363 of 403 intended recipients and night delivery from 309 to 394 of 434. The afternoon meter fell in all 12 layouts. Delivery improved in 10 of 12. These trials assume all handhelds adopt the change and camp radios keep their usual behavior.</p>
+<p>For a configuration-only test, compare fewer people sharing private GPS with the current setup. Record the cost in location freshness as well as text delivery. The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/efmesh/userPrefs.ef27.jsonc#L2-L40">EF27 draft</a> starts with private position sharing disabled on the placeholder channel. The web simulation assumes everyone has already set up a real squad and enabled private GPS. The draft uses Medium Fast on fresh installs. The web default here is Medium Turbo. Updating a configured device can preserve older choices.</p>
+<h2 id="comparing-with-a-real-observer">Comparing with a real observer</h2>
+<p>An observer can report how many copies <strong>it transmitted</strong>, how many pending relays it canceled and how much time <strong>its own receiver</strong> credited. Those have different denominators. Even a radio that cancels most of its queued copies can spend nearly all its own transmit time relaying if it rarely originates a message.</p>
+<p>For example, compare these <strong>simulated</strong> afternoon handhelds over four minutes. Counts are per radio per minute. The last row withdraws unreadable duplicates aggressively, including DMs. This diagnostic also changes later admission of previously seen frames.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Simulation</th>
+<th align="right">Relays sent</th>
+<th align="right">Canceled</th>
+<th align="right">Good receives</th>
+<th align="right">Mean local meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>500, Medium Turbo</td>
+<td align="right">3.46</td>
+<td align="right">2.53</td>
+<td align="right">208.3</td>
+<td align="right">35.4%</td>
+</tr>
+<tr>
+<td>400, Medium Turbo</td>
+<td align="right">3.94</td>
+<td align="right">2.36</td>
+<td align="right">198.6</td>
+<td align="right">33.9%</td>
+</tr>
+<tr>
+<td>400, Medium Fast</td>
+<td align="right">2.46</td>
+<td align="right">1.54</td>
+<td align="right">118.0</td>
+<td align="right">41.7%</td>
+</tr>
+<tr>
+<td>400, Medium Fast with aggressive cancellation</td>
+<td align="right">1.17</td>
+<td align="right">14.59</td>
+<td align="right">69.4</td>
+<td align="right">25.1%</td>
+</tr>
+</tbody></table>
+</div><p>A close meter match can hide a poor match in forwards per minute. Check all four columns, firmware version, location and hardware together. A MeshMonitor database of decoded messages and device counters cannot recover a breakdown by type for packets the observer could not read. The <a href="https://github.com/cuuush/sim/blob/main/scripts/observer_relays.py">local analysis script</a> reads an offline snapshot in read-only mode and reports aggregates. Keep the database and its output private.</p>
+<h2 id="method-and-data">Method and data</h2>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/relay_mix.mjs">short trials</a> ran on the revised 2026 map with 50,000 stationary attendees, 500 handhelds split equally by probability between T1000-E and X1, ten camp clients, EF27 rules and three hops. Seeds 42–53 each supplied an afternoon and night layout for 11 conditions. Another 48 trials used 400 handhelds with four conditions and seeds 42–47. The target was 0.8 texts per person per hour, split into 50% group, 31.25% public and 18.75% direct. The verifier matches request times, senders, types, byte lengths and audience sizes across paired trials.</p>
+<ul>
+<li><a href="relay-mix.csv">Trials and delivery</a> include the listener at second 130, four-minute means and intended recipients across the whole map. The meter comparisons use equal weight per layout. Delivery pools recipients and excludes the sender. Airtime and delivery describe different populations.</li>
+<li><a href="relay-types.csv">Types and transmissions</a> count festival-wide starts from second 70 up to 130. Signal seconds are clipped at both boundaries. Meter milliseconds follow the local radio’s bucket clock. A copy marked <code>kept</code> was still pending when the radio decoded another forwarded copy. A corrupt packet or a busy-channel check cannot mark it.</li>
+<li><a href="relay-history.csv">Continuous samples</a> record one minute per row. <code>expired</code> identifies admission after the 32-entry history turned over. <code>repeatTx</code> counts actual transmissions after the same radio already sent that ID. A previous admission may have been rejected or evicted from the queue. The two columns can differ. Meter values average the second-by-second readings.</li>
+</ul>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/scripts/relay_summary.py">verification script</a> checks 312 short trials, 2,808 type rows and 1,200 continuous minutes. These runs used Node 24.22.3. After building the site, run the following from the repository root in Bash.</p>
+<pre><code class="language-sh">node scripts/relay_mix.mjs {42..53} &gt; out/raw/mix.jsonl
+node scripts/relay_mix.mjs --gps {42..53} &gt; out/raw/gps.jsonl
+node scripts/relay_mix.mjs --400 {42..47} &gt; out/raw/smaller.jsonl
+node scripts/relay_history.mjs {42..47} &gt; out/relay-history.csv
+node scripts/relay_history.mjs --controls {42..47} &gt; out/raw/control.csv
+tail -n +2 out/raw/control.csv &gt;&gt; out/relay-history.csv
+python3 -B scripts/relay_summary.py out/raw/{mix,gps,smaller}.jsonl
+</code></pre>
+<p>The reported precision makes the calculations reproducible. Real reach, how often people share their positions, receiver capture, the proportion of clients that forward and the effect of firmware scheduling under load still need field measurements. For background on very long queues, see <a href="queue-pressure.html">What keeps queues full?</a>.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/RELAY-MIX.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

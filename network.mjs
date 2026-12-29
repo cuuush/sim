@@ -238,6 +238,8 @@ export function openNetwork(c, scans, source = 0, friend = -1, dm = false) {
 
 // Continuous counterpart of auditLoad for the offline relay study.
 export function auditContinuous(c, scans, study) {
+  if (study?.historySize != null && (!Number.isSafeInteger(study.historySize) || study.historySize < 1))
+    throw Error('Invalid history size');
   return run({ ...c, omitProbes: true, collectText: true }, scans, 0, -1, false, true,
     false, null, null, true, null, study);
 }
@@ -265,7 +267,7 @@ function run(
     throw Error('Choose a different recipient');
   const radio = modem(c),
     timerNoise = radio.noise - (audit?.timerSnrDelta ?? 0),
-    historySize = audit?.historySize ?? opaqueHistorySize,
+    historySize = study?.historySize ?? opaqueHistorySize,
     n = scans[0].nodes.length,
     end = rolling ? Infinity : c.omitProbes && c.loadMinutes === 10 ? 600 : 240;
   const probeTimes = c.omitProbes
@@ -699,7 +701,7 @@ function run(
       if (reason !== 'rejected') pendingGPS--;
       if (time >= 0) load.positionRemoval(reason);
     }
-    if (audit?.onRemoval && reason !== 'evicted' && reason !== 'rejected') audit.onRemoval(from, entry);
+    if (audit?.onRemoval && reason !== 'evicted' && reason !== 'rejected') audit.onRemoval(from, entry, time, reason);
     const root = p.root;
     if (!root) return;
     const counts = root.queueStats;
@@ -855,7 +857,7 @@ function run(
         return;
       }
       const entry = q.shift();
-      audit?.onService?.(from, entry, q);
+      study?.onService?.(from, entry, q, t);
       if (entry.p.root) entry.p.root.queueStats.waiting--;
       recordHead(q[0], t);
       const { p, wave, branch, opaque } = entry;
@@ -1162,7 +1164,7 @@ function run(
             }
           }
           if (level < hardware.levels[i]) continue;
-          // Keep evidence only if a *different relay* was successfully heard
+          // Keep evidence only if a forwarded duplicate was successfully heard
           // while this exact opaque copy was still waiting. A carrier-sense
           // deferral or a corrupt duplicate cannot establish this. This is
           // passive inspection and must never affect forwarding.
@@ -1433,7 +1435,7 @@ function run(
             opaqueRetry = !inserted;
             // These categories say which rule let this exact copy through.
             // A retry arriving after FIFO turnover would qualify either way.
-            if (event) opaqueCause = !previous ? 'first' : inserted ? 'expired' : 'retry';
+            if (event || study?.onService) opaqueCause = !previous ? 'first' : inserted ? 'expired' : 'retry';
           } else if (!first) {
             const q = state.queues[i];
             const at = q.findIndex((entry) => entry.p === p);
@@ -1480,7 +1482,7 @@ function run(
                   first: branch?.first ?? i,
                   negative: (branch?.negative ?? p.trace?.negative ?? 0) + Number(level < radio.noise),
                 }
-              : null;
+              : opaqueCause ? { opaqueCause } : null;
           if (status && status.tx < 0) status.reason = 'queued';
           enqueue(p, i, wave + 1, now, cw, ancestry, replaceHead, from, opaqueRetry);
         }

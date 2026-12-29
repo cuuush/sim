@@ -5,6 +5,7 @@ export const topics = {
   replay: ['faq.html#reading-a-replay', 'Hops and playback timing'],
   misses: ['faq.html#why-did-nearby-radios-miss-my-message', 'Why nearby radios can miss a message'],
   traffic: ['faq.html#network-load', 'Live traffic and timed tests'],
+  relayMix: ['relay-mix.html', 'What the relay share means'],
   saving: ['faq.html#what-can-i-save', 'Presets and downloaded results'],
   firmware: ['firmware.html#which-software-is-modeled', 'EF27 and Meshtastic compared'],
   experiments: ['patches.html', 'Experimental firmware patches'],

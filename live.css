@@ -14,12 +14,7 @@
   overflow: hidden;
   margin-bottom: 6px;
 }
-.meter-mix > div:not(.meter-stack) {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  padding: 2px 0;
-}
+#body .meter-mix .sub { margin: 8px 0 0; }
 
 /* On small screens the map keeps the entire upper part of the viewport.
    Changing panels leaves the clock, rate and mix controls in place. */
@@ -151,7 +146,8 @@
 .live-graph svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; }
 .live-stacks { display: none; stroke-width: 0.82; }
 [data-view="mix"] .live-stacks { display: inline; }
-[data-view="mix"] :is(.live-stack, .live-local, .live-bars, .live-bars + .live-trend),
+[data-view="mix"] :is(.live-stack, .live-local, .live-bars),
+[data-view="mix"] .live-demand::before,
 [data-view="mix"] .live-label::before { display: none; }
 [data-view="mix"] .live-plot {
   height: 96px;
@@ -187,6 +183,8 @@
 :is([data-view="queues"], [data-view="loss"]) .live-distribution { display: none; }
 .live-rate { gap: 13px; }
 .live-rate label { flex: none; display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.live-rate label span { display: grid; min-width: 57px; line-height: 1.2; }
+.live-pace { color: var(--blue); font-size: 10px; white-space: nowrap; }
 .live-rate .live-exact {
   font: inherit;
   font-weight: 800;
@@ -233,16 +231,17 @@
 .live-state { display: block; font-size: 10px; color: var(--ink); }
 [data-running="true"] .live-state { color: var(--lime); }
 .live-controls .live-speed { width: auto; padding-inline: 5px; }
-.live-controls .live-burst { color: var(--blue); }
-.live-probe { margin-top: 6px; font-size: 11px; line-height: 1.45; color: var(--ink); max-height: 58px; overflow: auto; }
-.live-probe strong { color: #e6f9ff; }
-.live-probe span:not(:empty)::before { content: ' · '; }
 .chart-collapsed .live-body { display: none; }
 .chart-collapsed .live-fold svg { transform: rotate(180deg); }
 .chart-collapsed .live-controls { margin-top: 6px; }
 .live-table { width: 100%; text-align: right; font-size: 12px; }
+.live-table :is(th, td) { padding: 5px 3px; }
 .live-table th:first-child { text-align: left; }
+.live-table td:last-child { color: var(--muted); }
 .live-table tfoot { font-weight: bold; }
+@media (max-width: 360px) {
+  .live-table :is(th, td) { padding-inline: 1px; }
+}
 @container (min-width: 575px) {
   .live-controls .live-speed { flex: 0 0 76px; }
   .live-tune { max-width: 125px; }
@@ -504,7 +503,7 @@
   .live-head .live-health { padding-inline: 0; gap: 4px; }
   .live-head .live-fold, .live-head .live-close { flex: none; width: 28px; padding: 0; }
   .live-controls .live-speed { flex-basis: 57px; }
-  .live-controls .live-move, .live-controls .live-burst { padding-inline: 2px; }
+  .live-controls .live-move { padding-inline: 2px; }
   .live-controls .live-move { flex: 1.3; }
   .live-rate { gap: 9px; }
   .monitoring .live-data, .monitoring .live-bar.editing .live-data {
@@ -522,7 +521,7 @@
   .monitoring .live-bar[data-view="mix"] .live-plot { height: 93px; }
   .live-bar .live-switch button { height: 27px; padding-inline: 6px; }
   .live-keys { column-gap: 9px; }
-  .live-shares, .live-probe { grid-column: 1 / -1; margin: 0; }
+  .live-shares { grid-column: 1 / -1; margin: 0; }
   .live-shares { padding-top: 6px; border-top: 1px solid var(--edge); }
   .monitoring .live-bar.chart-collapsed { grid-template-areas: 'head controls'; grid-template-columns: 1fr 1fr; }
   .chart-collapsed .live-controls { margin-top: 0; }
