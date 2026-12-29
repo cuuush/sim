@@ -7,6 +7,7 @@ import { maze } from './maze.mjs';
 import { M } from './map-scale.mjs';
 import { canopyStats } from './trees.mjs';
 import { wheelBase } from './entrance.mjs';
+import { drawGivingGround } from './giving-art.mjs';
 
 const ink = '#172923';
 const path = (d) => new Path2D(d);
@@ -53,8 +54,10 @@ const lakes = [
   'M1156 -118Q1186 -174 1237 -133Q1275 -147 1280 -98Q1294 -59 1277 -17Q1271 69 1200 121Q1120 177 1100 147Q1081 126 1132 81Q1162 64 1148 1Q1123 -69 1156 -118Z',
 ].map(path);
 
+// Water Road at the Tripolee approach follows the pavement in the NAIP
+// orthophoto. The corresponding profile is sampled by scripts/water_road.mjs.
 const road = path(
-  'M848 -900L869 258Q871 282 885 329L991 627Q1014 663 1014 782L1018 861Q1021 906 1067 1008L1203 1310Q1224 1349 1243 1371L1910 2334' +
+  'M848 -900L869 258Q871 282 885 329L991 627Q1014 663 1014 782L1018.75 861Q1020 910.5 1042.2 960L1064 1008L1203 1310Q1224 1349 1243 1371L1910 2334' +
     'M869 259L1493 260Q1517 262 1520 299L1524 326Q1525 340 1549 342L2100 355' +
     'M157 755L1014 785M347 1299L1187 1319L1221 1335L1326 1336Q1343 1333 1380 1303L1504 1287' +
     'M1618 344L1622 810L1648 2117M1368 795L2134 817',
@@ -705,11 +708,13 @@ function label(ctx, text, size, color, edge) {
   }
 }
 export function drawNames(ctx, { sx, sy, z, w, h, skip }) {
+  const visible = (x, y) => sx(x) > -100 && sx(x) < w + 100 && sy(y) > -100 && sy(y) < h + 100;
+  const crossing = z >= 3.2 && z <= 23 && visible(1020, 880);
+  if (z > 8 && !crossing) return;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  const visible = (x, y) => sx(x) > -100 && sx(x) < w + 100 && sy(y) > -100 && sy(y) < h + 100;
   for (const [x, y, name, min, max, width] of names) {
     if (skip?.has(name)) continue;
     if (z < min || z > max || !visible(x, y)) continue;
@@ -747,6 +752,15 @@ export function drawNames(ctx, { sx, sy, z, w, h, skip }) {
       label(ctx, name.toUpperCase(), clamp(10 * z, 8.7, 13), '#fff1d3', '#263325');
       ctx.restore();
     }
+  }
+  // Just north of the Giving Tree. On the detailed view follow the bend
+  // of the pavement, keeping the crossing and the path clear.
+  if (crossing) {
+    ctx.save();
+    ctx.translate(sx(1020), sy(880));
+    ctx.rotate(1.465);
+    label(ctx, 'WATER ROAD', Math.min(13, 2.5 * z), '#fff1d3', '#263325');
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -839,6 +853,7 @@ export class Festival {
       }
       ctx.globalAlpha = 1;
       drawPines(ctx, this.forest, viewport);
+      if (viewport.venue2026) drawGivingGround(ctx, viewport);
     }
     if (layers.camps) {
       stroke(ctx, highway, '#4a452c', 23);

@@ -162,3 +162,72 @@ if ($('court-study')) {
     .then(text => courtResults(text.trim().split(/\r?\n/).map(line => JSON.parse(line))))
     .catch(() => { $('court-study').hidden = true; }); // The static table follows.
 }
+
+// Matched public broadcasts. Every change reruns the packet engine and
+// every row owns the same transmitter and recipients as its baseline.
+function sherwoodRF(rows) {
+  const scene = $('rf-scene'), mode = $('rf-change');
+  const choices = {
+    givingtree: 'Revised map',
+    filing: 'X1 at 10 dBm', older: 'All T1000-E', newer: 'All X1', allFiling: 'All X1 at 10 dBm',
+    antenna: 'Antenna efficiency', antennaFiling: 'Efficiency + X1 at 10 dBm',
+    sixSymbols: 'Six symbols to lock', payload3: 'Payload margin 3 dB', payload0: 'Payload margin 0 dB',
+    capture3: 'Capture at 3 dB', capture9: 'Capture at 9 dB',
+    dry: 'Ground permittivity 4', wet: 'Ground permittivity 30', phase: 'Ground coherence 0.99',
+    shared: 'Shared loss discount', understory: 'Skip crowd under trees',
+    combined: 'Three changes together',
+  };
+  const notes = {
+    givingtree: 'Same radio assumptions, updated fence and crowd at the Giving Tree.',
+    antenna: 'Substitute −3.5 dBi on T1000-E and −3 dBi on X1 for the shared −2 dBi gain.',
+    antennaFiling: 'Use the antenna estimates and reduce X1 output to 10 dBm.',
+    shared: 'Discount the smaller share of crowd and tree loss on overlapping terrain.',
+    understory: 'Drop only the crowd samples under canopy and recalculate crowd loss.',
+    combined: 'Apply the shared loss discount, 0.99 ground coherence and a 3 dB payload margin.',
+  };
+  for (const [key, name] of Object.entries(choices)) mode.add(new Option(name, key));
+  const percent = v => Number(v).toFixed(1) + '%';
+  const average = (list, value) => list.reduce((s,r) => s + Number(value(r)), 0) / list.length;
+  const reach = r => 100 * r.delivered / 499;
+  function render() {
+    const trial = key => rows.filter(r => r.scene === scene.value && r.mode === key)
+      .sort((a,b) => a.seed - b.seed);
+    const a = trial('baseline'), b = trial(mode.value);
+    if (!a.length || a.length !== b.length || a.some((r,i) => r.seed !== b[i].seed || r.source !== b[i].source))
+      throw Error('Unmatched Sherwood results');
+    function bar(list, name) {
+      const width = average(list, reach);
+      const marks = list.map(r => '<i style="left:' + reach(r) + '%" title="Seed ' + Number(r.seed) +
+        ' · ' + Number(r.delivered) + ' of 499"></i>').join('');
+      return '<div class="barlabel"><span>' + name + '</span><strong>' + percent(width) +
+        '</strong></div><div class="track' + (list === b ? ' after' : '') + '"><div style="width:' +
+        width + '%"></div>' + marks + '</div>';
+    }
+    const pair = (name, value, format = percent) => '<div>' + name + '<strong>' + format(average(a, value)) +
+      ' → ' + format(average(b, value)) + '</strong></div>';
+    const more = b.filter((r,i) => +r.delivered > +a[i].delivered).length;
+    const fewer = b.filter((r,i) => +r.delivered < +a[i].delivered).length;
+    const line = (r,i) => '<tr><td>' + Number(r.seed) + '</td><td>' + Number(r.delivered) +
+      '</td><td>' + Number(b[i].delivered) + '</td><td>' + percent(r.meter) + ' → ' + percent(b[i].meter) + '</td></tr>';
+  const count = v => v.toFixed(2);
+    $('rf-results').innerHTML = bar(a, 'Study baseline') + bar(b, choices[mode.value]) +
+      (notes[mode.value] ? '<p class="fine">'+notes[mode.value]+'</p>' : '') +
+      '<p>More people received the message in <b>'+more+' of '+a.length+'</b> layouts. Fewer received it in <b>'+
+      fewer+'</b>. '+ (a.length > more+fewer ? (a.length-more-fewer)+' tied.' : '') + '</p>' +
+      '<div class="stats">' + pair('Radio meter', r=>r.meter) + pair('Detectable time', r=>r.busy) +
+      pair('In reach directly', r=>r.viable, count) + pair('Decoded first send', r=>r.first, count) +
+      pair('At Sherwood', r=>100*r.local/r.localTargets) +
+      pair('Outside Sherwood', r=>100*(r.delivered-r.local)/(499-r.localTargets)) + '</div>' +
+      '<details><summary>Recipients in each layout</summary><div class="table" tabindex="0"><table>' +
+      '<thead><tr><th>Seed</th><th>Default</th><th>Changed</th><th>Radio meter</th></tr></thead><tbody>' +
+      a.map(line).join('') + '</tbody></table></div></details>';
+  }
+  scene.onchange = mode.onchange = render;
+  render();
+  $('rf-study').hidden = false;
+}
+if ($('rf-study')) {
+  Promise.all(['sherwood-rf.csv','sherwood-map.csv'].map(file => fetch(file).then(r => r.text()).then(csv)))
+    .then(([rows, updated]) => sherwoodRF([...rows, ...updated.map(r => ({...r, mode: 'givingtree'}))]))
+    .catch(() => { $('rf-study').hidden = true; }); // Keep the static comparison.
+}

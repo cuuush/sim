@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sherwood Court with 500 radios · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section" open><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html" aria-current="page">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>11</small></summary>
+    <ul><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
+    <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#the-map-with-the-giving-tree-clearing">The map with the Giving Tree clearing</a><a href="#what-the-sender-and-a-nearby-radio-heard">What the sender and a nearby radio heard</a><a href="#did-we-count-trees-and-people-twice">Did we count trees and people twice?</a><a href="#which-card-works-better">Which card works better?</a><a href="#what-a-collision-does-to-the-meter">What a collision does to the meter</a><a href="#why-the-airtime-discrepancy-remains">Why the airtime discrepancy remains</a><a href="#method">Method</a></details></aside>
+      <article><div class="meta"><a href="./">Coverage and beacon placement</a><a href="https://github.com/cuuush/sim/blob/main/SHERWOOD-RF.md">Markdown →</a></div>
+
+      <h1 id="what-gets-out-of-sherwood-court">What gets out of Sherwood Court?</h1>
+<p><strong>Everyone assigned to Sherwood Court received the public broadcast in all 24 checks on the revised map.</strong> Outside that audience, 63% of handhelds received it in the afternoon and 51% at peak night. Wide differences across runs make the local meter a poor predictor of how far one message will get.</p>
+<p><a href="https://cuuush.github.io/sim/?map=sherwood">Open Sherwood Court</a> · <a href="sherwood-rf.csv">Download the runs</a> · <a href="#method">Reproduce the study</a></p>
+<h2 id="the-map-with-the-giving-tree-clearing">The map with the Giving Tree clearing</h2>
+<p>We reran the same 12 layouts in each scene after updating the <a href="water-road.html">fence and crowd near Water Road</a>. The new clearing draws 27 people from the path in the afternoon and six at night. The ground data did not change.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th><a href="sherwood-map.csv">Revised map</a></th>
+<th align="right">Afternoon</th>
+<th align="right">Peak night</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sherwood map listener’s radio meter</td>
+<td align="right">37.4%</td>
+<td align="right">35.9%</td>
+</tr>
+<tr>
+<td>Detectable time</td>
+<td align="right">48.3%</td>
+<td align="right">46.5%</td>
+</tr>
+<tr>
+<td>Received at Sherwood</td>
+<td align="right">492/492</td>
+<td align="right">1,392/1,392</td>
+</tr>
+<tr>
+<td>Received across the festival</td>
+<td align="right">3,934/5,988</td>
+<td align="right">3,732/5,988</td>
+</tr>
+<tr>
+<td>Festival-wide delivery</td>
+<td align="right">65.7%</td>
+<td align="right">62.3%</td>
+</tr>
+<tr>
+<td>Recipients per send</td>
+<td align="right">226–489</td>
+<td align="right">214–449</td>
+</tr>
+</tbody></table>
+</div><p>The average direct reach was unchanged and both meter means moved by less than 0.3 percentage points. Yet the final recipient counts changed in every run. Small changes to a busy mesh can change which relay wins a slot and which copies collide. These trials cannot establish a benefit or penalty from that particular fence.</p>
+<p>Choose <strong>Revised map</strong> to compare those sends. All other changes and the tables below use the earlier map throughout, keeping geometry fixed for the radio experiments.</p>
+<section id="rf-study" class="compare" aria-label="Compare Sherwood radio assumptions" hidden>
+  <div class="eyebrow">Sherwood Court · 500 handhelds</div><h2>What changes delivery?</h2>
+  <div class="fields"><label>Crowd<select id="rf-scene"><option value="day">Afternoon</option><option value="night">Peak night</option></select></label>
+    <label>Compare with<select id="rf-change"></select></label></div>
+  <div id="rf-results" aria-live="polite"></div>
+  <p class="fine">Each tick marks a layout. The bars show mean delivery to 499 other handhelds. The map listener stays a T1000-E across runs.</p>
+</section>
+
+<h2 id="what-the-sender-and-a-nearby-radio-heard">What the sender and a nearby radio heard</h2>
+<p>For each layout we kept the same front-of-stage sender. We reran the whole network when we changed a setting, so a new decode could trigger a relay, cancel an existing one or change the next radio’s wait. Figures are means across 12 matched layouts per scene on the original study map.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Default mix</th>
+<th align="right">Afternoon</th>
+<th align="right">Peak night</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sherwood map listener’s radio meter</td>
+<td align="right">37.6%</td>
+<td align="right">36.1%</td>
+</tr>
+<tr>
+<td>Time a signal was detectable there</td>
+<td align="right">48.3%</td>
+<td align="right">46.6%</td>
+</tr>
+<tr>
+<td>Sender’s own radio meter</td>
+<td align="right">31.9%</td>
+<td align="right">32.5%</td>
+</tr>
+<tr>
+<td>Other handhelds above sensitivity directly</td>
+<td align="right">92.25</td>
+<td align="right">138.58</td>
+</tr>
+<tr>
+<td>Other handhelds decoding the first send</td>
+<td align="right">70.25</td>
+<td align="right">126.92</td>
+</tr>
+<tr>
+<td>Delivered after forwarding, out of 499</td>
+<td align="right">288.4</td>
+<td align="right">339.1</td>
+</tr>
+<tr>
+<td>Received at Sherwood, across all layouts</td>
+<td align="right">492/492</td>
+<td align="right">1,392/1,392</td>
+</tr>
+<tr>
+<td>Festival-wide delivery</td>
+<td align="right">57.8%</td>
+<td align="right">68.0%</td>
+</tr>
+</tbody></table>
+</div><p>The night audience packs more radios near the source. Both the sender and listener sit at Sherwood, in different places. The listener never transmits and the sender is worn. Their readings differ even before the send.</p>
+<p><strong>Where did the copies stop?</strong> Among missed recipients, 2,174 of 2,527 in the afternoon and 1,345 of 1,919 at night had no transmitted copy above sensitivity. The remaining afternoon misses were 240 collisions, 111 radios already locked to another packet and two transmitting. At night those counts were 422, 148 and four. These describe the strongest attempted copy at the destination. A collision farther upstream can prevent the only nearby relay from transmitting at all.</p>
+<h2 id="did-we-count-trees-and-people-twice">Did we count trees and people twice?</h2>
+<p><strong>We found and fixed a moving-wearer error.</strong> When a radio moved ahead of the crowd snapshot, the model could count its wearer at the old location while subtracting a bystander at the new one. The largest correction across 1,000 walking links was 0.174 dB. That bug did not affect these stationary runs.</p>
+<p>There is no second application of the same crowd or tree formula. The elevation grid is bare ground. <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I%21%21PDF-E.pdf#page=4">ITU-R P.833</a> treats vegetation as additional to terrain diffraction. Both people and trees can also attenuate one path. The open question is how much of their <strong>combined</strong> loss survives when the strongest signals take other paths.</p>
+<p>We compared two deliberately strong changes. One removes crowd exposure under tree crowns before calculating the saturating crowd loss. The other allocates both losses to shared sections in proportion to their exposure, then subtracts the smaller share. The second can remove more loss than dropping all those crowd samples. Neither is a measurement.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th align="right">Afternoon meter</th>
+<th align="right">Delivery</th>
+<th align="right">Night meter</th>
+<th align="right">Delivery</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Default</td>
+<td align="right">37.6%</td>
+<td align="right">57.8%</td>
+<td align="right">36.1%</td>
+<td align="right">68.0%</td>
+</tr>
+<tr>
+<td>Skip crowd under trees</td>
+<td align="right">38.9%</td>
+<td align="right">64.9%</td>
+<td align="right">36.7%</td>
+<td align="right">55.1%</td>
+</tr>
+<tr>
+<td>Discount shared loss</td>
+<td align="right">38.7%</td>
+<td align="right">70.1%</td>
+<td align="right">37.7%</td>
+<td align="right">75.9%</td>
+</tr>
+<tr>
+<td>Ground permittivity 4</td>
+<td align="right">38.1%</td>
+<td align="right">65.3%</td>
+<td align="right">36.7%</td>
+<td align="right">63.1%</td>
+</tr>
+<tr>
+<td>Ground permittivity 30</td>
+<td align="right">37.2%</td>
+<td align="right">62.2%</td>
+<td align="right">36.9%</td>
+<td align="right">60.0%</td>
+</tr>
+<tr>
+<td>Ground coherence 0.99</td>
+<td align="right">38.3%</td>
+<td align="right">72.2%</td>
+<td align="right">36.8%</td>
+<td align="right">77.1%</td>
+</tr>
+</tbody></table>
+</div><p><strong>Why did skipping people sometimes hurt?</strong> At night, removing crowd samples under canopy left the sender’s direct reach unchanged in all 12 layouts. In seed 45 the same 136 radios were in range, but first-send decodes fell from 110 to zero. A later attempt got through. Final delivery fell from 481 to 258. A change to propagation affects competing traffic across the network too.</p>
+<p><strong>Ground cancellation deserves a field test.</strong> The default combines the direct and reflected fields above a smooth plane, then adds incremental obstruction loss. Even on uneven or wooded ground, those two fields retain perfect phase coherence in the reference calculation. At 500 m between 1.22 m antennas, changing the interference term from 1 to 0.99 cuts predicted ground loss from 18.54 to 14.80 dB. Changing permittivity alone from 4 to 30 moves that loss by just 0.59 dB. The 0.99 case tests sensitivity to nearly perfect cancellation. We have no site measurement for it.</p>
+<p>With weaker cancellation, afternoon delivery rose in nine layouts. At night it rose in seven. The paired change at night was +9.2 percentage points with a wide resampling range of −6.1 to +25.5. See <a href="loss-overlap.html">the ground calculations and field checks</a> and <a href="sherwood-paths.csv">mean losses on each sender’s 499 paths</a>.</p>
+<h2 id="which-card-works-better">Which card works better?</h2>
+<p>The simulator gives the older <strong>T1000-E</strong> an estimated −126.2 dBm receive threshold and the <strong>MeshTracker X1</strong> −127.5 dBm at Medium Turbo. At equal output the X1 can detect slightly weaker signals. That also changes when a radio waits and which packets it tries to repeat.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Fleet</th>
+<th align="right">Afternoon meter</th>
+<th align="right">Delivery</th>
+<th align="right">Night meter</th>
+<th align="right">Delivery</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Half each at 20 dBm</td>
+<td align="right">37.6%</td>
+<td align="right">57.8%</td>
+<td align="right">36.1%</td>
+<td align="right">68.0%</td>
+</tr>
+<tr>
+<td>All T1000-E at 20 dBm</td>
+<td align="right">38.0%</td>
+<td align="right">61.1%</td>
+<td align="right">36.9%</td>
+<td align="right">59.0%</td>
+</tr>
+<tr>
+<td>All X1 at 20 dBm</td>
+<td align="right">37.6%</td>
+<td align="right">60.0%</td>
+<td align="right">36.2%</td>
+<td align="right">67.5%</td>
+</tr>
+<tr>
+<td>Half each, X1 at 10 dBm</td>
+<td align="right">38.5%</td>
+<td align="right">51.4%</td>
+<td align="right">36.8%</td>
+<td align="right">60.6%</td>
+</tr>
+<tr>
+<td>All X1 at 10 dBm</td>
+<td align="right">36.8%</td>
+<td align="right">53.2%</td>
+<td align="right">36.9%</td>
+<td align="right">45.7%</td>
+</tr>
+</tbody></table>
+</div><p>We would <strong>measure output on flashed cards before buying one model for range</strong>. The <a href="card-evidence.html">US test reports and firmware settings</a> support a 20 dBm T1000-E test and a 10 dBm X1 sensitivity case. The X1 certification used a different test configuration. The EF27 command alone cannot establish radiated power. The comparison keeps −2 dBi per handheld. The separate antenna test replaces that assumption with −3.5 and −3 dBi respectively from the measured efficiencies. It leaves the passive reference fixed.</p>
+<h2 id="what-a-collision-does-to-the-meter">What a collision does to the meter</h2>
+<p>We replayed exactly the same baseline transmissions at a passive receiver, freezing all relays and arrival times. These counts pool 24 one-minute windows. A copy is one physical transmission, including repeats. A payload that fails its CRC still contributes to the meter. A header that never locks does not.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Receiver</th>
+<th align="right">Copies above sensitivity</th>
+<th align="right">Decoded</th>
+<th align="right">Failed CRC</th>
+<th align="right">Mean meter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>T1000-E</td>
+<td align="right">9,282</td>
+<td align="right">5,594</td>
+<td align="right">489</td>
+<td align="right">36.83%</td>
+</tr>
+<tr>
+<td>X1</td>
+<td align="right">9,565</td>
+<td align="right">5,629</td>
+<td align="right">537</td>
+<td align="right">37.33%</td>
+</tr>
+</tbody></table>
+</div><p>The X1 detected 283 additional copies and decoded 35 more on balance. The remaining above-threshold copies include collisions before the header completed and packets arriving while the radio was locked. Both cards currently use the same collision model. Their real detector settings differ.</p>
+<p>The default requires five usable preamble symbols and a 6 dB margin over simultaneous interference. Even a brief dip after a valid header can spoil a payload. We kept the header rule and tested a 3 dB payload margin. <strong>The T1000-E decoded 27 more copies with no change to its meter</strong> because those copies had already counted as CRC failures. See <a href="receiver-evidence.html">receiver evidence</a> and <a href="sherwood-replay.csv">all fixed replays</a>.</p>
+<p>With forwarding active again, that same change raised afternoon delivery from 57.8% to 73.3%. It improved ten of 12 layouts, a mean increase of 15.5 percentage points with a resampling range of +6.4 to +24.5. At night delivery changed from 68.0% to 67.4%, with six improvements and a range of −17.1 to +17.1 points. A network can respond very differently from the receiver tested in isolation. This is a test of the model, not a setting to change on a card.</p>
+<h2 id="why-the-airtime-discrepancy-remains">Why the airtime discrepancy remains</h2>
+<p>In the minute before the send, forwards accounted for <strong>99.2% of summed detectable transmission time in the afternoon and 98.9% at night</strong>. This adds overlapping copies separately. The day listener heard about 36 seconds of relay copies and 0.28 seconds of originals per minute. Its detectable time after merging overlaps was about 29 seconds. Its meter counted 37.6% using firmware-style time buckets. Those are three different measurements.</p>
+<p>The hop limit controls how far a chain extends. Many radios can still forward at the same hop. In the modeled <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1966-L1999">EF27 build</a>, an unreadable packet takes a <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">separate forwarding path</a>. A duplicate can prevent a second queue entry while leaving the first queued copy in place. The public test message went into that background. The relay share includes all traffic types and cannot by itself identify the encrypted fraction.</p>
+<p>We checked this mechanism in a <a href="https://github.com/cuuush/sim/blob/main/simtests/forwarding.test.mjs">separate 101-radio test</a> with identical 105 dB links, no background traffic and no camp clients. All 100 peers heard the first send. One public message produced eight relays. A private message to four friends produced <strong>96 relays from 96 different nonmembers</strong>. The result held with one hop or three. On the actual simulated map, the public test message averaged 14.3 total transmissions in the afternoon and 15 at night, including the original.</p>
+<p>None of the tested changes reduced the mean Sherwood meter to the roughly 20% previously observed on one festival radio. Before using last year’s reading to adjust loss, match receiver location, firmware, modem, transmit power, crowd, channel membership, GPS adoption and observation window. Compare originated and forwarded frames separately. <a href="channel-pressure.html">Traffic and queue checks</a> explain why a lower meter can accompany more drops.</p>
+<h2 id="method">Method</h2>
+<p>We tested 18 configurations × 12 seeds × two scenes, <strong>432 distinct simulated sends</strong>. The 24 baseline rechecks matched exactly. The ten matching 500-card runs from the <a href="realism.html">previous study</a> also reproduced delivery, copy counts and sender readings.</p>
+<ul>
+<li>Each scene fixes 50,000 people on the 2026 map, crowd seed 2025. Seeds 42–53 vary wearer selection, radio assignment, link shadow and traffic. The sender is the nearest Sherwood audience member with a radio to the front-rail reference. Each run has 500 handhelds, ten camp clients and 499 intended recipients.</li>
+<li>We used stationary EF27, Medium Turbo, three requested hops, 80% exterior clips and 20% inside backpacks. All handhelds have squads, with private position sharing enabled and a target of 400 new texts per hour across the fleet. These assumptions can drive relay traffic even without a set change.</li>
+<li>The engine starts at −60 seconds. Each request occurs at second 130. We follow its copies to completion with competing traffic. The meter uses six phased ten-second buckets including the partial current bucket. Detectable time merges intervals in seconds 70–130. Site-wide starts count starts in that window. Passive replay counts copies finishing in the window.</li>
+<li>In the explorer, direct reach counts cards above sensitivity before interference. First send counts successful direct decodes. The 3 and 9 dB capture tests change the whole frame. Payload tests change only interference starting after header validation. The combined case changes coherence, shared loss and the payload threshold together.</li>
+<li>Resampling ranges are the middle 95% of 10,000 paired bootstrap means across 12 seeds within each scene. They describe these simulated layouts only. We tested many changes without a multiple-comparison correction. The small sample, shared crowd and uncertain physics rule out precise festival forecasts.</li>
+</ul>
+<p>To reproduce the 24 revised-map checks, run <code>node scripts/sherwood_rf.mjs --baseline {42..53} &gt; map.jsonl</code> and <code>python3 scripts/sherwood_summary.py --map map.jsonl</code> in Bash at the project root.</p>
+<p>For the 432 comparisons before the Giving Tree update, use <a href="https://github.com/cuuush/sim/tree/0f2bf6c822fc55b689bc6b3aac9b60fbd54bf6ae">revision 0f2bf6c</a>. Run the commands below in Bash at that revision. <a href="https://github.com/cuuush/sim/blob/main/scripts/sherwood_rf.mjs">Simulation</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/receiver_replay.mjs">Receiver replay</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/sherwood_summary.py">Checks and intervals</a></p>
+<pre><code class="language-bash">node scripts/sherwood_rf.mjs {42..53} &gt; runs.jsonl
+node scripts/sherwood_rf.mjs --extra {42..53} &gt; extra.jsonl
+node scripts/sherwood_rf.mjs --understory {42..53} &gt; understory.jsonl
+python3 scripts/sherwood_summary.py runs.jsonl extra.jsonl understory.jsonl
+</code></pre>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/SHERWOOD-RF.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

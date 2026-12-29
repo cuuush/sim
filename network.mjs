@@ -307,20 +307,26 @@ function run(
   const routed = mapBase && isSetMotion(mapBase, motionConfig);
   const location = routed ? (index, seconds) => wearerAt(mapBase, motionConfig, index, seconds) : null;
   const routedLinks = routed ? movingLinks(motionConfig, mapBase) : null;
-  const stations = monitor ? listeners(motionConfig, scans, hardware.reference, routeTime, rolling) : null;
+  // Only auditLoad can supply this observer and decoder study. User presets
+  // cannot override the receiving model or the measured powers here.
+  const rfStudy = audit?.rfStudy;
+  const stations = rfStudy?.observer ??
+    (monitor ? listeners(motionConfig, scans, hardware.reference, routeTime, rolling) : null);
   if (rolling && !stations) throw Error('Live listeners require terrain data');
   // Timed network load uses exactly the same passive radio as Live.
-  // Do not pay for a second decoder on single-message replays.
-  const timedMeter = !rolling && stations && c.omitProbes && c.collectText && !isolated
-    ? listenerMeter(stations, radio, c.captureDb, c.rxInterrupts, phased ? c.seed : undefined)
+  // Only the offline study needs that second decoder during a probe.
+  // It reads once, so don't return an unpopulated time series for it.
+  const chartMeter = c.omitProbes && c.collectText && !isolated;
+  const timedMeter = !rolling && stations && (chartMeter || rfStudy)
+    ? listenerMeter(stations, radio, c.captureDb, c.rxInterrupts, phased ? c.seed : undefined, rfStudy)
     : null;
   const load = rolling
     ? streamMeter(stations, radio, c.captureDb, c.rxInterrupts, phased ? c.seed : undefined)
     : monitor
-      ? loadMonitor(c.users, end, stations, timedMeter)
+      ? loadMonitor(c.users, end, stations, chartMeter ? timedMeter : null)
       : null;
   const health =
-    load && c.omitProbes && c.collectText && !isolated
+    load && chartMeter
       ? queueHealth(scans, stations?.points ?? [], end, routeTime, location)
       : null;
   // An optional diagnostic trace can account for unrelated packets around
@@ -342,7 +348,7 @@ function run(
   function createChannel() {
     const state = {
       active: new Set(),
-      decoder: decoder(n, radio.symbol, signal, c.captureDb, c.rxInterrupts),
+      decoder: decoder(n, radio.symbol, signal, c.captureDb, c.rxInterrupts, rfStudy),
       pending: [],
       queues: Array.from({ length: n }, () => []),
       deadline: new Float64Array(n).fill(Infinity),
@@ -400,7 +406,7 @@ function run(
   // A matched outage keeps node IDs, shadow draws, and the demand RNG stable.
   const disabled = new Set(c.offlineBeacons ?? []);
   const powers = scans[0].nodes.map((node, i) =>
-    node.beacon && disabled.has(i) ? -Infinity : txPower(c, node),
+    node.beacon && disabled.has(i) ? -Infinity : rfStudy?.powers?.[i] ?? txPower(c, node),
   );
   // An already-running fleet. Approximate HopScaling's historic direct
   // neighbour tally by viable incoming paths in the initial snapshot.
@@ -556,6 +562,7 @@ function run(
       p.requestedAt = discovery?.at ?? t;
       p.senderMeter = isolated ? null : (discovery?.meter ?? shared.meters.milliseconds(from, t) / 600);
       if (audit) {
+        if (rfStudy && timedMeter) audit.listenerAtRequest = timedMeter.read(t);
         audit.atRequest = shared.queues.map(q => ({
           waiting: q.length,
           opaque: q.filter(e => e.opaque).length,

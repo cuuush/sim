@@ -24,6 +24,7 @@ const frames = {
   // Include Wander Whirled’s western wall and Sherwood’s east entrance.
   sherwood: [1086, 272, 1314, 489],
   tripolee: [888, 895, 1094, 1062],
+  givingtree: [1012, 876, 1060, 919],
   forest: [1073, 483, 1390, 728],
   mainstreet: [675, 966, 870, 1039],
   entrance: [841, 936, 937, 1013],
@@ -65,7 +66,9 @@ const mint = '#a3f5d9', parchment = '#fff1b8';
 
 export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures, showTrees, edition,
   context, selected, live, preview }) {
-  if (z >= 11) return;
+  const willow = z >= 1.05 && z < 24 && festival && edition && context && showTrees &&
+    sx(givingTree.x) > 0 && sx(givingTree.x) < w && sy(givingTree.y) > 0 && sy(givingTree.y) < h;
+  if (z >= 11 && !willow) return;
   const occupied = [];
   const visible = (x, y, m) => x >= m && x <= w - m && y >= m && y <= h - m;
   const free = (x, y, a, b) => x - a > 2 && x + a < w - 2 && y - b > 2 && y + b < h - 2 &&
@@ -115,6 +118,12 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
     if (major) for (const side of options) if (tryPlace(side, 8)) return;
   }
 
+  if (willow) text('GIVING TREE', sx(givingTree.x), sy(givingTree.y), Math.min(14, 9 + z),
+    parchment, ['s', 'se', 'e', 'w'], 8 * z, 4 * z + 4);
+  if (z >= 11) {
+    g.restore();
+    return;
+  }
   const showGates = festival && context && edition && z >= 0.35;
   if (showGates && z < 5) {
     for (const [i, [x, y]] of venueGates.entries()) {
@@ -159,9 +168,6 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
     if (edition && z >= 3 && visible(sx(serviceGate.x), sy(serviceGate.y), 0))
       text('SERVICE GATE · EST.', sx(serviceGate.x), sy(serviceGate.y), 10,
         parchment, ['s', 'n', 'e'], 0, 2 * z);
-    if (edition && showTrees && z >= 1.05 && visible(sx(givingTree.x), sy(givingTree.y), 5))
-      text('GIVING TREE', sx(givingTree.x), sy(givingTree.y), Math.min(13, 9 + z),
-        parchment, ['s', 'se', 'e', 'w'], 8 * z, 3 * z);
     if (z < 3.6) {
       // Off the main line through the trees, to keep the stage audiences clear.
       text('SHERWOOD\nFOREST', sx(1210), sy(647), Math.min(16, 10 + 3 * z),

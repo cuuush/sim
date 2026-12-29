@@ -2,7 +2,7 @@
 // bends and entry points as the visitor model. All points are in map units.
 // A run ends where the next starts, except across the four open entrances.
 import { M } from './map-scale.mjs';
-import { gateWings, gatePosition, ga } from './entrance.mjs';
+import { gateWings, gatePosition, ga, givingClearing } from './entrance.mjs';
 import { goodLifeApproaches } from './footways.mjs';
 import { mazePanels } from './maze.mjs';
 
@@ -76,7 +76,10 @@ const south = edge(ranch[1].slice(0, 2));
 south('Good Life Ranch walk', ...ranch[1].slice(2), 1314,720, 1291,711, 1275,712, 1262,722);
 south('Ranch backstage', 1268,743, 1276,758, 1275,790, 1258,804, 1212,806, 1198,817);
 south('Ranch south market', 1192,844, 1160,846, 1128,848, 1100,855, 1077,876);
-south('Ranch to Tripolee walk', 1050,901, 1031,923, 1045,949);
+south('Ranch to Tripolee walk', 1058,878, ...givingClearing.slice(0, 2));
+// The public side follows the recess. Never draw a panel across its mouth.
+south('Giving Tree', ...givingClearing.slice(2));
+south('Water Road crossing', 1021,908, 1031,923, 1045,949);
 south('Tripolee · Water Road', 1056,979, 1073,1013, 1068,1038, 1024,1041, 966,1041);
 south('Tripolee to security', 940,1040, 923,1030, 906,1025, 904,1000, ...tip(gateWings[1]));
 

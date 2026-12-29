@@ -30,9 +30,9 @@ const blank = () => ({
 });
 // Both modes feed this decoder from actual on-air frames, including
 // warm-up. Sampling is passive and never schedules traffic on the mesh.
-export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed) {
+export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed, study) {
   const n = stations.points.length;
-  const rx = decoder(n, radio.symbol, (f, i) => f.levels[i], captureDb, rxInterrupts);
+  const rx = decoder(n, radio.symbol, (f, i) => f.levels[i], captureDb, rxInterrupts, study);
   const air = new Set();
   const offsets =
     seed == null

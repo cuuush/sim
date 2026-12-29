@@ -6,7 +6,6 @@
 import { preambleSymbols } from './rf.mjs';
 import { trafficKind } from './message-type.mjs';
 
-const acquire = 5;
 const epsilon = 1e-9; // seconds, for exactly touching symbol boundaries
 const collision = 1,
   locked = 2,
@@ -16,8 +15,12 @@ const kinds = ['', 'collision', 'locked', 'halfDuplex'];
 // A sweep over starts and ends avoids adding two interferers that occurred
 // at different times. Only overlapping frames allocate receiver state.
 // All states for independent propagation tests use separate decoder locks.
-export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) {
+export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false, study = null) {
+  const acquire = study?.acquire ?? 5;
   const ratio = 10 ** (captureDb / 10);
+  // Only offline experiments can relax capture after header validation.
+  const payloadDb = study?.payloadDb ?? captureDb;
+  const payloadRatio = 10 ** (payloadDb / 10);
   // EF27 RadioInterface.h:410–420. The extra two symbols in the firmware
   // polling grace are unnecessary here because the on-air start is known.
   const headerTime = (preambleSymbols + 4.25 + 8) * symbol;
@@ -49,22 +52,25 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
 
   // Copy just the competing transmission's identity and interval. Keeping
   // a frame or packet reference here would retain the entire event queue.
+  // Trace can delay DM submission. Evidence shares the request clock
+  // with the replay even for an overlap that began during discovery.
+  const requestedAt = f => f.packet.root.requestedAt ?? f.packet.root.born;
   function identify(record, f, other) {
     if (f.packet && other?.packet) {
       const p = other.packet;
       record.kind = p.text ? (p.pki ? 'dm' : p.group ? 'group' : 'text') : trafficKind(p);
       record.wave = other.wave;
-      record.start = other.t - f.packet.root.born;
-      record.end = other.end - f.packet.root.born;
+      record.start = other.t - requestedAt(f);
+      record.end = other.end - requestedAt(f);
       record.sameMessage = p === f.packet;
     }
     return record;
   }
-  function evidence(active, f, i, why, at, above) {
+  function evidence(active, f, i, why, at, above, margin) {
     if (why === transmitting || why === locked) {
       const blocker = why === transmitting ? i : owner[i];
       const record = { blocker, interference: null };
-      if (why === locked && f.packet) record.lockedAt = acquired[i] - f.packet.root.born;
+      if (why === locked && f.packet) record.lockedAt = acquired[i] - requestedAt(f);
       for (const other of active) if (other.from === blocker) return identify(record, f, other);
       return record;
     }
@@ -90,7 +96,7 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
       combined,
       count,
       afterLock: at,
-      aggregateOnly: signal(f, i) - interference >= captureDb,
+      aggregateOnly: signal(f, i) - interference >= margin,
     }, f, strongest);
   }
 
@@ -132,6 +138,9 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
       const rx = f.rx;
       const other = f === a ? b : a;
       const first = Math.ceil((now - f.t - epsilon) / symbol);
+      const payload = start + epsilon >= f.t + headerTime;
+      const threshold = payload ? payloadRatio : ratio;
+      const margin = payload ? payloadDb : captureDb;
       for (const i of f.audible) {
         if (i === f.from || rx.failed[i] === transmitting) continue;
         if (rx.failed[i] && !own[i]) continue;
@@ -157,7 +166,7 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
         // event splitting the overlap could change the reported cause.
         else if (busy && !held) why = acquired[i] <= f.t + epsilon ? locked : collision;
         else if (
-          multiple ? rx.power[i] < ratio * above * (1 - 1e-12) : signal(f, i) - signal(other, i) < captureDb
+          multiple ? rx.power[i] < threshold * above * (1 - 1e-12) : signal(f, i) - signal(other, i) < margin
         )
           why = collision;
         else continue;
@@ -183,7 +192,7 @@ export function decoder(n, symbol, signal, captureDb = 6, rxInterrupts = false) 
           // evidence. Other copies still go through the full decoder.
           const status = f.packet?.details[i];
           if (!status || (status.at == null && (status.best === null || signal(f, i) > status.best)))
-            rx.evidence[i] = evidence(active, f, i, why, held, above);
+            rx.evidence[i] = evidence(active, f, i, why, held, above, margin);
         }
       }
     }

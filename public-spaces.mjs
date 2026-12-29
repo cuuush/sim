@@ -2,13 +2,34 @@ import { structures } from './structures.mjs';
 import { clearingAt, obstructed } from './venue-crowd.mjs';
 import { trails, avenues, trailWidth, avenueWidth, visitor } from './footways.mjs';
 import { M } from './map-scale.mjs';
-import { audienceTent, sunShades } from './entrance.mjs';
+import { audienceTent, givingTree, sunShades } from './entrance.mjs';
 import { insideVenue } from './perimeter.mjs';
 
 import { silentFloorAt, silentVisitor, goodLifeVisitor } from './side-stages.mjs';
 
 const stores = structures.filter(s => s.name.startsWith('Main Street · ') && s.kind !== 'truck');
 const shadeSeats = sunShades.filter(s => s.name.startsWith('Main Street · '));
+// Small, illustrative gathering from the existing corridor population.
+// Sample in metres, keeping the base and gifts clear of visitors. The fan
+// faces the gap to the northwest, with a few people on the short approach.
+export const treeStop = {
+  sample(rng, k) {
+    const angle = -2.20 + (rng() - 0.5) * 3.6;
+    const d = (2.4 + 4.7 * rng() ** 1.65) / M;
+    let x = givingTree.x + d * Math.cos(angle), y = givingTree.y + d * Math.sin(angle);
+    if (k % 5 === 0) {
+      const t = rng();
+      x = givingTree.x - 2 - 4 * t + 2.6 * (rng() - .5);
+      y = givingTree.y - 5 - 5 * t + 1.6 * (rng() - .5);
+    }
+    return insideVenue(x, y) ? { x, y, name: 'Giving Tree' } : null;
+  },
+};
+
+export function nearbyWalkers(group) {
+  return group.filter(p => p.name === 'Paths & gates' &&
+    ((p.x - givingTree.x) ** 2 + (p.y - givingTree.y) ** 2) * M * M < 65 ** 2);
+}
 const footpaths = [];
 for (const [lines, width] of [[trails, trailWidth], [avenues, avenueWidth]]) {
   for (const line of lines) for (let i = 2; i < line.length; i += 2) {

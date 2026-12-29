@@ -55,6 +55,15 @@ input{flex:1;border-left:1px solid var(--rule)}
 .compare .eyebrow,.compare a,.compare b{color:var(--leaf)}
 .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .fields label{color:#c3d9cd;font-size:.84rem}
+#rf-results{margin-top:1.4rem}
+#rf-study select{width:100%;min-width:0}
+#rf-study .fine{font-size:.9rem}
+#rf-study .barlabel{gap:1rem}
+#rf-study .barlabel strong{flex:none}
+#rf-study label{min-width:0}
+#rf-study table{color:var(--ink);white-space:nowrap}
+#rf-study summary{cursor:pointer;font-weight:620;padding:.75rem 0;color:var(--leaf)}
+#rf-study details{margin-top:.85rem}
 select{background:#1c3c36;color:white;border:1px solid #4d7266;font-weight:550;font-size:1rem;border-radius:.5rem;padding:.7rem .6rem;display:block;margin-top:.32rem}
 .compare .fine{color:#c6dad0;margin:.85rem 0 0}
 .barlabel{font-size:.93rem;font-weight:600}.barlabel strong{font-variant-numeric:tabular-nums}
