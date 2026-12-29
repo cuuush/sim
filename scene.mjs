@@ -1,12 +1,12 @@
 import { stages, distribution, maxCount, slowdown } from './audiences.mjs';
 import { setMovement, isSetMotion, invalidateMotion } from './set-motion.mjs';
 export { stages, distribution };
-import { visitor } from './footways.mjs';
+import { publicSpaces } from './public-spaces.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
 import { assignCrews } from './squads.mjs';
 export { random };
-import { obstructed, floorPoint, audienceThird } from './venue-crowd.mjs';
+import { obstructed, floorPoint, audienceWeight, floorCanopy, clearingPoint, audienceTarget } from './venue-crowd.mjs';
 import { energyDefaults, assignHardware } from './energy.mjs';
 import { builds } from './firmware.mjs';
 import { sampleCamp, campAt } from './camping.mjs';
@@ -322,24 +322,27 @@ export function carryFor(person, seed, mix = defaults.carryMix) {
 function festivalPoint(i, rng, site, occupied, lone, population, explore, venue, k) {
   const stage = stages[i];
   const spacing = 0.4 / M; // Assumed torso separation in the starting snapshot.
-  const attempts = stage && population > 2 * Math.PI * stage.rx * stage.ry * M * M ? 24 : 192;
+  const attempts = venue && stage ? 512 : stage && population > 2 * Math.PI * stage.rx * stage.ry * M * M ? 24 : 192;
   let fallback;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const p = explore ? forestPoint(rng, site.canopy)
+    const p = venue && i === 8 ? venue.sample(rng, k, attempt)
+      : explore ? forestPoint(rng, site.canopy)
       : venue && i < 3 ? floorPoint(i, rng)
-      : venue && i === 8 ? visitor(rng, attempt < 4 ? k : -1, venue.scene === 'day')
+      : venue && stage ? clearingPoint(i, rng)
       : lone ? { x: 175, y: 796, name: 'Camp AC' } : stage ? inStage(i, rng, true) : sample(i, rng);
     if (!p) continue;
     p.x = Math.fround(p.x);
     p.y = Math.fround(p.y);
     if (parked(site, p) || (venue && obstructed(p))) continue;
-    if (stage) {
+    if (venue && stage && i >= 3) p.name = stage.name;
+    else if (stage) {
       const [x, y] = stage.front;
       if (!venue && (p.x - x) ** 2 + (p.y - y) ** 2 < 25) continue;
       const dx = x - stage.x,
         dy = y - stage.y;
       const depth = ((p.x - stage.x) * dx + (p.y - stage.y) * dy) / (dx * dx + dy * dy);
-      if (rng() > (i < 3 ? floorWeights[venue ? audienceThird(i, p) : floorThird(i, p)] : 0.72 + 0.28 * depth)) continue;
+      const weight = i >= 3 ? 0.72 + 0.28 * depth : venue ? audienceWeight(i, p) : floorWeights[floorThird(i, p)];
+      if (rng() > weight) continue;
       if (i < 3 && site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW]) continue;
     }
     // A grid of torso-sized cells bounds neighbor lookups independently of
@@ -412,6 +415,8 @@ export function generate(c, site) {
   const counts = distribution(c),
     pop = distribution(c, false);
   const occupied = c.festivalLayout ? new Map() : null;
+  const spaces = c.venue2026 && occupied && publicSpaces(site, LOW, 2 * W, c.scene === 'day');
+  const hammocks = [];
   const yaw = random(c.seed + 205);
   const crowd = random(c.crowdSeed),
     placements = random(c.seed),
@@ -449,16 +454,18 @@ export function generate(c, site) {
       const moved = [];
       for (let k = 0; k < group.length; k++) {
         const p = group[k];
-        const explore = p.name === 'Sherwood Forest';
-        if (i >= 3 && (i !== 8 || explore) && !obstructed(p)) continue;
+        if (i === 7 && !obstructed(p)) continue;
         const spacing = 0.4 / M;
         occupied.delete(Math.floor(p.x / spacing) + 8192 * Math.floor(p.y / spacing));
         moved.push(k);
       }
       for (const k of moved) {
-        const explore = group[k].name === 'Sherwood Forest';
-        const p = festivalPoint(i, adjust, site, occupied, false, pop[i], explore, c, k);
+        const p = festivalPoint(i, adjust, site, occupied, false, pop[i], false, spaces, k);
         p.person = start + k;
+        if (p.hammock) {
+          spaces.placed(p);
+          hammocks.push(p.person, p.x, p.y, p.angle);
+        }
         people[2 * p.person] = p.x;
         people[2 * p.person + 1] = p.y;
         group[k] = p;
@@ -468,7 +475,7 @@ export function generate(c, site) {
       const solo = c.scene === 'solo' && i === 7;
       const r = solo ? 0 : k + Math.floor(placements() * (group.length - k));
       [group[k], group[r]] = [group[r], group[k]];
-      const f = stages[i]?.front,
+      const f = c.venue2026 ? audienceTarget(i, stages[i]?.front) : stages[i]?.front,
         p = group[k];
       const angle = f ? Math.atan2(f[1] - p.y, f[0] - p.x) + (yaw() + yaw() - 1) * 1.4 : yaw() * 2 * Math.PI;
       nodes.push({
@@ -490,7 +497,10 @@ export function generate(c, site) {
   }
   if (c.stableDevices) assignHardware(nodes, c.users, c.seed);
   if (c.nearbySquads) assignCrews(nodes, c.seed);
-  return { people, nodes };
+  const base = { people, nodes };
+  if (hammocks.length) base.hammocks = Float32Array.from(hammocks);
+  if (c.venue2026 && site?.canopy) base.floorMask = floorCanopy(site.canopy, LOW, 2 * W);
+  return base;
 }
 
 // Deliberately extreme set turnover. Follow broad corridors between audience areas,

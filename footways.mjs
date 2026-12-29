@@ -5,9 +5,19 @@
 import { M } from './map-scale.mjs';
 export const venueGates = [
   [904, 968], // Main Street
-  [1351, 485], // Sherwood Court
-  [1355, 623], // Honeycomb
-  [1358, 740], // Ranch
+  [1305, 393], // Sherwood Court, between the east bar and general store
+  [1343, 655], // Sherwood Forest, southeast of Honeycomb
+  [1326, 718], // North of Ranch, southwest of the Good Life Stage
+];
+
+// Three distinct cut-throughs in the 2025 and 2026 guides. Register the
+// checks on the venue side using the open approaches in the orthophoto,
+// then connect across the verge to the corresponding camping areas.
+// The public guides do not give surveyed gate or queue coordinates.
+const goodLifeApproaches = [
+  [...venueGates[1], 1328,393, 1347,394, 1361,392, 1372,391],
+  [...venueGates[2], 1359,644, 1363,632, 1367,622, 1383,622],
+  [...venueGates[3], 1349,719, 1365,722, 1376,734, 1383,738],
 ];
 
 export const avenueWidth = 9,
@@ -18,19 +28,21 @@ export const avenues = [
   // Follow the concourse from Main Street through Tripolee's sponsor
   // row, across Water Road, then along the south side of Ranch.
   [670,998, 810,998, 851,992, 883,981, 904,968, 916,961, 943,957, 970,943, 994,923,
-    1027,893, 1057,868, 1086,837, 1115,824, 1147,815, 1181,817, 1226,811],
+    1027,893, 1057,868, 1086,837, 1115,824, 1147,815, 1181,817],
   [943,957, 959,966, 980,984],
   // West approach past Ranch merchandise and the general store.
   [1086,837, 1092,814, 1096,798, 1103,777, 1113,747, 1117,720, 1115,700],
   // Approach through the back of the Ranch clearing and its north rim.
   [1096,798, 1105,782, 1121,778, 1130,769, 1138,753],
-  [1130,769, 1154,756, 1190,746, 1231,720],
+  [1138,753, 1170,746, 1190,734, 1231,720],
   // South clearing, Gingerbread Haus to the fork below the Memorial Trees.
   [1115,700, 1135,701, 1146,699, 1160,692, 1199,690],
 ];
 
 // prettier-ignore
 export const trails = [
+  // From the food row, through the gap in the tree line into the audience.
+  [1181,817, 1191,810, 1194,798, 1192,786],
   // West edge of Sherwood Forest up to Wander Whirled and Center Stage.
   [1115,700, 1119,659, 1135,632, 1141,590, 1134,542, 1129,492, 1128,443, 1129,405, 1126,381],
   // The two north/south paths either side of the Memorial Trees.
@@ -39,18 +51,23 @@ export const trails = [
   // The Chapel, Grand Artique, Silent Disco and the Observatory.
   [1135,632, 1154,602, 1173,586, 1186,586, 1212,581, 1240,576],
   [1134,542, 1153,533, 1185,518, 1220,515],
-  // South of Sherwood Court and the approach to the east food row.
-  [1128,443, 1144,456, 1168,462, 1181,484, 1221,479, 1241,474, 1266,465, 1300,463, 1351,485],
-  [1168,462, 1154,432, 1154,397, 1160,369],
-  [1266,465, 1270,443, 1280,411, 1283,380],
-  // Honeycomb and Good Life. Pass the audience area and
-  // continue to the middle gate, with a second entrance north of Ranch.
-  [1351,485, 1362,489, 1379,489],
-  [1355,623, 1365,620, 1378,620],
-  [1358,740, 1376,740, 1386,744],
-  [1240,576, 1262,580, 1280,600, 1297,618, 1321,625, 1355,623],
-  [1218,683, 1260,675, 1297,658, 1302,642, 1297,618],
-  [1113,747, 1138,753, 1170,746, 1190,734, 1231,720, 1270,718, 1302,731, 1358,740],
+  // South of Sherwood Court, between the forest and the market.
+  [1128,443, 1144,456, 1168,462, 1181,484, 1202,476, 1221,479],
+  // Keep the return around the west bar on the Wander Whirled side
+  // of the audience. The eastern aisle leads to the Sherwood check.
+  [1168,462, 1154,432, 1154,397, 1157,369, 1159,357, 1144,356, 1134,366, 1126,381],
+  // Follow the narrow gap between the two wooded islands to the lane
+  // beside Sherwood's east food row. Leave the open audience floor alone.
+  [1221,479, 1227,458, 1233,446, 1240,441, 1255,446, 1271,452, 1281,453,
+    1289,438, 1299,415, 1302,397, ...venueGates[1]],
+  // Skirt Honeycomb. Two branches from the forest meet in the small
+  // clearing before the entrance, just south of the camping bungalows.
+  [1240,576, 1262,580, 1275,597, 1277,619, 1283,635, 1302,642, 1320,653],
+  [1218,683, 1260,675, 1297,658, 1302,642],
+  [1297,658, 1306,662, 1320,653, ...venueGates[2]],
+  [1113,747, 1138,753],
+  [1231,720, 1257,715, 1274,706, 1291,706, 1316,715, ...venueGates[3]],
+  ...goodLifeApproaches,
 ];
 
 // Round only the corners. Short bends preserve the position of junctions
@@ -80,7 +97,8 @@ export function traceFootways(main, forest) {
 // shows the entrances, not their capacity. Assume ten GA lanes and two per
 // Good Life gate. The waiting line is part of the paths population.
 export const entries = venueGates.map(([x, y], i) => {
-  const angle = [-27, 200, 165, 180][i] * Math.PI / 180;
+  const approach = goodLifeApproaches[i - 1];
+  const angle = approach ? Math.atan2(y - approach[3], x - approach[2]) : -27 * Math.PI / 180;
   return { x, y, angle, lanes: i ? 2 : 10, pitch: 1.25 / M, length: (i ? 17 : 51) / M };
 });
 

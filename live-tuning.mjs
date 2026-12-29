@@ -78,7 +78,7 @@ export function liveTuning(find, c, track, patch) {
     move.textContent = moving ? 'Hold walk' : 'Walk';
     move.title = moving ? 'Hold walkers in place. Radios keep running.'
       : c.setMotion === 'change' ? 'Start departures from the selected set'
-      : c.setMotion === 'during' ? 'Start gradual movement during sets' : 'Start the all-stage stress test';
+      : c.setMotion === 'during' ? 'Start gradual movement during sets' : 'Start departures from all stages';
   }
   move.onclick = () => {
     moving = !moving;

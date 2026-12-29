@@ -7,15 +7,24 @@
   <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
 <main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
       <details class="browse"><summary>Browse the wiki</summary><div class="section"><h2>Simulator help</h2><ul><li><a href="faq.html">Simulator FAQ</a></li><li><a href="readme.html">Simulator guide</a></li></ul></div><div class="section"><h2>Current research</h2><ul><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">Which movement triggers a position?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="channel-use.html">Why utilization looks high</a></li><li><a href="camp-audit.html">Ten camp radios</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li></ul></div><div class="section"><h2>Radio planning</h2><ul><li><a href="simulation.html">How the model works</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="beacons.html">Camp beacon placement</a></li><li><a href="festival.html">Festival planning</a></li><li><a href="field.html">Field profiles</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></div><div class="section"><h2>Utilization and delivery</h2><ul><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></div><div class="section"><h2>Firmware</h2><ul><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Patch review and build checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></div><div class="section"><h2>Map and methods</h2><ul><li><a href="trees.html">Tree cover</a></li><li><a href="structures.html" aria-current="page">2026 vendors and structures</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></div></details>
-      <div class="toc"><b>On this page</b><a href="#explore-the-venue">Explore the venue</a><a href="#what-the-map-shows">What the map shows</a><a href="#what-the-trucks-represent">What the trucks represent</a><a href="#sources">Sources</a><a href="#registration">Registration</a><a href="#venue-trails">Venue trails</a><a href="#checks-and-limitations">Checks and limitations</a></div></aside>
+      <div class="toc"><b>On this page</b><a href="#explore-the-venue">Explore the venue</a><a href="#how-the-festival-references-shaped-the-map">How the festival references shaped the map</a><a href="#what-the-map-shows">What the map shows</a><a href="#what-the-trucks-represent">What the trucks represent</a><a href="#sources">Sources</a><a href="#registration">Registration</a><a href="#venue-trails">Venue trails</a><a href="#checks-and-limitations">Checks and limitations</a></div></aside>
       <article><div class="meta"><a href="./">Map and methods</a><a href="https://github.com/cuuush/sim/blob/main/STRUCTURES.md">Markdown →</a></div>
 <p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="channel-use.html">Read the latest audit</a>.</p>
       <h1 id="electric-forest-2026-structure-estimates">Electric Forest 2026 structure estimates</h1>
-<p>The web map and radio model share <strong>266 estimated footprints</strong> covering 18,233 m². Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use <strong>Advanced → 2026 buildings and vendors</strong> to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.</p>
+<p>The web map and radio model share <strong>269 estimated footprints</strong> covering 18,401 m². Named presets saved before the venue update retain the earlier 247 footprints (16,414 m²) and original crowd layout. Older autosaves inherit the new venue layout. The published maps locate clusters of activity. No surveyed stall plan, truck inventory or measured wall losses were available. Use <strong>Advanced → 2026 buildings and vendors</strong> to test how the assumed obstructions affect a link. The map layer switch only hides their drawings.</p>
 <h2 id="explore-the-venue">Explore the venue</h2>
 <p>Open the <a href="https://cuuush.github.io/sim/?map=venue">venue view</a> to see the crowd before selecting a radio. The map button opens <strong>Zoom to</strong>. Pick a stage, the forest or the full site. Tap empty ground to clear the signal overlay. Use <strong>Aerial</strong> to compare the illustrated view with the underlying clearings.</p>
 <p>The <a href="https://edmidentity.com/wp-content/uploads/2025/06/full-map-final.jpg">2025 site map</a> and the <a href="https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Venue-Map.jpg">2026 venue guide</a> agree on the general direction of the three main stages. We kept the aerial grid at 1.5 m per unit because the guides enlarge popular landmarks. The meadow and bright concourse greens come from open areas of the 2026 guide. Center Stage and Wander Whirled occupy the former Carousel Club area.</p>
 <p>At overview zoom, stage illustrations, a Ferris wheel, compass, hedge pattern and service symbols help orient the viewer. The fork and market symbols each represent a row of booths. Zoom in for scale roofs. Only the registered footprints contribute structure loss. Use official festival maps for navigation or help on site.</p>
+<h2 id="how-the-festival-references-shaped-the-map">How the festival references shaped the map</h2>
+<p>We compared the <a href="https://edmidentity.com/2024/06/16/electric-forest-2024-set-times/">2024 guide</a>, <a href="https://edmidentity.com/wp-content/uploads/2025/06/full-map-final.jpg">2025 map</a> and <a href="https://edmidentity.com/wp-content/uploads/2026/06/Electric-Forest-Venue-Map.jpg">2026 guide</a> against the aerial. We used the latest guide for event facilities. Photographs helped distinguish buildings, open floors and stage fronts.</p>
+<ul>
+<li><a href="https://cuuush.github.io/sim/?map=sherwood">Sherwood Court</a> has an audience southwest of the stage, accessible viewing, two restroom areas, service vehicles and an approach from Good Life. <a href="https://edmidentity.com/2025/06/27/electric-forest-review/">Stage photos</a> informed the façade. The <a href="https://www.electricforest.com/pass-types/">Good Life pass descriptions</a> and maps informed three entrances, at Sherwood Court, the forest and the north side of Ranch. The gates mark estimated checkpoints on the venue side.</li>
+<li><a href="https://cuuush.github.io/sim/?map=forest">Sherwood Forest</a> has a roughly square Observatory lawn with a cut corner at the trail and <a href="https://edmidentity.com/2022/07/09/electric-forest-2022-review/">side galleries</a>. <a href="https://grandartique.com/gallery/">Grand Artique photos</a> inspired the central stage, timber wings and courtyard. The three enclosed shop sections count as buildings. At <a href="https://edmidentity.com/2026/08/02/costa-lowdown-interview/">Honeycomb</a>, people can stand behind the booth as well as in front.</li>
+<li>The festival&#39;s <a href="https://www.electricforest.com/experiences-and-activities/">experiences guide</a> informed the living arches around Center Stage and hammock areas. Wander Whirled has individual hedge runs visible at close zoom. The poster inspired the lake creature. The exact maze layout is illustrative.</li>
+<li>The <a href="https://edmidentity.com/wp-content/uploads/2024/06/EF2024_0621_172450-1280_ALIVECOVERAGE-1024x683.jpg">2024 Tripolee aerial</a> shows a wide audience toward the Ferris wheel. The simulated crowd thins toward the back. <a href="https://edmidentity.com/2024/06/15/electric-forest-side-quests/">Main Street</a> has through traffic, shoppers at both rows of stalls and short queues near kitchens.</li>
+</ul>
+<p>Each attendee contributes to the crowd density used for radio paths, including someone in a hammock. Hedges and restroom banks constrain walking. We have no measured signal losses for these temporary features, so the model adds no separate attenuation for them. Decorative lights, flags, galleries and the lake illustration have no radio effect.</p>
 <h2 id="what-the-map-shows">What the map shows</h2>
 <div class="table" tabindex="0"><table>
 <thead>
@@ -30,9 +39,9 @@
 <tbody><tr>
 <td>Blue-gray</td>
 <td><code>building</code></td>
-<td align="right">21</td>
-<td align="right">5,171 m²</td>
-<td align="right">4–7 m</td>
+<td align="right">24</td>
+<td align="right">5,339 m²</td>
+<td align="right">3.2–7 m</td>
 </tr>
 <tr>
 <td>Stage-specific roofs</td>
@@ -214,7 +223,7 @@
 <p>The campground map places sponsor clusters 1–3 along Main Street. The venue guide places 4–8 near Tripolee, 9–13 south of Ranch, 14 north of Ranch and 15 near Sherwood Court. Short blocks with openings represent these locations. Food, bars, lockers, medical tents, stores and camp service pods follow the same local alignment. A pod gets one compact service block. Off-site shuttle destinations, satellite parking, the Ferris wheel, water taps and hammock icons add no walls.</p>
 <h2 id="venue-trails">Venue trails</h2>
 <p>The <a href="https://github.com/cuuush/sim/blob/main/web/footways.mjs">2026 trails</a> follow the concourse from Main Street through Tripolee to the southern Ranch market. Narrower paths pass the forest stages, continue around the edges of Sherwood Court and reach three Good Life entrances. The illustrated guide obscures some junctions with trees and icons, so the exact curves, gate positions and widths are estimates. Both map styles use the same geometry. The <a href="https://github.com/cuuush/sim/blob/main/simtests/footways.test.mjs">trail test</a> checks that the drawn aisles clear the structure footprints.</p>
-<p>The <a href="https://github.com/cuuush/sim/blob/main/web/venue-crowd.mjs">web crowd sampler</a> leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The main audiences widen from a line 4.1 m in front of each stage face, clipped to the paths and clearings. The front, middle and rear density weights use distance along that same axis. These are estimates of usable space. Normal set changes use the trail graph. The separate <strong>All stages</strong> stress test moves whole groups along broad corridors, which can cross obstacles.</p>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/venue-crowd.mjs">web crowd sampler</a> leaves 4 m around stage roofs and 25 cm around other footprints in the starting scene. The main audiences widen from a line 4.1 m in front of each stage face, clipped to the paths and clearings. The front, middle and rear density weights use distance along that same axis. These are estimates of usable space. All three movement settings use the same trail network on the 2026 map. People leave at different times and finish their trips even after the departure window closes. The <a href="movement.html">movement guide</a> explains the assumptions.</p>
 <p>The <a href="https://github.com/cuuush/sim/blob/main/simtests/venue-guide.test.mjs">stage checks</a> measure the strip within 10 m of the stage face, between the two ends of the roof. The following are reproducible model counts for the default 50,000-person crowd, before anyone walks. They are estimates, and the guides do not provide measured occupancy.</p>
 <div class="table" tabindex="0"><table>
 <thead>
@@ -231,32 +240,33 @@
 <tbody><tr>
 <td>Ranch Arena</td>
 <td>West</td>
-<td align="right">148 m</td>
+<td align="right">190 m</td>
 <td align="right">5,250</td>
-<td align="right">240</td>
+<td align="right">253</td>
 <td align="right">14,400</td>
-<td align="right">558</td>
+<td align="right">578</td>
 </tr>
 <tr>
 <td>Sherwood Court</td>
 <td>Southwest</td>
 <td align="right">226 m</td>
 <td align="right">4,200</td>
-<td align="right">67</td>
+<td align="right">94</td>
 <td align="right">11,700</td>
-<td align="right">210</td>
+<td align="right">254</td>
 </tr>
 <tr>
 <td>Tripolee</td>
 <td>Northwest</td>
 <td align="right">184 m</td>
 <td align="right">3,990</td>
-<td align="right">110</td>
+<td align="right">94</td>
 <td align="right">10,800</td>
-<td align="right">263</td>
+<td align="right">221</td>
 </tr>
 </tbody></table>
-</div><p>The afternoon snapshot puts one in five path visitors in forest clearings. It assigns up to 4% of the path population to ten GA entry lanes and 0.4% to each of the three smaller Good Life entrances. Late at night these shares fall to 0.5% and 0.05%. GA lines can extend 51 m and Good Life lines 17 m. Each lane is 1.25 m wide. The remaining visitors spread along trails in proportion to length and width. Lane dimensions, crowd shares and timing are assumed. The simulator does not model security throughput.</p>
+</div><p>The <a href="https://github.com/cuuush/sim/blob/main/web/public-spaces.mjs">visitor model</a> allocates 32% of afternoon path visitors and 24% at peak night to wooded areas. These shares include up to 2% of path visitors in hammocks across five groves. Another 12% by day and 8% by night browse Main Street. If a position is blocked, the sampler retries and can fall back to a path. These are assumptions about the path population, which totals 12,500 by day and 2,000 at peak night in the default simulation.</p>
+<p>The afternoon snapshot assigns up to 4% of the path population to ten GA entry lanes and 0.4% to each of the three smaller Good Life entrances. Late at night these shares fall to 0.5% and 0.05%. GA lines can extend 51 m and Good Life lines 17 m. Each lane is 1.25 m wide. The remaining visitors spread along trails in proportion to length and width. Lane dimensions, crowd shares and timing are assumed. The simulator does not model security throughput.</p>
 <h2 id="checks-and-limitations">Checks and limitations</h2>
 <ul>
 <li>The <a href="https://github.com/cuuush/sim/blob/main/simtests/structures.test.mjs">structure tests</a> verify each footprint on the radio grid and rule out overlapping interiors. The <a href="https://github.com/cuuush/sim/blob/main/simtests/crowd.test.mjs">crowd tests</a> check the initial 50,000 attendees in the afternoon and peak night snapshots for clearance from cars, stage rails and other structures. Extreme custom crowd densities can exhaust the placement retries.</li>

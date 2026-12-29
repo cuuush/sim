@@ -90,7 +90,7 @@ export const journeys = [
     'turnover',
     'walk',
     'Walk between stages',
-    'All stage crowds leave together. Two minutes in, a friend leaving Sherwood broadcasts to one leaving Tripolee.',
+    'All sets end together. Two minutes in, a friend from Sherwood broadcasts to one from Tripolee.',
   ],
   ['lane', 'route', 'Down a camp lane', 'Try a 108 m broadcast along a clear aisle in Camp Kilowatt.'],
   [

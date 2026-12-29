@@ -4,6 +4,7 @@ import { compactZoom, CrowdRaster } from './crowd-raster.mjs';
 import { looks } from './attendee-art.mjs';
 import { clamp, distribution, stages, LOW, HIGH } from './scene.mjs';
 import { index } from './rf.mjs';
+import { audienceTarget } from './venue-crowd.mjs';
 
 // Geometry in CSS pixels. A dense dance floor needs smaller figures than
 // an open path for the same scale. Draw forwards in y to occlude feet,
@@ -198,6 +199,16 @@ export class People {
       this.owners = new Map();
       for (const p of scene.nodes) if (!p.beacon) this.owners.set(p.person, p);
       this.audiences = distribution(c, false);
+      this.targets = stages.map((s, i) => c.venue2026 ? audienceTarget(i, s.front) : s.front);
+      this.resting = null;
+      if (scene.hammocks) {
+        this.resting = new Uint8Array(n);
+        for (let i = 0; i < scene.hammocks.length; i += 4) {
+          const id = scene.hammocks[i];
+          if (scene.people[id * 2] === scene.hammocks[i + 1] && scene.people[id * 2 + 1] === scene.hammocks[i + 2])
+            this.resting[id] = 1;
+        }
+      }
       if (this.next?.length !== n) {
         this.next = new Int32Array(n);
         this.codes = new Uint16Array(n);
@@ -219,7 +230,7 @@ export class People {
     this.head.fill(-1, 0, rows);
   }
   add(id, x, y, ax, ay, dx = 0, dy = 0, step = 0) {
-    if (id < 0 || id >= this.next.length) return;
+    if (id < 0 || id >= this.next.length || this.resting?.[id]) return;
     this.count++;
     const hash = mix((id + 1) ^ this.seed);
     let look = hash % looks;
@@ -243,7 +254,8 @@ export class People {
       const stage = stages[group];
       if (owner) direction = facing(owner.fx, owner.fy);
       else if (stage) {
-        const angle = Math.atan2(stage.front[1] - ay, stage.front[0] - ax) + (hash / 4294967296 - 0.5) * 1.8;
+        const front = this.targets[group];
+        const angle = Math.atan2(front[1] - ay, front[0] - ax) + (hash / 4294967296 - 0.5) * 1.8;
         direction = facing(Math.cos(angle), Math.sin(angle));
       } else direction = (hash >>> 8) % 6;
       pose = Number(!!stage && (hash & 256) !== 0);

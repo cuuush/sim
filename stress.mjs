@@ -147,12 +147,12 @@ export function stress({ c, open, track, apply, download, squadSizes }) {
           <label for="stress-setMotion">Movement<select id="stress-setMotion" name="setMotion">
             <option value="during">During sets</option>
             <option value="change">One set ends</option>
-            <option value="all">All stages · stress test</option>
+            <option value="all">All sets end</option>
           </select></label>
           <label for="stress-setStage">Ending stage<select id="stress-setStage" name="setStage">${stageOptions}</select></label>
           ${share('departShare', 'Leaving this set in 5 min')}
           ${share('moveShare', 'Leaving each set in 10 min')}
-          <label for="stress-turnover">Stagger departures<input type="checkbox" name="turnover" id="stress-turnover"></label>
+          <label for="stress-turnover">Gradual · 20% in 15 min<input type="checkbox" name="turnover" id="stress-turnover"></label>
           <label for="stress-move">Start walking on play<input type="checkbox" id="stress-move" name="move" aria-describedby="stressWalkHelp"></label>
           <small id="stressWalkHelp"></small>
         </div>
@@ -310,7 +310,9 @@ export function updateStress(c) {
   root.querySelector('#stress-move').checked = c.move;
   root.querySelector('[for="stress-setStage"]').hidden = !change;
   root.querySelector('[for="stress-turnover"]').hidden = !all;
-  root.querySelector('#row-departShare').hidden = !change;
+  root.querySelector('#row-departShare').hidden = !change && !(c.venue2026 && all && !c.turnover);
+  root.querySelector('label[for="stress-departShare"] span').textContent =
+    all ? 'Leaving each set in 5 min' : 'Leaving this set in 5 min';
   root.querySelector('#row-moveShare').hidden = all;
   root.querySelector('label[for="stress-moveShare"] span').textContent =
     change ? 'Leaving other sets in 10 min' : 'Leaving each set in 10 min';
@@ -319,5 +321,6 @@ export function updateStress(c) {
     c.departureShare ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
     : !all ? 'Shares are estimates per audience. Only some walkers trigger GPS updates.'
     : c.turnover ? `About ${minutes === 10 ? 13 : 5}% of stagegoers leave over ${minutes} min. Campers stay put.`
+    : c.venue2026 ? 'Departures peak 90 seconds after the sets end. Choose 100% for a mass departure.'
     : `Stage crowds start together and walk for up to ${minutes} min. Campers stay put.`);
 }

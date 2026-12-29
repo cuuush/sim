@@ -40,7 +40,7 @@ function viewingClock(events, limit) {
   for (const span of spans) viewed.push(viewed.at(-1) + span.length * (span.idle ? compression : 1));
   return {
     start: origin,
-    speed: 0.5,
+    speed: 1,
     duration: simulated.at(-1),
     ...replayScale(simulated, viewed),
   };
@@ -253,7 +253,7 @@ export function createReplay(element, options) {
   const elapsed = `<div class="replay-clock" role="timer" title="Elapsed time since the request / ${trial.truncated ? 'observation cutoff' : 'end of the complete exchange'}"><b></b><span> / ${seconds(duration)} s</span></div>`;
   const rates = `
       <select class="replay-speed" aria-label="Playback speed" title="1× plays in real time. Auto shortens long exchanges.">
-        <option value="1">1×</option><option value="0.5" selected>½×</option><option value="0.25">¼×</option>
+        <option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option>
         <option value="2">2×</option><option value="4">4×</option><option value="auto">Auto</option>
       </select>`;
   bar.innerHTML = simple

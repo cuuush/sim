@@ -16,11 +16,11 @@
 <h2 id="try-it-on-the-map">Try it on the map</h2>
 <ol>
 <li>Open <strong>Network load → Traffic settings → Movement</strong>. Choose <strong>During sets</strong> to spread departures over ten minutes. At 5%, one in twenty people at each stage starts a trip during that window.</li>
-<li>Choose <strong>One set ends</strong>, pick the stage and set how many leave in five minutes. This replaces that stage&#39;s ordinary rate. At 40%, the other 60% stay. Other stages keep their own slower rate. <strong>All stages</strong> is a separate stress test.</li>
+<li>Choose <strong>One set ends</strong>, pick the stage and set how many leave in five minutes. This replaces that stage&#39;s ordinary rate. At 40%, the other 60% stay. Other stages keep their own slower rate. <strong>All sets end</strong> applies the chosen rate to each stage. Use 100% to test a complete departure.</li>
 <li>Tap <strong>Watch traffic</strong>. Start with <strong>Walk</strong> if movement is off. <strong>Hold walk</strong> freezes people while the radios keep running. Walkers still on the trail after minute ten finish their trips.</li>
 <li>Tap the stage percentage, then <strong>Channel use → GPS activity</strong>. This shows movement since the walk started and GPS activity from the rolling window. Compare requests, original transmissions, rejections and evictions. Use <strong>Mix</strong> for relays. Press <strong>Send</strong> to inject your own test into those same queues.</li>
 </ol>
-<p>A fresh map starts stationary. Settings persist, but the running queues stay with the live session. Changing the starting conditions runs a new simulation. To isolate movement, keep the texts per hour, surge settings, placement, firmware and modem unchanged.</p>
+<p>Reloading starts with a stationary crowd. The movement plan stays saved. Tap <strong>Walk</strong> to begin again. The running queues stay with the live session. Changing the starting conditions runs a new simulation. To isolate movement, keep the texts per hour, surge settings, placement, firmware and modem unchanged.</p>
 <h2 id="what-did-the-test-show">What did the test show?</h2>
 <p>Each row averages three ten-minute windows. The configured demand is 400 routine text requests per hour across all 500 handhelds. <strong>Moved</strong> counts handhelds away from their starting point at minute ten. <strong>Smart requests</strong> counts attempts caused by movement, including repeated attempts after rejection. <strong>GPS sent</strong> counts all original GPS transmissions, including scheduled fixes, coarse copies and earlier requests. Relays are separate. <strong>Sherwood</strong> is the mean radio meter of a listener at that stage.</p>
 <div class="table" tabindex="0"><table>

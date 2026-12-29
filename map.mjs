@@ -6,6 +6,9 @@ import { heardInStep } from './steps.mjs';
 import { boundary, drawBoundary } from './contour.mjs';
 import { M, LOW, HIGH, W, clamp, roads, camps, distribution } from './scene.mjs';
 import { drawStructures } from './structures.mjs';
+import { drawRestrooms } from './venue-restrooms.mjs';
+import { drawSherwood } from './sherwood-art.mjs';
+import { drawHammocks, drawMarket } from './visitor-art.mjs';
 import { drawGuide, venueCamera } from './venue-guide.mjs';
 import { createAreaLabels } from './area-labels.mjs';
 import { Festival, drawFootways, drawNames } from './festival.mjs';
@@ -575,7 +578,13 @@ export class MapView {
       ctx.save();
       ctx.translate(sx(0), sy(0));
       ctx.scale(z, z);
+      if (this.c.venue2026) drawMarket(ctx, { sx, sy, z, w, h }, false);
       drawStructures(ctx, z, { sx, sy, w, h, festival: this.style === 'festival' }, this.c.venue2026);
+      if (this.c.venue2026) {
+        drawMarket(ctx, { sx, sy, z, w, h }, true);
+        drawRestrooms(ctx, { sx, sy, z, w, h });
+        drawSherwood(ctx, { sx, sy, z, w, h });
+      }
       ctx.restore();
     }
     if (this.layers.lines && this.lines?.width) {
@@ -707,13 +716,15 @@ export class MapView {
       this.mini = null;
     }
     const walking = this.live?.people?.length > 1;
+    if (this.layers.people && this.scene.hammocks)
+      drawHammocks(ctx, this.scene, { sx, sy, z, w, h }, figureOpacity(z));
     if (!this.layers.people) {
       this.figures.release();
       if (this.people) this.people.width = 0;
       this.people = null;
     } else if (walking) {
       this.figures.dropTile();
-    } else if (!this.live || this.live.people?.length === 1) {
+    } else {
       // One overview per layout. Crossing back and forth while pinching
       // must never reallocate the raster or redraw all 50,000 points.
       const detail = figureOpacity(z);
@@ -880,7 +891,7 @@ export class MapView {
       drawGuide(ctx, {
         sx, sy, z, w, h, mobile: this.mobile, festival, live: !!this.live,
         showStructures: this.c.structures && this.layers.structures,
-        edition: this.c.structures, context: this.layers.camps,
+        edition: this.c.venue2026, context: this.layers.camps,
         preview: !!preview, selected: this.signalVisible && nodes[this.selected] && this.screen(nodes[this.selected]),
       });
       const camper = !this.live && this.c.scene === 'solo' && nodes.find(node => node.camper);

@@ -2,7 +2,7 @@ import { distribution, stages, slowdown, maxCount } from './audiences.mjs';
 import { avenues, trails } from './footways.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
-import { obstructed, floorPoint, walkable } from './venue-crowd.mjs';
+import { obstructed, floorPoint, walkable, covered, audienceWeight, clearingPoint, nearbyCorners, audienceTarget } from './venue-crowd.mjs';
 
 export function motionCell(p) {
   return Math.floor(p.x * M / 10) + 1024 * Math.floor(p.y * M / 10);
@@ -16,7 +16,9 @@ export function wearerAt(base, c, index, seconds) {
 }
 
 export function isSetMotion(base, c) {
-  return c.move && base.departingStage == null && (c.setMotion === 'during' || c.setMotion === 'change');
+  if (!c.move) return false;
+  if (c.venue2026 && (base.departingStage != null || c.setMotion === 'all')) return true;
+  return base.departingStage == null && (c.setMotion === 'during' || c.setMotion === 'change');
 }
 
 export function setMovement(base, c, seconds) {
@@ -38,7 +40,7 @@ export function setMovement(base, c, seconds) {
     const walk = walks[p.person];
     return walk && seconds > walk.start ? { ...p, ...position(walk, seconds) } : p;
   });
-  return { nodes, people };
+  return { ...base, nodes, people };
 }
 
 // Drawn paths share exact junctions. Solve this small graph once, then vary
@@ -91,7 +93,7 @@ function routes() {
     });
     return ids;
   });
-  return { points, access, distance, next };
+  return { points, access, distance, next, detours: [] };
 }
 
 function gate(x, y, stage, dx, dy, rng) {
@@ -110,29 +112,68 @@ function gate(x, y, stage, dx, dy, rng) {
   return selected;
 }
 
-function floor(stage, rng) {
-  const s = stages[stage];
-  for (let i = 0; i < 12; i++) {
-    let p;
-    if (stage < 3) p = floorPoint(stage, rng);
-    else {
-      const a = 2 * Math.PI * rng(), r = 0.8 * Math.sqrt(rng());
-      const x = Math.cos(a) * r * s.rx, y = Math.sin(a) * r * s.ry;
-      p = { x: s.x + x * Math.cos(s.angle) - y * Math.sin(s.angle),
-        y: s.y + y * Math.cos(s.angle) + x * Math.sin(s.angle) };
+// A maze wall or the wing of a building may hide every direct approach.
+// Compute a shortest route from each visible corner to a trail junction
+// once per stage. Ordinary unobstructed walkers never need this search.
+function bends(stage) {
+  const paths = graph.access[stage].map(id => ({ ...graph.points[id], cost: 0, id }));
+  const pending = nearbyCorners(stages[stage]).map(p => ({ ...p, cost: Infinity }));
+  let processed = 0;
+  while (pending.length) {
+    let best = Infinity, index = -1;
+    for (let i = 0; i < pending.length; i++) {
+      const p = pending[i];
+      for (let j = processed; j < paths.length; j++) {
+        const q = paths[j], cost = q.cost + Math.hypot(q.x - p.x, q.y - p.y);
+        if (cost < p.cost && walkable(p.x, p.y, q.x, q.y)) {
+          p.cost = cost;
+          p.next = q;
+          p.id = q.id;
+        }
+      }
+      if (p.cost < best) { best = p.cost; index = i; }
     }
-    if (p && !obstructed(p)) return p;
+    if (index < 0) break;
+    processed = paths.length;
+    paths.push(pending.splice(index, 1)[0]);
   }
-  return s;
+  return paths;
 }
 
-function route(x, y, from, to, rng) {
+function detour(x, y, stage) {
+  const choices = graph.detours[stage] ??= bends(stage);
+  let best = Infinity, start;
+  for (const q of choices) {
+    const cost = q.cost + Math.hypot(q.x - x, q.y - y);
+    if (cost < best && walkable(x, y, q.x, q.y)) { best = cost; start = q; }
+  }
+  return start;
+}
+
+function floor(stage, rng, mask) {
+  for (let i = 0; i < 192; i++) {
+    const p = stage < 3 ? floorPoint(stage, rng) : clearingPoint(stage, rng);
+    if (!p) continue;
+    p.x = Math.fround(p.x);
+    p.y = Math.fround(p.y);
+    if (obstructed(p) || covered(mask, stage, p)) continue;
+    if (stage < 3 && rng() > audienceWeight(stage, p)) continue;
+    return p;
+  }
+}
+
+function route(x, y, from, to, rng, mask) {
   const a = 2 * Math.PI * rng(), r = laneRadius * Math.sqrt(rng());
   const dx = r * Math.cos(a), dy = r * Math.sin(a);
   let first = gate(x, y, from, dx, dy, rng);
+  const out = first == null ? detour(x, y, from) : null;
+  first ??= out?.id;
   if (first == null) return;
-  const end = floor(to, rng);
-  const last = gate(end.x, end.y, to, dx, dy, rng);
+  const end = floor(to, rng, mask);
+  if (!end) return;
+  let last = gate(end.x, end.y, to, dx, dy, rng);
+  const entry = last == null ? detour(end.x, end.y, to) : null;
+  last ??= entry?.id;
   if (last == null || !Number.isFinite(graph.distance[first][last])) return;
   // Store distances in map units for random access from playback or GPS.
   const data = [x, y, 0];
@@ -143,11 +184,17 @@ function route(x, y, from, to, rng) {
     x = ex;
     y = ey;
   }
+  for (let p = out; p; p = p.next) add(p.x, p.y);
   for (;;) {
     const p = graph.points[first];
     add(p.x + dx, p.y + dy);
     if (first === last) break;
     first = graph.next[first][last];
+  }
+  if (entry) {
+    const tail = [];
+    for (let p = entry; p; p = p.next) tail.push(p);
+    for (const p of tail.reverse()) add(p.x, p.y);
   }
   add(end.x, end.y);
   return Float32Array.from(data);
@@ -192,16 +239,23 @@ function occupancy(people, flow) {
   return count;
 }
 
-function planWalker(c, people, count, person, stage) {
+// A site-wide ending uses the same pulse as an individual set, once per
+// audience. The explicit Ranch exit instead releases only that audience.
+function endingAt(c, stage) {
+  return c.setMotion === 'all' ? !c.turnover : c.setMotion === 'change' && stage === (c.setStage ?? 1);
+}
+
+function planWalker(c, base, count, person, stage) {
+  const { people, floorMask, departingStage } = base;
   const x = people[person * 2], y = people[person * 2 + 1];
   const party = choice(c.crowdSeed, people, stage, person);
   party(); // Already used for the departure rank.
-  const to = destination(stage, c.split, party());
-  const ending = c.setMotion === 'change' && stage === (c.setStage ?? 1);
-  const start = ending ? leaveAt(party()) : 600 * party();
+  const to = departingStage != null ? 1 : destination(stage, c.split, party());
+  const start = departingStage != null ? 0 : endingAt(c, stage) ? leaveAt(party()) :
+    (c.setMotion === 'all' ? 900 : 600) * party();
   const speed = 1.09 + 0.5 * party();
   const rng = random(c.crowdSeed ^ Math.imul(person + 1, 0x71f59cb9));
-  const path = route(x, y, stage, to, rng);
+  const path = route(x, y, stage, to, rng, floorMask);
   if (!path) return;
   const density = count[(x >> 3) + (y >> 3) * 256];
   return { to, start, speed, path, slow: slowdown[Math.min(maxCount, density)] };
@@ -219,7 +273,7 @@ export function mapWearerAt(base, c) {
     if (seconds <= 0 || p.beacon || p.moved || p.group >= stages.length) return p;
     graph ??= routes();
     count ??= occupancy(people, c.flow);
-    const walk = walks[index] ??= planWalker(c, people, count, p.person, p.group);
+    const walk = walks[index] ??= planWalker(c, base, count, p.person, p.group);
     return walk && seconds > walk.start ? position(walk, seconds) : p;
   };
 }
@@ -232,6 +286,7 @@ function prepare(base, c) {
   // (parking and pinning) invalidate it separately.
   if (cached && cached.seed === c.crowdSeed && cached.flow === c.flow &&
       cached.mode === c.setMotion && cached.setStage === setStage &&
+      cached.turnover === c.turnover && cached.departingStage === base.departingStage &&
       cached.moveShare === moveShare && cached.departShare === departShare &&
       cached.stage === c.stage && cached.camp === c.camp && sameSplit(cached.split, c.split)) return cached;
   graph ??= routes();
@@ -240,10 +295,11 @@ function prepare(base, c) {
   const walks = new Array(people.length / 2), selected = [];
   let end = 0;
   for (let stage = 0; stage < stages.length; stage++) {
-    const ending = c.setMotion === 'change' && stage === setStage;
+    const share = base.departingStage != null ? (stage === base.departingStage ? 100 : 0)
+      : endingAt(c, stage) ? departShare : c.setMotion === 'all' ? 20 : moveShare;
     const n = groups[stage], offset = end;
     end += n;
-    const total = Math.min(n, Math.round(n * (ending ? departShare : moveShare) / 100));
+    const total = Math.min(n, Math.round(n * share / 100));
     if (!total) continue;
     // Rank independently per floor, with stable ties. A slider change
     // adds/removes walkers without changing existing people's plans.
@@ -257,7 +313,7 @@ function prepare(base, c) {
     order.sort();
     for (let j = 0; j < total; j++) {
       const person = offset + (order[j] % n);
-      const walk = planWalker(c, people, count, person, stage);
+      const walk = planWalker(c, base, count, person, stage);
       if (!walk) continue;
       walks[person] = walk;
       selected.push(person);
@@ -265,6 +321,7 @@ function prepare(base, c) {
   }
   const plan = {
     seed: c.crowdSeed, flow: c.flow, mode: c.setMotion, setStage, moveShare, departShare,
+    turnover: c.turnover, departingStage: base.departingStage,
     stage: c.stage, camp: c.camp, split: [...c.split], walks, selected,
   };
   plans.set(people, plan);
@@ -310,8 +367,9 @@ function position(walk, seconds, people, offset) {
   while (i < path.length && path[i] <= distance) i += 3;
   const arrived = i >= path.length;
   const x = arrived ? path.at(-3) : path[i - 5], y = arrived ? path.at(-2) : path[i - 4];
-  const dx = (arrived ? destination.front[0] : path[i - 2]) - x;
-  const dy = (arrived ? destination.front[1] : path[i - 1]) - y;
+  const target = audienceTarget(to, destination.front);
+  const dx = (arrived ? target[0] : path[i - 2]) - x;
+  const dy = (arrived ? target[1] : path[i - 1]) - y;
   const frac = arrived ? 0 : (distance - path[i - 3]) / (path[i] - path[i - 3]);
   if (people) {
     people[offset] = x + frac * dx;

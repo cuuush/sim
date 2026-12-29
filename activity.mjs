@@ -55,7 +55,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
         open(title, html, wide, `
           <p>Use the texts/h slider, Edit mix and Walk on the map to change live traffic. Advanced radio and fleet changes start a new simulation.</p>
           <p><b>During sets</b> spreads departures over ten minutes. <b>One set ends</b> concentrates departures at the chosen stage in five minutes. The other stages keep their usual pace. Both shares refer to people in each audience, including those without radios.</p>
-          <p>Turn off <b>Start walking on play</b> to watch the network settle first. Tap <b>Walk</b> to start the route without resetting queues. In the two set patterns, people finish their trips even after the departure window closes. GPS fixes and radio traffic continue.</p>
+          <p><b>All sets end</b> applies the departure share to each stage on the 2026 map. <b>Gradual</b> spreads departures for 20% of each audience over 15 minutes.</p>
+          <p>Tap <b>Walk</b> to start movement without resetting queues. Walkers finish their trips after the departure window closes. Refresh keeps the plan and starts with a stationary crowd.</p>
           <p><b>Send</b> uses the sender and audience selected on the map, with the current queues, radio clocks and interference.</p>
           ${wikiLinks('dynamics', 'traffic', 'firmware')}`);
       },

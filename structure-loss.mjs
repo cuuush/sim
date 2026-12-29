@@ -7,7 +7,7 @@ import { structures as extended, legacyStructures } from './structures.mjs';
 // describe how much of the power encounters a screen instead of passing
 // gaps and light cover. Even a grazing ray cannot collect a loss per pixel.
 export const screening = { building: 0.95, stage: 0.85, vendor: 0.5, tent: 0.15, food: 0.8, truck: 0.97 };
-export const structureRevision = venue2026 => venue2026 ? 'EF26-venue-4' : 'EF26-markets-3';
+export const structureRevision = venue2026 => venue2026 ? 'EF26-venue-5' : 'EF26-markets-3';
 
 const grids = new Map();
 export function structureGrid(venue2026 = false) {
