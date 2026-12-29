@@ -28,7 +28,7 @@
 <li><strong>People and radios.</strong> A normalized 5 × 5 kernel over 3 m cells estimates nearby people. At backpack height on a flat 30 m link through a uniform crowd of one person per square metre, the assumed 24 dB ceiling and 1.7 slope give 21.1 dB. A pair of exterior clips with average orientation adds another 11 dB for their wearers. <a href="https://doi.org/10.3390/s20092624">Tomorrowland&#39;s study</a> compared fixed sensors with a largely empty baseline. Its 19.6 and 19.0 dB peaks were averages across Main Comfort links. They cannot establish a ceiling for individual links. <a href="https://doi.org/10.1109/ACCESS.2023.3239896">Marquez et al.</a> measured an average 3 dB reduction with a chest-mounted LoRa device in a vegetated parking lot at 915 MHz. That study had four gateways and mostly SF7 packets. Neither study measures two backpack radios inside a crowd.</li>
 </ul>
 <h2 id="how-often-do-the-losses-overlap">How often do the losses overlap?</h2>
-<p>Run <code>node scripts/overlap_probe.mjs</code> from the repository root. We sampled 1,000 distinct handheld pairs per scene with 500 handhelds and 50,000 attendees. The probe reconstructs both loss terms from link profiles. Results below are before interference, shadow and relays.</p>
+<p>To reproduce this sample, run <code>node scripts/overlap_probe.mjs</code> from the repository root at <a href="https://github.com/cuuush/sim/tree/0f2bf6c822fc55b689bc6b3aac9b60fbd54bf6ae">revision 0f2bf6c</a>. We sampled 1,000 distinct handheld pairs per scene with 500 handhelds and 50,000 attendees. The probe reconstructs both loss terms from link profiles. Results below are before interference, shadow and relays.</p>
 <div class="table" tabindex="0"><table>
 <thead>
 <tr>
