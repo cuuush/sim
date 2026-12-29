@@ -35,29 +35,29 @@
 <td>Afternoon</td>
 <td>During sets</td>
 <td align="right">1,052</td>
-<td align="right">10</td>
-<td align="right">6</td>
+<td align="right">8</td>
+<td align="right">5</td>
 </tr>
 <tr>
 <td>Afternoon</td>
 <td>Sherwood Court ends</td>
 <td align="right">2,522</td>
-<td align="right">28</td>
-<td align="right">23</td>
+<td align="right">27</td>
+<td align="right">24</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>During sets</td>
 <td align="right">2,250</td>
 <td align="right">18</td>
-<td align="right">12</td>
+<td align="right">11</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>Sherwood Court ends</td>
 <td align="right">6,345</td>
-<td align="right">65</td>
-<td align="right">59</td>
+<td align="right">56</td>
+<td align="right">49</td>
 </tr>
 </tbody></table>
 </div><p>In the afternoon, Sherwood starts with 4,200 people. Changing its departure rate from 5% to 40% adds 1,470 walkers. At night its audience is 11,700 and the same change adds 4,095 walkers. People leaving early may already be at another stage by minute ten.</p>
@@ -76,33 +76,33 @@
 <tbody><tr>
 <td>Afternoon</td>
 <td>During sets</td>
-<td align="right">5.6</td>
+<td align="right">5.5</td>
 <td align="right">1.1%</td>
-<td align="right">5–14</td>
+<td align="right">5–18</td>
 </tr>
 <tr>
 <td>Afternoon</td>
 <td>Sherwood Court ends</td>
-<td align="right">15.6</td>
-<td align="right">3.1%</td>
-<td align="right">15–26</td>
+<td align="right">16.5</td>
+<td align="right">3.3%</td>
+<td align="right">15–34</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>During sets</td>
-<td align="right">13.0</td>
-<td align="right">2.6%</td>
-<td align="right">16–27</td>
+<td align="right">12.3</td>
+<td align="right">2.5%</td>
+<td align="right">17–31</td>
 </tr>
 <tr>
 <td>Peak night</td>
 <td>Sherwood Court ends</td>
-<td align="right">45.7</td>
-<td align="right">9.1%</td>
-<td align="right">49–70</td>
+<td align="right">44.2</td>
+<td align="right">8.8%</td>
+<td align="right">49–68</td>
 </tr>
 </tbody></table>
-</div><p>With radio seed 42 at night, 65 handhelds left a stage when Sherwood ended. As many as 61 were walking at once and 57 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The <a href="gps-dynamics.html">GPS trigger</a> is displacement from the last accepted position, so someone can spend minutes walking without sending.</p>
+</div><p>With radio seed 42 at night, 56 handhelds left a stage when Sherwood ended. As many as 52 were walking at once and 45 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The <a href="gps-dynamics.html">GPS trigger</a> is displacement from the last accepted position, so someone can spend minutes walking without sending.</p>
 <p>Run <a href="https://github.com/cuuush/sim/blob/main/scripts/set_walkers.mjs">the walker count</a> with <code>node scripts/set_walkers.mjs</code> to reproduce the <a href="https://github.com/cuuush/sim/blob/main/out/set-walkers.csv">80 rows</a> for radio seeds 42–61. This checks variation in who has a radio. It does not estimate uncertainty in the actual departure rates, paths or pace.</p>
 <h2 id="how-the-model-works">How the model works</h2>
 <ol>

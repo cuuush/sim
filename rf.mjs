@@ -1,7 +1,7 @@
 // All lengths in metres, frequencies in Hz, powers in dBm. See FIELD.md for limitations.
 import { carries, W, LOW, HIGH, M, clamp, clearSpot, distance, parked, random } from './scene.mjs';
-import { structures } from './structures.mjs';
-import { partialLoss, structureGrid } from './structure-loss.mjs';
+import { partialLoss, structureGrid, structureRegistry } from './structure-loss.mjs';
+import { crossings, screenLoss } from './radio-screens.mjs';
 
 export const txPower = (c, node) => (node.beacon ? c.beaconPower : c.power);
 export const preambleSymbols = 16;
@@ -134,7 +134,7 @@ function wearable(node, ux, uy) {
   return mode ? mode.wear * (1 + mode.facing * facing) : 1 + 0.5 * facing;
 }
 
-export function pathLoss(site, c, a, b, profile = null, exposure = null) {
+export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacles = null) {
   const { ground, trees, density, canopy: fine, cars } = site;
   const ha = antennaHeight(c, a),
     hb = antennaHeight(c, b);
@@ -148,6 +148,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
   const za = ground[index(ax, ay)] + ha,
     zb = ground[index(b.x, b.y)] + hb;
   const screens = c.structures ? structureGrid(c.venue2026) : null;
+  const structures = screens && structureRegistry(c.venue2026);
   let peaks, dominant;
   // Clear central venue has no camp parcels. Use the finer roof grid only
   // where the segment's bounding box can intersect parking.
@@ -191,7 +192,9 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
         // The same sloping, curvature-corrected ray used for vehicles.
         // Take one peak per footprint, also when bare earth blocks the ray.
         const screen = screens && screens[(y | 0) * 2 * W + (x | 0)];
-        if (screen) {
+        // Height-dependent and narrow screens use continuous intersections
+        // below, even when their drawing also occupies a coarse cell.
+        if (screen && !structures[screen - 1].rfClass) {
           const s = structures[screen - 1];
           const nu = (Math.SQRT2 * (s.height - h)) / Math.sqrt(wavelength * d * u * q);
           peaks ??= new Map();
@@ -245,7 +248,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
           const sample = { u, earth, top, car, ray, r, density: rho, path: ray };
           if (screens) {
             const id = screens[(y | 0) * 2 * W + (x | 0)];
-            if (id) sample.screen = structures[id - 1];
+            if (id && !structures[id - 1].rfClass) sample.screen = structures[id - 1];
           }
           profile.push(sample);
         }
@@ -270,11 +273,36 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
     for (const [s, nu] of peaks) {
       const aboveTerrain = knife(nu) - flat - terrain;
       const excess = partialLoss(aboveTerrain - vehicle, s.kind);
+      if (obstacles) obstacles.push({ screen: s, excess });
       if (excess > structure) {
         structure = excess;
         dominant = s.name;
       }
       if (exposure) noCars = Math.max(noCars, partialLoss(aboveTerrain, s.kind));
+    }
+  }
+  const hits = screens && c.venue2026 && crossings(ax, ay, dx, dy, c.forestFence);
+  if (hits) for (const hit of hits) {
+    const { s, u } = hit, q = 1 - u;
+    const earth = ground[index(ax + dx*u, ay + dy*u)] + curvature*u*q;
+    hit.above = za*q + zb*u - earth;
+    hit.factor = Math.SQRT2 / Math.sqrt(wavelength*d*u*q);
+    const excess = screenLoss(hit, flat + terrain + vehicle, knife, wavelength);
+    if (obstacles) obstacles.push({ screen: s, excess });
+    if (excess > structure) {
+      structure = excess;
+      dominant = s.name;
+    }
+    if (exposure) noCars = Math.max(noCars, screenLoss(hit, flat + terrain, knife, wavelength));
+    if (profile) {
+      const sample = profile[Math.min(steps - 1, Math.floor(u*steps))];
+      if (!sample.screen || (sample.screenHeight ?? sample.screen.height) < hit.height) {
+        sample.screen = s;
+        sample.screenHeight = hit.height;
+        sample.screenBottom = s.rfClass === 'arch' ? s.height - 1.8
+          : s.rfClass === 'openCanopy' ? s.height - 1.1 : 0;
+      }
+      if (hit.above <= hit.height && s.rfClass !== 'openCanopy' && s.rfClass !== 'arch') canReflect = false;
     }
   }
   const forest = 26.5 * (1 - Math.exp((-0.17 * canopy) / 26.5)) * c.forest;
@@ -313,7 +341,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null) {
       bounce,
       terrain,
       vehicle,
-      ...(screens && { structure, dominant, footprints: peaks?.size ?? 0 }),
+      ...(screens && { structure, dominant, footprints: (peaks?.size ?? 0) + (hits?.length ?? 0) }),
       roofs,
       forest,
       crowd,

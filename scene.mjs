@@ -6,7 +6,7 @@ import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
 import { assignCrews } from './squads.mjs';
 export { random };
-import { obstructed, floorPoint, audienceWeight, floorCanopy, clearingPoint, audienceTarget } from './venue-crowd.mjs';
+import { obstructed, floorPoint, audienceWeight, floorCanopy, canopyBlocksFloor, clearingPoint, audienceTarget } from './venue-crowd.mjs';
 import { energyDefaults, assignHardware } from './energy.mjs';
 import { builds } from './firmware.mjs';
 import { sampleCamp, campAt } from './camping.mjs';
@@ -236,7 +236,7 @@ export const interactiveDefaults = {
 export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
 // The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
 export const webDefaults = {
-  ...planningDefaults, preset: 'MediumTurbo', venue2026: true,
+  ...planningDefaults, preset: 'MediumTurbo', venue2026: true, forestFence: false,
   nearbySquads: true, stableDevices: true, setMotion: 'during', moveShare: 5, departShare: 40, setStage: 1,
   carryMix: { clip: 80, pack: 20, pocket: 0 }, squadShare: 100, variedSquads: true,
 };
@@ -317,8 +317,8 @@ export function carryFor(person, seed, mix = defaults.carryMix) {
 }
 
 // The legacy layout clears 7.5 m around each stage marker. The updated
-// layout checks the entire stage footprint and rail. Tree crowns over
-// forest stages can shade people, so only the main stages reject canopy.
+// layout checks the entire stage footprint and rail. Tree crowns can
+// shade people in Sherwood Forest and at the edges of the Ranch lawn.
 function festivalPoint(i, rng, site, occupied, lone, population, explore, venue, k) {
   const stage = stages[i];
   const spacing = 0.4 / M; // Assumed torso separation in the starting snapshot.
@@ -343,7 +343,10 @@ function festivalPoint(i, rng, site, occupied, lone, population, explore, venue,
       const depth = ((p.x - stage.x) * dx + (p.y - stage.y) * dy) / (dx * dx + dy * dy);
       const weight = i >= 3 ? 0.72 + 0.28 * depth : venue ? audienceWeight(i, p) : floorWeights[floorThird(i, p)];
       if (rng() > weight) continue;
-      if (i < 3 && site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW]) continue;
+      if (i < 3 && site?.canopy) {
+        const cell = (Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW;
+        if (venue ? canopyBlocksFloor(site.canopy, 2 * W, i, cell) : site.canopy[cell]) continue;
+      }
     }
     // A grid of torso-sized cells bounds neighbor lookups independently of
     // population. Keep custom, impossibly dense stress layouts finite.
@@ -416,7 +419,6 @@ export function generate(c, site) {
     pop = distribution(c, false);
   const occupied = c.festivalLayout ? new Map() : null;
   const spaces = c.venue2026 && occupied && publicSpaces(site, LOW, 2 * W, c.scene === 'day');
-  const hammocks = [];
   const yaw = random(c.seed + 205);
   const crowd = random(c.crowdSeed),
     placements = random(c.seed),
@@ -462,10 +464,6 @@ export function generate(c, site) {
       for (const k of moved) {
         const p = festivalPoint(i, adjust, site, occupied, false, pop[i], false, spaces, k);
         p.person = start + k;
-        if (p.hammock) {
-          spaces.placed(p);
-          hammocks.push(p.person, p.x, p.y, p.angle);
-        }
         people[2 * p.person] = p.x;
         people[2 * p.person + 1] = p.y;
         group[k] = p;
@@ -498,7 +496,6 @@ export function generate(c, site) {
   if (c.stableDevices) assignHardware(nodes, c.users, c.seed);
   if (c.nearbySquads) assignCrews(nodes, c.seed);
   const base = { people, nodes };
-  if (hammocks.length) base.hammocks = Float32Array.from(hammocks);
   if (c.venue2026 && site?.canopy) base.floorMask = floorCanopy(site.canopy, LOW, 2 * W);
   return base;
 }

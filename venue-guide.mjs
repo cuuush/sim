@@ -1,6 +1,4 @@
-import { drawRestroomLabels } from './venue-restrooms.mjs';
 import { drawSherwoodLabels } from './sherwood-art.mjs';
-import { drawGroveLabels } from './visitor-art.mjs';
 import { structures } from './structures.mjs';
 import { stages } from './audiences.mjs';
 import { venueGates } from './footways.mjs';
@@ -12,16 +10,9 @@ const roof = name => roofs.find(s => s.name === name);
 const details = [
   ['Silent Disco · equipment', 'SILENT DISCO', 1.1],
   ['The Chapel', 'THE CHAPEL', 1.1],
-  ['Gingerbread Haus', 'GINGERBREAD HAUS', 2],
   ['Uplift Lounge', 'UPLIFT LOUNGE', 2],
   ['Main Street · Brainery', 'THE BRAINERY', 1.75],
 ].map(([name, title, min]) => ({ ...structures.find(s => s.name === name), title, min }));
-const services = [];
-for (const s of structures) {
-  // One symbol per row, never one per booth or support truck.
-  if (s.booth === 1) services.push(s.row);
-  if (s.name.endsWith(' · medical')) services.push({ ...s, kind: 'medical' });
-}
 
 // Bound the entire floor, the roof and a little of the approach. Padding
 // includes the open controls, which differ on phones and wide screens.
@@ -32,6 +23,10 @@ const frames = {
   sherwood: [1086, 272, 1314, 489],
   tripolee: [888, 895, 1094, 1062],
   forest: [1073, 483, 1390, 728],
+  mainstreet: [675, 966, 870, 1039],
+  entrance: [841, 936, 937, 1013],
+  goodlife: [1312, 630, 1396, 743],
+  effortless: [756, 929, 808, 963],
 };
 export function venueCamera(place, w, h, { left, right = 0, top, bottom }) {
   const [x1, y1, x2, y2] = frames[place];
@@ -47,30 +42,6 @@ export function venueCamera(place, w, h, { left, right = 0, top, bottom }) {
   };
 }
 
-const symbols = {
-  food: ['#fff4d0', '#352d27', 'M-5 -5v4q2 3 4 0v-4M-3 -5V5M4 5V-5Q1 -3 2 1H4'],
-  vendor: ['#ffda80', '#473026', 'M-5 -1L-4 -4H4L5 -1ZM-4 0V4H4V0M0 -1V-4M-2 -4L-3 -1M2 -4L3 -1M-2 4V1H0V4'],
-  medical: ['#9c2b4d', '#fffde4', 'M-2 -5H2V-2H5V2H2V5H-2V2H-5V-2H-2Z'],
-};
-function mark(g, x, y, kind, r) {
-  const sym = symbols[kind];
-  sym[3] ??= new Path2D(sym[2]);
-  g.save();
-  g.translate(x, y);
-  g.scale(r / 8, r / 8);
-  g.beginPath();
-  g.arc(0, 0, 8, 0, 2 * Math.PI);
-  g.lineWidth = 1.4;
-  g.strokeStyle = '#112523';
-  g.fillStyle = sym[0];
-  g.fill();
-  g.stroke();
-  g.lineWidth = 1.2;
-  g.strokeStyle = g.fillStyle = sym[1];
-  if (kind === 'medical') g.fill(sym[3]);
-  else g.stroke(sym[3]);
-  g.restore();
-}
 
 // Label position preferences, in screened compass directions. Point away
 // from the rail, including at zoom levels where roofs replace guide art.
@@ -180,9 +151,7 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
     }
   }
   if (edition && showStructures) {
-    drawRestroomLabels(g, { sx, sy, z, free, reserve });
     drawSherwoodLabels(g, { sx, sy, z, free, reserve });
-    drawGroveLabels(g, { sx, sy, z, free, reserve });
   }
   if (festival && context && z >= 0.52) {
     if (z < 3.6) {
@@ -199,16 +168,6 @@ export function drawGuide(g, { sx, sy, z, w, h, mobile, festival, showStructures
       for (const p of details) {
         if (z < p.min || !visible(sx(p.x), sy(p.y), 4)) continue;
         text(p.title, sx(p.x), sy(p.y), Math.min(13, 9 + z), parchment, ['w', 'n', 's', 'e'], 6 * z, 4 * z);
-      }
-      if (z >= 0.85 && z < 5) {
-        const r = Math.min(10, 6.2 + z);
-        g.globalAlpha *= Math.min(1, (z - 0.85) * 3, 5 - z);
-        for (const p of services) {
-          const x = sx(p.x), y = sy(p.y);
-          if (!free(x, y, r, r)) continue;
-          reserve(x, y, r, r);
-          mark(g, x, y, p.kind, r);
-        }
       }
     }
   }
