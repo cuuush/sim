@@ -1,8 +1,8 @@
 import { movementKeys } from './load-controls.mjs';
 
-// Live edits become the shared setup. Timed experiments have their own
-// draft until explicitly applied. Clocks, queues and measurements never
-// cross between runs. Preserve the original selection if nothing changed.
+// Live edits become the shared setup. This object manages layout drafts
+// and selection. The running worker owns the clock and packet history
+// independently of whether the load panel is open.
 export function loadSession(c, base, selection) {
   const map = { settings: { ...c }, base, selection };
   const drafts = new Map();

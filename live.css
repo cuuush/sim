@@ -157,6 +157,7 @@
 }
 [data-view="mix"] .live-keys { margin-top: 5px; }
 .live-local { stroke: var(--plot); stroke-width: 2; stroke-linejoin: round; }
+.live-trailing { stroke: #a5ceff; stroke-dasharray: 4 2; stroke-width: 1.5; stroke-linejoin: round; }
 .live-changes { stroke: #f3d796; stroke-dasharray: 3 3; stroke-width: 1.3; }
 .live-activity { stroke: var(--blue); stroke-width: 0.7; }
 .live-point {
@@ -424,7 +425,7 @@
     height: 28px;
   }
   .monitoring #panel select { width: calc(100% - 91px); }
-  .monitoring #firmwareHelp { width: 25px; height: 28px; }
+  .monitoring :is(#firmwareHelp, #experimentHelp) { width: 25px; height: 28px; }
   .monitoring #experimentRow { margin-top: 5px; min-height: 20px; }
   .monitoring #experimentRow input { scale: 0.82; transform-origin: right; }
   .monitoring #panel input[type="range"] { margin: 0; height: 20px; }

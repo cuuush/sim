@@ -14,6 +14,9 @@ const blank = () => ({
   // frames passed the header check at a particular passive listener.
   byType: Object.fromEntries(Object.keys(trafficLegend).map(k => [k, 0])),
   requests: { text: 0, group: 0, dm: 0 },
+  dmRelays: 0,
+  dmRetries: 0,
+  oldestDmRelay: 0,
   relays: 0,
   opaque: 0,
   kept: 0,
@@ -28,9 +31,55 @@ const blank = () => ({
   demand: 0,
   burst: 0,
 });
+// The live clock samples [t - 60, t) at integer seconds. Keep counts by
+// completion second, independent of each listener's firmware bucket phase.
+// Count every finished on-air copy once at each listener. Only in-range
+// outcomes need a separate count, so even a large fleet out of range has
+// constant storage. Never retain frames or decoder locks here.
+function recentReception(n) {
+  const seconds = new Map();
+  function complete(frame, ms) {
+    const second = Math.floor(frame.end);
+    let bin = seconds.get(second);
+    if (!bin) {
+      bin = { total: 0, radios: Array.from({ length: n }, () => ({ ms: 0, lost: 0, crc: 0, decoded: 0 })) };
+      seconds.set(second, bin);
+    }
+    bin.total++;
+    for (const i of frame.audible) {
+      const radio = bin.radios[i];
+      if (!radioReadout(frame, i)) radio.lost++;
+      else {
+        radio.ms += ms;
+        if (frame.rx?.failed[i]) radio.crc++;
+        else radio.decoded++;
+      }
+    }
+  }
+  function read(t) {
+    for (const second of seconds.keys()) {
+      if (second >= t - 60) break;
+      seconds.delete(second);
+    }
+    return Array.from({ length: n }, (_, i) => {
+      let total = 0, ms = 0, lost = 0, crc = 0, decoded = 0;
+      for (const bin of seconds.values()) {
+        const radio = bin.radios[i];
+        total += bin.total;
+        ms += radio.ms;
+        lost += radio.lost;
+        crc += radio.crc;
+        decoded += radio.decoded;
+      }
+      return { trailing: ms / 600, weak: total - lost - crc - decoded, lost, crc, decoded };
+    });
+  }
+  return { complete, read };
+}
+
 // Both modes feed this decoder from actual on-air frames, including
 // warm-up. Sampling is passive and never schedules traffic on the mesh.
-export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed, study) {
+export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed, study, recent) {
   const n = stations.points.length;
   const rx = decoder(n, radio.symbol, (f, i) => f.levels[i], captureDb, rxInterrupts, study);
   const air = new Set();
@@ -57,9 +106,10 @@ export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed, st
   function complete(frame) {
     rx.advance(air, frame.end);
     air.delete(frame);
+    const ms = Math.floor((frame.end - frame.t) * 1000 + 1e-7);
+    recent?.complete(frame, ms);
     for (const i of frame.audible) {
       if (radioReadout(frame, i)) {
-        const ms = Math.floor((frame.end - frame.t) * 1000 + 1e-7);
         meters.credit(i, frame.end, ms);
         mixes[i].credit(frame.kind, frame.audience, frame.wave, frame.end, ms, frame.rx?.failed[i], frame.opaque);
       }
@@ -76,7 +126,8 @@ export function listenerMeter(stations, radio, captureDb, rxInterrupts, seed, st
 export function streamMeter(stations, radio, captureDb, rxInterrupts = false, seed) {
   const n = stations.points.length;
   const copies = listenerAirtime(n);
-  const receiver = listenerMeter(stations, radio, captureDb, rxInterrupts, seed);
+  const recent = recentReception(n);
+  const receiver = listenerMeter(stations, radio, captureDb, rxInterrupts, seed, null, recent);
   const tails = new Float64Array(n).fill(-60);
   const spans = Array.from({ length: n }, () => []);
   let row = blank(),
@@ -99,7 +150,16 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     }
     if (t >= 0) {
       row.tx++;
-      row.byType[trafficKind({ kind, audience })]++;
+      const type = trafficKind({ kind, audience });
+      row.byType[type]++;
+      if (type === 'dm') {
+        if (wave) {
+          row.dmRelays++;
+          // Age of the original request when this copy started. A relay
+          // can have spent much less time in this particular queue.
+          row.oldestDmRelay = Math.max(row.oldestDmRelay, t - born);
+        } else if (born === -Infinity) row.dmRetries++;
+      }
       if (wave) {
         row.relays++;
         if (opaque) row.opaque++;
@@ -116,7 +176,7 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
       return Math.min(100, (seconds * 100) / 60);
     });
     const meter = receiver.read(t);
-    const result = { t, busy, meter, mix: receiver.mix(t), row, transmissions, ...copies.read(t) };
+    const result = { t, busy, meter, rf: recent.read(t), mix: receiver.mix(t), row, transmissions, ...copies.read(t) };
     row = blank();
     transmissions = [];
     return result;

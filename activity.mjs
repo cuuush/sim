@@ -18,17 +18,40 @@ const heat = view => view === 'queues' || view === 'loss';
 
 export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull, sender, squadSizes, download }) {
   let player, stream, data;
-  let selected = 0, speed = 1, view = 'airtime', resume = true, closed = false;
+  let selected = 0, speed = 1, view = 'airtime', resume = true, closed = false, visible = true;
   const compact = matchMedia('(max-width: 760px), (max-height: 520px)');
   function controls() {
+    if (!visible) return;
     $('legend').innerHTML = heat(view)
       ? heatLegend.map(key).join('')
       : Object.values(trafficLegend).map(key).join('') + '<span><b aria-hidden="true">»</b> Relay</span>';
   }
-  document.body.classList.add('monitoring');
-  document.body.classList.remove('playing');
-  $('loadTest').setAttribute('aria-pressed', 'true');
-  $('leaveTraffic').onclick = exit;
+  function show() {
+    if (closed) return;
+    visible = true;
+    document.body.classList.add('monitoring');
+    document.body.classList.remove('playing');
+    $('loadTest').setAttribute('aria-pressed', 'true');
+    $('leaveTraffic').onclick = exit;
+    $('live').hidden = $('stations').hidden = !player;
+    $('liveWait').hidden = !!player;
+    $('status').hidden = true;
+    if ($('feedback')) $('feedback').hidden = true;
+    controls();
+    player?.setVisible(true);
+    compact.onchange?.();
+  }
+  function hide() {
+    if (!visible) return;
+    visible = false;
+    player?.setVisible(false);
+    $('stations').hidden = $('liveWait').hidden = $('live').hidden = true;
+    $('leaveTraffic').onclick = null;
+    document.body.classList.remove('monitoring');
+    $('loadTest').setAttribute('aria-pressed', 'false');
+    map.stopTraffic();
+  }
+  show();
   function suspend() {
     compact.onchange = null;
     if (!player) return;
@@ -37,16 +60,15 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     player.destroy();
     player = stream = data = null;
   }
-  function wait() {
+  function wait(nextBase = base) {
+    base = nextBase;
     const restarting = !!player;
     suspend();
-    map.stopTraffic();
-    $('live').hidden = $('stations').hidden = true;
-    $('liveWait').hidden = false;
     $('liveWait').firstElementChild.textContent = restarting ? 'Settings changed · Restarting network…' : 'Preparing live network…';
-    $('status').hidden = true;
-    if ($('feedback')) $('feedback').hidden = true;
-    controls();
+    if (visible) {
+      map.stopTraffic();
+      show();
+    }
   }
   function settings() {
     $('dialog').returnValue = '';
@@ -63,11 +85,12 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     });
   }
   const afterModal = () => {
+    if (!visible || closed) return;
     if ($('dialog').returnValue === 'watch') {
       resume = true;
       $('dialog').returnValue = '';
     }
-    if (!closed && resume && player && !$('dialog').open) player.play();
+    if (resume && player && !$('dialog').open) player.play();
   };
   $('dialog').addEventListener('close', afterModal);
   function inspect(index, second) {
@@ -95,10 +118,10 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
       false, `<p><b>Channel use</b> estimates the packet time one listener logs in six rotating ten-second buckets. Tap any map percentage to follow that listener. The meter can drop in steps as old buckets expire. A busy channel alone doesn’t prove a message was lost.</p>
       <p><b>Mix → Mesh sends</b> counts transmissions per second across all radios. Each retry and relay counts separately. The key totals the latest five seconds. <b>Local airtime</b> splits the selected meter by type.</p>
       <p><b>Texts/h</b> sets the average number of new texts across all radios. The counts below the blue bars show actual requests and relays over the last five seconds. <b>Stop</b> turns off new routine texts. Queued packets, retries, scheduled surges and automatic reports can still go out.</p>
-      ${wikiLinks('meter', 'traffic', 'demand')}`);
+      ${wikiLinks('meter', 'traffic', 'burst', 'demand')}`);
   }
   function ready({ load }, motion) {
-    if (player) return;
+    if (player || closed) return;
     // The 2026 venue uses the former Carousel Club site for Center Stage.
     for (const point of load.monitors) {
       if (c.structures && point.name === 'Carousel Club') point.name = 'Center Stage';
@@ -111,7 +134,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
       heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i),
       inspect: i => inspect(i, load.series.length) };
     $('liveWait').hidden = true;
-    $('live').hidden = $('stations').hidden = false;
+    $('live').hidden = $('stations').hidden = !visible;
     $('stations').innerHTML = '<div class="station-heading"><h3></h3><button id="areaSettings">Traffic settings</button></div><p></p>' +
       '<div class="station-list">' +
       load.monitors.map((p, i) => `<button data-listener="${i}"><span>${p.name}</span><b></b>
@@ -124,7 +147,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     });
     let last = -1, previousTime = -1;
     function updateStations() {
-      if (compact.matches) return;
+      if (!visible || compact.matches) return;
       const n = load.series.length;
       const values = load.monitors.map((m, i) => view === 'loss'
         ? recentDrops(load.health.areas[i], n).total
@@ -146,11 +169,11 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     }
     compact.onchange = updateStations;
     player = createLive($('live'), {
-      load, c, track, stream, selected, speed, view, playing: resume && !$('dialog').open,
+      load, c, track, stream, selected, speed, view, visible, playing: resume && (!visible || !$('dialog').open),
       onMode(mode) {
         view = mode;
         data.heatmap = heat(view);
-        if (map.live?.load === load) {
+        if (visible && map.live?.load === load) {
           map.live.heatmap = data.heatmap;
           map.redraw();
         }
@@ -177,14 +200,22 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     });
   }
   return {
-    wait, controls, ready,
+    wait, controls, ready, show, hide,
+    get at() {
+      player?.sync();
+      return stream?.at ?? 0;
+    },
+    snapshot() {
+      player?.sync();
+      return stream?.snapshot() ?? { at: 0, edits: [] };
+    },
     accept(samples) {
       if (!stream) return;
       for (const sample of samples) {
         if (sample.waypoint) {
           data.frames.push(sample.waypoint.nodes);
           data.people.push(sample.waypoint.people);
-          if (data.frames.length === 2) map.redraw();
+          if (visible && data.frames.length === 2) map.redraw();
         }
         if (sample.margins) data.load.margins.push(sample.margins);
       }
@@ -200,15 +231,12 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     get stationName() { return data?.load.monitors[this.selected]?.name ?? 'the selected receiver'; },
     progress(msg) { $('liveWait').firstElementChild.textContent = msg; },
     destroy() {
+      if (closed) return;
+      hide();
       closed = true;
       $('dialog').removeEventListener('close', afterModal);
       suspend();
-      $('stations').hidden = $('liveWait').hidden = $('live').hidden = true;
       $('stations').textContent = '';
-      $('leaveTraffic').onclick = null;
-      document.body.classList.remove('monitoring');
-      $('loadTest').setAttribute('aria-pressed', 'false');
-      map.stopTraffic();
     },
   };
 }

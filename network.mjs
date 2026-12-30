@@ -154,8 +154,9 @@ export function simulate(
   monitor = false,
   isolated = false,
   progress = null,
+  motionClock = null,
 ) {
-  return run(c, scans, source, friend, dmProbe, monitor, isolated, null, null, false, progress);
+  return run(c, scans, source, friend, dmProbe, monitor, isolated, null, null, false, progress, null, null, motionClock);
 }
 
 // Single-request experiments on a frozen snapshot. Reuse only the RF
@@ -236,6 +237,22 @@ export function openNetwork(c, scans, source = 0, friend = -1, dm = false) {
   );
 }
 
+// The live heap contains timers and closures. Replaying its seed and applied
+// inputs in the map worker gives us an independent branch, including packets
+// already on air, without consuming a single event in the running network.
+export function forecastNetwork(c, scans, source, friend, dm, plan, progress) {
+  if (source === friend || (dm && friend < 0)) throw Error('Choose a different recipient');
+  let previous = -1;
+  if (!Number.isSafeInteger(plan.at) || plan.at < 0) throw Error('Invalid load time');
+  for (const { at } of plan.edits) {
+    if (!Number.isSafeInteger(at) || at <= previous || at > plan.at) throw Error('Invalid load history');
+    previous = at;
+  }
+  const options = { ...plan.initial, probeGroup: c.probeGroup, probeText: c.probeText,
+    omitProbes: true, collectText: true, campListeners: true };
+  return run(options, scans, source, friend, dm, true, false, null, null, true, progress, null, plan);
+}
+
 // Continuous counterpart of auditLoad for the offline relay study.
 export function auditContinuous(c, scans, study) {
   if (study?.historySize != null && (!Number.isSafeInteger(study.historySize) || study.historySize < 1))
@@ -257,6 +274,8 @@ function run(
   rolling = false,
   progress = null,
   study = audit,
+  forecast = null,
+  motionClock = null,
 ) {
   // Only a boolean can opt the simulator into the two published review
   // patches. Never use callbacks or a pending relay ledger from a preset.
@@ -270,7 +289,7 @@ function run(
     historySize = study?.historySize ?? opaqueHistorySize,
     n = scans[0].nodes.length,
     end = rolling ? Infinity : c.omitProbes && c.loadMinutes === 10 ? 600 : 240;
-  const probeTimes = c.omitProbes
+  const probeTimes = forecast ? [forecast.at] : c.omitProbes
     ? []
     : Number.isFinite(c.probeAt) && c.probeAt >= 0 && c.probeAt < end
       ? [c.probeAt]
@@ -281,6 +300,10 @@ function run(
   // Silence test packets without changing who shares the selected squad
   // key for routine group messages and position reports in the mixed load.
   const keys = channelKeys(c, n, source, !dmProbe && friend < 0, scans[0].nodes);
+  // Changing the test audience must not retroactively reorganize the
+  // squads that supplied earlier encrypted traffic or their GPS updates.
+  if (forecast) keys.squads = channelKeys(forecast.initial, n, forecast.source,
+    !forecast.dm && forecast.friend < 0, scans[0].nodes).squads;
   const demand = random(c.seed + 803),
     roles = random(c.seed + 15),
     texts = random(c.seed + 301),
@@ -301,7 +324,7 @@ function run(
   const routeEnd = (scans.length - 1) * 60;
   const routeTime = rolling
     ? (t) => Math.min(routeEnd, walked + (walking ? Math.max(0, t - walkAt) : 0))
-    : (t) => t;
+    : motionClock ?? ((t) => t);
   // A live session may begin stationary, then walk or hold without changing
   // the firmware clock. All three consumers use the same movement model.
   const mapBase = scans.length > 1 && scans[0].movementBase;
@@ -576,7 +599,7 @@ function run(
       // A request may outlive the load chart. Count every copy separately
       // from application deliveries. Replies share the request's counters.
       p.queueStats = { offered: 0, rejected: 0, evicted: 0, cancelled: 0, waiting: 0 };
-      if (!rolling && !batch) p.removals = [];
+      if ((!rolling || forecast) && !batch) p.removals = [];
       p.busyDeferrals = 0;
       if (rolling) {
         p.number = (probes.at(-1)?.number ?? 0) + 1;
@@ -891,7 +914,7 @@ function run(
           offset: links ? 0 : from * n,
           dynamic: links?.dynamic,
           packet: p,
-          diagnostics: !!p.details && !batch && !rolling,
+          diagnostics: !!p.details && !batch && (!rolling || !!forecast),
           resume: [from],
         };
       if (
@@ -1718,7 +1741,8 @@ function run(
   // independent of both the ordinary background and the all-stage stress test.
   if (!isolated && c.move && c.departureShare) {
     const randomize = random(c.seed + 70031);
-    const leaving = scans[0].nodes.flatMap((p, i) => (p.group === 0 && !p.moved && i !== source ? [i] : []));
+    const leaving = scans[0].nodes.flatMap((p, i) =>
+      (p.group === 0 && !p.moved && i !== (forecast?.source ?? source) ? [i] : []));
     const count = Math.round((leaving.length * c.departureShare) / 100);
     for (let i = 0; i < count; i++) {
       const j = i + Math.floor(randomize() * (leaving.length - i));
@@ -1770,7 +1794,7 @@ function run(
     // that, release on the first second after all possible copies finish.
     if (afterTrace && !tracesOnAir && !hasWork((p) => p.tracing)) afterTrace(t);
   }
-  let backgroundThrough = drainEnd;
+  let backgroundThrough = drainEnd, liveState;
   if (traceFirst && follow && probeTimes.length === 1) {
     const [at] = probeTimes;
     events.run(at, true);
@@ -1788,7 +1812,7 @@ function run(
     // Historical series and isolated path studies start with prior route
     // evidence. Keep their preflight and scheduled send times reproducible.
     if (traceFirst && !c.omitProbes) events.add(-50, startTrace);
-    for (const t of probeTimes) events.add(t, sendProbe);
+    if (!forecast) for (const t of probeTimes) events.add(t, sendProbe);
   }
   if (rolling) {
     let clock = 0,
@@ -1893,11 +1917,12 @@ function run(
       sample.row.observer = observer.read(shared.meters.seconds(source, clock), shared.queues[source].length, clock);
       if (scaling) sample.row.observer.routineHops = scaling.limit(source, 'position', c.hops);
       sample.health = health.sample(clock, shared.queues, messages);
+      study?.onQueues?.(clock, shared.queues);
       sample.test = probeStatus();
       return sample;
     };
     events.run(0, true);
-    return {
+    const session = {
       initial: read(),
       points: stations.points,
       radius: health.data.radius,
@@ -1908,7 +1933,10 @@ function run(
           // Live has no scheduled probes. The first explicit DM can
           // request discovery on this same channel, with normal retries.
           if (requestedAt != null && !probes.length) throw Error('Route discovery in progress');
-          if (requestedAt == null && traceFirst) traceThenSend(clock);
+          if (requestedAt == null && traceFirst) {
+            if (forecast) discovery = { at: clock, meter: shared.meters.milliseconds(source, clock) / 600 };
+            traceThenSend(clock);
+          }
           else events.add(clock, sendProbe);
           requestedAt = clock;
         }
@@ -1924,8 +1952,34 @@ function run(
         return samples;
       },
     };
-  }
-  events.run(backgroundThrough);
+    if (!forecast) return session;
+    let edit = 0, prior = session.initial;
+    // Use precisely the same second-boundary ordering as the visible
+    // stream, including live tuning, discovery and subsequent arrivals.
+    do {
+      const patch = forecast.edits[edit]?.at === clock ? forecast.edits[edit++].patch : undefined;
+      const inject = clock === forecast.at;
+      if (inject) {
+        if (patch) tune(patch);
+        liveState = {
+          rate: messageRate(c), walk: routeTime(clock), walking, routeEnd,
+          waiting: prior.health.depth[source], networkWaiting: prior.health.network.pending,
+          drops: prior.health.network.drops, requests: 0, transmissions: 0,
+          meter: prior.meter, busy: prior.busy,
+        };
+      }
+      const [sample] = session.advance(1, inject, inject ? undefined : patch);
+      prior = sample;
+      if (liveState) {
+        const { text, group, dm } = sample.row.requests;
+        liveState.requests += text + group + dm;
+        liveState.transmissions += sample.row.tx;
+      }
+      if (clock % 60 === 0) progress?.(clock, null, forecast.at);
+    } while (!probes.length || afterTrace || airborne || hasWork(p => p.root));
+    backgroundThrough = clock;
+    liveState.through = clock;
+  } else events.run(backgroundThrough);
   // Check only work descended from selected requests. Routine traffic
   // continues indefinitely, so the whole event heap never becomes empty.
   // Chunk size only affects progress notifications, never the event clock.
@@ -1989,6 +2043,7 @@ function run(
   }
   const trials = probes.map((p, i) => ({
     at: p.requestedAt,
+    ...(liveState && { live: liveState }),
     senderMeter: p.senderMeter,
     senderBusy: senderAir ? clamp((senderAir[i] * 100) / 60, 0, 100) : null,
     busyDeferrals: p.busyDeferrals,
@@ -2034,6 +2089,12 @@ function run(
   const sample = probes[example];
   const percentile = (a, q) => a[Math.floor((a.length - 1) * q)];
   const pct = (a, b) => (b ? (100 * a) / b : null);
+  const delivery = {
+    reach, delivered, confirmed, trials, example, probes: probes.length,
+    trace: sample?.trace ?? [], parent: sample?.parent ?? new Int32Array(n).fill(-1),
+    exampleAt: sample?.requestedAt ?? null, mesh: probes.length ? pct(mean, receivers) : null,
+  };
+  if (forecast) return { ...delivery, backgroundThrough, queueDrops, sourceDrops };
   const utilization = Array.from(channel.slice(0, c.users), (v) => (v * 100) / end).sort((a, b) => a - b);
   return {
     load: load
@@ -2054,16 +2115,7 @@ function run(
     backgroundThrough: isolated ? null : backgroundThrough,
     sourceDrops,
     unsent,
-    reach,
-    delivered,
-    confirmed,
-    trials,
-    example,
-    probes: probes.length,
-    trace: sample?.trace ?? [],
-    parent: sample?.parent ?? new Int32Array(n).fill(-1),
-    exampleAt: sample?.requestedAt ?? null,
-    mesh: probes.length ? pct(mean, receivers) : null,
+    ...delivery,
     text: pct(textHits, textPairs),
     positions: pct(uplinkHits, uplink),
     onAirPos,

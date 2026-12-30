@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How congestion changes reach · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section" open><summary>Network load and delivery <small>14</small></summary>
+    <ul><li><a href="live-reach.html" aria-current="page">How congestion changes reach</a></li><li><a href="burst-recovery.html">Why traffic continues after Stop</a></li><li><a href="relay-mix.html">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
+    <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#what-tapping-a-radio-tests">What tapping a radio tests</a><a href="#same-history-different-future">Same history, different future</a><a href="#where-did-the-message-get-lost">Where did the message get lost?</a><a href="#what-to-check-in-network-load">What to check in Network load</a><a href="#how-far-to-trust-this-result">How far to trust this result</a></details></aside>
+      <article><div class="meta"><a href="./">Network load and delivery</a><a href="https://github.com/cuuush/sim/blob/main/LIVE-REACH.md">Markdown →</a></div>
+
+      <h1 id="how-congestion-changes-broadcast-reach">How congestion changes broadcast reach</h1>
+<p><strong>Tap a sender, then open By area.</strong> Compare the radios reached with traffic and on a quiet channel. In five afternoon layouts at Sherwood Court, the quiet test reached 498 or 499 other handhelds. With the default background traffic, the same broadcasts reached <strong>226 to 489</strong>. The stage meter stayed between 36% and 40% across those five sends.</p>
+<p>A single local percentage cannot predict delivery. For example, the sender in the most successful run had no queued copies and transmitted after 164 ms. The sender in the least successful run transmitted after 186 ms. Both reached the air quickly. The difference arose farther along the paths.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/receivers/live-reach.csv">All 30 results</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/live_reach_audit.mjs">Reproduce the audit</a> · <a href="receiver-evidence.html">Receiver assumptions</a></p>
+<h2 id="what-tapping-a-radio-tests">What tapping a radio tests</h2>
+<ul>
+<li><strong>Before the first visit to Network load</strong>, the ordinary map includes a minute of warm-up and 130 seconds of simulated activity before requesting a packet. It uses your configured traffic. <strong>Propagation only</strong> explicitly removes unrelated activity.</li>
+<li><strong>After opening Network load</strong>, closing the panel leaves its clock, queues, movement and graph intact. Tap a radio to forecast one send from the latest completed second. If a slider edit has already been scheduled ahead of the display, the forecast advances to that edit. The preview shows the request time. Pause before leaving the panel to hold a moment fixed.</li>
+<li><strong>Transmit</strong> takes a new reading if time or the pending inputs have changed. <strong>Replay</strong> keeps the original exchange. A test runs independently so tapping around cannot create additional congestion in the live session. Later slider changes apply to the next test.</li>
+<li><strong>Refresh, reset, a new scenario or a change of radio setup</strong> starts a new experiment. Rate, mix, Walk and Hold walk adjust a running experiment. Pausing playback or hiding the browser tab holds the live clock. Scenario scripts have their own timeline. The reverse survey of many incoming DMs is a quiet RF comparison. Settings comparisons use fresh, matched traffic for both setups.</li>
+</ul>
+<p>The <a href="https://github.com/cuuush/sim/blob/main/web/network.mjs">packet engine</a> reconstructs the event queue from the original layout, traffic seed and the second when each edit took effect. Changing the selected radio or message recipients cannot change earlier squad traffic. The forecast includes in-flight signals, local channel access, pending copies, timer restarts, duplicate memory, learned DM routes and acknowledgments. It continues generating traffic at the selected rate while the test packet makes its way through the mesh. A queued copy can outlast the graph window. The test follows it until it transmits or leaves the queue.</p>
+<p>The colored reach markers come from actual simulated decodes. The shaded field illustrates <strong>direct signal strength</strong> for a reference receiver. It can finish drawing later. The engine applies each receiver&#39;s threshold, shadowing, motion and overlapping traffic separately. Hearing a private frame does not grant permission to read it. Group delivery counts only the intended friends.</p>
+<h2 id="same-history-different-future">Same history, different future</h2>
+<p>For Node 79 in seed 42, we made three copies of the same experiment at 2:10. The sender had a 36.93% channel reading and nothing waiting. Across the mesh, 3,406 packet copies were waiting. In all three tests the first transmission started after 215 ms and reached 83 handhelds directly.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Routine demand from that moment</th>
+<th align="right">Other texts during follow-up</th>
+<th align="right">Reached out of 499</th>
+<th align="right">Last transmission ended</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Stop new texts</td>
+<td align="right">0</td>
+<td align="right">309</td>
+<td align="right">68.70 s</td>
+</tr>
+<tr>
+<td>Continue at 400 per hour</td>
+<td align="right">3</td>
+<td align="right">309</td>
+<td align="right">27.26 s</td>
+</tr>
+<tr>
+<td>Increase to 2,400 per hour</td>
+<td align="right">92</td>
+<td align="right">248</td>
+<td align="right">146.73 s</td>
+</tr>
+</tbody></table>
+</div><p>Follow-up counts cover whole seconds through completion. Longer runs allow more requests. Last transmission includes late relays and can follow the final delivery. Stopping texts leaves automatic reports and previous queues in place. A change in contention can reorder transmissions and help some routes while hurting others. Across the five layouts, raising the rate at the request improved delivery in three and reduced it in two. Use several sends before choosing a setting.</p>
+<h2 id="where-did-the-message-get-lost">Where did the message get lost?</h2>
+<p>We used <strong>50,000 people, 500 handhelds, 10 camp radios, Medium Turbo, three relay hops and EF27 without experimental patches</strong>. Each seed used the handheld nearest the front of Sherwood Court, a standing afternoon crowd and a 60-byte public packet. The routine rate was 400 texts per hour across the fleet. For each matched pair, all radios, obstructions and powers stayed in place.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Seed</th>
+<th align="right">Sender</th>
+<th align="right">Sender meter</th>
+<th align="right">Stage meter</th>
+<th align="right">Direct</th>
+<th align="right">Total with traffic</th>
+<th align="right">Quiet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>42</td>
+<td align="right">79</td>
+<td align="right">36.9%</td>
+<td align="right">37.1%</td>
+<td align="right">83</td>
+<td align="right">309</td>
+<td align="right">498</td>
+</tr>
+<tr>
+<td>43</td>
+<td align="right">87</td>
+<td align="right">34.7%</td>
+<td align="right">37.6%</td>
+<td align="right">78</td>
+<td align="right">302</td>
+<td align="right">499</td>
+</tr>
+<tr>
+<td>44</td>
+<td align="right">92</td>
+<td align="right">35.1%</td>
+<td align="right">38.0%</td>
+<td align="right">90</td>
+<td align="right">282</td>
+<td align="right">499</td>
+</tr>
+<tr>
+<td>45</td>
+<td align="right">66</td>
+<td align="right">28.5%</td>
+<td align="right">39.7%</td>
+<td align="right">86</td>
+<td align="right">489</td>
+<td align="right">499</td>
+</tr>
+<tr>
+<td>46</td>
+<td align="right">86</td>
+<td align="right">28.9%</td>
+<td align="right">36.3%</td>
+<td align="right">62</td>
+<td align="right">226</td>
+<td align="right">499</td>
+</tr>
+</tbody></table>
+</div><p>The five loaded broadcasts reached <strong>1,608 of 2,495</strong> possible recipients. Of the 887 misses, 819 had no copy above sensitivity, 45 had a receiver locked to another packet on their best copy, and 23 lost that copy to interference. None of these five test messages lost a copy to a full queue. The mesh still dropped copies of <em>other</em> messages.</p>
+<p><strong>Too weak can be an indirect result of congestion.</strong> The quiet tests averaged 37.6 relay transmissions per broadcast. Loaded tests averaged 13.2. When a useful intermediate radio fails to decode, defers or cancels, a distant receiver may hear only weaker copies. The best copy at the destination cannot tell us which upstream change would have rescued the path.</p>
+<h2 id="what-to-check-in-network-load">What to check in Network load</h2>
+<p>Compare <strong>Queues</strong> and <strong>Drops</strong> as well as Airtime. We changed the rate one minute before sending, with everything else held fixed within each pair. Raising it from zero to 2,400 routine texts per hour moved the average Sherwood meter from 36.7% to 39.0%. Meanwhile the average number of queued copies across the mesh rose from 2,271 to 5,592. Cumulative queue drops since the live clock began rose from 19 to 922. A dropped copy can be a relay of an already delivered message.</p>
+<p>The passive stage receiver averaged <strong>37.74% on the firmware meter</strong>, <strong>41.40% over an exact minute of completed reads</strong> and <strong>49.44% detectable airtime</strong> in the baseline tests. The first two credit the same decoded packets and eligible payload failures. EF27 <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/airtime.cpp#L119-L125">ages six ten-second buckets</a> on each radio&#39;s own clock. The oldest bucket disappears in one step. The dashed line uses the last 60 completed seconds. Detectable airtime counts overlapping in-range signals once, even when a receiver cannot read them. Weak signals can interfere without independently earning meter credit.</p>
+<h2 id="how-far-to-trust-this-result">How far to trust this result</h2>
+<p>All <strong>25 loaded forecasts</strong> matched a second run with the packet injected directly into the running network. The audit checks transmitters, hops, exact start and end times, attempts, recipient counts and queue outcomes. The <a href="https://github.com/cuuush/sim/blob/main/simtests/live-forecast.test.mjs">regression tests</a> also exercise private broadcasts, DMs, route discovery, a stopped walk, audience changes and sends beyond four minutes. This checks consistency between simulator paths. Both share the same radio model.</p>
+<p>Five sends are far too few to establish a festival delivery probability. The simulator uses an estimated capture margin, a single decoder per radio and an above-sensitivity approximation for a busy-channel check. Real <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR11x0Interface.cpp">LR11x0</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/LR20x0Interface.cpp">LR20x0</a> scans depend on chip-specific detection and header state. The model lacks measurements of local interference, body orientations and actual GPS provisioning. One recorded radio cannot validate a whole festival. The next field check should place paired logging radios at the sender, a likely relay and a remote receiver, then compare time-synchronized queue, transmit, decode and duplicate counters.</p>
+<p>Run <code>node scripts/live_reach_audit.mjs</code> for the full table or <code>node scripts/live_reach_audit.mjs 42</code> for the example. The five seeds vary radio placement and random activity together. Each rate comparison uses the same seed. The CSV labels <strong>pause</strong> for stopping new routine text requests, while the radio clock keeps advancing.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/LIVE-REACH.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

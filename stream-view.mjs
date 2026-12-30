@@ -20,12 +20,14 @@ export function streamView(load, pull, sender) {
   load.initial = {
     monitors: first.busy.slice(),
     meter: first.meter?.slice(),
+    rf: first.rf?.slice(),
     mix: first.mix?.slice(),
     airSum: first.airSum.slice(),
     relayAir: first.relayAir.slice(),
   };
   for (const monitor of load.monitors) {
     if (first.meter) monitor.meter = [];
+    if (first.rf) monitor.rf = [];
     if (first.mix) monitor.mix = [];
     monitor.airSum = [];
     monitor.relayAir = [];
@@ -33,6 +35,9 @@ export function streamView(load, pull, sender) {
   load.transmissions = first.transmissions;
   load.meter = first.meter;
   const pending = [];
+  // History stores only the coalesced changes sent to the worker. Keeping
+  // these past the chart window lets a forecast rebuild even old queues.
+  const history = [];
   let requested = 0,
     edits,
     editAt = null,
@@ -61,12 +66,14 @@ export function streamView(load, pull, sender) {
     load.monitors.forEach((m, i) => {
       m.busy.push(sample.busy[i]);
       if (m.meter) m.meter.push(sample.meter[i]);
+      if (m.rf) m.rf.push(sample.rf[i]);
       if (m.mix) m.mix.push(sample.mix[i]);
       m.airSum.push(sample.airSum[i]);
       m.relayAir.push(sample.relayAir[i]);
       if (m.busy.length > 60) {
         load.initial.monitors[i] = m.busy.shift();
         if (m.meter) load.initial.meter[i] = m.meter.shift();
+        if (m.rf) load.initial.rf[i] = m.rf.shift();
         if (m.mix) load.initial.mix[i] = m.mix.shift();
         load.initial.airSum[i] = m.airSum.shift();
         load.initial.relayAir[i] = m.relayAir.shift();
@@ -88,6 +95,14 @@ export function streamView(load, pull, sender) {
       editAt = horizon + requested;
     },
     get editAt() { return editAt; },
+    // A just-edited rate can apply a few seconds ahead of the playhead.
+    // Include that edit, without rewriting a previously computed interval.
+    get at() { return Math.max(shown, editAt ?? 0); },
+    snapshot() {
+      const log = structuredClone(history);
+      if (edits) log.push({ at: editAt, patch: structuredClone(edits) });
+      return { at: this.at, edits: log };
+    },
     get tuning() {
       return editAt != null;
     },
@@ -116,6 +131,7 @@ export function streamView(load, pull, sender) {
       while (pending.length && pending[0].t <= time) append(pending.shift());
       if (!playing || requested || horizon - time > 0.25 * speed) return;
       requested = Math.ceil(speed / 5);
+      if (edits) history.push({ at: horizon, patch: structuredClone(edits) });
       pull(requested, send, edits);
       edits = undefined;
       send = false;

@@ -7,6 +7,14 @@ export function linkTime(seconds) {
   return Math.max(0, Math.round(seconds / 5) * 5);
 }
 
+// A live walk can start late or pause independently of the radio clock.
+// Use this clock for the map and the worker's replay positions alike.
+export function trialWalk(trial, elapsed) {
+  const state = trial.live;
+  return state ? Math.min(state.routeEnd, state.walk + (state.walking ? Math.max(0, elapsed) : 0))
+    : trial.at + elapsed;
+}
+
 // A packet needs one sender row. Keep only the rows actually used in this
 // bucket, and leave previously returned rows intact for in-flight frames.
 export function movingLinks(c, base) {

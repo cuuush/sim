@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why traffic continues after Stop · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section" open><summary>Network load and delivery <small>14</small></summary>
+    <ul><li><a href="live-reach.html">How congestion changes reach</a></li><li><a href="burst-recovery.html" aria-current="page">Why traffic continues after Stop</a></li><li><a href="relay-mix.html">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
+    <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#watch-a-burst">Watch a burst</a><a href="#where-the-traffic-came-from">Where the traffic came from</a><a href="#why-a-dm-can-be-forwarded-again">Why a DM can be forwarded again</a><a href="#what-changes-recovery">What changes recovery?</a><a href="#can-i-still-broadcast-from-sherwood">Can I still broadcast from Sherwood?</a><a href="#confidence-and-reproduction">Confidence and reproduction</a></details></aside>
+      <article><div class="meta"><a href="./">Network load and delivery</a><a href="https://github.com/cuuush/sim/blob/main/BURST-RECOVERY.md">Markdown →</a></div>
+
+      <h1 id="why-traffic-continues-after-stop">Why traffic continues after Stop</h1>
+<p><strong>A two-minute text burst can leave most radios full for several more minutes.</strong> In the simulation, Stop ended routine text requests. The DM traffic that followed came mostly from radios forwarding old messages. Later, position reports took over. The long tail is reproducible in this model. Its duration at Electric Forest is unknown.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-mixed.csv">Minute-by-minute data</a> · <a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-probes.csv">Broadcast tests</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/burst_recovery.mjs">Run the experiment</a></p>
+<h2 id="watch-a-burst">Watch a burst</h2>
+<ol>
+<li>In <strong>Network load</strong>, start with the afternoon defaults. Raise <strong>texts/h</strong> to 24,000 for two simulated minutes. That is about 6.7 new texts a second across 500 handhelds, roughly 60 times the default. This is a stress test.</li>
+<li>Tap <strong>Stop</strong>. At 24× the worker can already have about 11 seconds of traffic computed. The clock shows when the edit applies. Blue bars measure new requests. Any separately scheduled surge still runs.</li>
+<li>Open <strong>Mix → Mesh sends</strong>. Compare new requests, all relays and DM relays over the same five seconds. Tap a map percentage and open the full report for first sends, sender retries and the age of the oldest DM relayed in the window. <strong>Local airtime</strong> counts what one listener logged, so its split can differ.</li>
+<li>Compare <strong>Queues</strong> at Sherwood and camp. A value of 15 means 15 waiting packet copies per nearby radio on average, including idle radios. Each has 16 slots. Check the split between DM relays and positions. A queue drop can affect one copy while another copy makes it through.</li>
+</ol>
+<p><img src="charts/burst-recovery.svg" alt="Queue depth falls slowly after a two-minute burst while position transmissions replace DM relays"></p>
+<p>The upper panel compares identical slider timing with standard duplicate memory, an experimental larger memory, and no new routine texts. The lower panel separates DM relays, position packets including relays, and all remaining transmissions for standard EF27. Every sample uses the same 510 radios.</p>
+<h2 id="where-the-traffic-came-from">Where the traffic came from</h2>
+<p>The reference run requested <strong>812 texts</strong> in two minutes. Of these, 245 were public, 406 were squad messages and 161 were DMs. After Stop, there were <strong>zero</strong> new text requests. A text waiting for its first chance to transmit can start well after this point.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Since Stop</th>
+<th align="right">Waiting per radio</th>
+<th align="right">DM relay starts in preceding minute</th>
+<th align="right">DMs delivered / 161</th>
+<th align="right">Sender got ACK / 161</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0 min</td>
+<td align="right">15.05</td>
+<td align="right">324</td>
+<td align="right">31</td>
+<td align="right">29</td>
+</tr>
+<tr>
+<td>8 min</td>
+<td align="right">15.31</td>
+<td align="right">1,898</td>
+<td align="right">107</td>
+<td align="right">97</td>
+</tr>
+<tr>
+<td>15 min</td>
+<td align="right">13.70</td>
+<td align="right">1,815</td>
+<td align="right">128</td>
+<td align="right">114</td>
+</tr>
+<tr>
+<td>30 min</td>
+<td align="right">7.94</td>
+<td align="right">609</td>
+<td align="right">136</td>
+<td align="right">118</td>
+</tr>
+<tr>
+<td>45 min</td>
+<td align="right">6.89</td>
+<td align="right">404</td>
+<td align="right">141</td>
+<td align="right">119</td>
+</tr>
+<tr>
+<td>60 min</td>
+<td align="right">3.71</td>
+<td align="right">58</td>
+<td align="right">141</td>
+<td align="right">119</td>
+</tr>
+</tbody></table>
+</div><p>At +8 minutes, 1,898 of 2,079 transmissions across the mesh were DM relays carrying just 127 distinct DM IDs. No DM sender started or retried a message that minute. At Sherwood, DMs accounted for 92.2% of credited packet time and the meter read 34.6% channel use. Those percentages have different denominators.</p>
+<p>The last sender retry occurred in minute 9 of the simulation, the last first send in minute 15. During the final 15 minutes of observation, <strong>1,558 of 1,559</strong> DM relay starts carried a DM already delivered to its destination. Only 382 carried a DM whose sender had received an ACK. A relay cannot see the simulator’s global delivery record. The model keeps these copies visible.</p>
+<p>Across the full hour after Stop, the engine recorded <strong>103,364</strong> transmissions. These included 50,058 DM copies, 45,783 position copies, 2,794 public texts, 2,620 acknowledgment-related transmissions, 960 squad texts and 1,149 other packets. Of the DM copies, 49,799 were relays. The mix changes substantially with time.</p>
+<h2 id="why-a-dm-can-be-forwarded-again">Why a DM can be forwarded again</h2>
+<ul>
+<li><strong>Queue priority.</strong> A radio lacking the payload key sees a DM requesting acknowledgment. It can give that copy priority 70, ahead of a private broadcast at 64. A readable text can get 100 and an ACK 120. A full queue can reject or replace a copy. See <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L621-L666">Router</a> and <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/MeshPacketQueue.cpp#L43-L88">MeshPacketQueue</a>.</li>
+<li><strong>Duplicate memory.</strong> <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L104">EF27</a> remembers <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.h#L119-L132">32 eligible opaque entries</a> at each radio. A non-origin duplicate still in that history is suppressed. This can leave a waiting copy intact. An origin retry has a separate exception. After enough other insertions the entry rolls out, even if a matching copy is still queued. The hop budget still limits every path.</li>
+<li><strong>Local decisions.</strong> A sender can stop retrying without every remote radio learning the outcome. A three-hop limit allows multiple branches at every hop. Queue waits accumulate along those branches. The pinned firmware has no general age cutoff for ordinary waiting copies.</li>
+<li><strong>Measurements.</strong> Of 49,799 post-Stop DM relays, 38,986 were admitted after history turnover and 26,395 repeated a DM previously transmitted by that radio. The counts overlap. A larger memory would also change which traffic competes for the channel, so these counts cannot simply be subtracted from airtime.</li>
+</ul>
+<h2 id="what-changes-recovery">What changes recovery?</h2>
+<p>These runs use the same afternoon layout, seed 42 and a two-minute demand window. Queue numbers are means across all radios. The final column counts DM <strong>relay starts</strong> over the following hour. Warm-up packets can appear even in controls.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th align="right">Waiting at +8 min</th>
+<th align="right">At +45 min</th>
+<th align="right">DM relay starts</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-mixed.csv">EF27 reference</a></td>
+<td align="right">15.31</td>
+<td align="right">6.89</td>
+<td align="right">49,799</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-none.csv">No texts after warm-up</a></td>
+<td align="right">3.06</td>
+<td align="right">6.40</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-baseline.csv">400 texts/h, then Stop</a></td>
+<td align="right">4.15</td>
+<td align="right">6.03</td>
+<td align="right">27</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-moderate.csv">2,400 texts/h, then Stop</a></td>
+<td align="right">10.96</td>
+<td align="right">7.56</td>
+<td align="right">9,813</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-groups.csv">All group, 812 requests</a></td>
+<td align="right">15.84</td>
+<td align="right">8.17</td>
+<td align="right">66</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-twoHops.csv">Two hops</a></td>
+<td align="right">12.81</td>
+<td align="right">1.65</td>
+<td align="right">27,427</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-noGPS.csv">Position sharing off</a></td>
+<td align="right">15.42</td>
+<td align="right">0</td>
+<td align="right">38,791</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-stock.csv">Stock 2.8.4 alpha defaults</a></td>
+<td align="right">15.42</td>
+<td align="right">0</td>
+<td align="right">38,791</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-history128.csv">128 entries, trial</a></td>
+<td align="right">12.07</td>
+<td align="right">3.32</td>
+<td align="right">26,373</td>
+</tr>
+<tr>
+<td><a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-history512.csv">512 entries, trial</a></td>
+<td align="right">12.04</td>
+<td align="right">4.58</td>
+<td align="right">20,928</td>
+</tr>
+</tbody></table>
+</div><p><strong>Position traffic deserves its own check.</strong> With routine texts disabled after warm-up, 89,565 of 92,464 starts during the following hour were position packets, including forwarded copies. With <a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-idleNoGPS.csv">both position sharing and routine texts off</a>, the total fell to 5,314. In the mixed burst, positions accounted for 2,899 of 3,513 waiting copies at +45 minutes. With position sharing disabled, queues first emptied at +29 minutes. The stock defaults produced the same minute rows as EF27 with sharing disabled in this case. This comparison cannot attribute that improvement to a change in routing. Verify actual GPS participation, channel order and update timing before using this as a forecast. <a href="demand-validation.html">GPS assumptions</a></p>
+<p><strong>Group chat can also fill the network.</strong> With all 812 requests sent to groups, 68,279 group transmissions followed Stop. That control rules out the DM label as a universal chart error.</p>
+<p><strong>Test more duplicate memory before cutting hops.</strong> With 128 entries, DM relay starts after Stop fell 47% and delivery rose from 141 to 156 of 161 DMs. Public delivery fell from 66.5% to 64.0% of intended recipient pairs. With two hops, DM delivery fell to 131 and public delivery to 52.7%. The 128 and 512 settings are offline experiments. A real implementation would need memory, index-width and retry checks. Neither changes the default firmware model.</p>
+<h2 id="can-i-still-broadcast-from-sherwood">Can I still broadcast from Sherwood?</h2>
+<p>We selected Node 79 near the front of Sherwood Court. Each 60-byte public broadcast ran on its own copy of the live session. Each result includes the future competition from automatic traffic, queued packets, retries and new relays.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Since Stop</th>
+<th align="right">Sherwood meter</th>
+<th align="right">Sender queue</th>
+<th align="right">Wait to first TX</th>
+<th align="right">Reached / 499</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0 min</td>
+<td align="right">39.37%</td>
+<td align="right">15</td>
+<td align="right">28.135 s</td>
+<td align="right">258</td>
+</tr>
+<tr>
+<td>8 min</td>
+<td align="right">34.58%</td>
+<td align="right">15</td>
+<td align="right">0.047 s</td>
+<td align="right">282</td>
+</tr>
+<tr>
+<td>45 min</td>
+<td align="right">37.67%</td>
+<td align="right">5</td>
+<td align="right">0.041 s</td>
+<td align="right">443</td>
+</tr>
+</tbody></table>
+</div><p>Even two queues of depth 15 gave very different first-send delays. Priority, radio backoff, signal strength and competing receptions matter. With no burst, the same three times gave 298, 297 and 278 recipients. These individual sends establish neither a universal failure threshold nor a benefit from congestion. <a href="live-reach.html">Compare delivery across five layouts</a>.</p>
+<h2 id="confidence-and-reproduction">Confidence and reproduction</h2>
+<p>The test used 50,000 stationary afternoon attendees, 500 handhelds, ten camp clients, Medium Turbo, three hops, EF27 defaults, no experimental patches and no scheduled surge. The first minute warms up at 400 texts/h. The edit to 24,000 occurs at 0:00, Stop at 2:00, and observation ends at 62:00. No queues were purged. Starting with an already saved high rate also runs the warm-up at that rate. The five-second pulls correspond to 24× playback. <a href="https://github.com/cuuush/sim/blob/main/simtests/burst-recovery.test.mjs">A separate regression</a> compares one-second and five-second pulls, including the events, queues, radio meters and a forecast after Stop.</p>
+<p>In <a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-mixed43.csv">seed 43</a> and <a href="https://github.com/cuuush/sim/blob/main/out/receivers/burst-mixed44.csv">seed 44</a>, the DM share of starts at +8 minutes was 93.1% and 93.8%. In the three layouts the first sampled mean below eight waiting copies per radio occurred 27–39 minutes after Stop. This is a descriptive milestone. Automatic traffic can fill the queues again.</p>
+<p>Run <code>node scripts/burst_recovery.mjs mixed 62 42</code> for the reference rows. Replace <code>mixed</code> with the case in the CSV filename, or change the last argument for another seed. Add <code>--probe</code> to the mixed, none and twoHops runs to reproduce the independent broadcasts. Run <code>python3 scripts/burst_chart.py</code> to redraw the chart from the saved CSVs. Starts, requests and queue drops are per minute. Queue depths and meters are instantaneous at minute end. Started, delivered, confirmed and target counts accumulate for the two-minute cohort only. Group and public delivery count recipient pairs. The maximum DM wait in the CSV measures one queue stay. The live report shows age since the original request.</p>
+<p><a href="https://github.com/cuuush/sim/blob/main/scripts/check_ef27_queue.py">Compiled firmware checks</a> cover airtime, retry timing and selected duplicate paths. The <a href="receiver-evidence.html">receiver model</a> approximates carrier sensing and overlapping frames. The simulator retains readable packet history for the packet lifetime, while real cards have finite history. Learned forwarding for readable replies, key availability and the number of radios sharing GPS remain assumptions. A passive monitor at one location cannot establish the contents of all queues. To validate recovery, log synchronized packet IDs, hop counts, queue admissions, drops, on-air times and acknowledgments from several cards during a controlled burst. No real festival trace establishes a 45-minute recovery time.</p>
+
+      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/BURST-RECOVERY.md">Suggest an edit →</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

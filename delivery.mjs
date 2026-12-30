@@ -434,6 +434,12 @@ export function deliveryReport({
         <div class="probe-line"><b>${summary}</b><span>${series ? 'Test ' + (index + 1) : 'Request'} · ${t.at} s</span></div>
         ${config.probeText ? '<p class="story-message">' + probeSize(config, dm) + ' bytes per message packet</p>' : ''}
         ${chart(desc, breakdown, pending)}
+        ${t.live ? `<details class="forecast"><summary>Network load at send · ${t.senderMeter.toFixed(1)}% on sender</summary>
+          <p>The sender had ${t.live.waiting} copies waiting. Across the mesh, ${t.live.networkWaiting} were queued and
+          ${t.live.drops} had dropped since the live clock started.</p>
+          <p>At ${+t.live.rate.toFixed(2)} routine texts/h, the forecast continued through ${t.live.through} s.
+          Including this test, the mesh requested ${t.live.requests} texts and started ${t.live.transmissions} transmissions
+          in that interval. The test leaves your live run unchanged.</p></details>` : ''}
         ${group.length ? groupTiming(t, hits) : ''}
         ${pending ? '<p class="sub">Packets were still pending at cutoff. Further deliveries or acknowledgments were possible.</p>' : ''}
         ${dm ? routingEvidence(t.routing, radioName, t.firstOverheard) : broadcastEvidence(t, config.broadcastAck)}

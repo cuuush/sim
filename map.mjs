@@ -1,4 +1,4 @@
-import { linkTime } from './moving-links.mjs';
+import { linkTime, trialWalk } from './moving-links.mjs';
 import { colorSignal, CoveragePreview } from './coverage-preview.mjs';
 import { Backdrop } from './camera.mjs';
 import { sensitivities } from './receivers.mjs';
@@ -1422,15 +1422,15 @@ export class MapView {
     const sy = (y) => (y - this.cy) * z + this.h / 2;
     const focused = pulse.scenario && targets.size > 0;
     const waypoint =
-      pulse.scenario && this.c.move && !overview?.guide
-        ? Math.max(0, Math.round((trial.at + time) / 60))
+      (trial.live || (pulse.scenario && this.c.move)) && !overview?.guide
+        ? Math.max(0, Math.round(trialWalk(trial, time) / 60))
         : state.snapshot;
     pulse.waypoint = fields?.positions[waypoint]
       ? waypoint
       : fields?.positions[state.snapshot]
         ? state.snapshot
         : undefined;
-    const positions = fields?.walking?.[linkTime(trial.at + time)] ?? fields?.positions[pulse.waypoint];
+    const positions = fields?.walking?.[linkTime(trialWalk(trial, time))] ?? fields?.positions[pulse.waypoint];
     pulse.positions = positions;
     // Reuse one projection per radio across links, markers and progress
     // rings. Reproject after seeking to another waypoint or panning.
