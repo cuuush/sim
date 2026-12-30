@@ -24,7 +24,7 @@ Tap **Channel use** to see the seconds for each type, including private and coar
 | All signals added up | Each audible transmission counts independently, including simultaneous copies. | Offered radio time at that listener. It can exceed 100%. |
 | Remote telemetry | A report sampled on a different radio, if it sent one and the observer received it. | A second simulated receiver collecting reports under the same reporting rules. |
 
-The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic.
+The estimate divides credited milliseconds by 60,000. Six ten-second buckets include a partially filled current bucket and five previous ones, so the history spans roughly 50–60 seconds. Each radio has its own clock. At a boundary the oldest bucket expires. A direct local reading can drop abruptly without a drop in new traffic. Compare the solid meter with the dashed line. It counts the same completed packets over the previous 60 seconds, expiring one second at a time. Tap the area to inspect weak signals, failed receptions and decoded frames.
 
 **25% and 40% are guides to load controls.** In the pinned EF27 client, scheduled position and device telemetry checks can be held at 25%, and node information at 40%. A fresh smart position can follow a different code path. A green meter can coexist with a missed receiver or a full queue. Compare delivery, confirmation time, queue growth and drops before choosing a setting.
 

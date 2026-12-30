@@ -26,14 +26,15 @@ window.Worker = class extends Worker {
       if (m.live) loads.push(m.id);
       if (m.live === false && !m.timing && m.c) {
         const { users, preset, power, messagesPerHour, burst, burstWindow, packetSize, hops, mixedTraffic } = m.c;
-        jobs.set(m.id, { dm: m.dm, move: m.c.move, setMotion: m.c.setMotion, turnover: m.c.turnover, users, preset, power, messagesPerHour, burst, burstWindow,
+        jobs.set(m.id, { selectedAt: m.forecast?.at, source: m.source, dm: m.dm, move: m.c.move, setMotion: m.c.setMotion, turnover: m.c.turnover, users, preset, power, messagesPerHour, burst, burstWindow,
                          packetSize, hops, mixedTraffic });
       }
     };
     this.addEventListener('message', ({ data }) => {
-      for (const {t, row, walk, meter} of data.samples ?? [])
+      for (const {t, row, walk, meter, busy, health} of data.samples ?? [])
         window.samples.push({ id: data.id, t, walk, rate: row.rate, edits: row.edits,
-          requests: row.requests, tx: row.tx, relays: row.relays, meter, sent: row.byType });
+          requests: row.requests, tx: row.tx, relays: row.relays, dmRelays: row.dmRelays,
+          meter, busy, pending: health.network.pending, drops: health.network.drops, sent: row.byType });
       const job = jobs.get(data.id);
       if (!job || !data.direct) return;
       const result = data.quiet ?? data.result;
@@ -41,7 +42,7 @@ window.Worker = class extends Worker {
       const messages = result?.load?.messages ?? [];
       const surge = messages.filter(m => m.burst);
       window.packetRuns.push({
-        ...job, isolated: !!data.quiet, texts: messages.length, surge: surge.length,
+        ...job, forecast: trial?.live, isolated: !!data.quiet, texts: messages.length, surge: surge.length,
         onAir: surge.filter(m => m.start !== null && m.start < trial?.at).length,
         burstAt: [...new Set(surge.map(m => m.born))],
         sizes: [...new Set(surge.map(m => m.bytes))],
@@ -74,8 +75,12 @@ def check_area_map(page):
       const rows = samples.filter(r => r.t <= 60*m+s);
       const labels = [...document.querySelectorAll('.area-pin b')];
       const keys = [...document.querySelectorAll('.live-keys b')];
+      const total = fn => rows.slice(-5).reduce((n,r) => n+fn(r),0);
+      const texts = total(r => r.requests.text + r.requests.group + r.requests.dm);
+      const summary = texts + ' new texts · ' + total(r => r.relays) + ' relays (' + total(r => r.dmRelays) + ' DM)';
       return labels.length === 14 && labels.every((el,i) =>
         el.textContent === rows.at(-1).meter[i].toFixed(1) + '%') &&
+        document.querySelector('.live-relays').textContent === summary &&
         keys.every(el => Number(el.textContent) === rows.slice(-5)
           .reduce((n,r) => n+r.sent[el.dataset.type],0));
     }""")
@@ -103,6 +108,8 @@ def check_area_map(page):
             expect(el("#areaDetail h4")).to_have_text(el(".live-monitor option:checked").text_content())
             el("#areaDetail button").last.click()
             expect(el("#body")).to_contain_text("Relay share of signal time")
+            expect(el("#body")).to_contain_text("Of these, DM relays")
+            expect(el("#body a[href$='burst-recovery.html']")).to_be_visible()
             el("#close").click()
             page.keyboard.press("Escape")
             expect(el("#areaDetail")).to_be_hidden()
@@ -165,7 +172,19 @@ def check_load_layout(page):
 def run(page):
     el = page.locator
 
-    def verify(label, targets, burst=25, move=False):
+    def verify_forecast(result):
+        state = result['forecast']
+        assert result['at'] == result['selectedAt'] < state['through'], result
+        # Compare real samples from the independent running worker, not
+        # a station near the sender or the most recently downloaded row.
+        if result['at']:
+            sample = page.evaluate('''t => samples.find(r => r.id === loads.at(-1) && r.t === t)''', result['at'])
+            assert sample and state['walk'] == sample['walk'], (state, sample)
+            assert state['drops'] == sample['drops'] and state['networkWaiting'] == sample['pending']
+            assert state['meter'] == sample['meter'] and state['busy'] == sample['busy']
+        assert result['busy'] is not None and state['requests'] >= 1
+
+    def verify(label, targets, burst=25, move=False, forecast=False):
         ready(page)
         result = page.evaluate("packetRuns.at(-1)")
         assert result, label
@@ -177,6 +196,17 @@ def run(page):
             "burstAt": [120], "dm": targets == 1, "targets": targets,
             "at": 130, "move": move, "waypoint": 2 if move else 0,
         }
+        if forecast:
+            # Fresh after a setup change. The scheduled 120s surge has not
+            # occurred just because the user closed the panel.
+            verify_forecast(result)
+            assert result['at'] < 120 and result['forecast']['rate'] == 0
+            for key in ('at', 'waypoint', 'texts', 'surge', 'sizes', 'public', 'burstAt'):
+                expected.pop(key)
+            assert all(result[k] == v for k, v in expected.items()), (label, result)
+            print(f"PASS {label} at live second {result['at']} before the surge", flush=True)
+            return
+        assert not result.get('forecast')
         assert all(result[k] == v for k, v in expected.items()), (label, result)
         assert result["onAir"] > 0 and result["busy"] is not None, (label, result)
         assert result["probeTx"] > 0, (label, result)
@@ -239,6 +269,34 @@ def run(page):
     expect(el(".live-volume")).to_have_attribute("aria-valuetext", "60 new texts per hour across the mesh")
     el(".live-stop").tap()
     print("PASS live rate, split, pause, move and hold share one worker history", flush=True)
+    # A paused view must resume exactly where it left off, including graph
+    # history. While playing, it should keep advancing behind map forecasts.
+    page.wait_for_function("samples.at(-1).rate === 0")
+    el(".live-play").tap()
+    clock = el(".live-time").text_content()
+    trace = el(".live-changes").get_attribute("d")
+    el("#loadTest").tap()
+    ready(page)
+    preview = page.evaluate("packetRuns.at(-1)")
+    verify_forecast(preview)
+    assert preview['forecast']['walk'] > 0 and not preview['forecast']['walking']
+    el("#loadTest").tap()
+    expect(el(".live-time")).to_have_text(clock)
+    expect(el(".live-changes")).to_have_attribute("d", trace)
+    expect(el(".live-speed")).to_have_value("4")
+    el(".live-play").tap()
+    el("#loadTest").tap()
+    start = page.evaluate("samples.at(-1).t")
+    page.wait_for_function("t => samples.at(-1).t > t+5", arg=start)
+    el("#pulse").tap()
+    replay_ready(page)
+    sent = page.evaluate("packetRuns.at(-1)")
+    assert sent['at'] > preview['at']
+    verify_forecast(sent)
+    el(".replay-close").tap()
+    el("#loadTest").tap()
+    assert page.evaluate("loads.length === 1 && samples.every((s,i) => s.t === i+1)")
+    print("PASS matched forecasts, paused graph and continuous clock behind the map", flush=True)
     el(".live-settings").tap(timeout=TIMEOUT)
     expect(el("#stress-preset")).to_have_value("MediumTurbo")
     with page.expect_download() as export:
@@ -255,7 +313,7 @@ def run(page):
     el("#watchTraffic").tap()
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     el("#loadTest").tap()
-    verify("return from Live", 79)
+    verify("return from Live", 79, forecast=True)
     page.reload()
     verify("reload", 79)
     el("#pulse").tap()
@@ -270,7 +328,7 @@ def run(page):
     expect(el("#stress-burst")).to_have_value("25")
     el("#watchTraffic").tap()
     el("#loadTest").tap()
-    verify("reopen and leave live", 79)
+    verify("reopen and leave live", 79)  # Retain the message already sent
 
     for key, targets in [("day", 79), ("gate", 4), ("stages", 1)]:
         choose_scenario(page, key)
@@ -300,7 +358,7 @@ def run(page):
     expect(el(".live-play")).to_be_visible(timeout=TIMEOUT)
     el("#loadTest").tap()
     expect(el("#modeName")).to_have_text("Direct")
-    verify("apply walk to map", 1, burst=10, move=True)
+    verify("apply walk to map", 1, burst=10, move=True, forecast=True)
     el("#loadTest").tap()
     el(".live-settings").tap(timeout=TIMEOUT)
     expect(el("#applyTimed")).to_have_count(0)

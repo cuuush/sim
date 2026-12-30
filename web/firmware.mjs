@@ -81,12 +81,19 @@ export function sharingSummary(c) {
   return (coarse ? 'Forest-chat + ' : '') + 'Group GPS · ' + share + '% of squad users';
 }
 
+export function experimentGuide() {
+  return `<p>This switch tests two proposed EF27 changes together on simulated handhelds. Camp beacons keep their usual behavior.</p>
+  <p><b>Fewer repeats.</b> A handheld can cancel a queued broadcast it cannot decrypt after hearing two other relays forward it with enough hops left. Those repeats don’t prove that anyone in your group received it. DMs keep their usual rules.</p>
+  <p><b>Fewer GPS updates.</b> A fresh location fix can trigger a movement update only when smart checks are on and the handheld measures less than 25% channel use. Scheduled updates still run their own checks.</p>
+  <p>Try the same sender and crowd with the switch off and on. Compare who receives the message as well as airtime. Fewer relays can leave distant recipients out.</p>
+  ${wikiLinks('experiments', 'relayMix')}`;
+}
+
 export function firmwareGuide(c) {
   return `<p><b>${firmwareLabel(c)}</b><br>${sharingSummary(c)}</p>
   <p><b>EF27</b> models the festival build with a three-hop limit. The simulator assumes active groups enable private GPS. The sample squad in the actual draft starts with sharing off.</p>
   <p><b>Meshtastic 2.8.4 Alpha</b> allows up to seven hops. Sharing starts off and uses one eligible channel when enabled.</p>
   <p>Switching restarts the simulation for every radio. The modem stays the same. Each build remembers its GPS settings, so check those before comparing airtime.</p>
-  <p>The <b>Experimental patches</b> switch simulates two unshipped EF27 changes on handhelds only. Two qualifying relays can cancel a queued unreadable broadcast. Fresh GPS fixes also respect the smart update and channel checks. Camp radios keep the original behavior.</p>
-  <p>Use the same sender and crowd to compare delivery as well as airtime. Less forwarding can leave distant recipients out.</p>
+  <p>Use the question mark beside <b>Experimental patches</b> to see how the proposed EF27 relay and GPS changes affect handhelds.</p>
   ${wikiLinks('firmware', 'gps', 'experiments')}`;
 }

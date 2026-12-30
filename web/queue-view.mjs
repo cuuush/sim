@@ -126,17 +126,25 @@ export function airtimeReport(load, index, second, expandMix = false) {
   const i = Math.min(Math.floor(second), load.series.length) - 1;
   const mix = i < 0 ? load.initial.mix?.[index] : load.monitors[index].mix?.[i];
   const meter = i < 0 ? load.initial.meter?.[index] : load.monitors[index].meter?.[i];
+  const rf = i < 0 ? load.initial.rf?.[index] : load.monitors[index].rf?.[i];
   const percent = (n) => n == null ? '—' : n.toFixed(1) + '%';
   return `<h3>Local airtime</h3>
     ${metric('Channel use · local listener', percent(meter))}
+    ${rf ? metric('Rolling 60 s · dashed line', percent(rf.trailing)) : ''}
     ${mix ? '<details' + (expandMix ? ' open' : '') + '><summary>What used this meter?</summary>' + breakdown(mix) + '</details>' : ''}
     ${metric('Detectable · last 60 s', percent(busy))}
     ${metric('All signals added up', percent(total))}
     ${metric('Extra transmission time from overlap', extraSeconds.toFixed(1) + ' s')}
     ${metric('Relay share of signal time', percent(relayShare))}
-    <p class="sub">Channel use divides the listener’s credited time by 60 seconds. It includes completed packets and payload errors in six rotating ten-second buckets.</p>
+    <p class="sub">The radio divides credited time by 60 seconds. Every ten seconds it clears one of six buckets, so the reading can dip while traffic stays steady.${rf ? ' The dashed line uses the same credits over the last 60 seconds, updated each second.' : ''}</p>
     <p class="sub">Detectable counts each busy moment once. Adding up signals counts overlaps separately and can exceed 100%. Relay share divides forwarded signal time by that sum.</p>
-    ${wikiLinks('relayMix')}`;
+    ${rf ? `<h3>Reception here · last 60 s</h3>
+      ${metric('Decoded', rf.decoded)}
+      ${metric('Failed payload check', rf.crc)}
+      ${metric('In range, no readout', rf.lost)}
+      ${metric('Below sensitivity', rf.weak)}
+      <p class="sub">Each completed transmission across the mesh counts once here, including retries and relays. Decodes and failed payload checks earn airtime. Overlaps can block reception or damage a header. Even a signal too weak to decode can interfere with another packet.</p>` : ''}
+    ${wikiLinks('relayMix', 'burst')}`;
 }
 
 export function queueReport(health, index, second, queues = false) {
@@ -157,6 +165,7 @@ export function queueReport(health, index, second, queues = false) {
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>
     ${metric('Waiting packets', s.pending)}
+    ${s.dmRelays != null ? metric('Of these, DM relays', s.dmRelays) + metric('Position packets incl. relays', s.positions) : ''}
     ${metric('Radios with a queue', s.queuedRadios + ' / ' + s.radios)}
     ${metric('Average per radio', queueValue(meanQueue(s)))}
     ${metric('Fullest queue', s.radios ? s.maxDepth + ' / ' + limit : '—')}

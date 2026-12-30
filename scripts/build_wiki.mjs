@@ -23,6 +23,7 @@ const sections = [
     ['BACK40','Back 40 to GA'], ['RANCH','Misses at Ranch Arena'],
   ]],
   ['Network load and delivery', [
+    ['LIVE-REACH','How congestion changes reach'], ['BURST-RECOVERY','Why traffic continues after Stop'],
     ['RELAY-MIX','Why so many relays?'],
     ['CHANNEL-PRESSURE','What fills the queues?'], ['TIMING-AUDIT','Packet timing and live playback'],
     ['CHANNEL-USE','Why channel use looks high'], ['SHERWOOD-FIRMWARE','What fills the channel?'],
@@ -49,7 +50,7 @@ const sections = [
 const reports = sections.flatMap(([section, entries]) => entries.map(([id, name]) =>
   ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, section })));
 const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'REALISM', 'EVIDENCE', 'FIELD-DATA',
-  'RELAY-MIX', 'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE', 'WATER-ROAD',
+  'LIVE-REACH', 'BURST-RECOVERY', 'RELAY-MIX', 'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE', 'WATER-ROAD',
   'CHANNEL-PRESSURE', 'TIMING-AUDIT', 'TERRAIN-AUDIT', 'CROWD-AUDIT', 'SIMULATION', 'FIRMWARE', 'experiments/README',
   'STRUCTURES', 'TREES', 'MOVEMENT', 'DYNAMICS', 'GPS-DYNAMICS', 'SQUAD-DYNAMICS', 'SQUADS',
   'SHERWOOD', 'SHERWOOD-FIRMWARE', 'CHANNEL-USE', 'CAMP-AUDIT', 'DEMAND-VALIDATION', 'RF-VALIDATION']

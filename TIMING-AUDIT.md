@@ -4,6 +4,8 @@
 
 ## Do the packet and live tests agree?
 
+[The current forecast audit](LIVE-REACH.md) checks the rolling clock with slider edits and live queue history. [Burst recovery](BURST-RECOVERY.md) compares one-second and five-second pulls at different playback speeds.
+
 We compared three seeded EF27 Medium Turbo runs with ten camp beacons. We gave the packet test and Network Load the same layout, traffic history and request second. The transmitting radios and the starts and ends of all outgoing message copies matched within 0.00000001 s. The sender’s local meter, send attempts and recipient counts also agreed.
 
 | Test | Handhelds | Request at | Initial wait | Exchange ends after request | Outgoing copies | Delivered |

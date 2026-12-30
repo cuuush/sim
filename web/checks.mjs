@@ -1,4 +1,5 @@
 import { wikiLinks } from './wiki.mjs';
+import { benchmarkAt, benchmarkNote } from './benchmark.mjs';
 import { carries } from './scene.mjs';
 import { heightStudy } from './sensitivity.mjs';
 import { usKit } from './beacons.mjs';
@@ -49,6 +50,7 @@ export function heightTable(site, c, from, to) {
 }
 
 export function showChecks({
+  liveTrial,
   open,
   request,
   c,
@@ -65,7 +67,7 @@ export function showChecks({
 }) {
   const target = friend >= 0 ? friend : selected;
   const single = friend >= 0;
-  const oneSend = Number.isFinite(c.probeAt);
+  const oneSend = !!liveTrial || Number.isFinite(c.probeAt);
   const aim = single ? radioName(friend) : group.length ? 'Group' : 'Everyone';
   open(
     'Height & assumptions',
@@ -80,7 +82,8 @@ export function showChecks({
         ? (!single ? '<p class="sub">Sample link to ' + radioName(target) + ' at ' + at + ' s</p>' : '') +
           heightTable(site, c, nodes[source], nodes[target])
         : '') +
-      (oneSend ? '<h3>One request at ' + at + ' s</h3>' : '<h3>Eight sends over the mesh</h3>') +
+      (liveTrial ? '<p class="sub">' + benchmarkNote + '</p>' : '') +
+      (oneSend ? '<h3>One request at ' + (liveTrial ? benchmarkAt : at) + ' s</h3>' : '<h3>Eight sends over the mesh</h3>') +
       table('checks', ['Change', single ? 'Received' : 'Receipts', dm ? 'ACKs' : 'All reached']) +
       '<p role="status" id="checkStatus">Replaying the same layout…</p>' +
       '<button id="backToTest" class="outline">Back to delivery</button>' +
@@ -116,6 +119,7 @@ export function showChecks({
 }
 
 export function showCamp({
+  liveTrial,
   c,
   nodes,
   beacon,
@@ -170,8 +174,9 @@ export function showCamp({
       ' handhelds</h3>' +
       table('coverage', ['One change', 'Camp →', '→ Camp', 'Both']) +
       '<p class="sub" id="directNote"></p>' +
-      '<button class="accent" id="campSend">Broadcast without background traffic</button>' +
+      '<button class="accent" id="campSend">Broadcast with traffic</button>' +
       '<h3>Four minutes with traffic</h3>' +
+      (liveTrial ? '<p class="sub">' + benchmarkNote + '</p>' : '') +
       table('outages', ['Beacons', 'Text reach', 'Busy', 'At camp']) +
       '<p role="status" id="checkStatus">Testing beacon outages…</p>' +
       '<p class="sub" id="campNote"></p>' +

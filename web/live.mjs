@@ -1,6 +1,6 @@
 import { meanQueue, queueValue, waiting, recentDrops } from './queue-view.mjs';
 import { trafficLegend } from './message-type.mjs';
-import { channelGate, channelMix, meshMix, history, share, textCount } from './live-charts.mjs';
+import { channelGate, channelMix, meshMix, history, share, textCount, dmActivity } from './live-charts.mjs';
 import { liveTuning, tuningPanel } from './live-tuning.mjs';
 
 // The map and monitor use the same second index. At the end of the run
@@ -108,11 +108,72 @@ export function liveClock(duration, initTime = 0, speed = 1, replay = null, ceil
   };
 }
 
-export function followVisibility(timer) {
+export function followVisibility(timer, onChange) {
   const sync = () => timer.setHidden(document.hidden, performance.now());
+  const changed = () => {
+    sync();
+    onChange?.();
+  };
   sync();
-  document.addEventListener('visibilitychange', sync);
-  return () => document.removeEventListener('visibilitychange', sync);
+  document.addEventListener('visibilitychange', changed);
+  return () => document.removeEventListener('visibilitychange', changed);
+}
+
+// Hiding the panel stops painting, not the network. Keep pulling a small
+// worker buffer while another view owns the map. Hiding the whole tab or
+// pausing playback stops both schedulers and preserves the user's clock.
+export function driveStream(timer, stream, draw, visible) {
+  let frame, timeout, destroyed = false;
+  function cancel() {
+    if (frame != null) cancelAnimationFrame(frame);
+    if (timeout != null) clearTimeout(timeout);
+    frame = timeout = undefined;
+  }
+  function schedule() {
+    if (!timer.playing || document.hidden || destroyed) return;
+    if (visible) frame = requestAnimationFrame(tick);
+    else timeout = setTimeout(() => tick(performance.now()), 150);
+  }
+  function render() {
+    if (destroyed || document.hidden) return;
+    stream.step(timer.time, timer.playing, timer.speed);
+    if (visible) draw();
+  }
+  function tick(now) {
+    const before = timer.time;
+    timer.tick(now);
+    if (timer.time !== before || timer.time < stream.ceiling()) render();
+    schedule();
+  }
+  function refresh() {
+    cancel();
+    render();
+    schedule();
+  }
+  const unwatch = followVisibility(timer, refresh);
+  return {
+    render,
+    refresh,
+    // A map tap can land between background ticks. Advance up to the
+    // latest completed second without waiting for the next timer.
+    sync() {
+      if (visible || destroyed || document.hidden || !timer.playing) return;
+      timer.tick(performance.now());
+      render();
+    },
+    setVisible(value) {
+      if (visible === value || destroyed) return;
+      visible = value;
+      timer.tick(performance.now());
+      refresh();
+    },
+    destroy() {
+      destroyed = true;
+      cancel();
+      unwatch();
+      timer.pause(performance.now());
+    },
+  };
 }
 
 // Hold each completed observation until the next whole second. The two
@@ -210,6 +271,7 @@ const markup = `
             <g class="live-stacks">${categories.map(([type, [color]]) =>
               `<path data-series="${type}" stroke="${color}"/>`).join('')}</g>
             <path class="live-changes" vector-effect="non-scaling-stroke"/>
+            <path class="live-trailing" vector-effect="non-scaling-stroke"/>
             <path class="live-local" vector-effect="non-scaling-stroke"/>
           </svg>
           <i class="live-point"></i>
@@ -252,10 +314,9 @@ const markup = `
 
 export function createLive(element, {
   load, c, track, stream, onSettings, onClose, onMode, onInspect, onTune, onSeek,
-  selected = 0, speed = 1, playing = true, view = 'airtime',
+  selected = 0, speed = 1, playing = true, view = 'airtime', visible = true,
 }) {
   const timer = liveClock(Infinity, 0, speed, null, stream.ceiling);
-  const unwatch = followVisibility(timer);
   const bar = document.createElement('section');
   bar.className = 'glass live-bar';
   bar.innerHTML = markup;
@@ -269,7 +330,7 @@ export function createLive(element, {
   const views = [...bar.querySelectorAll('[data-view]')];
   const { series, monitors, health } = load;
   const meshByView = { airtime: false, mix: true };
-  let frame, destroyed = false, second = -1;
+  let destroyed = false, second = -1;
   for (const [i, point] of monitors.entries()) monitor.add(new Option(point.name, i));
   for (const x of rates) rate.add(new Option(({ 0.25: '¼', 0.5: '½' }[x] ?? x) + '×', x));
   rate.value = timer.speed;
@@ -280,7 +341,7 @@ export function createLive(element, {
   });
   function state() {
     const label = find('state');
-    const status = stream.tuning ? (timer.playing ? 'Updating' : 'On play') : timer.playing ? 'Live' : 'Paused';
+    const status = stream.tuning ? (timer.playing ? 'At ' + clock(stream.editAt) : 'On play') : timer.playing ? 'Live' : 'Paused';
     text(label, status);
     label.title = stream.tuning
       ? 'Latest edit takes effect at ' + clock(stream.editAt) + ' on the simulation clock. Earlier traffic is already computed.'
@@ -312,10 +373,14 @@ export function createLive(element, {
       segments[i].style.width = (data.total ? 100 * count / data.total : 0) + '%';
       text(types[i], mesh ? count : share(count, data.total));
     }
-    text(find('relays'), data.total
-      ? (mesh ? data.opaque + ' relays without a key'
-        : share(data.relays, data.total) + ' relayed · ' + share(data.opaque, data.total) + ' relayed without key')
-      : mesh ? 'No transmissions in this window' : 'No logged packets here');
+    if (mesh) {
+      const dm = dmActivity(series);
+      text(find('relays'), dm.texts + ' new texts · ' + data.relays + ' relays (' + dm.relays + ' DM)');
+    } else {
+      text(find('relays'), data.total
+        ? share(data.relays, data.total) + ' relayed · ' + share(data.opaque, data.total) + ' relayed without key'
+        : 'No logged packets here');
+    }
     text(find('pending'), local.pending);
     text(find('oldest'), waiting(local.pending ? local.oldest : null));
     text(find('full'), local.full);
@@ -327,17 +392,20 @@ export function createLive(element, {
     const queue = view === 'queues', drops = view === 'loss';
     const label = chart.stacks ? (mesh ? (row ? row.tx : '—') + ' transmissions/s' : 'Channel use by type')
       : queue ? queueValue(meanQueue(local)) + ' waiting / radio'
-      : drops ? counts.total + ' local drops · 60 s' : 'Local channel use';
+      : drops ? counts.total + ' local drops · 60 s'
+      : chart.trailing ? 'Radio · dashed rolling 60 s' : 'Local channel use';
     text(find('label'), label);
     const change = series.findLastIndex(r => r.edits);
     text(find('guide'), (change >= 0 ? 'Edit ' + (n - change) + ' s ago · ' : '') + 'Last 60 s');
     text(find('y'), chart.ceiling + (queue || drops || (chart.stacks && mesh) ? '' : '%'));
     find('local').setAttribute('d', chart.line ?? '');
+    find('trailing').setAttribute('d', chart.trailing ?? '');
     find('changes').setAttribute('d', chart.changes);
     find('activity').setAttribute('d', chart.bars ?? '');
     find('point').hidden = chart.point == null;
     if (chart.point != null) find('point').style.top = chart.point + '%';
-    find('history').setAttribute('aria-label', label + ', last 60 seconds. Vertical marks indicate traffic edits.');
+    const chartName = chart.trailing ? 'Radio channel use and a dashed rolling minute' : label;
+    find('history').setAttribute('aria-label', chartName + ', last 60 seconds. Vertical marks indicate traffic edits.');
     // Count requests even when the channel is busy. A queue can keep
     // sending old copies for minutes after the last new text.
     const recent = series.slice(-5);
@@ -351,37 +419,28 @@ export function createLive(element, {
     state();
     text(find('time'), clock(timer.time));
   }
-  function render() {
-    stream.step(timer.time, timer.playing, timer.speed);
+  const driver = driveStream(timer, stream, () => {
     if (second !== Math.floor(timer.time)) {
       second = Math.floor(timer.time);
       showChart();
     }
     onSeek(timer.time, selected);
-  }
-  function tick(now) {
-    const before = timer.time;
-    timer.tick(now);
-    if (timer.time !== before || timer.time < stream.ceiling()) render();
-    if (!destroyed && timer.playing) frame = requestAnimationFrame(tick);
-  }
+  }, visible);
   function playback(start) {
     if (destroyed) return;
-    cancelAnimationFrame(frame);
     const action = start ? 'Pause' : 'Play';
     playButton.innerHTML = buttons[action];
     playButton.setAttribute('aria-label', action + ' network load');
     if (start) timer.play(performance.now());
     else timer.pause(performance.now());
     second = -1;
-    render();
-    if (start) frame = requestAnimationFrame(tick);
+    driver.refresh();
   }
   function select(id) {
     selected = id;
     monitor.value = id;
     second = -1;
-    render();
+    driver.render();
   }
   function mixButtons() {
     find('here').setAttribute('aria-pressed', !meshByView[view]);
@@ -408,7 +467,7 @@ export function createLive(element, {
   monitor.onchange = () => select(Number(monitor.value));
   rate.onchange = () => {
     timer.rate(Number(rate.value), performance.now());
-    render();
+    driver.render();
   };
   find('health').onclick = () => onInspect(selected, series.length);
   find('tune').onclick = () => {
@@ -432,14 +491,17 @@ export function createLive(element, {
     get speed() { return timer.speed; },
     get selected() { return selected; },
     get view() { return view; },
+    sync: driver.sync,
+    setVisible(value) {
+      second = -1;
+      driver.setVisible(value);
+    },
     play: () => playback(true),
     pause: () => playback(false),
     select,
     destroy() {
       destroyed = true;
-      unwatch();
-      cancelAnimationFrame(frame);
-      timer.pause(performance.now());
+      driver.destroy();
       bar.remove();
       element.classList.remove('live-dock');
     },

@@ -8,8 +8,10 @@ The gate links above use 500 handhelds in [varied squads](SQUAD-DYNAMICS.md), te
 
 | Build | Final friend received | All transmissions | Final TX ended | Final queue exit |
 |---|---:|---:|---:|---:|
-| EF27 | 267.05 s | 428 | 4,260.26 s | 4,260.26 s |
-| Meshtastic 2.8.4 alpha | 236.18 s | 639 | 3,912.44 s | 4,078.14 s |
+| EF27 | 97.83 s | 715 | 5,243.05 s | 6,144.44 s |
+| Meshtastic 2.8.4 alpha | 30.38 s | 753 | 5,102.76 s | 5,102.76 s |
+
+For EF27, the sender made three attempts. Relays without the key accounted for 711 of the 715 transmissions. Both the [previous simulation](https://github.com/cuuush/sim/tree/5e8e350) and the updated one produced these same results. The [older example](https://github.com/cuuush/sim/blob/62ad084/out/receivers/firmware-current.csv) predates changes to the site geometry and receiver model.
 
 These unusually long simulated waits are visible in full. The last queue exit can represent an eviction. They have not been verified on radios. Run `node scripts/firmware_compare.mjs --current` to repeat this example. For a different question, the [channel utilization audit](CHANNEL-USE.md) isolates one earlier duplicate-cancellation behavior under the same traffic.
 

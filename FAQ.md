@@ -74,7 +74,7 @@ Very long simulated waits depend on the traffic and queue assumptions. They have
 
 ### What does 40% channel use mean?
 
-Tap a percentage on the **Network load** map for its relay share and nearby queue, capacity and drop readings. **Full report** opens the detailed breakdown. Zoom in to separate nearby labels or use the area menu. Each percentage estimates **channel use** at one point, even when you open Queues or Drops. It shows the reception time a passive radio would log. It uses six ten-second buckets, including the current one. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
+Tap a percentage on the **Network load** map for its relay share and nearby queue, capacity and drop readings. **Full report** opens the detailed breakdown. Zoom in to separate nearby labels or use the area menu. Each percentage estimates **channel use** at one point, even when you open Queues or Drops. It shows the reception time a passive radio would log. The solid line uses six ten-second buckets, including the current one. The dashed line uses the same packet credits over exactly 60 seconds. **Detectable** counts time with at least one signal above sensitivity in the last minute. Overlap counts once, even if no packet decodes.
 
 At **25%** and **40%** the firmware can hold back some routine reports. The reading alone cannot tell you how many messages failed. Check delivery, queue growth and drops together. [Read the channel meter](CHANNEL-USE.md#read-the-chart)
 
@@ -90,7 +90,9 @@ Tap **Channel use** to see seconds by type. **No key** is part of **Relayed**. T
 
 **Texts/h** sets the average across the whole mesh. At 400 per hour, expect a new text about every nine seconds. Changes take effect on the next unsimulated second, or on **Play** if paused. The numbers below the chart count new requests and relay transmissions over five seconds.
 
-**Stop** sets routine texts to zero. Existing queues, retries, position updates, other automatic packets and any scheduled surge keep running. The blue bars count new text requests per second across the mesh. The channel meter remembers roughly the last minute, so it can stay high after a burst. [See what keeps the channel busy](RELAY-MIX.md).
+**Stop** sets routine texts to zero. Existing queues, retries, position updates, other automatic packets and any scheduled surge keep running. The blue bars count new text requests per second across the mesh. The channel meter can remember up to a minute. A long tail can also be real traffic in the simulation.
+
+Open **Mix → Mesh sends**. Even with zero new requests, DM copies can dominate. Tap an area for the split between first sends, retries and forwarded copies, the age of the oldest relayed DM, and how many nearby queues contain DM and position packets. An acknowledgment can reach a sender while other radios still have work waiting. [Follow a two-minute burst for the next hour](BURST-RECOVERY.md).
 
 ### Does everyone send a GPS update when a set ends?
 
@@ -114,9 +116,11 @@ Keep the layout and text rate fixed. In **Advanced**, vary **Share precise GPS**
 
 ### Do map sends use the traffic I see in Live?
 
-Exit **Network load** and tap **Transmit** on the map. It uses your saved traffic settings in a separate, repeatable simulation with fresh queues. Scenarios can add their own movement or traffic. They show the chosen exchange while unrelated traffic competes in the background.
+Yes. Once you open **Network load**, its clock keeps running when you close the panel. Tap a radio for a forecast at the displayed load time. It reconstructs the packet queues, signals already on air, timers, movement and past slider changes. Traffic continues to compete while your message travels. A pending edit moves the forecast to the first second it applies.
 
-Rate and mix changes persist. The walk button controls this run only. Changing the modem, fleet or other advanced settings starts a new simulation. [How the simulation handles traffic](SIMULATION.md#traffic-and-delivery)
+**Transmit** takes a new forecast if the clock has advanced. **Replay** keeps the original result. Pause before closing Network load to compare sends at a fixed moment. Map tests leave the live run unchanged. Longer histories can take longer to reconstruct.
+
+Before the first live session, the map uses the configured background activity. Scenarios have their own setups. **Propagation only** and the reverse reach survey leave out unrelated traffic. Changing the radio setup, layout or scenario starts a new run. [See how congestion changes reach](LIVE-REACH.md)
 
 ### Does a queue drop mean someone missed a text?
 

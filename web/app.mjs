@@ -63,7 +63,7 @@ import { MapView } from './map.mjs';
 import { setup, journeys, relocate } from './journeys.mjs';
 import { campAt } from './camping.mjs';
 import { ranges, campLayout, restoreCamp, settingsStore, showPresets } from './settings.mjs';
-import { buildOf, firmwareLabel, firmwareGuide, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
+import { buildOf, firmwareLabel, firmwareGuide, experimentGuide, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
 
 const $ = (id) => document.getElementById(id),
   dialog = $('dialog');
@@ -109,6 +109,9 @@ let site,
   pulsing = false;
 let live,
   loadVisit,
+  loadRun,
+  currentForecast,
+  loadId = 0,
   isolated = false;
 const packet = () => latest?.quiet ?? latest?.result;
 let group = [],
@@ -270,6 +273,7 @@ const map = new MapView({
       dragSelection = base.nodes[id];
       if (id === source) {
         map.signalVisible = true;
+        if (stalePreview()) return run();
         editorState();
         map.redraw();
         return;
@@ -316,7 +320,7 @@ const map = new MapView({
             ? 'Transmitter'
             : rx != null
               ? Math.round(rx) +
-                ' dBm · ' +
+                ' dBm direct estimate · ' +
                 (map.preview
                   ? reachLabel(map.preview, id)
                   : packet().reach[id] + '/' + packet().probes + ' received')
@@ -335,7 +339,8 @@ const map = new MapView({
   },
 });
 map.waveWindow = new WaveWindow((waveRequests) => {
-  if (worker?.geo === geo)
+  if (live && loadRun) loadRun.worker.postMessage({ id: loadRun.id, key: geo, c, waveRequests });
+  else if (worker?.geo === geo)
     worker.postMessage({ id: version, key: geo, c, waveRequests });
 });
 function reachLabel(p, id) {
@@ -437,7 +442,7 @@ function previewUI() {
   el.hidden = !map.preview || !!intent;
   if (!el.hidden) {
     el.innerHTML = reachCard(map.preview, c.users, audience(), hasMessage);
-    el.setAttribute('aria-label', 'Reach by area for next send. ' + el.innerText);
+    el.setAttribute('aria-label', 'Reach by area. ' + el.innerText);
   }
   $('showProfile').hidden = $('tryReceiver').hidden =
     intent !== 'link' || !map.preview || map.preview.focus < 0;
@@ -689,7 +694,7 @@ async function calculate(id) {
     ? pathSet : undefined;
   let extraCache, walkCache, cacheKey, extensions, setCache;
   if (extraKey && worker.extraKey !== extraKey) extraCache = await optionalPath(extraKey);
-  const prefix = c.move && !live && worker.geo !== geo && setAsset();
+  const prefix = c.move && worker.geo !== geo && setAsset();
   if (prefix) setCache = await Promise.all([1, 2, 3, 4].map(i => optionalPath(prefix + i)));
   if ((!c.move || !setPattern(c)) && c.seed === defaults.seed && (c.scene === 'night' || c.scene === 'day')) {
     const gradual = c.move && c.turnover && base.departingStage == null;
@@ -733,10 +738,11 @@ async function calculate(id) {
       dm,
       frame,
       key: geo,
-      base: worker.geo === geo && !live ? null : base,
+      base: worker.geo === geo ? null : base,
       isolated,
-      live: !!live,
-      continuous: !!live,
+      live: false,
+      continuous: false,
+      forecast: currentForecast,
       extraKey,
       extraCache,
       walkCache,
@@ -753,10 +759,11 @@ async function calculate(id) {
   worker.motionLength = c.move ? loadMinutes(c) : 0;
   worker.busy = id;
 }
+const mapMotion = () => currentForecast && !c.move ? { ...c, move: true } : c;
 function updateMap(reset) {
   if (shownKey !== geo + ':' + frame) {
     shownKey = geo + ':' + frame;
-    shown = { ...movement(base, c, 60 * frame) };
+    shown = { ...movement(base, mapMotion(), 60 * frame) };
     shown.density = densityOf(shown.people);
   }
   controls();
@@ -798,6 +805,8 @@ function editorState() {
         ? reachLabel(map.preview, friend)
         : placeName(shown.nodes[source]) + (beacon ? '' : ' · ' + c.preset)
       : 'Computing radio paths…';
+  const preview = map.preview?.trial;
+  if (preview?.live) $('senderHint').textContent += ' · Load ' + loadTime(preview.at);
   document.body.classList.toggle('playing', pulsing);
   if (pulsing) {
     const labels = [...hopKey(), ['#ff8b84', 'Missed']];
@@ -813,14 +822,28 @@ function editorState() {
 function run(reset = false, play = false, compare = null, restoring = false) {
   endIncoming(false);
   // Freeze the request time even if a queue moves TX into a later waypoint.
-  if (!restoring && !live) {
+  if (live) {
+    version++;
+    latest = currentForecast = null;
+    stopPulse();
+    updateStress(c);
+    frame = 0;
+    updateMap(reset);
+    return startLoad();
+  }
+  if (loadRun && loadRun.signature !== loadSignature()) disposeLoad();
+  currentForecast = !story && !isolated && loadRun
+    ? { ...loadRun.origin, ...loadRun.player.snapshot() } : null;
+  if (!restoring) {
     // Tapping blank ground hides the signal without discarding the sender.
     // An edit explicitly requests a fresh preview for that sender.
     if (map.view === 'signal') map.signalVisible = true;
     // Match the warm channel used in scenarios, including a walking
     // surge at 120 s. Keep the displayed RF snapshot at request time.
     manualSendAt = 130;
-    if (!story && !isolated) frame = c.move ? 2 : 0;
+    if (!story && !isolated) {
+      if (!currentForecast) frame = c.move ? 2 : 0;
+    }
     else if (isScenario()) frame = c.move ? Math.round(scenarioAt / 60) : 0;
     else if (!c.move) frame = 0;
   }
@@ -838,15 +861,15 @@ function run(reset = false, play = false, compare = null, restoring = false) {
   latest = null;
   stopPulse();
   if (!base || !site) return;
-  if (!live) saved.remember(c, base);
+  saved.remember(c, base);
   autoplay = play;
-  live?.wait();
   updateStress(c);
   updateMap(reset);
   editorState();
   $('metrics').disabled = true;
   $('pulse').disabled = $('path').disabled = $('placeCamp').disabled = true;
-  if (!live) status(c.move ? 'Computing the crowd movement…' : 'Calculating reach from ' + radioName(source) + '…');
+  status(currentForecast ? 'Testing ' + radioName(source) + ' at load ' + loadTime(currentForecast.at) + '…'
+    : c.move ? 'Computing the crowd movement…' : 'Calculating reach from ' + radioName(source) + '…');
   dispatch();
 }
 function closeReplay() {
@@ -962,6 +985,7 @@ function optimizeCamp() {
   replay?.pause();
   const at = map.animation?.waypoint ?? frame;
   showPlacement({
+    liveTrial: packet()?.trials[0]?.live,
     open,
     request,
     dialog,
@@ -971,7 +995,7 @@ function optimizeCamp() {
     frame: at,
     source,
     friend,
-    nodes: at === frame ? shown.nodes : movement(base, c, at * 60).nodes,
+    nodes: at === frame ? shown.nodes : movement(base, mapMotion(), at * 60).nodes,
     festival: map.festival,
     apply(places) {
       if (snapshot !== version) return;
@@ -988,6 +1012,7 @@ function campReport(beacon) {
   const higher = nodes.findIndex((p) => p.beacon && p.name === 'Higher Love');
   beacon ??= source >= c.users ? source : higher >= 0 ? higher : c.users;
   showCamp({
+    liveTrial: packet()?.trials[0]?.live,
     open,
     request,
     c,
@@ -1023,6 +1048,10 @@ function campReport(beacon) {
 }
 function receive({ data: d }) {
   if (d.id !== version) return;
+  if (live) {
+    if (d.heatReady && latest) map.setHeat(d.heatReady);
+    return;
+  }
   if (d.quietComparison || d.comparisonError) {
     const label = $('quietResult');
     if (label && dialog.open) {
@@ -1031,30 +1060,12 @@ function receive({ data: d }) {
         const counts = d.quietComparison;
         const quietHits = counts.filter(tx => tx >= 0).length;
         label.textContent = 'Quiet test · ' + quietHits + '/' + counts.length + ' received';
-      }
-    }
-    return;
-  }
-  if (d.streamError) {
-    live?.pause();
-    status('Live simulation stopped. ' + d.error, 8000);
-    return;
-  }
-  if (d.samples) {
-    live?.accept(d.samples);
-    // One optional waypoint ahead. Missing or mismatched assets always
-    // fall back to the same full-precision link calculation in the worker.
-    if (c.users === defaults.users && c.seed === defaults.seed && ['day', 'night'].includes(c.scene)) {
-      for (const { waypoint } of d.samples) if (waypoint) {
-        const { index } = waypoint;
-        if (index > 10) continue;
-        const prefix = setPattern(c) ? setAsset() : pathsDirectory() + (c.scene === 'day' ? 'daywalk-' : 'walk-');
-        if (!prefix) continue;
-        const name = prefix + index;
-        optionalPath(name).then(livePath => {
-          if (livePath && d.id === version && worker)
-            worker.postMessage({ id: version, index, livePath }, [livePath]);
-        });
+        if (d.difference && $('quietDelta')) {
+          const { quietOnly, loadedOnly } = d.difference;
+          $('quietDelta').textContent = quietOnly || loadedOnly
+            ? quietOnly + ' reached only on quiet · ' + loadedOnly + ' only with traffic'
+            : 'Both tests reached the same radios.';
+        }
       }
     }
     return;
@@ -1065,7 +1076,7 @@ function receive({ data: d }) {
     return;
   }
   if (d.networkReport) {
-    latest.result = d.networkReport;
+    latest.networkReport = d.networkReport;
     if (dialog.open && $('reportWait')) metrics();
     return;
   }
@@ -1090,14 +1101,15 @@ function receive({ data: d }) {
     if (quickComparison?.version === version) dialog.close();
     if (dialog.open && $('reportWait')) $('reportWait').textContent = d.error;
     stopPulse();
-    if (live) live.progress(d.error);
-    else if (!latest) loadFailure('Couldn’t calculate radio paths.', d.error);
+    if (!latest) loadFailure('Couldn’t calculate radio paths.', d.error);
     else status(d.error);
     return;
   }
   if (d.following) {
     const g = d.groupProgress;
-    if (g) {
+    if (d.following <= d.requestAt)
+      status('Rebuilding load · ' + loadTime(d.following) + ' / ' + loadTime(d.requestAt));
+    else if (g) {
       const count = g.hits + '/' + g.targets + ' received';
       status(count + ' · ' + Math.floor(d.following / 60) + ' min simulated · Following relays…');
     } else status('Following queued messages and replies · ' + Math.floor(d.following / 60) + ' min simulated');
@@ -1105,8 +1117,7 @@ function receive({ data: d }) {
   }
   if (d.step) {
     const msg = 'Walking · map snapshot ' + d.step + ' / ' + d.total;
-    if (live) live.progress(msg);
-    else status(msg);
+    status(msg);
     return;
   }
   if (d.heatProgress && !d.heatReady) {
@@ -1137,22 +1148,21 @@ function receive({ data: d }) {
   }
   // Pages may briefly serve an older worker under the same URL. Never
   // present a simultaneous stage exit as Gradual or invent listener totals.
-  const load = d.traffic?.load;
-  if ((d.direct && c.move && c.turnover && base.departingStage == null && !d.gradual) ||
-      (load && !load.initialSample?.row?.byType)) {
-    const message = 'Simulator update in progress. Reload the page for the latest radio model.';
-    if (live) live.progress(message);
-    else loadFailure(message);
+  if (d.direct && ((c.move && c.turnover && base.departingStage == null && !d.gradual) ||
+      (currentForecast && !d.result?.trials?.[0]?.live))) {
+    loadFailure('Simulator update in progress. Reload the page for the latest radio model.');
     return;
   }
   latest = d;
-  if (!live && !autoplay) trial = nextInFrame(trial);
+  if (!autoplay) trial = nextInFrame(trial);
+  const sent = packet()?.trials[trial];
+  if (sent?.live && sent.snapshot !== frame) {
+    frame = sent.snapshot;
+    updateMap(false);
+  }
   $('pulse').disabled = $('path').disabled = false;
   $('placeCamp').disabled = c.beacons >= 20;
   map.setResult(d);
-  if (live && d.traffic) {
-    live.ready(d.traffic, d.motion);
-  }
   $('metrics').disabled = false;
   document.dispatchEvent(new Event('forest-ready'));
   editorState();
@@ -1324,7 +1334,7 @@ function pulse(next = trial, at, eventIndex) {
   if (snapshotChanged) {
     frame = current.snapshot;
     updateMap(false);
-    dispatch();
+    if (!current.live) dispatch();
   }
   pulsing = true;
   hasMessage = true;
@@ -1559,7 +1569,7 @@ function rows(values) {
 }
 function metrics() {
   if (!latest) return;
-  if (!latest.result) {
+  if (!latest.networkReport && (!latest.result || currentForecast)) {
     open(
       'Network & battery report',
       '<p id="reportWait" role="status">Simulating four minutes of competing traffic…</p>',
@@ -1567,12 +1577,14 @@ function metrics() {
     worker.postMessage({ id: version, metrics: true, c: packetConfig(), source, friend, dm });
     return;
   }
-  const r = latest.result,
+  const r = latest.networkReport ?? latest.result,
     m = modem(c),
     hardware = receivers(c, base.nodes);
   open(
     'Network & battery report',
-    (isolated
+    (currentForecast
+      ? '<p><strong>Separate benchmark</strong> · The map forecast and the running Network load session stay unchanged.</p>'
+      : isolated
       ? '<p><strong>With traffic</strong> · This report runs a separate test with background traffic. The map stays on Propagation only.</p>'
       : '') +
       '<p>After a minute of warm-up, the four-minute run includes ' +
@@ -1693,17 +1705,17 @@ function relocateMode(id) {
 // radio endpoints can use a finer routed pose.
 function radioPose(moment, index, walk) {
   if (walk == null) return moment.nodes[index];
-  return radioAtPose(moment.nodes[index], wearerAt(base, c, index, walk));
+  return radioAtPose(moment.nodes[index], wearerAt(base, mapMotion(), index, walk));
 }
 function poseLabel(snapshot, walk) {
-  if (!c.move) return '';
+  if (!c.move && !walk && !snapshot) return '';
   return walk == null ? ' · ' + snapshot + ' min snapshot' : ' · ' + walk + ' s into walk';
 }
 function details(focus = -1, selectedTest = trial) {
   if (!latest) return;
   replay?.pause();
   const lossAt = (from, to, snapshot, walk) => {
-    const moment = snapshot === frame ? shown : movement(base, c, snapshot * 60);
+    const moment = snapshot === frame ? shown : movement(base, mapMotion(), snapshot * 60);
     const density = moment.density ?? densityOf(moment.people);
     return pathLoss({ ...site, density }, c, radioPose(moment, from, walk), radioPose(moment, to, walk), []);
   };
@@ -1721,11 +1733,12 @@ function details(focus = -1, selectedTest = trial) {
     open,
     focus,
     lossAt,
-    nodesAt: (snapshot) => (snapshot === frame ? shown.nodes : movement(base, c, snapshot * 60).nodes),
+    nodesAt: (snapshot) => (snapshot === frame ? shown.nodes : movement(base, mapMotion(), snapshot * 60).nodes),
     check: (i, selected) => {
       const t = packet().trials[i];
-      const moment = t.snapshot === frame ? shown : movement(base, c, t.snapshot * 60);
+      const moment = t.snapshot === frame ? shown : movement(base, mapMotion(), t.snapshot * 60);
       showChecks({
+        liveTrial: packet()?.trials[0]?.live,
         open,
         request,
         c: packetConfig(),
@@ -1756,7 +1769,7 @@ function details(focus = -1, selectedTest = trial) {
         isScenario() && c.move
           ? Math.min(isSetMotion(base, c) ? Infinity : loadMinutes(c), Math.round((selected.at + end) / 60))
           : (selected.events.at(-1)?.snapshot ?? frame);
-      map.locate(id, minute === frame ? shown.nodes : movement(base, c, minute * 60).nodes);
+      map.locate(id, minute === frame ? shown.nodes : movement(base, mapMotion(), minute * 60).nodes);
     },
     link: (id, context) => link(id, null, context),
     move: relocateMode,
@@ -1878,7 +1891,7 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
   const direct = from === source && snapshot === frame;
   map.target = friend === id || !direct ? -1 : id;
   map.redraw();
-  const scene = snapshot === frame ? shown : movement(base, c, snapshot * 60);
+  const scene = snapshot === frame ? shown : movement(base, mapMotion(), snapshot * 60);
   const dest = id >= 0 ? radioPose(scene, id, walk) : clearSpot(site, point, 3);
   if (!dest) return status('Choose a point clear of parked vehicles.', 2500);
   const adjusted = id < 0 && point !== dest;
@@ -2385,6 +2398,7 @@ function startPlacement(scope) {
 function study(candidate = null, scope) {
   if (!packet()) return;
   experiment({
+    liveTrial: packet()?.trials[0]?.live,
     open,
     request,
     c: packetConfig(),
@@ -2500,10 +2514,11 @@ function downloadScenario() {
     groupSeed,
     story,
     nodes: base.nodes,
-    results: latest?.result ?? null,
+    results: live ? null : latest?.result ?? null,
+    forecast: live ? { ...loadRun.origin, ...live.snapshot() } : currentForecast,
     isolated,
     propagationOnly: latest?.quiet,
-    traffic: latest?.traffic,
+    traffic: live ? loadRun?.traffic : undefined,
   };
   a.href = URL.createObjectURL(scenarioBlob(object));
   a.download = 'forest-mesh-' + c.seed + '.json';
@@ -2511,16 +2526,107 @@ function downloadScenario() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const loadSelection = () => ({ source, friend, dm, group, frame });
+const loadTime = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+const loadSignature = () => JSON.stringify([geo, story, c]);
+function stalePreview() {
+  if (isolated || story || !loadRun || loadRun.failed) return false;
+  if (loadRun.player.at !== currentForecast?.at) return true;
+  // A paused user can change an input twice at the same boundary.
+  return JSON.stringify(loadRun.player.snapshot().edits) !== JSON.stringify(currentForecast.edits);
+}
+function disposeLoad() {
+  loadRun?.worker.terminate();
+  loadRun?.player.destroy();
+  loadRun = null;
+}
+// Keep the event heap independent of map jobs. A discarded preview, slow
+// raster or long group flood must never cancel or pause the live network.
+function startLoad() {
+  loadRun?.worker.terminate();
+  live.wait(base);
+  const id = --loadId;
+  const instance = new Worker('./engine.mjs', { type: 'module' });
+  const initial = structuredClone(packetConfig());
+  const session = loadRun = {
+    worker: instance, player: live, id, signature: loadSignature(),
+    origin: { initial, source, friend, dm },
+  };
+  const fail = error => {
+    if (loadRun !== session) return;
+    session.player.pause();
+    session.failed = true;
+    console.error('Network load stopped', error);
+    if (live) {
+      live.progress('Could not start the network. Reopen Network load to retry.');
+      status('Network load stopped. Reopen to retry.');
+    }
+  };
+  instance.onerror = instance.onmessageerror = fail;
+  instance.onmessage = ({ data: d }) => {
+    if (loadRun !== session || id !== d.id) return;
+    if (d.error) return fail(d.error);
+    if (d.grid) {
+      if (live) {
+        map.waveWindow.save(d);
+        map.refreshField(d);
+      }
+      return;
+    }
+    if (d.traffic) {
+      if (!d.traffic.load?.initialSample?.row?.byType) return fail('Update in progress');
+      session.traffic = d.traffic;
+      session.player.ready(d.traffic, d.motion);
+      if (live) {
+        editorState();
+        document.dispatchEvent(new Event('forest-ready'));
+      }
+      return;
+    }
+    if (!d.samples) return;
+    session.player.accept(d.samples);
+    // One optional waypoint ahead. Missing or mismatched assets always
+    // fall back to the same full-precision link calculation in the worker.
+    if (c.users === defaults.users && c.seed === defaults.seed && ['day', 'night'].includes(c.scene)) {
+      for (const { waypoint } of d.samples) if (waypoint) {
+        const { index } = waypoint;
+        if (index > 10) continue;
+        const prefix = setPattern(c) ? setAsset() : pathsDirectory() + (c.scene === 'day' ? 'daywalk-' : 'walk-');
+        if (!prefix) continue;
+        const name = prefix + index;
+        optionalPath(name).then(livePath => {
+          if (livePath && loadRun === session)
+            instance.postMessage({ id, index, livePath });
+        });
+      }
+    }
+  };
+  const key = geo;
+  const layout = base;
+  const pathSet = pathsDirectory() + (base.pathSet ?? (c.scene === 'night' ? 'paths' : 'afternoon'));
+  const extraKey = c.users === defaults.users && c.seed === defaults.seed && pathSet !== startupPaths
+    ? pathSet : undefined;
+  // Clone optional caches here. A simultaneous map job may transfer its copy.
+  const extra = extraKey ? optionalPath(extraKey).then(bytes => bytes?.byteLength ? bytes.slice(0) : null) : null;
+  Promise.all([pathRequest, extra]).then(([, extraCache]) => {
+    if (loadRun !== session) return;
+    instance.postMessage({ id, prepare: true, buffer, fine, paths, c: initial });
+    instance.postMessage({
+      id, key, base: layout, c: initial, source: session.origin.source, friend: session.origin.friend,
+      dm: session.origin.dm, frame: 0, live: true, continuous: true, extraKey, extraCache,
+    });
+  }).catch(fail);
+}
 function exitTraffic() {
   if (!live) return;
-  live.destroy();
+  live.hide();
+  loadRun.worker.postMessage({ resetFields: true });
   live = null;
+  map.waveWindow.reset();
+  if (loadRun?.failed) disposeLoad();
   const original = loadVisit.restore();
   loadVisit = null;
   ({ base, source, friend, dm, group, frame, trial, hasMessage, manualSendAt } = original);
   map.target = original.changed ? -1 : original.target;
-  // Invalidate any in-flight samples and field requests.
-  geo++;
   if (original.changed) {
     // A committed profile can replace a scripted departure. Drop the old
     // scenario title and send time only after restoring the chosen draft.
@@ -2532,8 +2638,13 @@ function exitTraffic() {
     hasMessage = false;
     run(false, false, replaced ? null : original.previousCase);
   } else {
-    if (placementUndo?.geo === original.geo) placementUndo.geo = geo;
-    run(false, false, original.previousCase, true);
+    if (!latest || (!hasMessage && map.signalVisible && stalePreview()))
+      run(false, false, original.previousCase, true);
+    else {
+      controls();
+      editorState();
+      map.redraw();
+    }
   }
 }
 function wire() {
@@ -2565,6 +2676,7 @@ function wire() {
   };
   $('loadTest').onclick = () => {
     if (live) return exitTraffic();
+    endIncoming(false);
     if (map.preview) map.preview.focus = -1;
     dismiss();
     stopPulse();
@@ -2576,6 +2688,15 @@ function wire() {
     });
     base = loadVisit.base;
     map.target = -1;
+    map.waveWindow.reset();
+    worker?.postMessage({ resetFields: true });
+    if (loadRun && (loadRun.failed || loadRun.signature !== loadSignature())) disposeLoad();
+    if (loadRun) {
+      live = loadRun.player;
+      live.show();
+      editorState();
+      return;
+    }
     live = trafficMode({
       map,
       c,
@@ -2584,15 +2705,20 @@ function wire() {
       track,
       open,
       exit: exitTraffic,
-      pull: (pull, inject, edits) => worker.postMessage({ id: version, pull, inject, edits }),
+      pull: (pull, inject, edits) => loadRun.worker.postMessage({ id: loadRun.id, pull, inject, edits }),
       tune(patch) {
         Object.assign(c, patch);
+        loadRun.signature = loadSignature();
         loadVisit.commit(loadSelection());
         saved.remember(c, base);
       },
-      sender: () => radioName(source) + ' → ' + (dm ? radioName(friend) : group.length ? 'Group' : 'Everyone'),
+      sender: () => {
+        const { source, friend, dm, initial } = loadRun.origin;
+        return radioName(source) + ' → ' + (dm ? radioName(friend) : initial.probeGroup.length ? 'Group' : 'Everyone');
+      },
       squadSizes() {
-        const { squads } = channelKeys(packetConfig(), base.nodes.length, source, friend < 0, base.nodes);
+        const { initial, source, friend } = loadRun.origin;
+        const { squads } = channelKeys(initial, base.nodes.length, source, friend < 0, base.nodes);
         return [...new Set(squads)].map(key => key.ids.length);
       },
       apply: (patch) => {
@@ -2616,7 +2742,8 @@ function wire() {
         run();
       },
     });
-    run();
+    startLoad();
+    editorState();
   };
   $('stories').onclick = () => {
     exitTraffic();
@@ -2743,6 +2870,7 @@ function wire() {
   };
   $('pulse').onclick = () => {
     if (!packet()) return;
+    if (stalePreview()) return run(false, true);
     pulse(nextSend());
   };
   $('path').onclick = () => {
@@ -2757,6 +2885,7 @@ function wire() {
   $('firmware').onchange = (e) => changeSettings(firmwarePatch(c, e.target.value));
   $('efExperiment').onchange = e => changeSettings({ efExperiment: e.target.checked });
   $('firmwareHelp').onclick = () => open('Firmware models', firmwareGuide(c));
+  $('experimentHelp').onclick = () => open('Experimental patches', experimentGuide());
   $('caseUpdate').onclick = () => {
     dismiss();
     pulse();
@@ -2793,6 +2922,7 @@ function wire() {
       if (b.dataset.v === 'signal') map.signalVisible = true;
       map.view = b.dataset.v;
       pressed('#views button', b);
+      if (!live && !hasMessage && map.view === 'signal' && stalePreview()) return run();
       map.redraw();
       legend();
     };

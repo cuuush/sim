@@ -1,4 +1,5 @@
 import { wikiLinks } from './wiki.mjs';
+import { benchmarkAt, benchmarkNote } from './benchmark.mjs';
 // Coverage always scores the selected audience. Keep direct reception and
 // end-to-end delivery separate, including when one member is a camp client.
 import { missedRadios } from './miss-reasons.mjs';
@@ -82,7 +83,7 @@ export function reachCard(preview, users, audience, replayAvailable = false) {
     slices.join(',') +
     ')" aria-hidden="true"></span>' +
     '<span class="count-label"><b>' +
-    (replayAvailable ? 'Next · ' : 'Preview · ') +
+    (replayAvailable ? (preview.trial?.live ? 'Last · ' : 'Next · ') : 'Preview · ') +
     hits +
     '/' +
     total +
@@ -125,9 +126,11 @@ export function areaReport({
   const { counts, total, hits, ids } = coverageCounts(preview, c.users, audience);
   const pending = preview.trial.truncated;
   const { senderMeter, senderBusy } = preview.trial;
-  const request = Number.isFinite(c.probeAt)
-    ? 'Request at ' + c.probeAt + ' s'
-    : 'Next send · test ' + (preview.testIndex + 1) + ' of 8';
+  const request = preview.trial.live
+    ? 'Network Load forecast at ' + preview.trial.at + ' s'
+    : Number.isFinite(c.probeAt)
+      ? 'Request at ' + c.probeAt + ' s'
+      : 'Next send · test ' + (preview.testIndex + 1) + ' of 8';
   open(
     'Reach by area',
     `
@@ -137,6 +140,7 @@ export function areaReport({
       compare
         ? `<div class="quiet-pair"><b>With traffic · ${hits}/${total} received</b>
       <b id="quietResult" role="status">Checking quiet channel…</b>
+      <small id="quietDelta"></small>
       <small>${senderMeter == null ? 'Detectable airtime' : 'Sender radio meter'} ${(senderMeter ?? senderBusy).toFixed(1)}% at request · ${preview.trial.events.length ? preview.trial.events[0].t.toFixed(2) + ' s to first TX' : 'No transmission'} </small></div>`
         : ''
     }
@@ -155,13 +159,14 @@ export function areaReport({
     ${c.beacons < 20 ? '<button class="outline" id="tryCamp">Test a camp beacon location</button>' : ''}`,
     false,
     `<h3>Reading the reach chart</h3>
+    ${preview.trial.live ? '<p>This forecast uses the queues and radio activity at the displayed Network Load time. Transmit takes a fresh reading if the clock has moved. Replay keeps the original result.</p>' : ''}
     <p>Direct counts recipients who heard the original sender. A relay forwards a copy to another radio. A recipient who first heard that copy counts under Via another radio.</p>
-    <p>The quiet comparison uses the same sender, audience, settings and terrain. Only this message, its retries and relays contend. Removing other traffic also changes relay timing and can change which path works. Each count describes one send.</p>
+    <p>The quiet comparison uses the same sender, audience, settings and terrain. Only this message, its retries and relays contend. Removing other traffic also changes relay timing and can change which path works. A quiet-only receiver may have lost an intermediate relay. A receiver can also succeed only with traffic when timing changes the relay order. Each count describes one send.</p>
     <p>The sender radio meter uses the same six ten-second buckets as Live, sampled at the request. Each receiver hears different interference. ${senderBusy == null ? '' : `Signals were detectable for ${senderBusy.toFixed(1)}% of the preceding minute, including signals the radio could not count.`}</p>
     <p>Already receiving means the radio had locked onto a competing packet. Interference means overlapping signals prevented decoding. Transmitting means the radio needed to listen while sending. Too weak means no completed copy reached its sensitivity threshold. Open Packet trace to inspect individual attempts.</p>
     <p>Counts include only radios in this layout. An area with no radios has no sample. On moving routes, names refer to the displayed snapshot.</p>
     <p>Select an area to inspect a missed radio first, or trace an example route if everyone was reached. Try a different modem, hop limit or camp location with the same sender.</p>
-    ${wikiLinks('misses', 'route', 'meter')}`,
+    ${wikiLinks('reach', 'misses', 'route', 'meter')}`,
   );
   compare?.(ids);
   $('trySettings').onclick = () => study();
@@ -176,6 +181,7 @@ export function areaReport({
 }
 
 export function experiment({
+  liveTrial,
   open,
   request,
   c,
@@ -194,11 +200,13 @@ export function experiment({
   const target =
     ids.length === 1 ? radioName(ids[0]) : ids.length ? 'Group of ' + (ids.length + 1) : 'Everyone';
   const location = ids.length === 1 ? nodes[source].name + ' → ' + nodes[ids[0]].name : nodes[source].name;
-  const oneSend = Number.isFinite(c.probeAt);
-  const timing = oneSend ? 'one request at ' + c.probeAt + ' s' : 'the same eight send times';
+  const at = liveTrial ? benchmarkAt : c.probeAt;
+  const oneSend = Number.isFinite(at);
+  const timing = oneSend ? 'one request at ' + at + ' s' : 'the same eight send times';
   open(
     title,
     `<p>${radioName(source)} → ${target}<br>${location} · ${isolated ? 'Propagation only' : 'With traffic'} · ${firmwareLabel(c, true)}</p>
+    ${liveTrial ? '<p class="sub">' + benchmarkNote + '</p>' : ''}
     <p class="sub">${candidate ? 'Try one extra camp radio at this point. The height is measured from local ground.' : c.firmware === 'stock' ? 'Stock allows up to seven relay hops.' : 'EF27 limits forwarding to three hops. Higher limits are hypothetical.'} Each row runs ${timing}. Tap a row to ${candidate ? 'add that beacon' : 'apply its settings'}.</p>
     <table class="checks plan"><thead><tr><th>${candidate ? 'Height' : 'Preset · hops'}</th><th>Received</th>${dm ? '<th>ACK</th>' : ''}<th>Air / send</th></tr></thead><tbody id="planRows"></tbody></table>
     <p id="checkStatus" role="status">Running test…</p>

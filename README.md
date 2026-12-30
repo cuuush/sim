@@ -194,7 +194,7 @@ Tap a handheld or gold camp beacon **before** dragging it. A first drag pans the
 
 A fresh map starts in **Afternoon**. Saved settings still restore your last crowd. Choose **Peak night** for the concentrated stage crowds used by the published stress tests.
 
-**Network load** runs until you pause it or leave. Tap a percentage to follow the listener and expand its relay share, waiting packets per radio, full queues and drops. On desktop the left panel keeps radio settings visible. Adjusting these settings starts a new run. Zoom in for more labels or use the area menu to select any of the 14 listeners. **Channel use** estimates how much packet time one radio would log there. The line shows the last minute. The blue bars count new text requests per second across the festival. Each has its own scale.
+**Network load** continues when you return to the map. Reopen it to see the same rolling graph and cumulative drops. Pause to hold the clock still. Tap a percentage to follow the listener and expand its relay share, waiting packets per radio, full queues and drops. On desktop the left panel keeps radio settings visible. Adjusting these settings starts a new run. Zoom in for more labels or use the area menu to select any of the 14 listeners. **Channel use** estimates how much packet time one radio would log there. The solid line uses the firmware buckets. The dashed line covers exactly 60 seconds. The blue bars count new text requests per second across the festival. Each has its own scale.
 
 Try a burst without resetting the simulation.
 
@@ -204,11 +204,13 @@ Try a burst without resetting the simulation.
 4. **Walk** starts the selected movement. **Hold walk** freezes positions while the radio clock runs. Campers and manually placed radios stay put. Walkers finish their trips after the departure window closes. Playback ranges from ¼× to 24×.
 5. Tap **Channel use → GPS activity** to compare movement, fix samples, new position requests, rejections and packets actually sent. The [set-change audit](DYNAMICS.md) follows one queue from request to transmission.
 
-The pace beside **texts/h** estimates how often someone starts a new text. Compare it with the last five seconds of requests and relays. [Why so many relays?](RELAY-MIX.md)
+The pace beside **texts/h** estimates how often someone starts a new text. Compare it with the last five seconds of requests and relays. [Why so many relays?](RELAY-MIX.md) · [Why traffic continues after Stop](BURST-RECOVERY.md)
 
 Rate and mix changes apply to future requests and carry over to the map and later visits in this browser. Live walk progress, queues and clocks belong to this run. Shared example links leave local preferences alone. Changing the radio, fleet or starting conditions under **Traffic settings** starts a fresh simulation.
 
-Map broadcasts, groups, DMs and single-send scenarios run a fresh packet simulation with your load settings. They place a request at 2:10, ten seconds after the start of a configured surge. The scripted Ranch exit instead starts its rush at 0:00 and requests the DM at 0:10. Scenarios set their own crowd layouts. The walk scenarios also force motion. Queues, clocks and observed airtime belong to one run. **Propagation only** and the reverse reach survey deliberately omit unrelated traffic.
+Tapping a sender forecasts a broadcast, group message or DM from the current load time. The forecast reconstructs the history of this run and simulates competing traffic through the exchange. **Transmit** refreshes the forecast if time advanced. **Replay** preserves it. Neither changes the live queues. [How congestion changes reach](LIVE-REACH.md)
+
+Before opening Network load, ordinary map sends use the configured traffic and request a packet at 2:10. Single-send scenarios start their own runs. The scripted Ranch exit instead starts its rush at 0:00 and requests the DM at 0:10. Scenarios set their own crowd layouts. The walk scenarios also force motion. Queues, clocks and observed airtime belong to one run. **Propagation only** and the reverse reach survey deliberately omit unrelated traffic.
 
 Under **Traffic settings → Movement**, choose **During sets** for gradual departures or **One set ends** to select a stage. The defaults send 5% of each audience walking over ten minutes, or 40% of the ending audience over five minutes. These are [adjustable assumptions](MOVEMENT.md). **Start walking on play** also applies the plan to map tests for the current session. On refresh the plan stays saved and the crowd starts stationary. **All sets end** applies the five-minute share to every stage. Choose 100% for a mass departure or **Gradual** for the [staggered test](REVIEW.md#what-we-brought-into-the-web-simulator). Set **2:00 surge** and **Surge spread** separately if people should also text more.
 

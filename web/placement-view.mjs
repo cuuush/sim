@@ -1,4 +1,5 @@
 import { wikiLinks } from './wiki.mjs';
+import { benchmarkAt, benchmarkNote } from './benchmark.mjs';
 import { festivalScenarios } from './scene.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -127,7 +128,8 @@ export function showPlacement(options) {
   open(
     'Optimize placement',
     `<div class="placement">
-    <p class="placement-meta">${scene.title} · ${scene.time}${c.move ? ' + ' + frame + ' min' : ''} · ${c.preset} · ${c.beacons} beacon${c.beacons === 1 ? '' : 's'}</p>
+    <p class="placement-meta">${scene.title} · ${scene.time}${c.move || options.liveTrial ? ' + ' + frame + ' min' : ''} · ${c.preset} · ${c.beacons} beacon${c.beacons === 1 ? '' : 's'}</p>
+    ${options.liveTrial ? '<p class="sub">' + benchmarkNote + ' One send per layout at ' + benchmarkAt + ' s.</p>' : ''}
     <div id="placementSearch">
       <p>Finding campground sites that reach more handhelds in both directions and keep beacons connected.</p>
       <progress id="placementProgress" max="1" value="0" aria-label="Placement search"></progress>

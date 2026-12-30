@@ -1,7 +1,8 @@
 import { stages } from './audiences.mjs';
 import { ackFrame, positionFrame, textFrame } from './frames.mjs';
 import { presets, modem } from './rf.mjs';
-import { buildOf, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
+import { buildOf, experimentGuide, firmwareOptions, firmwarePatch, sharingSummary } from './firmware.mjs';
+import { icons } from './icons.mjs';
 import { loadMinutes, relayLabel, mixedAssumptions, audienceValue, audiencePatch } from './load-controls.mjs';
 
 const count = (n) => n.toLocaleString('en-US');
@@ -130,8 +131,15 @@ export function stress({ c, open, track, apply, download, squadSizes }) {
           <label for="stress-firmware">Firmware<select id="stress-firmware" name="firmware">${firmwareOptions(c)}</select></label>
           <small id="stress-sharing"></small>
           <div id="stress-experiment-row">
-            <label for="stress-experiment">Experimental patches<input type="checkbox" id="stress-experiment" name="efExperiment" aria-describedby="stress-experiment-note"></label>
+            <div class="experiment-row">
+              <label for="stress-experiment">Experimental patches</label>
+              <button type="button" id="stress-experiment-help" aria-label="About experimental patches" aria-expanded="false" aria-controls="stress-experiment-guide" title="About experimental patches">
+                <i data-icon="help"></i>
+              </button>
+              <input type="checkbox" id="stress-experiment" name="efExperiment" aria-describedby="stress-experiment-note">
+            </div>
             <small id="stress-experiment-note">Simulator only · unshipped EF27 relay and GPS changes on handhelds</small>
+            <div id="stress-experiment-guide" hidden>${experimentGuide()}</div>
           </div>
         </div>
         <select name="preset" id="stress-preset" aria-label="Modem preset">${options}</select>
@@ -182,6 +190,13 @@ export function stress({ c, open, track, apply, download, squadSizes }) {
     true,
   );
   const root = document.getElementById('stressContainer');
+  icons();
+  const help = root.querySelector('#stress-experiment-help');
+  const guide = root.querySelector('#stress-experiment-guide');
+  help.onclick = () => {
+    guide.hidden = !guide.hidden;
+    help.setAttribute('aria-expanded', String(!guide.hidden));
+  };
   root.querySelector('#downloadLoad').onclick = download;
   root.querySelector('#watchTraffic').onclick = () => root.closest('dialog').close('watch');
   const optionsPanel = root.querySelector('.stress-options');

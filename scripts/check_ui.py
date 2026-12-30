@@ -859,21 +859,21 @@ def check_quick_test(page):
     page.locator(".replay-live").tap()
     slider = page.locator(".replay-seek")
     end = float(slider.get_attribute("max"))
-    assert abs(end - 4260.2580) < 0.001, end
+    assert abs(end - 6144.4369) < 0.001, end
     expect(page.locator(".replay-speed")).to_have_value("1")
-    expect(page.locator(".replay-landmarks")).to_contain_text("428 TX · 306 after delivery")
-    expect(page.locator(".replay-ticks i")).to_have_count(428)
-    expect(page.locator(".replay-ticks em")).to_have_count(569)
+    expect(page.locator(".replay-landmarks")).to_contain_text("715 TX · 640 after delivery")
+    expect(page.locator(".replay-ticks i")).to_have_count(715)
+    expect(page.locator(".replay-ticks em")).to_have_count(1307)
     page.locator(".replay-arrival").tap()
-    assert abs(float(slider.input_value()) - 267.0497) < .001
+    assert abs(float(slider.input_value()) - 97.828) < .001
     expect(page.locator(".replay-progress")).to_contain_text("4 of 4 friends reached")
     expect(page.locator(".replay-play")).to_have_text("Play")
     # The landmark names the end, but seeking shows this packet from its start.
     page.locator(".replay-final").tap()
-    assert abs(float(slider.input_value()) - 4260.0363) < .001, slider.input_value()
-    # The final transmission empties the Medium Fast queue. The Turbo
-    # comparison below exercises a queue exit after the last transmission.
-    expect(page.locator(".replay-clear")).to_have_count(0)
+    assert abs(float(slider.input_value()) - 5242.8317) < .001, slider.input_value()
+    # Both gate examples have queued copies after the final transmission.
+    expect(page.locator(".replay-waiting")).to_have_text("2 queued")
+    page.locator(".replay-clear").tap()
     slider.press("End")
     expect(page.locator(".replay-waiting")).to_have_text("0 queued")
     expect(page.locator(".replay-play")).to_have_text("Replay")
@@ -885,12 +885,12 @@ def check_quick_test(page):
     slider.press("End")
     page.locator(".replay-details").tap()
     expect(page.locator("#dialog")).not_to_contain_text("Unresolved at cutoff")
-    expect(page.locator(".case-clock").first).to_contain_text("Last TX 4260.26 s")
-    expect(page.locator(".case-review")).to_contain_text("306 started after delivery")
-    expect(page.locator(".case-review")).not_to_contain_text("Queue cleared at")
-    expect(page.locator(".queue-counts summary")).to_contain_text("351 rejected · 217 evicted · 1 cancelled")
+    expect(page.locator(".case-clock").first).to_contain_text("Last TX 5243.05 s")
+    expect(page.locator(".case-review")).to_contain_text("640 started after delivery")
+    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 6144.44 s")
+    expect(page.locator(".queue-counts summary")).to_contain_text("895 rejected · 411 evicted · 1 cancelled")
     page.locator(".queue-counts summary").tap()
-    expect(page.locator(".queue-counts")).to_contain_text("182 followed the ID leaving")
+    expect(page.locator(".queue-counts")).to_contain_text("272 followed the ID leaving")
     page.locator(".queue-counts summary").tap()
     people = page.locator(".case-friends li span")
     expect(people).to_have_count(4)
@@ -904,8 +904,8 @@ def check_quick_test(page):
     expect(pair).to_contain_text("Now · Medium Turbo")
     page.locator(".replay-live").tap()
     page.locator(".replay-final").tap()
-    assert abs(float(slider.input_value()) - 3561.1253) < .001
-    expect(page.locator(".replay-waiting")).to_have_text("2 queued")
+    assert abs(float(slider.input_value()) - 3235.0151) < .001
+    expect(page.locator(".replay-waiting")).to_have_text("1 queued")
     page.locator(".replay-clear").tap()
     expect(page.locator(".replay-waiting")).to_have_text("0 queued")
     expect(page.locator(".replay-play")).to_have_text("Replay")
@@ -918,7 +918,7 @@ def check_quick_test(page):
     expect(pair).to_be_visible()
     page.locator(".replay-details").tap()
     expect(page.locator(".case-change")).to_contain_text("Medium Fast → Medium Turbo", timeout=TIMEOUT)
-    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 3701.23 s")
+    expect(page.locator(".case-review")).to_contain_text("Queue cleared at 3680.34 s")
     assert names == people.all_text_contents()
     expect(page.locator(".case-change")).to_contain_text("Last delivery was")
     check_width(page)
@@ -935,7 +935,7 @@ def check_quick_test(page):
     assert slider.evaluate("el => Math.abs(el.valueAsNumber - Number(el.max)) < 1e-6")
     times = page.locator(".case-friends li b").all_text_contents()
     last = max(float(t.split()[0]) / (1000 if t.endswith(" ms") else 1) for t in times)
-    assert abs(last - 221.48) < 0.01 and abs(float(slider.get_attribute("max")) - 3701.2254) < 0.001
+    assert abs(last - 1227.11) < 0.01 and abs(float(slider.get_attribute("max")) - 3680.3389) < 0.001
     expect(page.locator(".case-clock").first).to_contain_text("Last delivery")
     page.locator("#caseChoose").tap()
     page.locator('[data-story="lone"]').tap()
@@ -958,6 +958,10 @@ def check_quick_test(page):
     # The population change also scales the offered message rate. Check
     # both full-run totals and the two settings in this short run's Review.
     expect(pair.locator("span > small")).to_have_text(["499", "99"])
+    # Open this run's Review explicitly. The previous comparison stays
+    # in the hidden dialog until Review opens or the new replay ends.
+    if not page.locator("#dialog").is_visible():
+        page.locator(".replay-details").tap()
     expect(page.locator(".case-change")).to_contain_text("500 handhelds → 100 handhelds")
     expect(page.locator(".case-change")).to_contain_text("400 messages/h → 80 messages/h")
     expect(page.locator(".case-name")).to_contain_text("Camp AC")

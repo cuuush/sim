@@ -1700,7 +1700,13 @@ tr.highlight {
   display: flex;
   align-items: center;
 }
-#firmwareHelp {
+.experiment-row {
+  display: flex;
+  align-items: center;
+}
+.experiment-row input { margin-left: auto; }
+#firmwareHelp,
+.experiment-row button {
   color: var(--blue);
   width: 34px;
   height: 36px;

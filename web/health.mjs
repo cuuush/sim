@@ -21,6 +21,8 @@ const snapshot = (totals) => ({
   ...totals,
   radios: 0,
   pending: 0,
+  dmRelays: 0,
+  positions: 0,
   queuedRadios: 0,
   full: 0,
   maxDepth: 0,
@@ -98,9 +100,11 @@ export function queueHealth(scans, points, duration, routeTime = t => t, locatio
       const q = queues[id],
         count = q.length;
       depth[(rolling ? 0 : s) * n + id] = count;
-      let oldest = 0;
+      let oldest = 0, dmRelays = 0, positions = 0;
       for (const entry of q) {
         oldest = Math.max(oldest, s - entry.queuedAt);
+        if (entry.wave && entry.p.text && entry.p.pki) dmRelays++;
+        if (entry.p.kind === 'position' || entry.p.kind === 'privateFix') positions++;
         const m = entry.p.message;
         if (!entry.wave && m && m.start == null) waiting.add(m);
       }
@@ -111,6 +115,8 @@ export function queueHealth(scans, points, duration, routeTime = t => t, locatio
         area.radios++;
         if (!count) continue;
         area.pending += count;
+        area.dmRelays += dmRelays;
+        area.positions += positions;
         area.queuedRadios++;
         if (count === queueCapacity) area.full++;
         area.maxDepth = Math.max(area.maxDepth, count);

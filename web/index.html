@@ -188,10 +188,13 @@
               <select id="firmware" aria-describedby="firmwareHint"></select>
             </div>
             <p id="firmwareHint"></p>
-            <label id="experimentRow" for="efExperiment">
-              <span>Experimental patches</span>
+            <div class="experiment-row" id="experimentRow">
+              <label for="efExperiment">Experimental patches</label>
+              <button type="button" id="experimentHelp" aria-label="About experimental patches" aria-haspopup="dialog" title="About experimental patches">
+                <i data-icon="help"></i>
+              </button>
               <input type="checkbox" id="efExperiment" aria-describedby="experimentHint" />
-            </label>
+            </div>
             <small id="experimentHint">Simulator only · unshipped EF27 changes</small>
             <div class="row">
               <label for="preset">Modem preset</label

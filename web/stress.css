@@ -179,6 +179,13 @@
   color: var(--blue);
   margin-top: 5px;
 }
+#stress-experiment-guide {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #18272d;
+  font-size: 13px;
+}
 #body #stress-preset,
 #body #stress-positionProfile {
   min-width: 0;
