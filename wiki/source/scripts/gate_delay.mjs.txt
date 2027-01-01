@@ -1,0 +1,68 @@
+// Compare identical RF paths and user requests under the two gate squad models.
+import { webDefaults, festivalScenarios, generate } from '../web/scene.mjs';
+import { setup } from '../web/journeys.mjs';
+import { storyConfig } from '../web/scenarios.mjs';
+import { campLayout, restoreCamp } from '../web/settings.mjs';
+import { channelKeys, receptionPath, trialEnd } from '../web/forwarding.mjs';
+import { snapshot, siteTag, unpackPaths } from '../web/paths.mjs';
+import { densityOf } from '../web/rf.mjs';
+import { auditLoad } from '../web/network.mjs';
+import { grid, siteData } from './radio_audit.mjs';
+
+const site = siteData();
+site.tag = siteTag(site);
+const defaults = { ...webDefaults, ...festivalScenarios.day, scene: 'day', preset: 'MediumTurbo' };
+const { base, source, group, config } = setup(storyConfig(defaults), 'gate', site);
+restoreCamp(base, site, campLayout(generate(defaults, site)));
+// Retain the original scripted payload and workload even if the picker
+// offers newer conversation profiles or defaults.
+const c = { ...config, preset: 'MediumTurbo', phoneIngress: false, move: false, burst: 0, shortTexts: false,
+  messagesPerHour: null, textMix: null, conversationReplyShare: 0,
+  probeText: 'Made it through the gate. Meet at Tripolee in 15?', probeGroup: group, probeAt: 130 };
+const scan = snapshot({ ...site, density: densityOf(base.people) }, c, base.nodes, null,
+  unpackPaths(grid('2026/afternoon')));
+const rosters = channelKeys(c, base.nodes.length, source, false, base.nodes).squads;
+for (const separateProbeGroup of [false, true]) {
+  const options = { ...c, separateProbeGroup };
+  const { squads } = channelKeys(options, base.nodes.length, source, true, base.nodes);
+  const changed = squads.filter((key, i) => key.ids.length !== rosters[i].ids.length ||
+    !key.ids.every(id => rosters[i].members[id])).length;
+  const served = new WeakMap(), beforeTransmission = [];
+  const audit = {
+    onService(radio, entry, remaining) {
+      if (entry.p.kind === 'probe')
+        beforeTransmission[entry.p.events.length] = served.get(entry) ?? {};
+      const type = entry.p.kind === 'text' ? (entry.p.group ? 'group' : 'public') : entry.p.kind;
+      for (const queued of remaining) if (queued.p.kind === 'probe') {
+        let counts = served.get(queued);
+        if (!counts) {
+          counts = {};
+          served.set(queued, counts);
+        }
+        counts[type] = (counts[type] ?? 0) + 1;
+      }
+    },
+  };
+  const { trials: [t], load } = auditLoad(options, [scan], audit, source);
+  const times = group.map(id => ({ id, area: base.nodes[id].name, seconds: t.forward[id].at }));
+  const last = Math.max(...times.map(r => r.seconds ?? -Infinity));
+  const routes = times.filter(r => r.seconds === last).map(({ id }) => ({
+    recipient: id,
+    legs: receptionPath(t, id).map(({ from, to, tx, dbm }) => {
+      const e = t.events[tx];
+      return { from, to, dbm, tx, wave: e.wave, queued: e.queuedAt, start: e.t, end: e.end,
+        wait: e.waitMs / 1000, firstHead: e.toHeadMs / 1000, ahead: e.ahead, overtaken: e.overtaken,
+        rxRestarts: e.rxRestarts, busyChecks: e.busyChecks, opaque: e.opaque,
+        servicedWhileWaiting: beforeTransmission[tx] };
+    }),
+  }));
+  const counts = audit.atRequest.map(q => q.waiting);
+  const lastTx = t.events.at(-1);
+  console.log(JSON.stringify({ seed: c.seed, preset: c.preset, source, separateProbeGroup, changed,
+    times, routes, senderMeter: t.senderMeter, senderDetectable: t.senderBusy,
+    preRequest: { pending: counts.reduce((a,b) => a+b, 0), fullRadios: counts.filter(n => n === 16).length,
+      requests: load.messages.filter(m => m.born < c.probeAt).length },
+    transmissions: t.events.length, afterLast: t.events.filter(e => e.t >= last).length,
+    lastTx: { from: lastTx.from, queueWait: lastTx.waitMs / 1000, end: lastTx.end },
+    clear: trialEnd(t), queue: t.queueStats }));
+}

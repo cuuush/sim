@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fridayFleet } from '../web/festival-program.mjs';
+import { webDefaults, generate } from '../web/scene.mjs';
+import { channelKeys } from '../web/forwarding.mjs';
+import { auditLoad } from '../web/network.mjs';
+import { mixedAssumptions } from '../web/load-controls.mjs';
+
+const config = { ...fridayFleet(webDefaults), users: 40, beacons: 0, attendees: 10000,
+  collectText: true, loadMinutes: 10, messagesPerHour: 250 };
+const { nodes } = generate(config);
+const loss = Float32Array.from({ length: nodes.length ** 2 }, (_, i) =>
+  Math.abs(i % nodes.length - Math.floor(i / nodes.length)) <= 2 ? 101 : Infinity);
+const scans = [0, 1, 2, 3].map(minute => ({
+  nodes: nodes.map(p => ({ ...p, x: p.x + minute * 90 })), loss,
+}));
+
+test('Friday shared keys govern readable private texts, GPS and replies independently of forwarding', () => {
+  const { squads } = channelKeys(config, nodes.length, 0, false, nodes);
+  const members = squads.filter(key => key.targets).length;
+  assert.ok(members > 0 && members < config.users);
+  const sizes = [...new Set(squads)].map(s => s.ids.length);
+  assert.ok(mixedAssumptions(config, sizes).includes(members + ' members'));
+  const senders = new Set(), opaqueRelays = new Set(), reads = [];
+  const r = auditLoad(config, scans, {
+    onFix(from, to) { reads.push([from, to]); },
+    onService(from, entry) {
+      const p = entry.p;
+      if (!entry.wave && p.kind === 'privateFix') {
+        assert.equal(p.size, 42);
+        senders.add(from);
+        assert.equal(squads[from].targets, p.group.targets);
+      }
+      if (entry.wave && entry.opaque && !squads[from].targets) opaqueRelays.add(from);
+    },
+  });
+  assert.ok(senders.size > 0 && senders.size < members);
+  for (const id of senders) assert.ok(squads[id].targets > 0);
+  assert.ok(reads.length > 0 && reads.every(([from, to]) => squads[from] === squads[to]));
+  assert.ok(opaqueRelays.size > 0, 'unprovisioned clients can forward private frames');
+  for (const m of r.load.messages.filter(m => m.kind === 'text' && m.private)) {
+    assert.ok(squads[m.from].targets > 0);
+    assert.deepEqual(m.recipientIds, squads[m.from].ids.filter(id => id !== m.from));
+  }
+  assert.equal(r.humanReplies, r.load.messages.filter(m => m.replyTo).length);
+  assert.equal(r.unavailableSquadRequests, 0);
+  const noGps = { ...config, privatePositionShare: 0 };
+  assert.equal(auditLoad(noGps, scans, {}).sentPos, 0);
+  const allGps = new Set();
+  auditLoad({ ...config, privatePositionShare: 100 }, scans, {
+    onService(from, entry) {
+      if (!entry.wave && entry.p.kind === 'privateFix') allGps.add(from);
+    },
+  });
+  assert.equal(allGps.size, members);
+});
+
+test('with no provisioned Friday crews a group-only mix creates no private traffic', () => {
+  const r = auditLoad({ ...config, squadShare: 0, textMix: { public: 0, group: 100, dm: 0 } }, scans, {});
+  assert.ok(r.unavailableSquadRequests > 0);
+  assert.equal(r.sentPos, 0);
+  assert.equal(r.humanReplies, 0);
+  assert.equal(r.load.messages.length, 0);
+});

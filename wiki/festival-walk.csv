@@ -1,0 +1,4 @@
+scenario,people,travelers,active_handhelds,completed_legs_4h,camp_service_visits_4h,median_leg_m,p90_leg_min,median_transit_mps,median_stop_min,in_transit_at_10min,in_transit_at_60min,in_transit_at_120min,in_transit_at_180min,in_transit_at_245min,meet_first_s,meet_last_s,stage_origins,stage_sampled,stage_connected,stage_travelers,camp_origins,camp_sampled,camp_connected,camp_travelers,path_origins,path_sampled,path_connected,path_travelers
+friday-arrival,50000,29507,319,119031,9253,907,26.6,0.98,18.8,4896,9354,9523,8114,3270,406,406,14000,9860,9860,9859,20500,14533,13842,12190,15500,11083,10875,7458
+friday-meet,50000,29509,321,119043,9253,907,26.6,0.98,18.8,4899,9351,9517,8133,3273,439,608,14000,9860,9860,9859,20500,14535,13844,12192,15500,11083,10875,7458
+friday-break,50000,28062,308,131520,9006,679,19.9,0.93,19.0,5809,8029,6438,7719,3536,,,33500,23477,23477,21553,10000,6976,6659,4181,6500,4749,4667,2328

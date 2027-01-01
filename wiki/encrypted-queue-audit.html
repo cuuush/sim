@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private group message queues · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>10</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="festival-day-audit.html">Festival-day realism and missing behavior</a></li><li><a href="gate-delay.html">Why one gate message took 20 minutes</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section" open><summary>Network load and delivery <small>15</small></summary>
+    <ul><li><a href="live-reach.html">How congestion changes reach</a></li><li><a href="burst-recovery.html">Why traffic continues after Stop</a></li><li><a href="relay-mix.html">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="encrypted-queue-audit.html" aria-current="page">Private group message queues</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
+    <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      <details class="toc"><summary>On this page</summary><a href="#reading-the-gate-replay">Reading the gate replay</a><a href="#what-the-relay-does">What the relay does</a><a href="#why-the-last-relay-can-be-hours-late">Why the last relay can be hours late</a><a href="#what-the-simulator-assumes">What the simulator assumes</a><a href="#reproduce-the-source-checks">Reproduce the source checks</a></details></aside>
+      <article><div class="meta"><a href="./">Network load and delivery</a><a href="source/ENCRYPTED-QUEUE-AUDIT.md.txt">Markdown →</a></div>
+<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>
+
+      <h1 id="why-can-a-private-text-keep-relaying">Why can a private text keep relaying?</h1>
+<p>One group send creates <strong>one channel broadcast</strong> for the whole group. A nearby radio can receive an intact frame without having the key to read it. That radio can queue a relay and keep it even after hearing a neighbor forward the same text. A friend’s first decode, the sender hearing an echo and the last copy leaving a queue are three different events.</p>
+<h2 id="reading-the-gate-replay">Reading the gate replay</h2>
+<p>The count above the map includes radios that heard the signal, even when the payload was unreadable. <strong>Review</strong> counts intended friends who could read the text. Expand <strong>Relays without the key</strong> to see what the other radios did, including how long the copies waited and how many were rejected or evicted. The simulator can see all queues. A person using a Meshtastic phone app has only local observations.</p>
+<p>The current Medium Fast gate example has 500 handhelds, ten camp radios and a two-second interval between new phone texts on the same radio. It uses a different fleet and input model from the five-camp experiment below. All times are simulated seconds since the request.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Current gate profile</th>
+<th align="right">All four received</th>
+<th align="right">Sends without key / all sends</th>
+<th align="right">Final transmission ended</th>
+<th align="right">Last queue exit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Stock</td>
+<td align="right">61.94 s</td>
+<td align="right">809 / 815</td>
+<td align="right">4,428.20 s</td>
+<td align="right">4,574.84 s</td>
+</tr>
+<tr>
+<td>EF27</td>
+<td align="right">44.39 s</td>
+<td align="right">559 / 564</td>
+<td align="right">3,088.70 s</td>
+<td align="right">3,434.00 s</td>
+</tr>
+</tbody></table>
+</div><p>Both <a href="source/scripts/check_firmware.py.txt">mobile gate traces</a> matched the <a href="receivers/firmware-current.csv">current firmware comparison</a>. This single layout cannot establish which firmware would be faster at a festival.</p>
+<h2 id="what-the-relay-does">What the relay does</h2>
+<p>The <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100">EF27 draft</a> and <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.cpp#L30-L100">Meshtastic 2.8.4 Alpha</a> have the same opaque forwarding code. With ordinary CLIENT radios on ALL, an eligible unreadable copy takes a separate path <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L1966-L1999">before ordinary duplicate cancellation</a>.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>At one radio without the group key</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>No hops left, relay disabled or another next hop requested</td>
+<td>No relay and no entry in the opaque history.</td>
+</tr>
+<tr>
+<td>First eligible copy</td>
+<td>Record sender and packet ID, then try the transmit queue. A full queue can reject it while the history entry survives.</td>
+</tr>
+<tr>
+<td>Another forwarded copy of that pair</td>
+<td>Skip the new offer. Keep the earlier queue entry. The duplicate does not refresh history.</td>
+</tr>
+<tr>
+<td>Direct repeat from the origin with <code>hop_start == hop_limit &gt; 0</code></td>
+<td>Try again even if the first copy is still waiting. Both can occupy slots.</td>
+</tr>
+<tr>
+<td>After 32 other distinct eligible insertions</td>
+<td>The oldest ID has fallen out of history. A forwarded duplicate can enter again.</td>
+</tr>
+</tbody></table>
+</div><p>The <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioInterface.h#L19">16-slot queue</a> has no ordinary elapsed-time expiry. <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/MeshPacketQueue.cpp#L18-L90">Priority is local</a>. An unreadable group copy gets 64 because the <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L621-L623">broadcast ACK flag is cleared</a>. An unreadable direct message gets 70 with <code>want_ack</code>, otherwise 64. A readable text normally gets 100 and a readable routing acknowledgment gets 120. A relay wins an equal-priority tie against a local send. Displacing a normal packet in a full queue requires higher priority.</p>
+<h2 id="why-the-last-relay-can-be-hours-late">Why the last relay can be hours late</h2>
+<p>We held the gate, sender, four intended friends, background channel memberships and offered traffic settings fixed. The case uses 500 handhelds, five camp clients, seed 42, Medium Fast and three hops. For each firmware profile we changed who could read <strong>only the selected broadcast</strong>. At the request, both runs in each pair had identical queue depths, unreadable counts and oldest ages at every radio. Their first transmission times matched. Later traffic can diverge because radios hear different copies and retry differently.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Firmware and readership</th>
+<th align="right">Friends within 30 s</th>
+<th align="right">Friends eventually</th>
+<th align="right">All four reached</th>
+<th align="right">Transmissions</th>
+<th align="right">Last transmission</th>
+<th align="right">Last queue exit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>EF27 · private group</td>
+<td align="right">2</td>
+<td align="right">4</td>
+<td align="right">106.65 s</td>
+<td align="right">676</td>
+<td align="right">4,289.27 s</td>
+<td align="right">7,272.77 s</td>
+</tr>
+<tr>
+<td>EF27 · all radios</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right">Never</td>
+<td align="right">28</td>
+<td align="right">22.35 s</td>
+<td align="right">22.35 s</td>
+</tr>
+<tr>
+<td>Stock · private group</td>
+<td align="right">3</td>
+<td align="right">4</td>
+<td align="right">33.87 s</td>
+<td align="right">809</td>
+<td align="right">4,416.65 s</td>
+<td align="right">5,012.62 s</td>
+</tr>
+<tr>
+<td>Stock · all radios</td>
+<td align="right">2</td>
+<td align="right">4</td>
+<td align="right">403.76 s</td>
+<td align="right">160</td>
+<td align="right">473.01 s</td>
+<td align="right">473.01 s</td>
+</tr>
+</tbody></table>
+</div><p>Radio firmware can forward an unreadable frame at a lower priority, keep its copy after hearing a neighbor and accept the same ID after history turnover. These effects interact. They explain why the private text generated many more transmissions. The comparison changes forwarding eligibility, priorities and suppression together. It says nothing about the time a processor spends encrypting a payload. Reducing the number of copies did <strong>not</strong> improve timely four-person delivery in these examples.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Private request, only relays without the key</th>
+<th align="right">EF27</th>
+<th align="right">Stock</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Attempts to enter a queue</td>
+<td align="right">998</td>
+<td align="right">1,046</td>
+</tr>
+<tr>
+<td>Rejected on arrival</td>
+<td align="right">192</td>
+<td align="right">121</td>
+</tr>
+<tr>
+<td>Admitted, later evicted</td>
+<td align="right">131</td>
+<td align="right">117</td>
+</tr>
+<tr>
+<td>Admitted, later transmitted</td>
+<td align="right">675</td>
+<td align="right">808</td>
+</tr>
+<tr>
+<td>Cancelled on hearing a repeat</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>Transmitted after hearing a repeat while queued</td>
+<td align="right">602</td>
+<td align="right">730</td>
+</tr>
+<tr>
+<td>Transmitted copies readmitted after 32-entry history turnover</td>
+<td align="right">330</td>
+<td align="right">314</td>
+</tr>
+<tr>
+<td>Transmitted after all friends received the text</td>
+<td align="right">554</td>
+<td align="right">733</td>
+</tr>
+<tr>
+<td>Median wait among transmissions</td>
+<td align="right">132.02 s</td>
+<td align="right">64.13 s</td>
+</tr>
+<tr>
+<td>90th percentile wait among transmissions</td>
+<td align="right">674.39 s</td>
+<td align="right">513.61 s</td>
+</tr>
+</tbody></table>
+</div><p>Each queue attempt ends in a rejection, eviction, cancellation or transmission. The three rows describing later transmissions overlap. Rejected attempts never occupied a slot. In the EF27 run, 54 unreadable DMs, 58 readable texts and 19 acknowledgments displaced the 131 evicted copies. The final copy spent 5,169.43 seconds in radio 339’s queue and was evicted by a priority-70 packet. The earlier last transmission therefore understated how long the request occupied queue space.</p>
+<p>Before the send, 2,219 of 2,238 waiting packets on EF27 and 2,082 of 2,148 on stock were unreadable to the relays holding them. These are totals across all radios. The model counts each copy separately, including private positions and DMs. A radio cannot inspect another device’s queue from a phone. The simulator exposes this information to diagnose congestion.</p>
+<p>This is a stationary comparison on one layout, with the five-camp reference profile and its historical phone input. It is separate from the walking Friday scenarios. Each build also carries its own GPS settings. Reproduce the paired runs with <code>node scripts/encrypted_group_queues.mjs</code>. <a href="source/scripts/encrypted_group_queues.mjs.txt">Experiment</a> · <a href="encrypted-group-runs.csv">Delivery and final queue exits</a> · <a href="encrypted-group-queues.csv">Queue accounting by role</a> · <a href="queue-pressure.html">Earlier five-seed sensitivity study</a></p>
+<h2 id="what-the-simulator-assumes">What the simulator assumes</h2>
+<ul>
+<li><a href="source/web/forwarding.mjs.txt">Private channels</a> use fixed member lists. A <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Channels.cpp#L258-L288">disabled slot</a> is unusable. An enabled secondary with an unset key can inherit the primary key. An unmatched channel or an unsuccessful channel-hash match can still permit <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L929-L969">opaque forwarding by a third party</a>. The simulator assumes correct provisioning and skips key lookup.</li>
+<li><a href="source/web/network.mjs.txt">Opaque history</a> uses the same insertion rule. <a href="source/web/forwarding.mjs.txt">Readable broadcasts</a> can reenter forwarding after both the 240-packet radio history and the 50-text history turn over. The <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/modules/TextMessageModule.cpp#L56-L64">firmware text list</a> checks ID alone, so two senders reusing an ID can collide. The model assigns unique identities and credits each friend once.</li>
+<li>A group echo can stop retries without any friend decoding the text. A PKI direct message can receive a recipient ACK. The simulator assumes known peers and a common return channel. Real firmware can <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L85-L94">select the stored peer channel</a>. Relays lacking its key cannot read that ACK to <a href="https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.cpp#L412-L429">cancel a waiting DM</a>. <a href="https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1364-L1392">PKI fallback</a> requires an unusable local channel and a known destination key. A valid local channel with a different peer key can still lose the ACK.</li>
+</ul>
+<h2 id="reproduce-the-source-checks">Reproduce the source checks</h2>
+<p>The <a href="source/scripts/check_rebroadcast.py.txt">relay tests</a> compiled both pinned revisions. Each passed 1,152 combinations of role, mode and packet fields, including 108 eligible cases. Additional checks covered return channels, repeated origin sends, priority and removing one matching copy. The <a href="source/scripts/check_ef27_queue.py.txt">queue tests</a> verified turnover even with rejected offers. These host tests supply packet classifications and synthetic device state. They establish queue behavior. <a href="queue-pressure.html">Radio timing still needs field measurements</a>.</p>
+<pre><code class="language-sh">python3 scripts/check_rebroadcast.py /path/to/ef27 --stock /path/to/stock
+python3 scripts/check_ef27_queue.py /path/to/ef27 --stock /path/to/stock
+node --test simtests/forwarding.test.mjs simtests/ef-queue-audit.test.mjs simtests/reliability.test.mjs
+</code></pre>
+
+      <div class="end"><a href="./">← Wiki home</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

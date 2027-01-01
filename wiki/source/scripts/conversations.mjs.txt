@@ -1,0 +1,35 @@
+// One matched four-minute afternoon window per seed, independent of the gate probe.
+import assert from 'node:assert/strict';
+import { webDefaults, festivalScenarios, generate } from '../web/scene.mjs';
+import { densityOf, matrix } from '../web/rf.mjs';
+import { auditLoad } from '../web/network.mjs';
+import { siteData } from './radio_audit.mjs';
+
+const seeds = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [42, 71, 91];
+const site = siteData();
+function median(values) {
+  const sorted = values.toSorted((a, b) => a - b);
+  return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+}
+for (const seed of seeds) {
+  assert.ok(Number.isSafeInteger(seed));
+  const c = { ...webDefaults, ...festivalScenarios.day, scene: 'day', preset: 'MediumTurbo',
+    seed, users: 500, collectText: true, move: false, messagesPerHour: 400 };
+  const { nodes, people } = generate(c, site);
+  const terrain = { ...site, density: densityOf(people) };
+  const scan = { nodes, terrain, loss: matrix(terrain, c, nodes) };
+  let starters;
+  for (const conversationReplyShare of [0, 50]) {
+    const audit = {};
+    const result = auditLoad({ ...c, conversationReplyShare }, [scan], audit);
+    const offers = result.load.messages.filter(m => !m.replyTo).map(m =>
+      [m.born, m.from, m.to, m.bytes, m.private, m.recipientIds]);
+    if (starters) assert.deepEqual(offers, starters);
+    else starters = offers;
+    console.log(JSON.stringify({ seed, conversationReplyShare, starters: starters.length,
+      humanReplies: result.humanReplies, transmissions: result.attempts,
+      medianHandheldMeter: median(audit.readings.map(median)), detectable: result.busy,
+      channelWithin30: result.textWithin30, channelTargets: result.textTargets,
+      dmWithin30: result.dmWithin30, dms: result.dm }));
+  }
+}

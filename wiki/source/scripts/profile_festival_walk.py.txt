@@ -1,0 +1,224 @@
+"""Measure the real live packet worker and map in a touch viewport. Requires Python Playwright and Chromium."""
+import argparse
+import functools
+import http.server
+import json
+import math
+import shutil
+import threading
+from time import perf_counter
+
+from playwright.sync_api import sync_playwright
+
+from profile_mobile import QuietHandler
+
+
+OBSERVE = """
+window.walkProfile = {samples: [], replies: [], frames: [], tasks: []};
+const profile = window.walkProfile;
+window.addEventListener('error', event => { if (event.error) profile.error = event.message; });
+new PerformanceObserver(list => {
+  for (const e of list.getEntries()) profile.tasks.push([e.startTime,e.duration]);
+}).observe({type:'longtask',buffered:true});
+window.Worker = class extends Worker {
+  constructor(...args) {
+    super(...args);
+    this.addEventListener('message', ({data}) => {
+      if (data.error) profile.error = data.error;
+      if (data.result?.festival) {
+        profile.report = data.result.festival;
+        profile.recorded = data.recorded;
+        profile.arrivals = data.meetupArrivals;
+        profile.radios = data.result.trials[0].forward.length;
+      }
+      if (data.samples?.length) {
+        const now = performance.now();
+        profile.replies.push([now,now - this.pullAt,data.samples.length]);
+        for (const s of data.samples) {
+          const m = s.row.movement;
+          profile.samples.push([now,s.t,s.walk,m?.enRoute ?? 0,m?.travelers,m?.gate,m?.vendor,m?.changes]);
+        }
+      }
+    });
+  }
+  postMessage(data, ...rest) {
+    if (data.pull) this.pullAt = performance.now();
+    if (data.c?.users && data.base) profile.fleet = [data.c.users, data.c.attendees];
+    if (data.continuous && data.c) profile.config = [data.c.users,data.c.attendees,data.c.setMotion];
+    return super.postMessage(data,...rest);
+  }
+};
+function frame(t) {
+  if (profile.start) profile.frames.push(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+"""
+
+
+def percentile(values, pct):
+    ordered = sorted(values)
+    return round(ordered[max(0, math.ceil(len(values) * pct) - 1)], 2) if ordered else None
+
+
+def measure_pan(page, cdp):
+    assert page.evaluate("document.elementFromPoint(195, 200)?.closest('canvas') != null"), "touch must start over the map"
+    clock = """() => {
+      const live = document.querySelector('.live-time')?.textContent;
+      if (live) { const [m,s] = live.split(':').map(Number); return 60*m + s; }
+      return document.querySelector('.replay-seek').valueAsNumber;
+    }"""
+    old_time = page.evaluate(clock)
+    pan_start = page.evaluate("performance.now()")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 195, "y": 200}]})
+    for step in range(1, 21):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove",
+                 "touchPoints": [{"x": 195 - step * 4, "y": 200 + step * 2}]})
+        page.wait_for_timeout(35)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(100)
+    pan_end = page.evaluate("performance.now()")
+    elapsed = page.evaluate(clock) - old_time
+    frames = page.evaluate("walkProfile.frames")
+    times = [t for t in frames if pan_start <= t <= pan_end]
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    return dict(pan_frames=len(times), pan_played_s=round(elapsed, 2), pan_raf_p95_ms=percentile(gaps, .95),
+                pan_raf_max_ms=percentile(gaps, 1), pan_wall_s=round((pan_end - pan_start) / 1000, 2))
+
+
+def measure(browser, url, args):
+    page = browser.new_page(viewport={"width": 393, "height": 852}, device_scale_factor=2,
+                            is_mobile=True, has_touch=True)
+    page.set_default_timeout(360_000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": args.slowdown})
+    page.add_init_script(OBSERVE)
+    begin = perf_counter()
+    if args.story:
+        page.goto(url + '?scenario=' + args.story)
+        page.wait_for_selector('.replay-play:visible')
+        ready = perf_counter()
+        page.evaluate("walkProfile.start = performance.now()")
+        start = page.locator('.replay-seek').input_value()
+        page.wait_for_timeout(3000)
+        current = page.locator('.replay-seek').input_value()
+        assert current != start, "the replay clock must advance"
+        times = page.evaluate("walkProfile.frames")
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        pan = measure_pan(page, cdp)
+        fleet = page.evaluate("walkProfile.fleet")
+        assert fleet == [500, 50000], fleet
+        assert not errors, errors
+        replay = dict(chromium=browser.version, story=args.story, fleet=fleet, viewport=[393, 852], dpr=2,
+                      throttle=args.slowdown, time_to_replay_s=round(ready - begin, 2),
+                      replay_p95_ms=percentile(gaps,.95), replay_max_ms=percentile(gaps,1), **pan)
+        if not args.story_live:
+            page.close()
+            return replay
+        details = page.evaluate("""() => {
+          const {recorded, report, arrivals, radios} = walkProfile;
+          return {recorded, report, arrivals, radios};
+        }""")
+        assert details["radios"] == 510 and len(details["arrivals"]) == 2, details
+        assert all(t is not None and t > 0 for t in details["arrivals"]), details
+        report = details["report"]
+        assert 0 < report["travelers"] <= fleet[1], report
+        for kind in ["gate", "vendor"]:
+            assert 0 < report[kind]["delayed"] <= report[kind]["visits"], report
+        replay.update(details)
+        if not page.locator("#dialog").is_visible():
+            page.locator(".replay-details").tap()
+        assert "4:25" in page.locator(".case-plan").inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        ready = perf_counter()
+        page.locator("#caseWalk").tap()
+        page.wait_for_selector(".live-festival-time:visible")
+        assert "Fri" in page.locator(".live-festival-time").inner_text()
+    else:
+        page.goto(url)
+        page.wait_for_selector("#metrics:enabled", state="attached")
+        ready = perf_counter()
+        page.locator("#loadTest").tap()
+        page.wait_for_selector(".live-play")
+        if args.mode != "during":
+            page.locator(".live-settings").tap()
+            page.locator("#stress-setMotion").select_option(args.mode)
+            page.locator("#watchTraffic").tap()
+            page.wait_for_selector(".live-play")
+    live = perf_counter()
+    page.locator(".live-speed").select_option(str(args.speed))
+    if page.locator(".live-move").get_attribute("aria-pressed") == "false":
+        page.locator(".live-move").tap()
+    page.evaluate("walkProfile.start = performance.now()")
+    # A worker can prefetch several seconds ahead. For the joined story,
+    # measure the entire requested span from the first live sample.
+    target = args.seconds
+    if args.story_live:
+        page.wait_for_function("() => walkProfile.error || walkProfile.samples.at(-1)?.[0] >= walkProfile.start")
+        assert not page.evaluate("walkProfile.error"), page.evaluate("walkProfile.error")
+        target += page.evaluate("walkProfile.samples.find(s => s[0] >= walkProfile.start)[2]")
+    page.wait_for_function("target => walkProfile.error || walkProfile.samples.at(-1)?.[2] >= target", arg=target)
+    assert not page.evaluate("walkProfile.error"), page.evaluate("walkProfile.error")
+    walk_end = page.evaluate("performance.now()")
+    pan = measure_pan(page, cdp)
+    data = page.evaluate("walkProfile")
+    assert not data.get("error"), data.get("error")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.close()
+    assert not errors, errors
+    samples = [s for s in data["samples"] if data["start"] <= s[0] <= walk_end]
+    first = next(s for s in samples if s[2] > 0)
+    last = samples[-1]
+    config = data.get("config")
+    assert config == [500, 50000, args.mode], config
+    frames = [t for t in data["frames"] if first[0] <= t <= last[0]]
+    gaps = [b - a for a, b in zip(frames, frames[1:])]
+    pulls = [p for t, p, n in data["replies"] if first[0] <= t <= last[0]]
+    assert gaps and last[2] > first[2], samples[-2:]
+    wall = (last[0] - first[0]) / 1000
+    progress = last[2] - first[2]
+    result = dict(chromium=browser.version, mode=args.mode, fleet=config[:2], viewport=[393, 852], dpr=2,
+                throttle=args.slowdown, **pan,
+                target_speed=args.speed, startup_s=round(ready-begin, 2), live_open_s=round(live-ready, 2),
+                first_walk_response_s=round((first[0]-data["start"])/1000, 2),
+                simulated_walk_s=progress, wall_s=round(wall, 2), sim_s_per_wall_s=round(progress/wall, 2),
+                max_radios_walking=max(s[3] for s in samples), frames=len(frames),
+                raf_p50_ms=percentile(gaps, .5), raf_p95_ms=percentile(gaps, .95),
+                raf_max_ms=percentile(gaps, 1), frames_over_100ms=sum(x > 100 for x in gaps),
+                long_tasks=sum(first[0] <= t <= last[0] for t, d in data["tasks"]),
+                pull_p95_ms=percentile(pulls, .95), pull_max_ms=percentile(pulls, 1))
+    if args.story_live:
+        assert all(s[4] == report["travelers"] for s in samples), "live traveler count differs from replay"
+        assert max(s[5] for s in samples) > 0, "no active screening queue"
+        assert result["max_radios_walking"] > 0, "no radio wearers moving"
+        result.update(replay=replay, max_gate_waiters=max(s[5] for s in samples),
+                      max_vendor_waiters=max(s[6] for s in samples), max_plan_changes=max(s[7] for s in samples),
+                      first_walk_s=first[2], last_walk_s=last[2])
+        # The separate cold replay already accounts for initial page load.
+        del result["startup_s"]
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default="web")
+    parser.add_argument("--slowdown", type=float, default=1)
+    parser.add_argument("--speed", type=int, default=12, choices=[1, 2, 4, 12, 24])
+    parser.add_argument("--seconds", type=int, default=90)
+    parser.add_argument("--story", help="Measure direct-link cold time until the replay controls appear")
+    parser.add_argument("--story-live", action="store_true",
+                        help="Profile the Friday meetup replay, Review → Watch the live crowd, and both touch drags")
+    parser.add_argument("--mode", choices=["during", "change", "festival"], default="during")
+    args = parser.parse_args()
+    if args.story_live:
+        if args.story not in [None, "friday-meet"] or args.seconds < 10:
+            parser.error("--story-live requires the Friday meetup and at least 10 seconds")
+        args.story, args.mode = "friday-meet", "festival"
+    handler = functools.partial(QuietHandler, directory=args.root)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=["--disable-dev-shm-usage"])
+        print(json.dumps(measure(browser, f"http://127.0.0.1:{server.server_port}/", args), indent=2))
+        browser.close()

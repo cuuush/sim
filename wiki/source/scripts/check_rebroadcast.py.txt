@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Check opaque forwarding in the pinned EF27 and stock firmware offline.
+
+    python3 scripts/check_rebroadcast.py /path/to/ef27 --stock /path/to/stock
+
+The adjacent check_ef27_queue helper extracts the firmware methods from git
+objects and builds a host queue. Each case starts at the opaque relay gate
+with an empty queue, unlicensed receiver and synthetic endpoint records.
+Also probe the firmware decisions for ACK requests, return channels and
+priorities with synthetic channel availability and key-presence flags.
+Radio reception, authentication, earlier KNOWN_ONLY checks, ACK creation
+and device settings interfaces are outside this test.
+"""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+import check_ef27_queue as host
+
+
+def source(read, profile):
+    # The shared host already includes the role and mode enums and the
+    # real FloodingRouter::isRebroadcaster. Replace the absent-user stub.
+    code = host.queue_source(read, profile)
+    start = code.index("bool nodeInfoLiteHasUser(int)")
+    end = code.index("auto *nodeDB=&db;", start)
+    fixture = (
+        read("src/mesh/NodeDB.h", 925, 926)
+        + "struct meshtastic_NodeInfoLite { uint32_t bitfield; uint8_t channel=0; };\n"
+        + read("src/mesh/NodeDB.h", 960, 963)
+        + r"""
+struct {
+    const meshtastic_NodeInfoLite user{NODEINFO_BITFIELD_HAS_USER_MASK,2};
+    bool senderKnown=false, recipientKnown=false;
+    const meshtastic_NodeInfoLite *getMeshNode(NodeNum n) {
+        return ((n==1 && senderKnown) || (n==3 && recipientKnown)) ? &user : nullptr;
+    }
+    int getLastByteOfNodeNum(NodeNum n){return n&255;}
+} db;
+"""
+    )
+    code = code[:start] + fixture + code[end:]
+    # Supply the extra packet/config fields used by the ACK predicates.
+    start = code.index("enum { meshtastic_MeshPacket_decoded_tag")
+    end = code.index("constexpr NodeNum broadcast", start)
+    code = code[:start] + "constexpr int meshtastic_MeshPacket_decoded_tag=1;\n" + (
+        read("src/mesh/generated/meshtastic/portnums.pb.h", 26, 189) + code[end:]
+    )
+    code = code.replace("bool want_ack=false;", "bool want_ack=false,pki_encrypted=false;", 1)
+    code = code.replace("} config;", "struct { struct { int size=32; } private_key; } security; } config;", 1)
+    return "".join([
+        code, r"""
+#include <strings.h>
+using ChannelIndex = uint8_t;
+constexpr int MAX_NUM_CHANNELS=8;
+struct Channels {
+    static constexpr const char *serialChannel="serial", *gpioChannel="gpio";
+    const char *getName(ChannelIndex) const {return "fixture";}
+    int hash=1;
+    int getHash(ChannelIndex i) const {assert(i<MAX_NUM_CHANNELS); return hash;}
+} channels;
+struct ReliableRouter { bool shouldSuccessAckWithWantAck(const Packet *); };
+""",
+        read("src/mesh/Router.cpp", 85, 94),
+        read("src/mesh/Router.cpp", 1332, 1362),
+        read("src/mesh/Router.cpp", 1383, 1392),
+        read("src/mesh/ReliableRouter.cpp", 316, 343),
+    ])
+
+
+CASES = r"""
+void checkReturnChannel() {
+    Packet text;
+    text.which_payload_variant=meshtastic_MeshPacket_decoded_tag;
+    text.decoded.portnum=meshtastic_PortNum_TEXT_MESSAGE_APP;
+    text.want_ack=true;
+    ReliableRouter receiver;
+    assert(!receiver.shouldSuccessAckWithWantAck(&text)); // broadcast
+    text.to=us;
+    assert(receiver.shouldSuccessAckWithWantAck(&text));
+    text.want_ack=false;
+    assert(!receiver.shouldSuccessAckWithWantAck(&text));
+    text.from=us; text.to=1;
+    assert(wouldEncryptWithPKC(&text,0,true));
+    Packet ack=text;
+    ack.channel=0;
+    ack.decoded.portnum=meshtastic_PortNum_ROUTING_APP;
+    ack.decoded.request_id=42;
+    ack.want_ack=true;
+    assert(getEffectiveChannelIndex(&ack)==0);
+    db.senderKnown=true;
+    assert(getEffectiveChannelIndex(&ack)==2); // use the stored peer's channel
+    ack.channel=1;
+    assert(getEffectiveChannelIndex(&ack)==1); // an explicit channel takes precedence
+    db.senderKnown=false;
+    ack.channel=0;
+    assert(!wouldEncryptWithPKC(&ack,0,true));
+    assert(!ackNeedsPkcFallback(&ack,0,true));
+    assert(ackNeedsPkcFallback(&ack,MAX_NUM_CHANNELS,true));
+    channels.hash=-1;
+    assert(ackNeedsPkcFallback(&ack,0,true));
+    assert(!ackNeedsPkcFallback(&ack,0,false));
+    channels.hash=1;
+    fixPriority(&ack);
+    assert(ack.priority==120);
+    puts("PASS DM ACK uses the peer channel when known. PKI fallback needs an unusable slot and known key");
+}
+
+void checkOpaqueIdentity() {
+    NextHopRouter router;
+    Packet p;
+    p.hop_limit=2; // received from another relay
+    p.want_ack=true;
+    assert(router.relayOpaquePacket(&p));
+    auto *group=router.tx.getFront();
+    assert(group->priority==64 && !group->want_ack);
+    p.channel=0; p.to=3;
+    assert(!router.relayOpaquePacket(&p)); // changing channel and destination does not change identity
+    p.from=4;
+    assert(router.relayOpaquePacket(&p)); // same packet ID from a different sender
+    auto *dm=router.tx.getFront();
+    assert(dm->priority==70 && dm->want_ack);
+    p.hop_limit=p.hop_start;
+    assert(router.relayOpaquePacket(&p)); // direct repeat while first is still queued
+    assert(router.tx.getFront()==dm && router.tx.getFree()==MAX_TX_QUEUE-3);
+    // RadioLibInterface::cancelSendingTo removes only the first matching copy.
+    assert(!router.tx.remove(p.from,p.id,true,true,0,99));
+    auto *cancelled=router.tx.remove(p.from,p.id,true,true,0,p.to);
+    assert(cancelled==dm && router.tx.find(p.from,p.id) && router.tx.getFree()==MAX_TX_QUEUE-2);
+    packetPool.release(cancelled);
+    p.want_ack=false; ++p.id;
+    assert(router.relayOpaquePacket(&p) && router.lastPriority==64);
+    puts("PASS opaque identity uses sender and ID, reliable DM outranks broadcast, direct repeat queues again");
+}
+
+int main() {
+    checkReturnChannel();
+    checkOpaqueIdentity();
+    const meshtastic_NodeInfoLite emptyRecord{};
+    assert(!nodeInfoLiteHasUser(&emptyRecord));
+    unsigned cases=0, offered=0;
+    for (auto role : {meshtastic_Config_DeviceConfig_Role_CLIENT,
+                      meshtastic_Config_DeviceConfig_Role_CLIENT_MUTE})
+    for (auto mode : {meshtastic_Config_DeviceConfig_RebroadcastMode_ALL,
+                      meshtastic_Config_DeviceConfig_RebroadcastMode_ALL_SKIP_DECODING,
+                      meshtastic_Config_DeviceConfig_RebroadcastMode_LOCAL_ONLY,
+                      meshtastic_Config_DeviceConfig_RebroadcastMode_KNOWN_ONLY,
+                      meshtastic_Config_DeviceConfig_RebroadcastMode_NONE,
+                      meshtastic_Config_DeviceConfig_RebroadcastMode_CORE_PORTNUMS_ONLY})
+    for (bool unicast : {false,true})
+    for (unsigned channel : {0u,1u})
+    for (unsigned records : {0u,1u,2u,3u})
+    for (unsigned hops : {0u,1u})
+    for (unsigned via : {0u,1u,us}) {
+        NextHopRouter router;
+        config.device.role=role;
+        config.device.rebroadcast_mode=mode;
+        db.senderKnown=records&1;
+        db.recipientKnown=records&2;
+        Packet p;
+        p.from=1; p.to=unicast ? 3 : broadcast;
+        p.channel=channel; p.hop_start=3; p.hop_limit=hops; p.next_hop=via;
+
+        const bool repeats=role==meshtastic_Config_DeviceConfig_Role_CLIENT &&
+                           mode!=meshtastic_Config_DeviceConfig_RebroadcastMode_NONE;
+        const bool restricted=mode==meshtastic_Config_DeviceConfig_RebroadcastMode_LOCAL_ONLY ||
+                              mode==meshtastic_Config_DeviceConfig_RebroadcastMode_KNOWN_ONLY;
+        const bool exception=unicast && channel==0 && records!=0;
+        const bool expected=repeats && hops && (via==0 || via==us) && (!restricted || exception);
+        assert(router.isRebroadcaster()==repeats);
+        assert(router.relayOpaquePacket(&p)==expected);
+        assert(router.offered==unsigned(expected));
+        ++cases;
+        if (!expected) {
+            assert(!router.opaqueWasSeenRecently(p.from,p.id)); // rejection used no history slot
+            continue;
+        }
+        ++offered;
+        auto *first=router.tx.getFront();
+        assert(first && first->next_hop==NO_NEXT_HOP_PREFERENCE && first->hop_limit==0);
+        assert(!router.relayOpaquePacket(&p)); // another forwarded copy, not an origin retry
+        assert(router.offered==1 && router.tx.getFront()==first);
+    }
+    assert(cases==1152 && offered==108);
+    printf("PASS %u opaque relay cases, %u eligible. Duplicates kept each queued copy.\n", cases, offered);
+}
+"""
+
+
+def check(path, revision, profile):
+    print(f"Testing {profile} at {revision}", flush=True)
+    with tempfile.TemporaryDirectory() as folder:
+        exe = Path(folder) / "rebroadcast"
+        host.compile_host(exe, source(host.source_reader(path, revision), profile) + CASES)
+        subprocess.run([exe], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ef27", type=Path)
+    parser.add_argument("--stock", type=Path)
+    args = parser.parse_args()
+    check(args.ef27, host.EF27, "ef27")
+    if args.stock:
+        check(args.stock, host.STOCK, "stock")

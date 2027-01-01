@@ -1,0 +1,5 @@
+firmware,seed,key_holders,initial_backlog,initial_opaque,friends_reached,friends_within_30s,intact_receivers,readable_receivers,first_tx_s,first_friend_s,last_friend_reached_s,all_four_friends_s,tx,sender_tx,last_tx_end_s,last_event_s,post_delivery_tail_s,final_removal_after_airtime,final_removal_wait_s,final_removal_radio_number,replacement_priority,tx_after_all_friends,total_slot_seconds
+ef27,42,sender_and_friends,2238,2219,4,2,504,4,1.518,1.7397,106.65,106.65,676,1,4289.2714,7272.7722,7166.1222,evicted,5169.4322,339,70,554,213835.9996
+ef27,42,all,2238,2219,2,2,295,295,1.518,1.7397,1.7397,,28,1,22.3525,22.3525,,,,,,,292.6096
+stock,42,sender_and_friends,2148,2082,4,3,504,4,0.9435,1.1652,33.8719,33.8719,809,1,4416.65,5012.6195,4978.7476,evicted,3769.7276,97,100,733,190484.5143
+stock,42,all,2148,2082,4,2,503,503,0.9435,1.1652,403.7594,403.7594,160,2,473.0138,473.0138,69.2544,,,,,2,6140.1405

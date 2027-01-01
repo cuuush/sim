@@ -1,0 +1,142 @@
+// node scripts/encrypted_group_queues.mjs
+// One group message, two channel key assignments, the same four scored friends.
+// publicProbe changes who can read only this message. Keep routine traffic,
+// positions, the existing 505 radios and background keys in both runs.
+// All event times are seconds since the request. Empty cells mean unavailable
+// or inapplicable, e.g. no all-four time when any friend misses the text.
+// Residence percentiles cover all admitted copies. TX wait percentiles cover
+// only copies that eventually started transmitting. Both use nearest ranks.
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { scenario, scan, source, group } from './gate_fixture.mjs';
+import { auditLoad } from '../web/network.mjs';
+import { firmwareConfig } from '../web/firmware.mjs';
+import { trialEnd } from '../web/forwarding.mjs';
+
+export function measure(firmware, publicProbe) {
+  const config = firmwareConfig(scenario, firmware);
+  const offers = [], evictions = [];
+  const audit = {
+    publicProbe,
+    onOffer(from, entry, accepted, victim) {
+      if (entry.p.kind === 'probe') {
+        assert.equal(entry.opaque, !publicProbe && from !== source && !group.includes(from));
+        offers.push({ from, priority: entry.priority, accepted });
+      }
+      // Track the priority that displaced a copy of this exact request.
+      if (victim?.p.kind === 'probe') {
+        assert(accepted && entry.priority > victim.priority);
+        evictions.push({ from, otherPriority: entry.priority, dm: entry.opaque && entry.p.pki });
+      }
+    },
+  };
+  const { trials: [trial] } = auditLoad(config, [scan], audit, source);
+  assert(!trial.truncated && trial.queueStats.waiting === 0);
+  assert.equal(offers.length, trial.queueStats.offered);
+  assert.equal(evictions.length, trial.queueStats.evicted);
+  return { firmware, publicProbe, offers, evictions, before: audit.atRequest, trial };
+}
+
+const sum = values => values.reduce((s, x) => s + x, 0);
+const percentile = (ordered, fraction) => ordered[Math.ceil(fraction * ordered.length) - 1];
+const ascending = (x, y) => x - y;
+
+export function summarize({ firmware, publicProbe, offers, evictions, before, trial }) {
+  const key = { firmware, seed: scenario.seed, key_holders: publicProbe ? 'all' : 'sender_and_friends' };
+  const { events, removals, forward, queueStats: q } = trial;
+  const friends = group.map(i => forward[i].at).filter(Number.isFinite).sort(ascending);
+  const all = friends.length === group.length ? friends.at(-1) : undefined;
+  // A physical decode can be a perfectly intact but unreadable frame.
+  // Measure the four friends in either condition, regardless of channel size.
+  const receivers = forward.filter((r, i) => i !== source && Number.isFinite(r.at));
+  const role = ({ from }) => from === source ? 'sender' : forward[from].opaque ? 'opaque_relay' : 'readable_relay';
+  const rows = [];
+  for (const kind of ['sender', 'readable_relay', 'opaque_relay']) {
+    const matches = entry => role(entry) === kind;
+    const attempts = offers.filter(matches);
+    const served = events.filter(matches);
+    const removed = removals.filter(matches);
+    const count = reason => removed.filter(e => e.reason === reason).length;
+    const evicted = evictions.filter(matches);
+    const byDM = evicted.filter(e => e.dm).length;
+    const byChat = evicted.filter(e => e.otherPriority === 100).length;
+    const byAck = evicted.filter(e => e.otherPriority === 120).length;
+    const admitted = attempts.filter(e => e.accepted).length;
+    // Residence ends at service start or removal. Rejections never occupied
+    // a slot. Overlapping waits at different radios count independently.
+    const departures = [...served, ...removed.filter(e => e.queuedAt != null)];
+    const waits = departures.map(e => e.t - e.queuedAt).sort(ascending);
+    const txWaits = served.map(e => e.waitMs / 1000).sort(ascending);
+    const priority = attempts[0]?.priority;
+    assert(attempts.every(e => e.priority === priority));
+    assert.equal(attempts.length, served.length + removed.length);
+    assert.equal(admitted, departures.length);
+    assert.equal(attempts.length - admitted, count('rejected'));
+    assert.equal(evicted.length, count('evicted'));
+    assert.equal(evicted.length, byDM + byChat + byAck);
+    assert.equal(removed.length, count('rejected') + count('evicted') + count('suppressed') +
+      count('replaced') + count('source'));
+    assert(waits.every(s => s >= 0));
+    rows.push({
+      ...key, kind, priority, offered: attempts.length, admitted, rejected: count('rejected'),
+      served: served.length, evicted: evicted.length, evicted_by_opaque_dm: byDM,
+      evicted_by_readable_text: byChat, evicted_by_ack: byAck,
+      duplicate_cancelled: count('suppressed'), hop_upgrades: count('replaced'), retry_cancelled: count('source'),
+      slot_seconds: sum(waits), residence_p50_s: percentile(waits, 0.50), residence_p90_s: percentile(waits, 0.90),
+      residence_max_s: waits.at(-1),
+      tx_wait_p50_s: percentile(txWaits, 0.50), tx_wait_p90_s: percentile(txWaits, 0.90), tx_wait_max_s: txWaits.at(-1),
+      tx_with_overtakes: served.filter(e => e.overtaken > 0).length,
+      tx_after_all_friends: all == null ? undefined : served.filter(e => e.t >= all).length,
+      // These tags are emitted for opaque relays only. One served copy
+      // may have several tags, e.g. FIFO turnover and a repeat while waiting.
+      ...(kind === 'opaque_relay' ? {
+        tx_after_fifo_turnover: served.filter(e => e.opaqueCause === 'expired').length,
+        tx_origin_retry_exception: served.filter(e => e.opaqueCause === 'retry').length,
+        tx_same_id_already_queued: served.filter(e => e.alreadyQueued).length,
+        tx_heard_repeat_while_waiting: served.filter(e => e.duplicateTx != null).length,
+      } : {}),
+    });
+  }
+  assert.equal(q.offered, events.length + q.rejected + q.evicted + q.cancelled);
+  const last = removals.at(-1);
+  const tail = last && last.t > trial.end ? last : null;
+  const summary = {
+    ...key, initial_backlog: sum(before.map(s => s.waiting)), initial_opaque: sum(before.map(s => s.opaque)),
+    friends_reached: friends.length, friends_within_30s: friends.filter(t => t <= 30).length,
+    intact_receivers: receivers.length, readable_receivers: receivers.filter(r => !r.opaque).length,
+    first_tx_s: events[0]?.t, first_friend_s: friends[0], last_friend_reached_s: friends.at(-1), all_four_friends_s: all,
+    tx: events.length, sender_tx: trial.originAttempts, last_tx_end_s: trial.end,
+    last_event_s: trialEnd(trial), post_delivery_tail_s: all == null ? undefined : trialEnd(trial) - all,
+    final_removal_after_airtime: tail?.reason, final_removal_wait_s: tail?.wait,
+    final_removal_radio_number: tail && tail.from + 1,
+    replacement_priority: tail?.reason === 'evicted' ? evictions.at(-1).otherPriority : undefined,
+    tx_after_all_friends: all == null ? undefined : events.filter(e => e.t >= all).length,
+    total_slot_seconds: sum(rows.map(r => r.slot_seconds)),
+  };
+  return { summary, rows };
+}
+
+function csv(name, rows) {
+  const columns = [...new Set(rows.flatMap(Object.keys))];
+  const format = v => typeof v === 'number' ? +v.toFixed(4) : v;
+  const lines = rows.map(row => columns.map(k => format(row[k])).join(','));
+  writeFileSync(new URL('../out/' + name + '.csv', import.meta.url), [columns.join(','), ...lines, ''].join('\n'));
+}
+
+export function compare(run = measure) {
+  assert.equal(group.length, 4);
+  assert.equal(scan.nodes.length, 505);
+  const results = [];
+  for (const firmware of ['ef27', 'stock']) {
+    const shared = run(firmware, true), privateGroup = run(firmware, false);
+    assert.deepEqual(shared.before, privateGroup.before, 'backlog must match at every radio before injection');
+    assert.equal(shared.trial.events[0].t, privateGroup.trial.events[0].t);
+    assert.equal(shared.trial.events[0].end, privateGroup.trial.events[0].end);
+    results.push(summarize(privateGroup), summarize(shared));
+  }
+  csv('encrypted-group-runs', results.map(r => r.summary));
+  csv('encrypted-group-queues', results.flatMap(r => r.rows));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) compare();

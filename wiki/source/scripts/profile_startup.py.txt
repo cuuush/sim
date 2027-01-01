@@ -1,0 +1,96 @@
+"""Time first interactive results in fresh touch sessions against any built site."""
+import argparse
+from contextlib import ExitStack
+import functools
+import http.server
+import json
+import shutil
+import threading
+
+from playwright.sync_api import sync_playwright
+from profile_mobile import QuietHandler
+
+OBSERVE = """
+const x = window.measure = {jobs: [], longTasks: []};
+new PerformanceObserver(list => {
+  for (const e of list.getEntries()) x.longTasks.push([e.startTime, e.duration]);
+}).observe({type: 'longtask', buffered: true});
+window.Worker = class extends Worker {
+  constructor(...args) {
+    super(...args);
+    this.addEventListener('message', ({data}) => {
+      if (data.error) x.error = data.error;
+      if (data.direct) {
+        x.result = performance.now();
+        x.recorded = data.recorded;
+        x.tx = data.result?.trials?.[0]?.events?.length;
+      }
+    });
+  }
+  postMessage(data, ...rest) {
+    if (data.base) x.jobs.push({at: performance.now(), c: data.c, ref: data.referenceId, source:data.source,friend:data.friend});
+    return super.postMessage(data, ...rest);
+  }
+};
+const observer = new MutationObserver(() => {
+  if (!x.ready && x.result && document.querySelector('#metrics:enabled') &&
+      (!location.search.includes('scenario=') || document.querySelector('.replay-play'))) x.ready = performance.now();
+});
+observer.observe(document,{subtree:true,childList:true,attributes:true});
+"""
+
+
+def measure(browser, url, case, slowdown, verbose):
+    page = browser.new_page(viewport={'width': 393, 'height': 852}, device_scale_factor=2,
+                            is_mobile=True, has_touch=True)
+    page.set_default_timeout(240_000)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': slowdown})
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script(OBSERVE)
+    page.goto(url + ('' if case == 'home' else '?scenario=' + case))
+    page.wait_for_function('measure.error || measure.ready')
+    data = page.evaluate('measure')
+    assert not data.get('error'), data
+    assert not errors, errors
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    job = data['jobs'][-1]
+    record = dict(case=case, chromium=browser.version, slowdown=slowdown, dispatch_ms=round(job['at']),
+                  worker_response_ms=round(data['result']), ready_ms=round(data['ready']),
+                  longest_task_ms=max((d for start, d in data['longTasks'] if start < data['ready']), default=0),
+                  recorded=data.get('recorded'), transmissions=data.get('tx'))
+    if verbose:
+        record['job'] = job
+    page.close()
+    return record
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', default='out/raw/pages')
+    parser.add_argument('--slowdown', type=int, default=1)
+    parser.add_argument('--verbose', action='store_true')
+    parser.add_argument('--compare-root', help='Serve an earlier build for paired runs')
+    parser.add_argument('--rounds', type=int, default=1, help='Alternate build order on each round')
+    parser.add_argument('cases', nargs='*', default=['home', 'friday-meet', 'gate'])
+    args = parser.parse_args()
+    if args.rounds < 1 or args.slowdown < 1:
+        parser.error('rounds and slowdown must be positive')
+    with ExitStack() as stack, sync_playwright() as pw:
+        hosts = []
+        for build, root in [('baseline', args.compare_root), ('final', args.root)]:
+            if not root:
+                continue
+            handler = functools.partial(QuietHandler, directory=root)
+            server = stack.enter_context(http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            stack.callback(server.shutdown)
+            hosts.append((build, f'http://127.0.0.1:{server.server_port}/'))
+        browser = pw.chromium.launch(executable_path=shutil.which('chromium'), args=['--disable-dev-shm-usage'])
+        for i in range(args.rounds):
+            for case in args.cases:
+                for build, url in (hosts[::-1] if i % 2 else hosts):
+                    result = measure(browser, url, case, args.slowdown, args.verbose)
+                    print(json.dumps(dict(result, build=build, run=i + 1)), flush=True)
+        browser.close()

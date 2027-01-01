@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { siteData } from '../scripts/radio_audit.mjs';
+import { festivalScenarios, generate, M, movement, webDefaults } from '../web/scene.mjs';
+import { routeMinutes } from '../web/set-motion.mjs';
+
+const site = siteData();
+
+// Sweep the final positions directly, independently of the planner's buckets.
+function checkSpacing(people) {
+  const byX = Array.from({ length: people.length / 2 }, (_, i) => i * 2)
+    .sort((a, b) => people[a] - people[b]);
+  for (let i = 0; i < byX.length; i++) {
+    const a = byX[i];
+    for (let j = i + 1; j < byX.length; j++) {
+      const b = byX[j], dx = (people[b] - people[a]) * M;
+      if (dx >= 0.4) break;
+      const dy = (people[b + 1] - people[a + 1]) * M;
+      assert.ok(dx * dx + dy * dy >= 0.4 ** 2, 'Overlapping attendees ' + a / 2 + ' and ' + b / 2);
+    }
+  }
+}
+
+for (const scene of ['day', 'night']) {
+  test(scene + ' set-change arrivals keep 40 cm between standing attendees', () => {
+    const c = { ...webDefaults, ...festivalScenarios[scene], scene, move: true, setMotion: 'change' };
+    const base = generate(c, site);
+    const finish = routeMinutes(base, c) * 60;
+    const final = movement(base, c, finish);
+    let moved = 0;
+    for (let i = 0; i < base.people.length; i += 2)
+      if (base.people[i] !== final.people[i] || base.people[i + 1] !== final.people[i + 1]) moved++;
+    assert.equal(moved, scene === 'day' ? 2522 : 6345);
+    checkSpacing(final.people);
+  });
+}
+
+test('an unavailable destination leaves the selected people at their starting positions', () => {
+  const c = { ...webDefaults, stage: 100, camp: 0, split: [100, 0, 0, 0, 0, 0, 0],
+    attendees: 100, users: 10, move: true, setMotion: 'all', departShare: 100 };
+  const base = generate(c, site);
+  // A single populated stage sends its departing visitors to Sherwood.
+  base.floorMask = base.floorMask.map(bits => new Uint8Array(bits.length).fill(255));
+  assert.deepEqual(movement(base, c, 3600).people, base.people);
+});

@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { siteData } from '../scripts/radio_audit.mjs';
+import { setup } from '../web/journeys.mjs';
+import { openNetwork, simulate } from '../web/network.mjs';
+import { siteTag, snapshot } from '../web/paths.mjs';
+import { densityOf } from '../web/rf.mjs';
+import { movement, webDefaults } from '../web/scene.mjs';
+import { festivalItineraries, festivalMeetupArrivals, wearerAt } from '../web/set-motion.mjs';
+
+const site = siteData();
+const { config, base, source, friend, dm } = setup({
+  ...webDefaults, attendees: 500, users: 12, beacons: 0, moveShare: 100,
+  messagesPerHour: 0, gpsSeconds: 0, deviceTelemetry: false, probeAt: 130,
+}, 'friday-meet', site);
+const plan = festivalItineraries(base, config);
+const person = base.nodes[friend].person;
+const pose = t => wearerAt(base, config, friend, t);
+const xy = ({ x, y }) => [x, y];
+const terrain = { ...site, tag: siteTag(site) };
+const frame = ({ people, nodes }) => snapshot({ ...terrain, density: densityOf(people) }, config, nodes);
+// Like the worker, hold a prefetched minute until the plan invalidates it.
+const scans = [{ ...frame(base), movementBase: base }];
+for (let minute = 1; minute <= 6; minute++) {
+  let scan;
+  const read = () => scan ??= frame(movement(base, config, 60 * minute));
+  scans.push({
+    get nodes() { return read().nodes; },
+    get terrain() { return read().terrain; },
+    get loss() { return read().loss; },
+    release() { scan = undefined; },
+  });
+}
+
+test('Ranch DM delivery, attention and fallback affect one friend, with a clean replay on the same route', () => {
+  const replay = edits => simulate({ ...config, ...edits }, scans, source, friend, dm, true).trials[0];
+  assert.equal(dm, true);
+  assert.equal(base.nodes[source].crewId, base.nodes[friend].crewId);
+  const seen = replay({ phoneAway: false });
+  assert.equal(seen.at, 130);
+  assert.equal(seen.messageHits, 1);
+  assert.ok(seen.forward[friend].at > 0 && seen.forward[friend].at < 60);
+  assert.deepEqual(seen.checkIn, { reason: 'seen', delay: 0 });
+  const original = plan.tours[person];
+  const [sender, receiver] = seen.meetupArrivals;
+  const approach = xy(pose(160)), turn = xy(pose(190)), expected = xy(pose(240));
+  assert.deepEqual(xy(scans[4].nodes[friend]), expected);
+
+  const away = replay({ phoneAway: true });
+  assert.equal(away.messageHits, 1);
+  assert.equal(away.forward[friend].at, seen.forward[friend].at);
+  assert.deepEqual(away.checkIn, { reason: 'unnoticed', delay: 150 });
+  assert.deepEqual(away.meetupArrivals, [sender, receiver + 150]);
+  assert.equal(plan.changed.person, person);
+  assert.equal(plan.changed.original, original);
+  assert.equal(pose(189).name, 'Walking to Ranch Arena');
+  assert.equal(pose(190).name, 'Returning to check for friend');
+  assert.deepEqual(xy(pose(190)), turn);
+  assert.equal(pose(240).name, 'Waiting for missed check-in');
+  assert.deepEqual(xy(pose(240)), approach);
+  // A return to the same trail later that afternoon is not a second missed appointment.
+  assert.deepEqual(xy(pose(original.period + 240)), expected);
+  assert.notDeepEqual(approach, expected);
+  assert.deepEqual(xy(scans[4].nodes[friend]), approach);
+  assert.equal(pose(311).name, 'Walking to Ranch Arena');
+  assert.equal(pose(Math.ceil(receiver + 150)).name, 'Ranch Arena');
+
+  // Put every transmission below sensitivity while keeping the same route.
+  const lost = replay({ power: -200, phoneAway: false });
+  assert.ok(lost.originAttempts > 0);
+  assert.equal(lost.messageHits, 0);
+  assert.equal(lost.forward[friend].at, null);
+  assert.deepEqual(lost.checkIn, { reason: 'undelivered', delay: 150 });
+  assert.deepEqual(lost.meetupArrivals, away.meetupArrivals);
+
+  const again = replay({ phoneAway: false });
+  assert.equal(plan.changed, undefined);
+  assert.equal(plan.tours[person], original);
+  assert.deepEqual(again.checkIn, seen.checkIn);
+  assert.deepEqual(again.meetupArrivals, seen.meetupArrivals);
+  assert.deepEqual(xy(scans[4].nodes[friend]), expected);
+});
+
+test('Live sends the Ranch check-in automatically and keeps counting gate and vendor lines through the turn', () => {
+  const live = openNetwork({ ...config, phoneAway: true }, scans, source, friend, dm);
+  const [sender, receiver] = festivalMeetupArrivals(base, config);
+  const samples = [60, 60, 60, 10].flatMap(seconds => live.advance(seconds));
+  // Each completed sample covers [t - 1, t), so the exact boundary
+  // remains visible once before the next second applies its event.
+  assert.equal(samples[129].test, undefined);
+  assert.equal(samples[130].test.at, 130);
+  assert.equal(samples.at(-1).test.received, 1);
+  assert.ok(samples.every(s => s.row.movement.changes === 0));
+  assert.equal(pose(200).name, 'Walking to Ranch Arena');
+  const after = live.advance(10);
+  assert.equal(after.at(-1).t, 200);
+  assert.ok(after.every(s => s.row.movement.changes === 1 && s.test.number === 1));
+  assert.equal(pose(200).name, 'Returning to check for friend');
+  assert.deepEqual(festivalMeetupArrivals(base, config), [sender, receiver + 150]);
+  assert.ok(samples.some(s => s.row.movement.gate > 0));
+  for (const { walk, row } of [...samples, ...after]) {
+    for (const kind of ['gate', 'vendor']) {
+      const waiting = plan.queues.filter(q => q.kind === kind && q.arrival <= walk && walk < q.start);
+      assert.equal(row.movement[kind], waiting.length);
+    }
+  }
+});
+
+test('an earlier manual DM does not advance or replace the scheduled Ranch decision', () => {
+  const live = openNetwork({ ...config, phoneAway: true }, scans, source, friend, dm);
+  const manual = live.advance(60, true).at(-1);
+  assert.equal(manual.test.at, 0);
+  assert.equal(manual.test.number, 1);
+  live.advance(60);
+  const scheduled = live.advance(60).at(-1);
+  assert.equal(scheduled.test.at, 130);
+  assert.equal(scheduled.test.number, 2);
+  assert.equal(scheduled.row.movement.changes, 0);
+  assert.equal(live.advance(20).at(-1).row.movement.changes, 1);
+});

@@ -1,0 +1,85 @@
+// Rebuild the shipped Friday case recordings with the same finite worker request as the UI.
+// Run all three in separate processes, or pass a single Friday case ID.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { grid, siteData } from './radio_audit.mjs';
+import { fridayFleet, fridayPrograms, programRequestAt } from '../web/festival-program.mjs';
+import { setup } from '../web/journeys.mjs';
+import { webDefaults, festivalScenarios } from '../web/scene.mjs';
+import { densityOf } from '../web/rf.mjs';
+import { geometryTag, siteTag } from '../web/paths.mjs';
+import { referenceKey, encodeReference, decodeReference } from '../web/reference-run.mjs';
+import { referenceModelDigest } from './reference-freshness.mjs';
+
+const recording = process.argv[2];
+const away = recording === 'friday-meet-away';
+const id = away ? 'friday-meet' : recording;
+if (!id) {
+  await Promise.all([...Object.keys(fridayPrograms), 'friday-meet-away'].map(caseId => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), caseId], { stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', code => code === 0 ? resolve() : reject(Error(`${caseId} exited with ${code}`)));
+  })));
+} else {
+  assert.ok(Object.hasOwn(fridayPrograms, id), 'Unknown Friday program');
+  const modelDigest = await referenceModelDigest();
+  const site = siteData();
+  site.tag = siteTag(site);
+  const { base, config, source, friend, dm } = setup(fridayFleet({ ...webDefaults,
+    ...festivalScenarios.day, scene: 'day' }), id, site);
+  const c = { ...config, probeGroup: [], probeAt: programRequestAt, burstStart: programRequestAt - 10 };
+  if (away) c.phoneAway = true;
+  const startTag = geometryTag({ ...site, density: densityOf(base.people) }, c, base.nodes);
+  const signature = referenceKey(c, base, source, friend, dm, startTag);
+  const asset = name => new URL(`../web/data/2026/${name}.bin.gz`, import.meta.url);
+  const optional = name => existsSync(asset(name)) ? grid('2026/' + name) : null;
+  const paths = optional(fridayPrograms[id].pathSet);
+  const setCache = [1, 2, 3, 4].map(i => optional(`${id}-festival-${i}`));
+  console.log(`${id}: running with ${setCache.filter(Boolean).length} matching motion files available`);
+  const frame = Math.round(programRequestAt / 60);
+  let result, opening;
+  globalThis.self = { postMessage(message) {
+    if (message.error) throw Error(message.error);
+    if (message.result) {
+      result = message.result;
+      opening = { frame, frames: message.frames, direct: message.direct, meetupArrivals: message.meetupArrivals };
+    }
+    if (message.fields) {
+      const { positions, walking, margins } = message.fields;
+      const extraMargins = {};
+      result.trials[0].events.forEach((event, i) => {
+        if (!event.margins) extraMargins[i] = margins[i];
+      });
+      Object.assign(opening, { positions, walking, extraMargins });
+    }
+  } };
+  await import('../web/engine.mjs');
+  self.onmessage({ data: { id, prepare: true, buffer: grid('site'), fine: grid('canopy'), paths, c } });
+  self.onmessage({ data: { id, key: 1, c, base, source, friend, dm, frame, setCache, captureOpening: true,
+    isolated: false, live: false, continuous: false } });
+  assert.equal(result?.trials?.length, 1, 'Missing actual finite packet result');
+  self.onmessage({ data: { id, c, source, frame, trial: 0, pulse: true } });
+  assert.equal(opening.walking[programRequestAt].length, 2 * base.nodes.length);
+  assert.ok(opening.frames[frame]);
+  assert.equal(await referenceModelDigest(), modelDigest, 'Model changed during recording');
+  const encoded = encodeReference({ modelDigest, signature, result, opening });
+  assert.ok(encoded.length <= 4 * 1024 * 1024, 'Recording exceeds the browser loader limit');
+  const packed = gzipSync(encoded, { level: 9 });
+  const roundTrip = decodeReference(gunzipSync(packed));
+  assert.deepStrictEqual(roundTrip, { modelDigest, signature, result, opening });
+  if (away) {
+    const decision = result.trials[0].checkIn;
+    assert.equal(decision.reason, 'unnoticed');
+    assert.ok(decision.delay > 0);
+  }
+  writeFileSync(asset(recording + '-reference'), packed);
+  const trial = result.trials[0];
+  console.log(JSON.stringify({ recording, source, friend, resultFields: Object.keys(result).length,
+    trials: result.trials.length, trialFields: Object.keys(trial).length, transmissions: trial.events.length,
+    receivedAt: trial.forward[friend].at, ackAt: trial.backward?.[source].at ?? null, gzipBytes: packed.length }));
+  // The worker may have scheduled a coverage-raster paint after posting its result.
+  process.exit(0);
+}

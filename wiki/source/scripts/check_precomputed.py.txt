@@ -1,0 +1,100 @@
+"""Exercise packaged recordings, user edits and bad files in mobile Chromium.
+
+Serve the production build on FOREST_MESH_URL, as for check_ui.py.
+"""
+import shutil
+from urllib.parse import urlencode, urlparse
+
+from playwright.sync_api import sync_playwright
+
+from check_ui import URL, TIMEOUT, check_width, ready
+
+WATCH = """
+const sends = window.sends = [], replies = window.replies = [];
+window.Worker = class extends Worker {
+  constructor(...args) {
+    super(...args);
+    this.addEventListener('message', ({data}) => {
+      if (data.error) throw Error(data.error);
+      if (data.direct) {
+        const t = data.result.trials[0];
+        replies.push({id: data.id, recorded: data.recorded, count: t.events.length,
+          forward: t.forward.map(p => p.at), margins: Array.from(data.direct)});
+      }
+    });
+  }
+  postMessage(data, ...rest) {
+    if (data.source != null && data.key != null && !data.live && !data.timing)
+      sends.push({id: data.id, recording: data.reference ? data.referenceId : null, hops: data.c.hops});
+    return super.postMessage(data, ...rest);
+  }
+};
+"""
+
+
+def run(browser, query, expected, broken=False, change=False):
+    errors, requests = [], []
+    page = browser.new_page(viewport={'width': 393, 'height': 852}, device_scale_factor=2,
+                            is_mobile=True, has_touch=True)
+    page.set_default_timeout(TIMEOUT)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script(WATCH)
+
+    def handle(route):
+        name = urlparse(route.request.url).path.rsplit('/', 1)[-1]
+        requests.append(name)
+        if broken:
+            return route.fulfill(status=200, body=b'stale', content_type='application/octet-stream')
+        route.continue_()
+
+    page.route('**/*-reference.bin.gz', handle)
+    page.route('**/*-layout.bin.gz', handle)
+    page.goto(URL + '?' + urlencode(query))
+    ready(page)
+    check_width(page)
+    sent, initial = page.evaluate('[sends.at(-1), replies.at(-1)]')
+    assert sent['recording'] == (None if broken else expected), (sent, requests)
+    assert initial['recorded'] == (not broken), sent
+    assert sorted(requests) == sorted([expected + '-reference.bin.gz',
+                                      query.get('scenario', 'home') + '-layout.bin.gz']), requests
+    if change:
+        if page.locator('#sheet').get_attribute('aria-expanded') != 'true':
+            page.locator('#sheet').tap()
+        page.locator('#hops').fill('1')
+        ready(page)
+        edited, reply = page.evaluate('[sends.at(-1),replies.at(-1)]')
+        assert edited == dict(id=reply['id'], hops=1, recording=None), edited
+        assert not reply['recorded'] and reply['forward'] != initial['forward'], edited
+        assert len(requests) == 2, requests
+        page.locator('#hops').fill('3')
+        ready(page)
+        restored, result = page.evaluate('[sends.at(-1),replies.at(-1)]')
+        assert restored['id'] > edited['id'] and restored['recording'] == expected, restored
+        assert result == {**initial, 'id': restored['id']}
+    assert not errors, errors
+    print('PASS', expected, 'fallback' if broken else 'edit and restore' if change else '',
+          initial['count'], flush=True)
+    page.close()
+    return initial
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which('chromium'), args=['--disable-dev-shm-usage'])
+        home = run(browser, {}, 'home-ef-turbo', change=True)
+        fallback = run(browser, {}, 'home-ef-turbo', broken=True)
+        assert home == {**fallback, 'recorded': True}
+        for name in ['home', 'gate']:
+            for firmware in ['ef', 'stock']:
+                for preset in ['turbo', 'fast']:
+                    if (name, firmware, preset) == ('home', 'ef', 'turbo'):
+                        continue
+                    params = {'scenario': name} if name != 'home' else {}
+                    if firmware == 'stock':
+                        params['firmware'] = 'stock'
+                    if preset == 'fast':
+                        params['preset'] = 'MediumFast'
+                    run(browser, params, '-'.join([name, firmware, preset]))
+        for case in ['friday-meet', 'friday-arrival', 'friday-break']:
+            run(browser, {'scenario': case}, case)
+        browser.close()

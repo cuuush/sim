@@ -1,0 +1,77 @@
+# Why one friend waited 20 minutes at the gate
+
+The Observatory handheld received the old gate message **1,227.11 seconds after the request**. Two intermediate radios spent a combined **1,211.89 seconds** waiting to transmit the copies that ultimately reached it. The last transmission from anywhere in the mesh came at **3,235.13 seconds**. These are three different events in one seeded simulation. [Full packet paths and queue records](out/gate-delay.jsonl)
+
+The comparison uses seed 42, 500 handhelds, ten camp clients, 50,000 stationary afternoon attendees, EF27, Medium Turbo and three relay hops. Handheld 427 at the entrance asked four friends to meet at Tripolee. Both runs requested the same text at simulation second 130 and used the same people, RF paths, hardware and sender. The historical policy placed the five selected radios into a new background squad before warm-up. It also reassigned 19 bystanders. The revised policy preserves ordinary squads and gives those five radios a separate channel for this send. Background recipient identities can therefore differ between the two runs. [Comparison script](scripts/gate_delay.mjs) · [Channel membership](web/forwarding.mjs)
+
+| What each friend saw | Historical squad reassignment | Preserved squads |
+| --- | ---: | ---: |
+| Tripolee, radio 105 | 1.08 s | 5.91 s |
+| Kilowatt, radio 252 | 1.08 s | 5.91 s |
+| Honeycomb, radio 181 | 672.16 s | 36.11 s |
+| The Observatory, radio 159 | 1,227.11 s | 36.11 s |
+| Friends reached by 30 seconds | 2 of 4 | 2 of 4 |
+| Final transmission anywhere | 3,235.13 s | 4,661.31 s |
+| Final queue removal or transmission end | 3,680.34 s | 4,661.31 s |
+
+### The four transmissions that reached the Observatory
+
+Each frame occupied **110.848 milliseconds**. The table follows the copy used by each next transmitter. A radio may have overheard a different copy earlier. All clocks below start when radio 427 requested the group text.
+
+| Transmitter → receiver | Queued at | Started at | Queue wait | Ahead when queued | Later insertions ahead | Received signal |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 427 → 274 | 0.00 s | 0.97 s | 0.97 s | 0 | 0 | −111.1 dBm |
+| 274 → 504 | 1.08 s | 14.90 s | 13.82 s | 1 | 2 | −113.6 dBm |
+| 504 → 91 | 15.01 s | 636.40 s | 621.40 s | 14 | 35 | −114.1 dBm |
+| 91 → 159 | 636.52 s | 1,227.00 s | 590.49 s | 15 | 26 | −119.6 dBm |
+
+Camp radio 504 spent 621.10 s reaching the front of its queue and started transmitting about 0.30 s later. While that copy waited, the radio sent 10 DMs, eight group texts, six private position packets and three public texts. Radio 91 served 11 group texts, six DMs, four private position packets and one public text while its copy waited. It spent 577.27 s reaching the front. Its recorded wait included 55 receive-related timer restarts and six busy checks while the copy was at the head. Each of these relays could forward the private group packet without reading it. The engine records priority insertions, other packets actually served, first arrival at the head, receiver restarts and busy checks separately. [Queue implementation](web/network.mjs) · [Private forwarding and priorities](web/forwarding.mjs)
+
+Under preserved squads, the winning route went **427 → 293 → 205 → 164**, where the same transmission reached both late friends. The longest wait on that path was 29.88 s at radio 205. The old queue at Send contained 3,417 copies across all 510 radios and 31 radios were full. The corresponding new counts were 3,406 and 30. Both scored 21 background user requests between 0 and 130 seconds, on top of earlier traffic. The sender detected signals for 58.15% and 58.12% of its preceding minute. Its firmware-like meter read 43.23% and 38.59%. A site-wide backlog or a sender's meter alone cannot reveal which relay will deliver the useful copy.
+
+The revised run actually transmitted more copies of this message, 1,027 versus 600. Of those, 958 started after every friend received it, versus 105 previously. To test whether real radios produce these waits, record queue admission, first head-of-queue time, the actual transmission and the destination’s first decode on the same build. A received-message timestamp alone cannot establish where the wait occurred. The result above is a repeatable model behavior, and its frequency at Electric Forest remains unmeasured. [Queue firmware replay and limits](QUEUE-PRESSURE.md)
+
+### Earlier Friday DMs at `135292f`
+
+These historical Friday 2026 runs used Medium Fast, the modeled community settings and a moving crowd. Each case sends one DM to one friend at model second 130. The clocks below start when the sender requests that DM. First decode measures when the friend’s radio has the complete text. Return ACK measures when the sender's radio gets confirmation. The final column includes every related transmission anywhere in the mesh.
+
+| Friday program and route | Friend’s first decode | Sender receives ACK | Last related transmission ends |
+| --- | ---: | ---: | ---: |
+| 4:00 pm, main entrance → Tripolee | 1.70 s | 4.76 s | 6,184.81 s |
+| 4:00 pm, friends walking toward Ranch | 1.30 s | 3.14 s | 637.74 s |
+| 12:30 am Saturday, Kilowatt → Ranch | 5.79 s | 11.39 s | 94.86 s |
+
+The entrance DM reached its friend directly. **446 of 455 related transmissions began after the sender received the ACK.** Camp client 505 (zero-based radio index) queued a third-hop copy of the original request at +1,335.74 s with 15 frames ahead. It started transmitting at +6,184.56 s after waiting **4,848.81 s** in its queue. The 252.416 ms transmission ended the 103-minute relay tail in this seeded case. The current Friday defaults use revised walking and service queues. The five-minute review marks outstanding copies pending. Select **Details → Follow all relays** to rerun through completion. [Current Friday results](FESTIVAL-DAY-AUDIT.md)
+
+Run `node scripts/build_friday_replays.mjs` to regenerate the three complete finite worker results. Each process checks the model digest before and after the run, then compares the decoded recording with the original result, including the per-radio receive times and the queue history. [Recording generator](scripts/build_friday_replays.mjs)
+
+### What changes when people answer each other
+
+The optional conversation setting picks one possible respondent when a routine private check-in is composed. A DM selects its addressee. A squad text selects one of the sender's groupmates. A human reply enters the radio queue only after that person first decodes the message and a 15–90 s simulated handling delay passes. The model draws the delay uniformly. One original can generate at most one human reply. Reply probability and handling time are workload assumptions. Radio acknowledgments still use firmware timing. The configured texts/hour controls new conversation starters, and human replies add to that demand. [Text choices](web/traffic-mix.mjs) · [Request, reception and queue handling](web/network.mjs)
+
+Friday’s community profile draws provisioned crews at 65%, then independently enables private GPS for 50% of their handhelds. A radio outside those crews can still forward opaque packets in CLIENT/ALL mode. The ordinary stock position path uses a 30 s fix poll, a 3,600 s periodic interval and a smart-send threshold of 100 m and 30 s. The fields-off position occupies 42 radio bytes. In a seeded 40-handheld moving fixture, 11 shared a crew key. Nine originated private positions at 50% GPS adoption, all 11 at 100%, and zero at 0%. Actual festival adoption, handset settings, and users’ decisions to answer remain unmeasured. [Profile](web/festival-program.mjs) · [Fleet test](simtests/friday-fleet.test.mjs) · [Stock position behavior](web/position.mjs)
+
+| Synthetic message | Audience | UTF-8 text bytes | Radio frame bytes | Medium Turbo airtime | Medium Fast airtime |
+| --- | --- | ---: | ---: | ---: | ---: |
+| ok | Group | 2 | 24 | 59.648 ms | 119.296 ms |
+| ok | DM | 2 | 36 | 75.008 ms | 150.016 ms |
+| where u at | Group | 10 | 32 | 69.888 ms | 139.776 ms |
+| Are you still at Honeycomb? | DM | 27 | 61 | 100.608 ms | 201.216 ms |
+| How long is the line at the main entrance? | Public | 42 | 64 | 105.728 ms | 211.456 ms |
+| At the back left of Sherwood, by the path to the forest. | Group | 56 | 78 | 121.088 ms | 242.176 ms |
+
+The simulator sizes each UTF-8 payload and its headers before calculating the LoRa symbol count. These figures cover one transmission. Relays, retries, and DM acknowledgments consume their own airtime. Two short messages can occupy the same number of symbols. Short-text mode draws short check-ins and answers. The ordinary mix also includes longer directions. The simulator does not treat these invented sentences as a sample of actual festival texts. [Frame encoding](web/frames.mjs) · [Airtime calculation](web/rf.mjs)
+
+### Three matched conversation trials
+
+These trials used 500 stationary afternoon handhelds, ten camps, Medium Turbo and 400 expected new conversation starters/hour. Each run scored four minutes following a one-minute warm-up. Each seed retained the same starting message times, sizes, senders and intended recipients across both settings. Replies to warm-up requests may enter the scored window. The meter column takes the median of each handheld’s one-second local meter readings, then the median across handhelds. The detectable column is the median across handhelds of their fractions of the scored window with detectable RF energy. [Raw rows](out/conversation-replies.jsonl) · [Reproduction script](scripts/conversations.mjs)
+
+| Seed | Starters | Human replies, 0% → 50% | All transmissions | Median handheld meter | Detectable airtime |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 37 | 0 → 10 | 7,299 → 7,851 | 37.45% → 37.05% | 48.97% → 49.45% |
+| 71 | 30 | 0 → 4 | 7,313 → 7,578 | 35.37% → 35.60% | 47.06% → 48.00% |
+| 91 | 30 | 0 → 9 | 7,175 → 7,649 | 36.85% → 36.49% | 48.74% → 48.78% |
+
+The three trials produced more transmissions at 50%. The local meter increased on one layout and decreased on two. More offered replies can change which packets win contention, are decoded, are counted as duplicates, or are held back. A field reading around 20% could reflect different GPS participation, fleet size, hardware, reception, or sampling. For a like-for-like calibration, use a local meter at a known place and time with measured uptime, count new requests separately from complete reads and repeat receptions, and record loss and delivery within 30 seconds. Fit assumptions on one window and check them at another stage or time. [Meter validation](RF-VALIDATION.md) · [GPS sensitivity](DEMAND-VALIDATION.md) · [Available field evidence](FIELD-DATA.md)
+
+From the repository root, run `node scripts/gate_delay.mjs` for the historical and preserved-squad paths and `node scripts/conversations.mjs` for the six workload trials.

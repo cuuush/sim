@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { entries } from '../web/footways.mjs';
+import { festivalCycle, festivalPose } from '../web/festival-walk.mjs';
+import { M } from '../web/map-scale.mjs';
+import { walkable } from '../web/venue-crowd.mjs';
+import { markService, serveQueues, waitingGate } from '../web/walk-queues.mjs';
+
+const market = 'Main Street · camp services';
+function walk(name, ...points) {
+  let duration = 0;
+  const path = points.flatMap(([x, y], i) => {
+    if (i) duration += Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) * M;
+    return [x, y, duration];
+  });
+  return { name, duration, path: Float32Array.from(path) };
+}
+
+function crew(count, departure = 0, arch = [879, 980.74]) {
+  const ga = [904, 968], inside = [916, 961];
+  const aisle = [835, 994], picnic = [841, 993];
+  const members = Array.from({ length: count }, (_, person) => ({
+    person, legs: [
+      walk('Tripolee', arch, ga, inside),
+      walk(market, inside, ga, arch, aisle, picnic),
+      walk('Home', picnic, aisle, arch),
+    ],
+  }));
+  const party = { members, timing: { period: festivalCycle, starts: [departure] }, stays: [600, 240] };
+  markService(party, market);
+  return party;
+}
+
+test('gate service applies to incoming traffic and vendor service follows the last crew arrival', () => {
+  const party = crew(28);
+  const events = serveQueues([party], 42, festivalCycle);
+  const gates = events.filter(e => e.kind === 'gate');
+  const vendors = events.filter(e => e.kind === 'vendor');
+  assert.equal(gates.length, 28, 'exit through the same check is free');
+  assert.equal(vendors.length, 28);
+  assert.equal(gates.filter(q => q.start === q.arrival).length, 20);
+  assert.equal(vendors.filter(q => q.start === q.arrival).length, 8);
+  const { starts } = party.timing;
+  for (const [index, dwell] of party.stays.entries()) {
+    const allHere = starts[index] + Math.max(...party.members.map(m => m.legs[index].duration));
+    assert.ok(Math.abs(starts[index + 1] - allHere - dwell) < 0.001);
+  }
+  assert.ok(vendors.every(q => q.arrival > starts[1] && q.end < starts[2]));
+  const lanes = new Map();
+  for (const q of events) {
+    const key = q.station + q.lane, prior = lanes.get(key);
+    if (prior) {
+      assert.ok(q.arrival >= prior.arrival);
+      assert.ok(q.start >= prior.end);
+      assert.ok(q.arrival !== prior.arrival || q.person > prior.person);
+    }
+    lanes.set(key, q);
+    const duration = q.end - q.start;
+    assert.ok(q.kind === 'gate' ? duration >= 5 && duration <= 13 : duration >= 24 && duration <= 64);
+  }
+});
+
+test('service lines have distinct poses, advance physically, and replay at the same time next cycle', () => {
+  const party = crew(30);
+  const events = serveQueues([party], 51, festivalCycle);
+  const at = (person, t) => festivalPose({ ...party.timing, ...party.members[person] }, t);
+  for (const kind of ['gate', 'vendor']) {
+    const t = events.find(q => q.kind === kind).arrival + 1;
+    const poses = party.members.map(m => at(m.person, t));
+    assert.ok(poses.some(p => p.name.startsWith('Service · ')));
+    assert.ok(poses.some(p => p.name.startsWith('Queue · ')));
+    for (const [i, p] of poses.entries()) for (const q of poses.slice(0, i))
+      assert.ok(M * Math.hypot(p.x - q.x, p.y - q.y) >= 0.4);
+    for (const m of party.members) assert.deepEqual(at(m.person, t), at(m.person, t + festivalCycle));
+  }
+  for (const member of party.members) for (const { path } of member.legs) {
+    for (let i = 3; i < path.length; i += 3) {
+      const [x, y, t, nx, ny, nt] = path.subarray(i - 3, i + 3);
+      assert.ok(nt > t);
+      assert.ok(walkable(x, y, nx, ny));
+      assert.ok(M * Math.hypot(nx - x, ny - y) / (nt - t) < 1.51);
+    }
+  }
+});
+
+test('visitors in all four mapped queue rectangles are distinct from people already inside', () => {
+  entries.forEach(({ x, y, angle }, i) => {
+    assert.equal(waitingGate(x - Math.cos(angle) * 5, y - Math.sin(angle) * 5), i);
+    assert.equal(waitingGate(x + Math.cos(angle) * 5, y + Math.sin(angle) * 5), -1);
+  });
+});
+
+test('a party that cannot finish before the wrap leaves no ghost reservations', () => {
+  const included = crew(3);
+  const excluded = crew(9, festivalCycle - 40);
+  const events = serveQueues([included, excluded], 42, festivalCycle);
+  assert.equal(excluded.timing, null);
+  assert.deepEqual(events, serveQueues([crew(3)], 42, festivalCycle));
+});
+
+test('a busy GA approach fans out between the towers and enters each lane from its tail', () => {
+  // The southern edge of the inbound footpath points at the south tower
+  // if a walker takes a shortcut to the outer lanes of a 23-deep queue.
+  const party = crew(460, 0, [880.4, 983.8]);
+  const checks = serveQueues([party], 51, festivalCycle).filter(q => q.kind === 'gate');
+  const { x, y, angle, lanes, pitch, length } = entries[0];
+  assert.equal(checks.length, party.members.length);
+  for (const { person, lane, arrival } of checks) {
+    const { path } = party.members[person].legs[0];
+    const lateral = (lane - (lanes - 1) / 2) * pitch;
+    let entered = false;
+    for (let i = 3; i < path.length && path[i + 2] <= arrival + 0.001; i += 3) {
+      const [px, py, t, nx, ny, nt] = path.subarray(i - 3, i + 3);
+      assert.ok(nt > t && M * Math.hypot(nx - px, ny - py) / (nt - t) <= 1.51);
+      assert.ok(walkable(px, py, nx, ny));
+      const behind = (x - nx) * Math.cos(angle) + (y - ny) * Math.sin(angle);
+      if (behind <= length) {
+        assert.ok(entered, 'must enter at the lane mouth before joining the line');
+        break;
+      }
+      const across = (ny - y) * Math.cos(angle) - (nx - x) * Math.sin(angle);
+      entered = Math.abs(across - lateral) < 0.001;
+    }
+    const pose = festivalPose({ ...party.timing, ...party.members[person] }, arrival + 0.1);
+    const across = (pose.y - y) * Math.cos(angle) - (pose.x - x) * Math.sin(angle);
+    assert.ok(Math.abs(across - lateral) < 0.001, 'each service and waiting position stays in its assigned lane');
+  }
+});

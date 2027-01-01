@@ -1,0 +1,59 @@
+// node scripts/walk_queue_audit.mjs > out/walk-queues.csv
+import assert from 'node:assert/strict';
+import { siteData } from './radio_audit.mjs';
+import { fridayFleet, fridayPrograms } from '../web/festival-program.mjs';
+import { setup } from '../web/journeys.mjs';
+import { festivalScenarios, webDefaults } from '../web/scene.mjs';
+import { festivalItineraries } from '../web/set-motion.mjs';
+import { festivalCycle, festivalPose } from '../web/festival-walk.mjs';
+
+function stationStats(id, kind, station, entries, origins, owners) {
+  const customers = new Set(), radios = new Set();
+  const times = [], waits = [], zones = [0, 0, 0];
+  const lastEnd = new Map();
+  let serving = 0;
+  for (const { person, station, arrival, start, end, lane } of entries) {
+    const key = station + '/' + lane;
+    assert.ok(0 <= arrival && arrival <= start && start < end && end < festivalCycle);
+    assert.ok((lastEnd.get(key) ?? 0) <= start, 'overlapping reservations for ' + key);
+    lastEnd.set(key, end);
+    serving += end - start;
+    waits.push(start - arrival);
+    if (start > arrival) times.push([arrival, 1], [start, -1]);
+    if (owners.has(person)) radios.add(person);
+    if (customers.has(person)) continue;
+    customers.add(person);
+    const zone = person < origins[0] ? 0 : person < origins[0] + origins[1] ? 1 : 2;
+    zones[zone]++;
+  }
+  let peak = 0, depth = 0;
+  times.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, change] of times) {
+    depth += change;
+    peak = Math.max(depth, peak);
+  }
+  assert.equal(depth, 0);
+  waits.sort((a, b) => a - b);
+  const percentile = p => (waits[Math.floor((waits.length - 1) * p)] ?? 0).toFixed(2);
+  return [id, kind, station, entries.length, customers.size, radios.size, ...zones,
+    times.length / 2, percentile(0.5), percentile(0.9), percentile(1), peak, serving.toFixed(2)].join(',');
+}
+
+console.log('scenario,kind,station,completed_visits,distinct_people,distinct_handhelds,origin_stage,origin_camp,origin_path,visits_with_wait,wait_p50_s,wait_p90_s,wait_max_s,peak_waiting,total_service_s');
+const site = siteData();
+for (const id of Object.keys(fridayPrograms)) {
+  const { base, config } = setup(fridayFleet({ ...webDefaults, ...festivalScenarios.day, scene: 'day' }), id, site);
+  const { queues, tours, origins } = festivalItineraries(base, config);
+  const owners = new Set(base.nodes.filter(p => !p.beacon).map(p => p.person));
+  for (const { person, station, start, end } of queues) {
+    const pose = festivalPose(tours[person], (start + end) / 2);
+    assert.equal(pose.name, 'Service · ' + station);
+  }
+  for (const kind of ['gate', 'vendor']) {
+    const visits = queues.filter(q => q.kind === kind);
+    console.log(stationStats(id, kind, 'All', visits, origins, owners));
+    const stations = Object.groupBy(visits, q => q.station);
+    for (const name of Object.keys(stations).sort())
+      console.log(stationStats(id, kind, name, stations[name], origins, owners));
+  }
+}

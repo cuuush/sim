@@ -1,0 +1,10 @@
+build,radios,attendees,chromium,mode,dpr,throttle,pan_frames,pan_raf_p95_ms,pan_raf_max_ms,pan_wall_s,target_speed,startup_s,live_open_s,first_walk_response_s,simulated_walk_s,wall_s,sim_s_per_wall_s,max_radios_walking,frames,raf_p50_ms,raf_p95_ms,raf_max_ms,frames_over_100ms,long_tasks,pull_p95_ms,pull_max_ms,pan_played_s,story,time_to_replay_s,replay_p95_ms,replay_max_ms
+"e8e4a84 source, earlier walk",500,50000,156.0.8078.79,during,2,4.0,73,316.7,533.3,7.62,12,19.57,6.34,0.04,92,42.8,2.15,3,1300,16.7,66.6,899.9,49,68,13058.7,13470.6,,,,,
+"production, checked caches and sender rows",500,50000,156.0.8078.79,during,2,4.0,67,266.7,583.3,5.79,12,12.71,5.24,0.01,89,10.72,8.3,3,103,83.4,249.9,583.3,35,66,662.3,674.6,,,,,
+"production, festival walk before adaptive detail",500,50000,156.0.8078.79,festival,2,4.0,62,150,383.3,3.81,1,15.49,15.15,0.36,66,73.36,0.9,9,1124,50.1,150.0,500.0,134,649,774.4,868.5,4,,,,
+"production, festival walk",500,50000,156.0.8078.79,festival,2,4.0,76,50.1,449.9,2.82,1,29.11,32.66,0.57,60,60.32,0.99,9,952,50.0,150.0,1166.5,99,344,803.4,1352,3,,,,
+"production, festival walk",500,50000,156.0.8078.79,festival,2,4.0,67,66.8,433.3,2.73,12,12.14,15.11,0.3,83,11.27,7.36,9,334,16.7,100.0,183.3,15,72,1180.6,1536.6,6,,,,
+"production, Friday replay before sparse opening display",500,50000,156.0.8078.79,,2,1,107,50.0,133.3,2.58,,,,,,,,,,,,,,,,,2.57,friday-meet,6.36,66.6,83.4
+"production, Friday replay before sparse opening display",500,50000,156.0.8078.79,,2,4.0,80,100.0,666.7,4.39,,,,,,,,,,,,,,,,,4.48,friday-meet,27.29,216.7,533.4
+"production, Friday replay with sparse opening display",500,50000,156.0.8078.79,,2,1,108,50.0,199.9,2.74,,,,,,,,,,,,,,,,,2.82,friday-meet,5.45,50.0,150.0
+"production, Friday replay with sparse opening display",500,50000,156.0.8078.79,,2,4,60,266.6,1166.6,6.28,,,,,,,,,,,,,,,,,6.63,friday-meet,15.17,133.4,483.3

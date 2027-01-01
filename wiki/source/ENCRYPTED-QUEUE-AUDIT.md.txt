@@ -1,0 +1,78 @@
+# Why can a private text keep relaying?
+
+One group send creates **one channel broadcast** for the whole group. A nearby radio can receive an intact frame without having the key to read it. That radio can queue a relay and keep it even after hearing a neighbor forward the same text. A friend’s first decode, the sender hearing an echo and the last copy leaving a queue are three different events.
+
+## Reading the gate replay
+
+The count above the map includes radios that heard the signal, even when the payload was unreadable. **Review** counts intended friends who could read the text. Expand **Relays without the key** to see what the other radios did, including how long the copies waited and how many were rejected or evicted. The simulator can see all queues. A person using a Meshtastic phone app has only local observations.
+
+The current Medium Fast gate example has 500 handhelds, ten camp radios and a two-second interval between new phone texts on the same radio. It uses a different fleet and input model from the five-camp experiment below. All times are simulated seconds since the request.
+
+| Current gate profile | All four received | Sends without key / all sends | Final transmission ended | Last queue exit |
+|---|---:|---:|---:|---:|
+| Stock | 61.94 s | 809 / 815 | 4,428.20 s | 4,574.84 s |
+| EF27 | 44.39 s | 559 / 564 | 3,088.70 s | 3,434.00 s |
+
+Both [mobile gate traces](scripts/check_firmware.py) matched the [current firmware comparison](out/receivers/firmware-current.csv). This single layout cannot establish which firmware would be faster at a festival.
+
+## What the relay does
+
+The [EF27 draft](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/NextHopRouter.cpp#L30-L100) and [Meshtastic 2.8.4 Alpha](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.cpp#L30-L100) have the same opaque forwarding code. With ordinary CLIENT radios on ALL, an eligible unreadable copy takes a separate path [before ordinary duplicate cancellation](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L1966-L1999).
+
+| At one radio without the group key | Result |
+|---|---|
+| No hops left, relay disabled or another next hop requested | No relay and no entry in the opaque history. |
+| First eligible copy | Record sender and packet ID, then try the transmit queue. A full queue can reject it while the history entry survives. |
+| Another forwarded copy of that pair | Skip the new offer. Keep the earlier queue entry. The duplicate does not refresh history. |
+| Direct repeat from the origin with `hop_start == hop_limit > 0` | Try again even if the first copy is still waiting. Both can occupy slots. |
+| After 32 other distinct eligible insertions | The oldest ID has fallen out of history. A forwarded duplicate can enter again. |
+
+The [16-slot queue](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/RadioInterface.h#L19) has no ordinary elapsed-time expiry. [Priority is local](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/MeshPacketQueue.cpp#L18-L90). An unreadable group copy gets 64 because the [broadcast ACK flag is cleared](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L621-L623). An unreadable direct message gets 70 with `want_ack`, otherwise 64. A readable text normally gets 100 and a readable routing acknowledgment gets 120. A relay wins an equal-priority tie against a local send. Displacing a normal packet in a full queue requires higher priority.
+
+## Why the last relay can be hours late
+
+We held the gate, sender, four intended friends, background channel memberships and offered traffic settings fixed. The case uses 500 handhelds, five camp clients, seed 42, Medium Fast and three hops. For each firmware profile we changed who could read **only the selected broadcast**. At the request, both runs in each pair had identical queue depths, unreadable counts and oldest ages at every radio. Their first transmission times matched. Later traffic can diverge because radios hear different copies and retry differently.
+
+| Firmware and readership | Friends within 30 s | Friends eventually | All four reached | Transmissions | Last transmission | Last queue exit |
+|---|---:|---:|---:|---:|---:|---:|
+| EF27 · private group | 2 | 4 | 106.65 s | 676 | 4,289.27 s | 7,272.77 s |
+| EF27 · all radios | 2 | 2 | Never | 28 | 22.35 s | 22.35 s |
+| Stock · private group | 3 | 4 | 33.87 s | 809 | 4,416.65 s | 5,012.62 s |
+| Stock · all radios | 2 | 4 | 403.76 s | 160 | 473.01 s | 473.01 s |
+
+Radio firmware can forward an unreadable frame at a lower priority, keep its copy after hearing a neighbor and accept the same ID after history turnover. These effects interact. They explain why the private text generated many more transmissions. The comparison changes forwarding eligibility, priorities and suppression together. It says nothing about the time a processor spends encrypting a payload. Reducing the number of copies did **not** improve timely four-person delivery in these examples.
+
+| Private request, only relays without the key | EF27 | Stock |
+|---|---:|---:|
+| Attempts to enter a queue | 998 | 1,046 |
+| Rejected on arrival | 192 | 121 |
+| Admitted, later evicted | 131 | 117 |
+| Admitted, later transmitted | 675 | 808 |
+| Cancelled on hearing a repeat | 0 | 0 |
+| Transmitted after hearing a repeat while queued | 602 | 730 |
+| Transmitted copies readmitted after 32-entry history turnover | 330 | 314 |
+| Transmitted after all friends received the text | 554 | 733 |
+| Median wait among transmissions | 132.02 s | 64.13 s |
+| 90th percentile wait among transmissions | 674.39 s | 513.61 s |
+
+Each queue attempt ends in a rejection, eviction, cancellation or transmission. The three rows describing later transmissions overlap. Rejected attempts never occupied a slot. In the EF27 run, 54 unreadable DMs, 58 readable texts and 19 acknowledgments displaced the 131 evicted copies. The final copy spent 5,169.43 seconds in radio 339’s queue and was evicted by a priority-70 packet. The earlier last transmission therefore understated how long the request occupied queue space.
+
+Before the send, 2,219 of 2,238 waiting packets on EF27 and 2,082 of 2,148 on stock were unreadable to the relays holding them. These are totals across all radios. The model counts each copy separately, including private positions and DMs. A radio cannot inspect another device’s queue from a phone. The simulator exposes this information to diagnose congestion.
+
+This is a stationary comparison on one layout, with the five-camp reference profile and its historical phone input. It is separate from the walking Friday scenarios. Each build also carries its own GPS settings. Reproduce the paired runs with `node scripts/encrypted_group_queues.mjs`. [Experiment](scripts/encrypted_group_queues.mjs) · [Delivery and final queue exits](out/encrypted-group-runs.csv) · [Queue accounting by role](out/encrypted-group-queues.csv) · [Earlier five-seed sensitivity study](QUEUE-PRESSURE.md)
+
+## What the simulator assumes
+
+- [Private channels](web/forwarding.mjs#L36-L104) use fixed member lists. A [disabled slot](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Channels.cpp#L258-L288) is unusable. An enabled secondary with an unset key can inherit the primary key. An unmatched channel or an unsuccessful channel-hash match can still permit [opaque forwarding by a third party](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L929-L969). The simulator assumes correct provisioning and skips key lookup.
+- [Opaque history](web/network.mjs#L1479-L1494) uses the same insertion rule. [Readable broadcasts](web/forwarding.mjs#L120-L137) can reenter forwarding after both the 240-packet radio history and the 50-text history turn over. The [firmware text list](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/modules/TextMessageModule.cpp#L56-L64) checks ID alone, so two senders reusing an ID can collide. The model assigns unique identities and credits each friend once.
+- A group echo can stop retries without any friend decoding the text. A PKI direct message can receive a recipient ACK. The simulator assumes known peers and a common return channel. Real firmware can [select the stored peer channel](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/Router.cpp#L85-L94). Relays lacking its key cannot read that ACK to [cancel a waiting DM](https://github.com/meshtastic/firmware/blob/24904d026546b3cab49344010a1948474e725d2f/src/mesh/NextHopRouter.cpp#L412-L429). [PKI fallback](https://github.com/efmesh/firmware/blob/5741a58a2dc2ce1524216333269a92b35c20f146/src/mesh/Router.cpp#L1364-L1392) requires an unusable local channel and a known destination key. A valid local channel with a different peer key can still lose the ACK.
+
+## Reproduce the source checks
+
+The [relay tests](scripts/check_rebroadcast.py) compiled both pinned revisions. Each passed 1,152 combinations of role, mode and packet fields, including 108 eligible cases. Additional checks covered return channels, repeated origin sends, priority and removing one matching copy. The [queue tests](scripts/check_ef27_queue.py) verified turnover even with rejected offers. These host tests supply packet classifications and synthetic device state. They establish queue behavior. [Radio timing still needs field measurements](QUEUE-PRESSURE.md).
+
+```sh
+python3 scripts/check_rebroadcast.py /path/to/ef27 --stock /path/to/stock
+python3 scripts/check_ef27_queue.py /path/to/ef27 --stock /path/to/stock
+node --test simtests/forwarding.test.mjs simtests/ef-queue-audit.test.mjs simtests/reliability.test.mjs
+```

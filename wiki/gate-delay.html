@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why one gate message took 20 minutes · Forest Mesh Wiki</title><link rel="icon" href="../mark.svg">
+<meta name="theme-color" content="#0e2825"><link rel="stylesheet" href="wiki.css">
+<script defer src="wiki.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav">
+  <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
+  <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
+<main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section" open><summary>Using the simulator <small>10</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="festival-day-audit.html">Festival-day realism and missing behavior</a></li><li><a href="gate-delay.html" aria-current="page">Why one gate message took 20 minutes</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>15</small></summary>
+    <ul><li><a href="live-reach.html">How congestion changes reach</a></li><li><a href="burst-recovery.html">Why traffic continues after Stop</a></li><li><a href="relay-mix.html">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="encrypted-queue-audit.html">Private group message queues</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+    <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
+    <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section"><summary>Methods and project history <small>5</small></summary>
+    <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
+      </aside>
+      <article><div class="meta"><a href="./">Using the simulator</a><a href="source/GATE-DELAY.md.txt">Markdown →</a></div>
+<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>
+
+      <h1 id="why-one-friend-waited-20-minutes-at-the-gate">Why one friend waited 20 minutes at the gate</h1>
+<p>The Observatory handheld received the old gate message <strong>1,227.11 seconds after the request</strong>. Two intermediate radios spent a combined <strong>1,211.89 seconds</strong> waiting to transmit the copies that ultimately reached it. The last transmission from anywhere in the mesh came at <strong>3,235.13 seconds</strong>. These are three different events in one seeded simulation. <a href="gate-delay.jsonl">Full packet paths and queue records</a></p>
+<p>The comparison uses seed 42, 500 handhelds, ten camp clients, 50,000 stationary afternoon attendees, EF27, Medium Turbo and three relay hops. Handheld 427 at the entrance asked four friends to meet at Tripolee. Both runs requested the same text at simulation second 130 and used the same people, RF paths, hardware and sender. The historical policy placed the five selected radios into a new background squad before warm-up. It also reassigned 19 bystanders. The revised policy preserves ordinary squads and gives those five radios a separate channel for this send. Background recipient identities can therefore differ between the two runs. <a href="source/scripts/gate_delay.mjs.txt">Comparison script</a> · <a href="source/web/forwarding.mjs.txt">Channel membership</a></p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>What each friend saw</th>
+<th align="right">Historical squad reassignment</th>
+<th align="right">Preserved squads</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Tripolee, radio 105</td>
+<td align="right">1.08 s</td>
+<td align="right">5.91 s</td>
+</tr>
+<tr>
+<td>Kilowatt, radio 252</td>
+<td align="right">1.08 s</td>
+<td align="right">5.91 s</td>
+</tr>
+<tr>
+<td>Honeycomb, radio 181</td>
+<td align="right">672.16 s</td>
+<td align="right">36.11 s</td>
+</tr>
+<tr>
+<td>The Observatory, radio 159</td>
+<td align="right">1,227.11 s</td>
+<td align="right">36.11 s</td>
+</tr>
+<tr>
+<td>Friends reached by 30 seconds</td>
+<td align="right">2 of 4</td>
+<td align="right">2 of 4</td>
+</tr>
+<tr>
+<td>Final transmission anywhere</td>
+<td align="right">3,235.13 s</td>
+<td align="right">4,661.31 s</td>
+</tr>
+<tr>
+<td>Final queue removal or transmission end</td>
+<td align="right">3,680.34 s</td>
+<td align="right">4,661.31 s</td>
+</tr>
+</tbody></table>
+</div><h3 id="the-four-transmissions-that-reached-the-observatory">The four transmissions that reached the Observatory</h3>
+<p>Each frame occupied <strong>110.848 milliseconds</strong>. The table follows the copy used by each next transmitter. A radio may have overheard a different copy earlier. All clocks below start when radio 427 requested the group text.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Transmitter → receiver</th>
+<th align="right">Queued at</th>
+<th align="right">Started at</th>
+<th align="right">Queue wait</th>
+<th align="right">Ahead when queued</th>
+<th align="right">Later insertions ahead</th>
+<th align="right">Received signal</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>427 → 274</td>
+<td align="right">0.00 s</td>
+<td align="right">0.97 s</td>
+<td align="right">0.97 s</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">−111.1 dBm</td>
+</tr>
+<tr>
+<td>274 → 504</td>
+<td align="right">1.08 s</td>
+<td align="right">14.90 s</td>
+<td align="right">13.82 s</td>
+<td align="right">1</td>
+<td align="right">2</td>
+<td align="right">−113.6 dBm</td>
+</tr>
+<tr>
+<td>504 → 91</td>
+<td align="right">15.01 s</td>
+<td align="right">636.40 s</td>
+<td align="right">621.40 s</td>
+<td align="right">14</td>
+<td align="right">35</td>
+<td align="right">−114.1 dBm</td>
+</tr>
+<tr>
+<td>91 → 159</td>
+<td align="right">636.52 s</td>
+<td align="right">1,227.00 s</td>
+<td align="right">590.49 s</td>
+<td align="right">15</td>
+<td align="right">26</td>
+<td align="right">−119.6 dBm</td>
+</tr>
+</tbody></table>
+</div><p>Camp radio 504 spent 621.10 s reaching the front of its queue and started transmitting about 0.30 s later. While that copy waited, the radio sent 10 DMs, eight group texts, six private position packets and three public texts. Radio 91 served 11 group texts, six DMs, four private position packets and one public text while its copy waited. It spent 577.27 s reaching the front. Its recorded wait included 55 receive-related timer restarts and six busy checks while the copy was at the head. Each of these relays could forward the private group packet without reading it. The engine records priority insertions, other packets actually served, first arrival at the head, receiver restarts and busy checks separately. <a href="source/web/network.mjs.txt">Queue implementation</a> · <a href="source/web/forwarding.mjs.txt">Private forwarding and priorities</a></p>
+<p>Under preserved squads, the winning route went <strong>427 → 293 → 205 → 164</strong>, where the same transmission reached both late friends. The longest wait on that path was 29.88 s at radio 205. The old queue at Send contained 3,417 copies across all 510 radios and 31 radios were full. The corresponding new counts were 3,406 and 30. Both scored 21 background user requests between 0 and 130 seconds, on top of earlier traffic. The sender detected signals for 58.15% and 58.12% of its preceding minute. Its firmware-like meter read 43.23% and 38.59%. A site-wide backlog or a sender&#39;s meter alone cannot reveal which relay will deliver the useful copy.</p>
+<p>The revised run actually transmitted more copies of this message, 1,027 versus 600. Of those, 958 started after every friend received it, versus 105 previously. To test whether real radios produce these waits, record queue admission, first head-of-queue time, the actual transmission and the destination’s first decode on the same build. A received-message timestamp alone cannot establish where the wait occurred. The result above is a repeatable model behavior, and its frequency at Electric Forest remains unmeasured. <a href="queue-pressure.html">Queue firmware replay and limits</a></p>
+<h3 id="earlier-friday-dms-at-135292f">Earlier Friday DMs at <code>135292f</code></h3>
+<p>These historical Friday 2026 runs used Medium Fast, the modeled community settings and a moving crowd. Each case sends one DM to one friend at model second 130. The clocks below start when the sender requests that DM. First decode measures when the friend’s radio has the complete text. Return ACK measures when the sender&#39;s radio gets confirmation. The final column includes every related transmission anywhere in the mesh.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Friday program and route</th>
+<th align="right">Friend’s first decode</th>
+<th align="right">Sender receives ACK</th>
+<th align="right">Last related transmission ends</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4:00 pm, main entrance → Tripolee</td>
+<td align="right">1.70 s</td>
+<td align="right">4.76 s</td>
+<td align="right">6,184.81 s</td>
+</tr>
+<tr>
+<td>4:00 pm, friends walking toward Ranch</td>
+<td align="right">1.30 s</td>
+<td align="right">3.14 s</td>
+<td align="right">637.74 s</td>
+</tr>
+<tr>
+<td>12:30 am Saturday, Kilowatt → Ranch</td>
+<td align="right">5.79 s</td>
+<td align="right">11.39 s</td>
+<td align="right">94.86 s</td>
+</tr>
+</tbody></table>
+</div><p>The entrance DM reached its friend directly. <strong>446 of 455 related transmissions began after the sender received the ACK.</strong> Camp client 505 (zero-based radio index) queued a third-hop copy of the original request at +1,335.74 s with 15 frames ahead. It started transmitting at +6,184.56 s after waiting <strong>4,848.81 s</strong> in its queue. The 252.416 ms transmission ended the 103-minute relay tail in this seeded case. The current Friday defaults use revised walking and service queues. The five-minute review marks outstanding copies pending. Select <strong>Details → Follow all relays</strong> to rerun through completion. <a href="festival-day-audit.html">Current Friday results</a></p>
+<p>Run <code>node scripts/build_friday_replays.mjs</code> to regenerate the three complete finite worker results. Each process checks the model digest before and after the run, then compares the decoded recording with the original result, including the per-radio receive times and the queue history. <a href="source/scripts/build_friday_replays.mjs.txt">Recording generator</a></p>
+<h3 id="what-changes-when-people-answer-each-other">What changes when people answer each other</h3>
+<p>The optional conversation setting picks one possible respondent when a routine private check-in is composed. A DM selects its addressee. A squad text selects one of the sender&#39;s groupmates. A human reply enters the radio queue only after that person first decodes the message and a 15–90 s simulated handling delay passes. The model draws the delay uniformly. One original can generate at most one human reply. Reply probability and handling time are workload assumptions. Radio acknowledgments still use firmware timing. The configured texts/hour controls new conversation starters, and human replies add to that demand. <a href="source/web/traffic-mix.mjs.txt">Text choices</a> · <a href="source/web/network.mjs.txt">Request, reception and queue handling</a></p>
+<p>Friday’s community profile draws provisioned crews at 65%, then independently enables private GPS for 50% of their handhelds. A radio outside those crews can still forward opaque packets in CLIENT/ALL mode. The ordinary stock position path uses a 30 s fix poll, a 3,600 s periodic interval and a smart-send threshold of 100 m and 30 s. The fields-off position occupies 42 radio bytes. In a seeded 40-handheld moving fixture, 11 shared a crew key. Nine originated private positions at 50% GPS adoption, all 11 at 100%, and zero at 0%. Actual festival adoption, handset settings, and users’ decisions to answer remain unmeasured. <a href="source/web/festival-program.mjs.txt">Profile</a> · <a href="source/simtests/friday-fleet.test.mjs.txt">Fleet test</a> · <a href="https://github.com/cuuush/sim/blob/main/web/position.mjs">Stock position behavior</a></p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Synthetic message</th>
+<th>Audience</th>
+<th align="right">UTF-8 text bytes</th>
+<th align="right">Radio frame bytes</th>
+<th align="right">Medium Turbo airtime</th>
+<th align="right">Medium Fast airtime</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ok</td>
+<td>Group</td>
+<td align="right">2</td>
+<td align="right">24</td>
+<td align="right">59.648 ms</td>
+<td align="right">119.296 ms</td>
+</tr>
+<tr>
+<td>ok</td>
+<td>DM</td>
+<td align="right">2</td>
+<td align="right">36</td>
+<td align="right">75.008 ms</td>
+<td align="right">150.016 ms</td>
+</tr>
+<tr>
+<td>where u at</td>
+<td>Group</td>
+<td align="right">10</td>
+<td align="right">32</td>
+<td align="right">69.888 ms</td>
+<td align="right">139.776 ms</td>
+</tr>
+<tr>
+<td>Are you still at Honeycomb?</td>
+<td>DM</td>
+<td align="right">27</td>
+<td align="right">61</td>
+<td align="right">100.608 ms</td>
+<td align="right">201.216 ms</td>
+</tr>
+<tr>
+<td>How long is the line at the main entrance?</td>
+<td>Public</td>
+<td align="right">42</td>
+<td align="right">64</td>
+<td align="right">105.728 ms</td>
+<td align="right">211.456 ms</td>
+</tr>
+<tr>
+<td>At the back left of Sherwood, by the path to the forest.</td>
+<td>Group</td>
+<td align="right">56</td>
+<td align="right">78</td>
+<td align="right">121.088 ms</td>
+<td align="right">242.176 ms</td>
+</tr>
+</tbody></table>
+</div><p>The simulator sizes each UTF-8 payload and its headers before calculating the LoRa symbol count. These figures cover one transmission. Relays, retries, and DM acknowledgments consume their own airtime. Two short messages can occupy the same number of symbols. Short-text mode draws short check-ins and answers. The ordinary mix also includes longer directions. The simulator does not treat these invented sentences as a sample of actual festival texts. <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">Frame encoding</a> · <a href="source/web/rf.mjs.txt">Airtime calculation</a></p>
+<h3 id="three-matched-conversation-trials">Three matched conversation trials</h3>
+<p>These trials used 500 stationary afternoon handhelds, ten camps, Medium Turbo and 400 expected new conversation starters/hour. Each run scored four minutes following a one-minute warm-up. Each seed retained the same starting message times, sizes, senders and intended recipients across both settings. Replies to warm-up requests may enter the scored window. The meter column takes the median of each handheld’s one-second local meter readings, then the median across handhelds. The detectable column is the median across handhelds of their fractions of the scored window with detectable RF energy. <a href="conversation-replies.jsonl">Raw rows</a> · <a href="source/scripts/conversations.mjs.txt">Reproduction script</a></p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Seed</th>
+<th align="right">Starters</th>
+<th align="right">Human replies, 0% → 50%</th>
+<th align="right">All transmissions</th>
+<th align="right">Median handheld meter</th>
+<th align="right">Detectable airtime</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>42</td>
+<td align="right">37</td>
+<td align="right">0 → 10</td>
+<td align="right">7,299 → 7,851</td>
+<td align="right">37.45% → 37.05%</td>
+<td align="right">48.97% → 49.45%</td>
+</tr>
+<tr>
+<td>71</td>
+<td align="right">30</td>
+<td align="right">0 → 4</td>
+<td align="right">7,313 → 7,578</td>
+<td align="right">35.37% → 35.60%</td>
+<td align="right">47.06% → 48.00%</td>
+</tr>
+<tr>
+<td>91</td>
+<td align="right">30</td>
+<td align="right">0 → 9</td>
+<td align="right">7,175 → 7,649</td>
+<td align="right">36.85% → 36.49%</td>
+<td align="right">48.74% → 48.78%</td>
+</tr>
+</tbody></table>
+</div><p>The three trials produced more transmissions at 50%. The local meter increased on one layout and decreased on two. More offered replies can change which packets win contention, are decoded, are counted as duplicates, or are held back. A field reading around 20% could reflect different GPS participation, fleet size, hardware, reception, or sampling. For a like-for-like calibration, use a local meter at a known place and time with measured uptime, count new requests separately from complete reads and repeat receptions, and record loss and delivery within 30 seconds. Fit assumptions on one window and check them at another stage or time. <a href="rf-validation.html">Meter validation</a> · <a href="demand-validation.html">GPS sensitivity</a> · <a href="field-data.html">Available field evidence</a></p>
+<p>From the repository root, run <code>node scripts/gate_delay.mjs</code> for the historical and preserved-squad paths and <code>node scripts/conversations.mjs</code> for the six workload trials.</p>
+
+      <div class="end"><a href="./">← Wiki home</a></div></article></div></main>
+<footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

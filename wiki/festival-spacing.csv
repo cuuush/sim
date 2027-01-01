@@ -1,0 +1,4 @@
+scenario,people,travelers,reserved_locations,return_location_mismatches,home_home_pairs_under_0.4m,home_stop_pairs_under_0.4m,stop_stop_pairs_under_0.4m,closest_reserved_m,standing_standing_pairs_under_0.4m_at_60min,standing_transit_pairs_under_0.4m_at_60min,transit_transit_pairs_under_0.4m_at_60min,closest_pair_m_at_60min,pairs_under_0.4m_before_sidestep_at_60min,pairs_under_0.4m_involving_radio_at_60min
+friday-arrival,50000,29507,109014,0,0,0,0,0.400002,0,4,7,0.159974,1760,11
+friday-meet,50000,29509,109018,0,0,0,0,0.400002,0,6,7,0.159974,1737,13
+friday-break,50000,28062,106124,0,0,0,0,0.400001,0,10,4,0.057214,1589,13

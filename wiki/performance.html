@@ -6,20 +6,303 @@
   <a class="logo" href="./"><img src="../mark.svg" alt="" width="32" height="32">Forest Mesh <span>Wiki</span></a>
   <a class="faq-link" href="faq.html">FAQ</a><a class="launch" href="../">Simulator →</a></div></header>
 <main class="wrap" id="main"><div class="reading"><aside><a class="back" href="./">← Wiki home</a>
-      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>8</small></summary>
-    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
-    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>14</small></summary>
-    <ul><li><a href="live-reach.html">How congestion changes reach</a></li><li><a href="burst-recovery.html">Why traffic continues after Stop</a></li><li><a href="relay-mix.html">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
+      <details class="browse"><summary>Browse the wiki</summary><details class="section"><summary>Using the simulator <small>10</small></summary>
+    <ul><li><a href="faq.html">Common questions</a></li><li><a href="readme.html">Simulator guide</a></li><li><a href="simulation.html">How the model works</a></li><li><a href="festival-day-audit.html">Festival-day realism and missing behavior</a></li><li><a href="gate-delay.html">Why one gate message took 20 minutes</a></li><li><a href="realism.html">2026 simulation audit</a></li><li><a href="evidence.html">Lessons from other simulators</a></li><li><a href="field-data.html">Public LoRa measurements</a></li><li><a href="configuration.html">Which settings to try</a></li><li><a href="festival.html">Festival planning</a></li></ul></details><details class="section"><summary>Coverage and beacon placement <small>12</small></summary>
+    <ul><li><a href="sherwood-rf.html">Sherwood Court with 500 radios</a></li><li><a href="loss-overlap.html">Ground, trees and crowd loss</a></li><li><a href="water-road.html">Water Road and the Giving Tree</a></li><li><a href="terrain-audit.html">Elevation and radio paths between stages</a></li><li><a href="site-audit.html">Six sources of uncertainty in the radio model</a></li><li><a href="structures.html">Stages, fences and vendors</a></li><li><a href="trees.html">Tree cover</a></li><li><a href="beacons.html">Choosing beacon sites</a></li><li><a href="camp-audit.html">Compare camp radio setups</a></li><li><a href="sherwood.html">Broadcasting from Sherwood Court</a></li><li><a href="back40.html">Back 40 to GA</a></li><li><a href="ranch.html">Misses at Ranch Arena</a></li></ul></details><details class="section"><summary>Network load and delivery <small>15</small></summary>
+    <ul><li><a href="live-reach.html">How congestion changes reach</a></li><li><a href="burst-recovery.html">Why traffic continues after Stop</a></li><li><a href="relay-mix.html">Why so many relays?</a></li><li><a href="channel-pressure.html">What fills the queues?</a></li><li><a href="timing-audit.html">Packet timing and live playback</a></li><li><a href="channel-use.html">Why channel use looks high</a></li><li><a href="sherwood-firmware.html">What fills the channel?</a></li><li><a href="occupancy.html">Where airtime goes</a></li><li><a href="broadcast.html">Message timing</a></li><li><a href="traffic.html">125 simultaneous requests</a></li><li><a href="growth.html">Scaling to 800 radios</a></li><li><a href="encrypted-queue-audit.html">Private group message queues</a></li><li><a href="queue-audit.html">Long group relays</a></li><li><a href="queue-pressure.html">What keeps queues full?</a></li><li><a href="traffic-audit.html">Live traffic checks</a></li></ul></details><details class="section"><summary>Movement, groups and GPS <small>7</small></summary>
     <ul><li><a href="crowd-audit.html">Crowds and position reports</a></li><li><a href="dynamics.html">What happens when a set ends?</a></li><li><a href="movement.html">Who moves between stages?</a></li><li><a href="gps-dynamics.html">What triggers a position update?</a></li><li><a href="squad-dynamics.html">Where friends stand</a></li><li><a href="squads.html">Squad sizes and radio placement</a></li><li><a href="demand-validation.html">Traffic and GPS checks</a></li></ul></details><details class="section"><summary>Firmware and receiver tests <small>8</small></summary>
     <ul><li><a href="card-evidence.html">T1000-E and MeshTracker X1</a></li><li><a href="receiver-evidence.html">When radio signals overlap</a></li><li><a href="firmware.html">EF27 and Meshtastic</a></li><li><a href="ef27-trial.html">First firmware trials</a></li><li><a href="patches.html">Experimental patches</a></li><li><a href="rf-validation.html">Receiver and meter checks</a></li><li><a href="receiver.html">Receiver timing</a></li><li><a href="live-audit.html">Firmware and RF audit</a></li></ul></details><details class="section" open><summary>Methods and project history <small>5</small></summary>
     <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html" aria-current="page">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
-      <details class="toc"><summary>On this page</summary><a href="#panning-and-pinching-during-live-traffic">Panning and pinching during Live traffic</a><a href="#pinch-zoom-at-ranch-arena">Pinch zoom at Ranch Arena</a><a href="#live-map-and-traffic-audit">Live map and Traffic audit</a><a href="#earlier-performance-pass-at-f9c360e">Earlier performance pass at f9c360e</a></details></aside>
-      <article><div class="meta"><a href="./">Methods and project history</a><a href="https://github.com/cuuush/sim/blob/main/PERFORMANCE.md">Markdown →</a></div>
-<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="realism.html">See the model audit</a>.</p>
+      <details class="toc"><summary>On this page</summary><a href="#opening-the-map-and-editing-a-send">Opening the map and editing a send</a><a href="#friday-replay-and-walking-with-queues">Friday replay and walking with queues</a><a href="#earlier-walking-tests-at-135292f">Earlier walking tests at <code>135292f</code></a><a href="#panning-and-pinching-during-live-traffic">Panning and pinching during Live traffic</a><a href="#pinch-zoom-at-ranch-arena">Pinch zoom at Ranch Arena</a><a href="#live-map-and-traffic-audit">Live map and Traffic audit</a><a href="#earlier-performance-pass-at-f9c360e">Earlier performance pass at f9c360e</a></details></aside>
+      <article><div class="meta"><a href="./">Methods and project history</a><a href="source/PERFORMANCE.md.txt">Markdown →</a></div>
+<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>
+
       <h1 id="mobile-performance-and-result-equivalence">Mobile performance and result equivalence</h1>
 <p><a href="https://cuuush.github.io/sim/">Open Forest Mesh</a> · <a href="https://github.com/cuuush/sim/blob/main/out/festival-mobile.csv">Read the raw timings</a> · <a href="festival.html">See the radio study</a></p>
+<h2 id="opening-the-map-and-editing-a-send">Opening the map and editing a send</h2>
+<p>A long wait on the gate screen can have two causes. The <strong><a href="gate-delay.html">20-minute delay</a></strong> was simulated queue time on a particular route. The <strong>40-second wait</strong> below was real time spent computing an entire example on a cold browser. Saving an exact run shortens the second wait. Every relay, missed packet and queue timestamp stays on the original simulation clock.</p>
+<h3 id="cold-starts">Cold starts</h3>
+<p>The default map and the gate benefit most from avoiding a fresh packet simulation. The Friday examples already used recorded sends and have less to gain. The first run on the final build overlapped briefly with browser recovery tests, so the repeat measurements below pair the two builds.</p>
+<p>These tests used fresh Chromium 156 contexts at 393 × 852 CSS pixels with touch and DPR 2. Timing runs from navigation until the worker has returned a result and the network report is enabled. Scenarios also require replay controls. Local HTTP excludes mobile network latency. A 4× slowdown throttles browser CPU work on this host. The results are individual observations, and other processes can affect them.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Page</th>
+<th align="right">CPU slowdown</th>
+<th align="right">Previous build</th>
+<th align="right">Precomputed</th>
+<th align="right">Final build</th>
+<th align="right">Transmissions</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Default map</td>
+<td align="right">1×</td>
+<td align="right">7.29 s</td>
+<td align="right">2.83 s</td>
+<td align="right">5.79 s</td>
+<td align="right">31</td>
+</tr>
+<tr>
+<td>Gate</td>
+<td align="right">1×</td>
+<td align="right">40.09 s</td>
+<td align="right">3.05 s</td>
+<td align="right">3.48 s</td>
+<td align="right">1,027</td>
+</tr>
+<tr>
+<td>Friday at Ranch</td>
+<td align="right">1×</td>
+<td align="right">2.85 s</td>
+<td align="right">2.80 s</td>
+<td align="right">5.46 s</td>
+<td align="right">235</td>
+</tr>
+<tr>
+<td>Default map</td>
+<td align="right">4×</td>
+<td align="right">19.34 s</td>
+<td align="right">5.37 s</td>
+<td align="right">14.59 s</td>
+<td align="right">31</td>
+</tr>
+<tr>
+<td>Friday at Ranch</td>
+<td align="right">4×</td>
+<td align="right">18.17 s</td>
+<td align="right">7.69 s</td>
+<td align="right">9.47 s</td>
+<td align="right">235</td>
+</tr>
+</tbody></table>
+</div><p>The comparison starts with the walking and queue build at <code>3a2dd67</code>. It already had a verified Friday replay. The middle column adds saved map layouts, eight new packet runs and defers street-level artwork. The last column also splits the work to draw the opening map. <a href="startup-mobile.csv">Raw startup measurements</a> · <a href="source/scripts/profile_startup.py.txt">Browser timing script</a></p>
+<p>The throttled gate run opened in 7.23 seconds. A throttled gate baseline was not measured. The longest task before the throttled map was ready lasted 4.67 seconds. These results do not establish a consistently smooth first paint.</p>
+<h3 id="repeating-the-comparison">Repeating the comparison</h3>
+<p>Three more unthrottled pairs alternated the order of the previous and final builds. Each navigation used a new browser context. The table gives the median time to the first usable result.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Page</th>
+<th align="right">Previous build</th>
+<th align="right">Final build</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Default map</td>
+<td align="right">7.33 s</td>
+<td align="right">1.67 s</td>
+</tr>
+<tr>
+<td>Friday at Ranch</td>
+<td align="right">2.24 s</td>
+<td align="right">2.49 s</td>
+</tr>
+</tbody></table>
+</div><p>A separate repeat of the gate on the final build took 3.09 s. The gate baseline is a single observation. To repeat the paired comparison, save the previous build in a separate directory and run <code>python3 scripts/profile_startup.py --compare-root /path/to/previous/pages --rounds 3 home friday-meet</code>.</p>
+<h3 id="live-playback-under-load">Live playback under load</h3>
+<p>With 4× throttling, the Friday clock advanced <strong>60 simulated seconds in 60.11 seconds</strong>. The run kept all 29,509 travelers in the four-hour plan. At most 68 radio wearers were walking simultaneously during this minute, and the gate line reached 380 people. The first minute did not sample an active vendor queue or a missed-text detour. Separate tests cover those decisions.</p>
+<p>The clock kept pace, but the map still stuttered. Live frame gaps reached <strong>83 ms at the 95th percentile</strong>, rising to <strong>150 ms while dragging</strong>. There were 42 gaps longer than 100 ms. An earlier measurement of the previous build recorded 67 ms for both figures. These single observations provide no evidence of a smoother Live drag. The map can still pause on a slow phone, especially during the first paint and while moving the camera. <a href="festival-queues-mobile.csv">Raw walking measurements</a> · <a href="source/scripts/profile_festival_walk.py.txt">Playback test</a></p>
+<h3 id="what-the-phone-downloads">What the phone downloads</h3>
+<p>The build prepares five layouts, one each for the map, gate and three Friday conversations. The file for a page contains all 50,000 starting positions at their original precision, the radio wearers, floor masks and group membership. Each file costs about 304–322 KiB compressed. The default map adds a 178 KiB packet record, and the EF27 Medium Turbo gate adds 368 KiB. On a slow connection this extra transfer matters. The phone requests just the selected layout and recording. It waits up to 200 ms for an unfinished layout after setting up the terrain. If the layout is unavailable it generates the crowd.</p>
+<p>The simulator checks the release digest, configuration, selected radios, message, recipients, actual positions and terrain before showing saved results. A missing or stale asset can fall back to computation. <strong>Live runs still advance the packet queue.</strong> A fresh custom setup can take substantially longer. Generating a new crowd after changing the stage share can still block the interface.</p>
+<p><a href="source/scripts/build_start_layouts.mjs.txt">Layout builder</a> · <a href="source/scripts/build_standard_replays.mjs.txt">Packet generator</a> · <a href="source/web/standard-replays.mjs.txt">Match rules</a> · <a href="source/web/engine.mjs.txt">Worker</a></p>
+<h3 id="checks-on-user-edits">Checks on user edits</h3>
+<ul>
+<li>The default map and gate loaded their own packet runs for EF27 and stock firmware on Medium Turbo and Medium Fast. The three Friday links restored their own conversations. Putting the phone away at Ranch changed the walking plan while preserving the radio outcome.</li>
+<li>Changing three hops to one produced a new delivery trace. Restoring three returned all original arrival times and radio margins. Injecting invalid files for both layout and packets also reproduced those times and margins by fresh calculation.</li>
+<li>The controls invalidate old results immediately. Four rapid changes to beacon count, power and hop limit produced one new worker request after the 90 ms delay, using the final values. A beacon-only reroll no longer regenerates 50,000 attendees.</li>
+<li>At overview scale the map defers portrait sheets until zoom. It keeps a native-resolution background within a 9 MiB budget by trimming offscreen margins on larger phones. Markers, walking positions and changing signal data redraw separately.</li>
+</ul>
+<p><a href="source/scripts/check_precomputed.py.txt">Touch and fallback checks</a> · <a href="source/scripts/check_selection.py.txt">Rapid edits</a> · <a href="source/simtests/start-layout.test.mjs.txt">Layout equivalence</a> · <a href="source/simtests/standard-replays.test.mjs.txt">Packet equivalence</a></p>
+<h2 id="friday-replay-and-walking-with-queues">Friday replay and walking with queues</h2>
+<p>The following measurements cover the earlier walking build through <code>3a2dd67</code>. In these tables, <strong>Final</strong> means the end of that walking pass. The startup measurements above cover the later build at <code>88058c3</code>.</p>
+<p>The touch test opens the actual Ranch link, pans the replay, checks the 50,000-person report and follows <strong>Review → Watch the live crowd</strong>. It then checks the same traveler count, moving radios and a nonempty gate line on Live samples. It pans again with traffic running. The first minute measures the start of the walk. The 90-minute peak of 11,403 people in transit needs its own long-duration device test.</p>
+<p>The production worker restores exact packet events, request-time map changes, direct coverage and pulse positions for a matching recording. A custom layout instead leaves the starting scene visible during worker computation. The worker returns just the requested map positions for that scene. Long relay follows keep a rolling set of six lazy minute grids instead of holding every grid for four hours. Live transmits only the waypoints needed for playback.</p>
+<p>The measurements use headless desktop Chromium at 393 × 852 CSS pixels, DPR 2 with touch input. DevTools CPU throttling applies to the renderer. The worker and software graphics stack share the host. These measurements cannot predict frame times or thermal throttling on a physical phone.</p>
+<h3 id="one-minute-at-normal-speed">One minute at normal speed</h3>
+<p>Each row follows the same Ranch link with 4× renderer CPU throttling and no other project jobs running. The replay measurement starts when the controls appear. The drag uses 20 touch moves covering 80 × 40 CSS pixels. Live opens from Review. Its clock advanced 60 simulated seconds in 59.87 wall seconds on the final run, with up to 68 walking handhelds and 380 people waiting for screening. All rows used the 29,509-traveler model.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Build</th>
+<th align="right">Replay opens, s</th>
+<th align="right">Live opens, s</th>
+<th align="right">Replay p95, ms</th>
+<th align="right">Replay drag p95, ms</th>
+<th align="right">Live p95, ms</th>
+<th align="right">Live drag p95, ms</th>
+<th align="right">Live drag worst, ms</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Before</td>
+<td align="right">12.97</td>
+<td align="right">10.65</td>
+<td align="right">333.4</td>
+<td align="right">449.9</td>
+<td align="right">100.0</td>
+<td align="right">149.9</td>
+<td align="right">583.3</td>
+</tr>
+<tr>
+<td>First pass</td>
+<td align="right">13.15</td>
+<td align="right">12.32</td>
+<td align="right">216.7</td>
+<td align="right">133.3</td>
+<td align="right">66.7</td>
+<td align="right">166.6</td>
+<td align="right">200.0</td>
+</tr>
+<tr>
+<td>Final</td>
+<td align="right">23.34</td>
+<td align="right">17.14</td>
+<td align="right">116.6</td>
+<td align="right">166.6</td>
+<td align="right">66.7</td>
+<td align="right">66.7</td>
+<td align="right">133.3</td>
+</tr>
+</tbody></table>
+</div><p>The p95 columns measure gaps between browser animation frames. Lower is better. The final run still had 31 gaps over 100 ms during the minute of Live playback, with a maximum of 317 ms. Startup took longer in the final run. Each row is a single run on a shared host. The <a href="festival-queues-mobile.csv">raw mobile timings</a> also retain the earlier busy-host measurement, where Live drag p95 reached 533 ms.</p>
+<p>A second 4× cold-start check reversed the order. The final build opened in 21.08 seconds and the saved baseline in 26.91 seconds. Both runs used a fresh Chromium session. The two comparisons disagree about the direction of the change, so no startup improvement is established. The saved baseline’s repeat replay drag had a 267 ms p95 and a 1,117 ms worst gap.</p>
+<p>With CPU throttling disabled on the final build, replay opened in 4.39 seconds and Live opened in 7.29 seconds. At a requested 12× speed the worker delivered 71 simulated seconds in 7.86 seconds, or <strong>9.03×</strong>. Live frame gaps were 16.7 ms at p95 and 33.4 ms at maximum. The map can animate smoothly even when the radio worker cannot supply the selected speed.</p>
+<h3 id="walking-and-radio-computation">Walking and radio computation</h3>
+<p>The same Friday casts ran before and after the optimization pass. A sample computes all 50,000 positions and the radio poses at one instant. The RF column covers 12 transmitters with 509 receivers each on the starting map. Smaller values are better.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Friday case</th>
+<th align="right">Plan creation, seconds</th>
+<th align="right">Median sample, ms</th>
+<th align="right">Median 6,108 radio paths, ms</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ranch meetup</td>
+<td align="right">10.24 → 6.89</td>
+<td align="right">53.84 → 27.76</td>
+<td align="right">369.1 → 277.3</td>
+</tr>
+<tr>
+<td>Gate arrival</td>
+<td align="right">8.37 → 5.89</td>
+<td align="right">73.99 → 20.29</td>
+<td align="right">305.7 → 255.8</td>
+</tr>
+<tr>
+<td>Late break</td>
+<td align="right">11.64 → 5.18</td>
+<td align="right">59.54 → 14.32</td>
+<td align="right">229.9 → 209.2</td>
+</tr>
+</tbody></table>
+</div><p>The route planner indexes nearby people when choosing a destination, counts corridor traffic in typed arrays and drops temporary routing data once the queues have been scheduled. The sampler skips path searches at completed stops. RF calculations reuse the terrain samples from the direct path to integrate tree and crowd loss after computing both horizons. The scratch space costs about 93 KiB per worker.</p>
+<p>The walking checks covered all three casts. The checksums for selected travelers, routes, durations, service appointments and sampled positions matched. Each case used 22 instants three times, including reversals and cycle boundaries. All 18,324 path losses agreed at double precision. A separate check compared 996 detailed profiles, including obstacle and exposure data. These checks measure agreement between two implementations of the same assumptions.</p>
+<p>All four Friday recordings were recomputed. Their input signatures, packet results (669 transmissions combined), opening positions and margin arrays matched the pre-optimization data. The <a href="encrypted-queue-audit.html">encrypted group study</a> also reproduced both CSVs byte for byte, including each version’s final eviction.</p>
+<p>The timings are from Node 24.22.3 on a shared host. Each plan was built once per version and scenario. RF timings are medians of five warm runs alternating versions, with the first run excluded. The <a href="festival-costs.csv">measurements and checksums</a> include both versions. Run <code>node scripts/profile_festival_costs.mjs</code> for the <a href="source/scripts/profile_festival_costs.mjs.txt">current implementation</a>.</p>
+<h3 id="mobile-drawing">Mobile drawing</h3>
+<p>At festival overview scale, a padded map image lets a short drag reuse the same artwork and canvas sizes. The cache is limited to 9 MiB. During a drag the view continues to show emitters, queue colors and the selected delivery and ACK paths. Signal fills and background reception links resume at the current time on release. Playback uses small reusable images for the hop numbers and the two people’s labels once the font loads.</p>
+<p>Live can reuse radio dots only while every projected position remains within 0.4 CSS pixels of its painted position. A short pan translates the padded image. Zooming, reaching its edges or changing queue colors invalidates it. The station labels continue to follow the map during a drag. Secondary place names return on release. Active transmissions always use their actual RF coordinates. Pausing redraws the dots at the current position. These display shortcuts do not change the radio events or the walking plan.</p>
+<h2 id="earlier-walking-tests-at-135292f">Earlier walking tests at <code>135292f</code></h2>
+<p>The benchmark opens the real web app in a fresh headless Chromium context at 393 × 852 CSS pixels and device pixel ratio 2. It uses the default 500 handhelds, 10 camp radios and 50,000 attendees. It selects Walk, requests 12× playback, crosses two RF minute boundaries, then sends a touchscreen drag across the map while the network continues to run. Worker sample times and the browser&#39;s animation-frame clock are recorded separately.</p>
+<p>The test machine runs desktop Chromium on Linux. The 4× setting throttles the main Chromium target through DevTools. Worker throughput, software rendering and scheduling depend on the host. Physical iPhone and Android performance remains unmeasured. Simulated seconds per wall second measure the pace the worker actually supplied. Peak delay and the 95th percentile describe different parts of the experience.</p>
+<h3 id="end-to-end-results">End-to-end results</h3>
+<p>With shared festival plans selected at 1×, the 4×-throttled renderer received 60 simulated seconds in 60.32 wall seconds. During the drag, the displayed clock advanced 3 seconds over 2.82 wall seconds. The simulation therefore kept close to ordinary time in this run. Animation frames still stalled for up to 1.17 seconds. A separate ordinary-speed run before adaptive detail and the longer lookahead delivered 66 seconds in 73.36 wall seconds.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>4× CPU throttle, 500 handhelds</th>
+<th align="right">Requested speed</th>
+<th align="right">Sim seconds / wall seconds</th>
+<th align="right">Actual speed</th>
+<th align="right">Frame-gap p95</th>
+<th align="right">Drag-gap p95</th>
+<th align="right">Worker-pull p95</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Earlier During sets</td>
+<td align="right">12×</td>
+<td align="right">92 / 42.80</td>
+<td align="right">2.15×</td>
+<td align="right">67 ms</td>
+<td align="right">317 ms</td>
+<td align="right">13.06 s</td>
+</tr>
+<tr>
+<td>During sets after RF cache and row changes</td>
+<td align="right">12×</td>
+<td align="right">89 / 10.72</td>
+<td align="right">8.30×</td>
+<td align="right">250 ms</td>
+<td align="right">267 ms</td>
+<td align="right">0.66 s</td>
+</tr>
+<tr>
+<td>Shared festival plans at ordinary speed</td>
+<td align="right">1×</td>
+<td align="right">60 / 60.32</td>
+<td align="right">0.99×</td>
+<td align="right">150 ms</td>
+<td align="right">50 ms</td>
+<td align="right">0.80 s</td>
+</tr>
+<tr>
+<td>Shared festival plans at accelerated speed</td>
+<td align="right">12×</td>
+<td align="right">83 / 11.27</td>
+<td align="right">7.36×</td>
+<td align="right">100 ms</td>
+<td align="right">67 ms</td>
+<td align="right">1.18 s</td>
+</tr>
+</tbody></table>
+</div><p>The earlier During sets run used source checkout <code>e8e4a84</code>. The later runs used production bundles. Each row is one run on a shared host. Long worker stalls leave the old map idle, so a short browser frame gap can coincide with a stopped simulation clock. The festival fixture had nine handhelds walking at its busiest sampled instant. This benchmark covers the start of the walk. Later, larger waves of departures remain unmeasured.</p>
+<p>The direct <code>?scenario=friday-meet</code> page restores its verified packet recording and opening display. With 500 handhelds and 50,000 attendees, interactive replay opened in 5.45 seconds unthrottled and 15.17 seconds at 4× CPU throttle on the production build. In earlier production runs, before the sparse opening display, those timings were 6.36 and 27.29 seconds. Before the validated packet recording, a separate unthrottled run was still calculating at 117 seconds and was playable by 122 seconds. Custom inputs continue through the radio worker.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Friday meetup replay</th>
+<th align="right">Opening frame-gap p95 / max</th>
+<th align="right">Drag-gap p95 / max</th>
+<th align="right">Displayed seconds / wall seconds during drag</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Unthrottled</td>
+<td align="right">50 / 150 ms</td>
+<td align="right">50 / 200 ms</td>
+<td align="right">2.82 / 2.74</td>
+</tr>
+<tr>
+<td>4× CPU throttle</td>
+<td align="right">133 / 483 ms</td>
+<td align="right">267 / 1167 ms</td>
+<td align="right">6.63 / 6.28</td>
+</tr>
+</tbody></table>
+</div><p>Opening frame gaps cover a three-second observation immediately after the replay controls appeared. Both fresh browser sessions finished a touchscreen drag with the replay clock advancing. The timings cover one run per setting on a shared desktop host.</p>
+<p><a href="festival-walking-mobile.csv">Raw measurements</a> · <a href="source/scripts/profile_festival_walk.py.txt">Benchmark script</a></p>
+<h3 id="earlier-friday-arrival-on-desktop">Earlier Friday arrival on desktop</h3>
+<p>A separate, bounded desktop Node.js profile followed the default arrival case through its first 900 simulated seconds in 171.095 wall seconds. Of 99,592 CPU samples, 74.7% fell in RF path-loss calculation and 6.6% in structure-crossing geometry. A second run with the same inputs recorded the friend’s first decode 1.700 seconds after the request and the sender’s ACK at 4.764 seconds. At simulated minutes five, six and seven, 16, 11 and seven copies of the selected exchange were still queued. Those checkpoints measure delivery and ongoing relay work. The full queue-clear time remains outside this profile. <a href="friday-arrival-checkpoints.jsonl">Raw arrival checkpoints</a></p>
+<h3 id="reproduce-the-walking-measurements">Reproduce the walking measurements</h3>
+<p>Install the project dependencies, Python Playwright and Chromium. Run from the repository root.</p>
+<pre><code class="language-sh">npm run build
+python3 scripts/profile_festival_walk.py --root out/raw/pages --story-live --speed 1 --seconds 60 --slowdown 4
+python3 scripts/profile_festival_walk.py --root out/raw/pages --mode during --slowdown 4
+python3 scripts/profile_festival_walk.py --root out/raw/pages --mode festival --slowdown 4
+python3 scripts/profile_festival_walk.py --root out/raw/pages --mode festival --slowdown 4 --speed 1 --seconds 65
+python3 scripts/profile_festival_walk.py --root out/raw/pages --story friday-meet --slowdown 4
+</code></pre>
+<p>Use <code>--root web</code> for source modules, <code>--slowdown 1</code> for an unthrottled renderer, and <code>--speed 1</code> for real-time Live. A different root can point at the baseline checkout while running the same benchmark script. Times include local asset loading and initialization. They exclude public-internet latency.</p>
+<h3 id="walking-and-rendering-behavior">Walking and rendering behavior</h3>
+<p>Live previously stopped for a complete square RF matrix every time an uncached walking minute became active. In one diagnostic run at default size, pulls crossing simulated seconds 30 and 90 took 8.6 and 8.8 wall seconds. The app now accepts correctly sized motion-only assets and calculates exact loss rows for transmitters on demand. It reuses an earlier pair only when the radio poses, path model and density along the entire ray allow it. A regression compares the result to every value in a fresh full matrix. Reference assets can also supply previously calculated paths.</p>
+<p>The radio replay interpolates the worker&#39;s five-second poses between transmissions, with quarter-second display updates. Historical radio paths remain at their original on-air endpoints. Live retains the origin and the three most recent crowd frames and margin frames on the main thread. The high-DPI phone view caps the moving effects canvas at 1.25× backing resolution. The static artwork and HTML labels keep their normal resolution. The overview reuses a crowd raster while the maximum possible movement stays below half a screen pixel. During phone drags, a padded image supplies the fixed map. The crowd overview reuses its last bitmap, while radio markers, queue colors and active transmitter badges continue to follow the worker. Expanding signal fills resume at the current packet time on release. When moving Live draws exceed the phone’s frame budget, the map temporarily displays compact transmitter pulses. Pausing restores full signal fills. At ordinary walking speed the client requests the next completed interval about 1.25 seconds ahead.</p>
 <h2 id="panning-and-pinching-during-live-traffic">Panning and pinching during Live traffic</h2>
-<p><a href="https://github.com/cuuush/sim/blob/main/out/mobile-gestures.csv">Frame timings</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/profile_gestures.py">Benchmark</a> · <a href="https://github.com/cuuush/sim/tree/ada6385">Earlier build</a></p>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/mobile-gestures.csv">Frame timings</a> · <a href="source/scripts/profile_gestures.py.txt">Benchmark</a> · <a href="https://github.com/cuuush/sim/tree/ada6385">Earlier build</a></p>
 <p>Each cell is a median across three runs at 393 × 852, device pixel ratio 2, in headless Chromium 156. Each path has 48 animation frames with touch input sent through the map’s pointer handlers. The last column gives the median of the three 95th-percentile frame intervals. Lower intervals are better.</p>
 <div class="table" tabindex="0"><table>
 <thead>
@@ -67,7 +350,7 @@ python3 scripts/profile_gestures.py --frames 48 --runs 3
 <h2 id="pinch-zoom-at-ranch-arena">Pinch zoom at Ranch Arena</h2>
 <p><img src="charts/crowd-stage.png" width="285" alt="Ranch Arena crowd with radio 001 selected on a 20 ft scale"> <img src="charts/crowd-close.png" width="285" alt="The same radio with its wearer on the 5 ft scale"></p>
 <p>The map used to draw each new outfit in the middle of a zoom, resize the artwork at several thresholds, then draw vector shapes for each person at close range. The new renderer downloads two static WebP sheets after the first map paint. The overview fades into small figures. In dense areas the renderer copies the visible figures into one image per frame. It reuses a padded image for stationary crowds. Walkers still move between the same simulated positions. Close-ups use the detailed sheet with walking and dancing poses. The 50,000 attendees, positions, propagation loss and packet schedule are unchanged.</p>
-<p><a href="https://github.com/cuuush/sim/blob/main/out/festival-zoom.csv">Per-frame measurements</a> · <a href="https://github.com/cuuush/sim/blob/main/scripts/profile_zoom.py">Run the comparison</a> · <a href="https://github.com/cuuush/sim/tree/c865671">Baseline</a></p>
+<p><a href="https://github.com/cuuush/sim/blob/main/out/festival-zoom.csv">Per-frame measurements</a> · <a href="source/scripts/profile_zoom.py.txt">Run the comparison</a> · <a href="https://github.com/cuuush/sim/tree/c865671">Baseline</a></p>
 <div class="table" tabindex="0"><table>
 <thead>
 <tr>
@@ -318,5 +601,5 @@ python3 scripts/profile_mobile.py --runs 3 --slowdown 4
 </code></pre>
 <p>The profiler starts and stops its own temporary loopback server. For the functional browser checks, serve <code>web/</code> on port 3000 and run <code>python3 scripts/check_ui.py</code>. For deployment decisions, repeat on the actual phones and network using the same scenario seed.</p>
 
-      <div class="end"><a href="./">← Wiki home</a><a href="https://github.com/cuuush/sim/edit/main/PERFORMANCE.md">Suggest an edit →</a></div></article></div></main>
+      <div class="end"><a href="./">← Wiki home</a></div></article></div></main>
 <footer><div class="wrap">Independent simulation of Electric Forest · <a href="https://github.com/cuuush/sim/">Source and methods →</a> · <a href="#main">Back to top ↑</a></div></footer></body></html>

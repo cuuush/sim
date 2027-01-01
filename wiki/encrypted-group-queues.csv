@@ -1,0 +1,13 @@
+firmware,seed,key_holders,kind,priority,offered,admitted,rejected,served,evicted,evicted_by_opaque_dm,evicted_by_readable_text,evicted_by_ack,duplicate_cancelled,hop_upgrades,retry_cancelled,slot_seconds,residence_p50_s,residence_p90_s,residence_max_s,tx_wait_p50_s,tx_wait_p90_s,tx_wait_max_s,tx_with_overtakes,tx_after_all_friends,tx_after_fifo_turnover,tx_origin_retry_exception,tx_same_id_already_queued,tx_heard_repeat_while_waiting
+ef27,42,sender_and_friends,sender,100,1,1,0,1,0,0,0,0,0,0,0,1.518,1.518,1.518,1.518,1.518,1.518,1.518,0,0,,,,
+ef27,42,sender_and_friends,readable_relay,100,2,2,0,0,0,0,0,0,2,0,0,8.9228,3.8705,5.0523,5.0523,,,,0,0,,,,
+ef27,42,sender_and_friends,opaque_relay,64,998,806,192,675,131,54,58,19,0,0,0,213825.5589,89.9697,664.6263,5604.416,132.0187,674.3911,2907.3629,520,554,330,0,5,602
+ef27,42,all,sender,100,1,1,0,1,0,0,0,0,0,0,0,1.518,1.518,1.518,1.518,1.518,1.518,1.518,0,,,,,
+ef27,42,all,readable_relay,100,219,219,0,27,0,0,0,0,192,0,0,291.0917,0.7224,1.994,17.6419,0.9389,8.0532,17.4202,0,,,,,
+ef27,42,all,opaque_relay,,0,0,0,0,0,0,0,0,0,0,0,0,,,,,,,0,,0,0,0,0
+stock,42,sender_and_friends,sender,100,1,1,0,1,0,0,0,0,0,0,0,0.9435,0.9435,0.9435,0.9435,0.9435,0.9435,0.9435,0,0,,,,
+stock,42,sender_and_friends,readable_relay,100,1,1,0,0,0,0,0,0,1,0,0,18.2666,18.2666,18.2666,18.2666,,,,0,0,,,,
+stock,42,sender_and_friends,opaque_relay,64,1046,925,121,808,117,58,35,24,0,0,0,190465.3042,61.0763,564.5515,3769.7276,64.1256,513.614,2738.6627,560,733,314,0,0,730
+stock,42,all,sender,100,2,2,0,2,0,0,0,0,0,0,0,5.5841,0.9435,4.6406,4.6406,0.9435,4.6406,4.6406,0,0,,,,
+stock,42,all,readable_relay,100,443,443,0,158,0,0,0,0,284,1,0,6134.5563,1.0333,33.8588,386.9569,7.749,107.6791,386.9569,64,2,,,,
+stock,42,all,opaque_relay,,0,0,0,0,0,0,0,0,0,0,0,0,,,,,,,0,0,0,0,0,0

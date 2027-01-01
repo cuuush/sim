@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { grid, siteData } from '../scripts/radio_audit.mjs';
+import { referenceModelDigest, freshRecordings } from '../scripts/reference-freshness.mjs';
+import { decodeReference, referenceKey } from '../web/reference-run.mjs';
+import { requestKey, standardCases, standardId } from '../web/standard-replays.mjs';
+import { firmwareConfig } from '../web/firmware.mjs';
+import { festivalScenarios, webDefaults, generate } from '../web/scene.mjs';
+import { geometryTag, siteTag } from '../web/paths.mjs';
+import { densityOf } from '../web/rf.mjs';
+import { setup } from '../web/journeys.mjs';
+import { scenarioMessage, storyConfig } from '../web/scenarios.mjs';
+import { programRequestAt } from '../web/festival-program.mjs';
+
+test('standard recordings match the requested cast, message, radio build and preset', async () => {
+  const digest = await referenceModelDigest();
+  const current = await freshRecordings('web/data/2026', standardCases.map(r => r.id), digest);
+  const site = siteData();
+  site.tag = siteTag(site);
+  const requests = {};
+  let home;
+  for (const { page, id, firmware, preset } of standardCases) {
+    const input = firmwareConfig({ ...webDefaults, scene: 'day', ...festivalScenarios.day, preset, move: false }, firmware);
+    assert.equal(standardId(page, input), id);
+    const cast = page === 'home' ?
+      { base: generate(input, site), config: input, source: 0, friend: -1, dm: false, group: [] } :
+      setup(storyConfig(input), page, site);
+    const { base, config, source, friend, dm, group } = cast;
+    const c = { ...config, probeGroup: group, probeAt: programRequestAt };
+    if (page === 'gate') Object.assign(c, { probeText: scenarioMessage(page, c), burstStart: programRequestAt - 10 });
+    const key = requestKey(c, source, friend, dm);
+    requests[id] = key;
+    assert.equal(requestKey({ ...c, carryMix: { pocket: 0, pack: 20, clip: 80 } }, source, friend, dm), key);
+    // Model edits deliberately invalidate previous files until the next offline rebuild.
+    if (!current[id]) continue;
+    const saved = decodeReference(grid('2026/' + id + '-reference'));
+    const tag = geometryTag({ ...site, density: densityOf(base.people) }, c, base.nodes);
+    assert.ok(saved.signature === referenceKey(c, base, source, friend, dm, tag), id);
+    assert.equal(saved.result.trials[0].at, c.probeAt);
+    assert.equal(saved.result.trials[0].forward.length, base.nodes.length);
+    if (id === 'home-ef-turbo') home = { id, c, source, friend, dm, saved, base };
+  }
+  assert.equal(new Set(Object.values(requests)).size, 8);
+  const { outputFiles } = await build({ entryPoints: ['web/standard-replays.mjs'], format: 'esm',
+    platform: 'browser', bundle: true, write: false, define: { __FOREST_REQUESTS__: JSON.stringify(requests) } });
+  const { matchesRequest } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  for (const [id, key] of Object.entries(requests)) {
+    const [, c, source, friend, dm] = JSON.parse(key);
+    assert.ok(matchesRequest(id, c, source, friend, dm));
+    for (const change of [{ seed: 43 }, { power: 17 }, { probeAt: 131 }, { probeText: 'Changed' },
+      { probeGroup: [50] }, { hops: 1 }, { attendees: 30000 }])
+      assert.ok(!matchesRequest(id, { ...c, ...change }, source, friend, dm));
+    assert.ok(!matchesRequest(id, c, source + 1, friend, dm));
+    assert.ok(!matchesRequest(id, c, source, friend, !dm));
+  }
+  if (home) {
+    const { id, c, base, source, friend, dm, saved } = home;
+    const previous = globalThis.self;
+    try {
+      let result;
+      globalThis.self = { postMessage(message) {
+        if (message.error) throw Error(message.error);
+        if (message.result) result = message.result;
+      } };
+      await import('../web/engine.mjs?fresh-standard');
+      self.onmessage({ data: { id, prepare: true, c, buffer: grid('site'), fine: grid('canopy'),
+        paths: grid('2026/afternoon') } });
+      base.pathSet = 'afternoon';
+      self.onmessage({ data: { id, key: 1, c, base, source, friend, dm, frame: 0 } });
+      assert.deepEqual(result, saved.result);
+    } finally {
+      if (previous) globalThis.self = previous;
+      else delete globalThis.self;
+    }
+  }
+});

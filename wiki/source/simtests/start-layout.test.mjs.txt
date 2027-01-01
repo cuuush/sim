@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import { build } from 'esbuild';
+import { buildStartLayouts } from '../scripts/build_start_layouts.mjs';
+import { siteData } from '../scripts/radio_audit.mjs';
+import { fridayFleet, fridayPrograms } from '../web/festival-program.mjs';
+import { firmwarePatch } from '../web/firmware.mjs';
+import { setup } from '../web/journeys.mjs';
+import { storyConfig } from '../web/scenarios.mjs';
+import { festivalScenarios, generate, webDefaults } from '../web/scene.mjs';
+import * as unbundled from '../web/start-layout.mjs';
+
+test('published startup layouts reproduce live generation and refuse stale or edited inputs', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'forest-layout-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const manifest = await buildStartLayouts(folder);
+  const result = await build({ entryPoints: [new URL('../web/start-layout.mjs', import.meta.url).pathname],
+    bundle: true, write: false, format: 'esm', platform: 'browser',
+    define: { __FOREST_LAYOUTS__: JSON.stringify(manifest) } });
+  const { layoutAvailable, layoutBytesMatch, startLayout } = await import(
+    'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+
+  const defaults = { ...webDefaults, scene: 'day', ...festivalScenarios.day };
+  const site = siteData();
+  const buffers = {};
+  for (const id of ['home', 'gate', ...Object.keys(fridayPrograms)]) {
+    const file = await readFile(join(folder, 'data', '2026', id + '-layout.bin.gz'));
+    const buffer = buffers[id] = Uint8Array.from(gunzipSync(file)).buffer;
+    assert.equal(layoutAvailable(id), true);
+    assert.equal(startLayout(id, defaults, site, buffer), undefined, 'unverified data');
+    assert.equal(await layoutBytesMatch(id, buffer), true);
+
+    if (Object.hasOwn(fridayPrograms, id)) {
+      const c = storyConfig(fridayFleet(defaults));
+      assert.deepEqual(startLayout(id, c, site, buffer), setup(c, id, site), id);
+      assert.equal(startLayout(id, defaults, site, buffer), undefined, 'custom Friday fleet');
+      continue;
+    }
+    for (const preset of ['MediumTurbo', 'MediumFast']) {
+      for (const firmware of ['ef27', 'stock']) {
+        const c = { ...defaults, preset, ...firmwarePatch(defaults, firmware) };
+        if (id === 'gate') {
+          const input = storyConfig(c);
+          assert.deepEqual(startLayout(id, input, site, buffer), setup(input, id, site), id);
+        } else {
+          assert.deepEqual(startLayout(id, c, site, buffer), {
+            base: generate(c, site), config: c, source: 0, friend: -1, dm: false, group: [],
+          }, id);
+        }
+      }
+    }
+  }
+
+  const { home } = buffers;
+  const restore = (c = defaults, s = site) => startLayout('home', c, s, home);
+  assert.equal(unbundled.layoutAvailable('home'), false);
+  assert.equal(await unbundled.layoutBytesMatch('home', home), false);
+  assert.equal(unbundled.startLayout('home', defaults, site, home), undefined);
+  assert.equal(layoutAvailable('unsupported'), false);
+  assert.equal(startLayout('gate', defaults, site, home), undefined);
+  assert.equal(await layoutBytesMatch('gate', home.slice(0)), false);
+  assert.equal(await layoutBytesMatch('home', home.slice(0, -1)), false);
+  const corrupt = home.slice(0);
+  new Uint8Array(corrupt)[corrupt.byteLength - 1] ^= 1;
+  assert.equal(await layoutBytesMatch('home', corrupt), false);
+  assert.equal(startLayout('home', defaults, site, corrupt), undefined);
+
+  const { split, ...partial } = defaults;
+  assert.equal(restore(partial), undefined);
+  for (const edit of [{ users: 200 }, { attendees: 20000 }, { seed: 101 }, { move: true },
+    { crowdSeed: 1 }, { preset: 'ShortFast' }, { extra: 1 }, { split: split.with(1, 0) },
+    { carryMix: { ...defaults.carryMix, clip: 50 } }])
+    assert.equal(restore({ ...defaults, ...edit }), undefined);
+  for (const key of ['ground', 'canopy', 'cars']) {
+    const grid = site[key].slice();
+    grid[grid.length - 1] += 1;
+    assert.equal(restore(defaults, { ...site, [key]: grid }), undefined);
+  }
+  assert.equal(restore(defaults, { ...site, canopy: new Uint32Array(site.canopy.buffer) }), undefined);
+  assert.equal(restore(defaults, { ...site, cars: site.cars.subarray(1) }), undefined);
+
+  const altered = restore({ split, ...partial });
+  altered.base.people.fill(-1);
+  altered.base.nodes[0].x = -1;
+  altered.base.floorMask[0].fill(255);
+  altered.config.split[0] = -1;
+  const original = restore();
+  assert.deepEqual(original.base, generate(defaults, site));
+  assert.deepEqual(original.config, defaults);
+});

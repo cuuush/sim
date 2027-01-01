@@ -1,0 +1,55 @@
+// Run with node scripts/profile_festival_costs.mjs. Keep timing separate
+// from the digest of the outputs so an optimization can be checked exactly.
+import { createHash } from 'node:crypto';
+import { siteData } from './radio_audit.mjs';
+import { setup } from '../web/journeys.mjs';
+import { fridayFleet } from '../web/festival-program.mjs';
+import { festivalScenarios, webDefaults } from '../web/scene.mjs';
+import { festivalItineraries, setMovement } from '../web/set-motion.mjs';
+import { densityOf, pathLoss } from '../web/rf.mjs';
+
+const site = siteData();
+const times = [0, 1, 59.5, 100, 250, 250.015, 199, 1, 599.5, 752, 4799, 4800, 7199, 7200, 7420,
+  8932.654, 12500, 14399, 14400, 14400.5, 17204.1, 120.75];
+const median = xs => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const hash = () => createHash('sha256');
+for (const id of ['friday-meet', 'friday-arrival', 'friday-break']) {
+  const { base, config } = setup(fridayFleet({ ...webDefaults }), id, site);
+  const start = performance.now();
+  const plan = festivalItineraries(base, config);
+  const planMs = performance.now() - start;
+  const poseHash = hash(), planHash = hash(), samples = [];
+  for (const t of [...times, ...times, ...times]) {
+    const begin = performance.now();
+    const frame = setMovement(base, config, t);
+    samples.push(performance.now() - begin);
+    poseHash.update(frame.people);
+    poseHash.update(JSON.stringify(frame.nodes.map(({ x, y, fx, fy, name }) => [x, y, fx, fy, name])));
+  }
+  planHash.update(JSON.stringify(plan.queues));
+  planHash.update(JSON.stringify(plan.selected));
+  for (const i of plan.selected) {
+    const { starts, period, legs } = plan.tours[i];
+    planHash.update(JSON.stringify([starts, period]));
+    for (const { path, duration, name, stops } of legs) {
+      planHash.update(path);
+      planHash.update(JSON.stringify([duration, name, stops]));
+    }
+  }
+
+  const fleet = fridayFleet({ ...webDefaults, ...festivalScenarios.day, scene: 'day' });
+  const { base: scene, config: c } = setup(fleet, id, site);
+  const terrain = { ...site, density: densityOf(scene.people) };
+  const { nodes } = scene;
+  const rays = Array.from({ length: 12 }, (_, i) => nodes[(i * 173 + 1) % nodes.length])
+    .flatMap(a => nodes.filter(b => b !== a).map(b => [a, b]));
+  const traces = [];
+  let losses;
+  for (let i = 0; i <= 5; i++) {
+    const begin = performance.now();
+    losses = Float64Array.from(rays, ([a, b]) => pathLoss(terrain, c, a, b));
+    if (i) traces.push(performance.now() - begin);
+  }
+  console.log(JSON.stringify({ id, planMs, sampleMs: median(samples), rays: rays.length, rayBatchMs: median(traces),
+    plans: planHash.digest('hex'), poses: poseHash.digest('hex'), losses: hash().update(losses).digest('hex') }));
+}

@@ -42,6 +42,8 @@ label{font-size:.88rem;font-weight:650}
 input,select{font:inherit;color:inherit;border:0;padding:.92rem;background:none;width:100%;min-width:0}
 input{flex:1;border-left:1px solid var(--rule)}
 .fields{display:grid;gap:1rem}
+.research{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin-bottom:1.2rem;font-size:.94rem;font-weight:600}
+.research a{padding:.2rem 0}
 .feature p,.fine{font-size:.92rem;line-height:1.52;color:var(--muted);margin:0}
 .feature{display:block;position:relative;text-decoration:none;padding:.94rem 2.5rem .94rem 0;border-top:1px solid var(--rule);color:var(--ink)}
 .feature b{display:block;letter-spacing:-.025em;line-height:1.26;margin-bottom:.24rem;font-size:1.1rem}

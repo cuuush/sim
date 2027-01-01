@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { siteData } from './radio_audit.mjs';
+import { fridayFleet, fridayPrograms } from '../web/festival-program.mjs';
+import { firmwareConfig } from '../web/firmware.mjs';
+import { setup } from '../web/journeys.mjs';
+import { siteTag } from '../web/paths.mjs';
+import { encodeReference } from '../web/reference-run.mjs';
+import { storyConfig } from '../web/scenarios.mjs';
+import { generate, festivalScenarios, webDefaults } from '../web/scene.mjs';
+
+// Keep exact Float32 coordinates. Grouping bytes of equal significance
+// exposes repeated exponent bytes to gzip without rounding any positions.
+function pack(id, tag, scene, recipes) {
+  const { people, ...base } = scene.base;
+  const header = encodeReference({ id, tag, scene: { ...scene, base }, recipes });
+  const bytes = new Uint8Array(4 + header.length + people.byteLength);
+  new DataView(bytes.buffer).setUint32(0, header.length, true);
+  bytes.set(header, 4);
+  const words = new Uint32Array(people.buffer, people.byteOffset, people.length);
+  const packed = bytes.subarray(4 + header.length);
+  for (let lane = 0; lane < 4; lane++)
+    for (let i = 0; i < words.length; i++)
+      packed[lane * words.length + i] = words[i] >>> (8 * lane);
+  return bytes;
+}
+
+export async function buildStartLayouts(outdir) {
+  const folder = join(outdir, 'data', '2026');
+  await mkdir(folder, { recursive: true });
+  const site = siteData(), tag = siteTag(site);
+  const defaults = { ...webDefaults, scene: 'day', ...festivalScenarios.day, move: false };
+  const fleets = ['MediumTurbo', 'MediumFast'].flatMap(preset =>
+    ['ef27', 'stock'].map(build => firmwareConfig({ ...defaults, preset }, build)));
+  const manifest = {};
+  for (const id of ['home', 'gate', ...Object.keys(fridayPrograms)]) {
+    const inputs = id === 'home' ? fleets : id === 'gate' ? fleets.map(c => storyConfig(c))
+      : [storyConfig(fridayFleet(defaults))];
+    let scene;
+    const recipes = inputs.map(input => {
+      const { config, ...cast } = id === 'home'
+        ? { base: generate(input, site), config: input, source: 0, friend: -1, dm: false, group: [] }
+        : setup(input, id, site);
+      // Share the bytes across radio options only while their full layouts agree.
+      if (scene) assert.deepEqual(cast, scene, id);
+      else scene = cast;
+      return { input, config };
+    });
+    const bytes = pack(id, tag, scene, recipes);
+    await writeFile(join(folder, id + '-layout.bin.gz'), gzipSync(bytes, { level: 9 }));
+    manifest[id] = { bytesDigest: createHash('sha256').update(bytes).digest('hex') };
+  }
+  return manifest;
+}

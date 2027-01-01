@@ -1,0 +1,40 @@
+scenario,kind,station,completed_visits,distinct_people,distinct_handhelds,origin_stage,origin_camp,origin_path,visits_with_wait,wait_p50_s,wait_p90_s,wait_max_s,peak_waiting,total_service_s
+friday-arrival,gate,All,19979,18957,205,2862,12190,3905,11807,5.23,190.10,237.94,455,180085.55
+friday-arrival,gate,Forest screening,859,859,8,0,719,140,453,2.10,23.39,100.93,23,7730.60
+friday-arrival,gate,GA screening,17219,17096,181,2862,10535,3699,10081,5.15,194.56,237.94,455,154979.92
+friday-arrival,gate,Ranch screening,695,694,9,0,585,109,361,1.86,19.65,137.65,28,6374.10
+friday-arrival,gate,Sherwood Court screening,1206,1206,20,0,1136,70,912,10.90,56.41,120.67,24,11000.94
+friday-arrival,vendor,All,9253,9253,104,2862,3842,2549,5673,12.98,90.77,293.75,82,406986.58
+friday-arrival,vendor,Main Street counter 1,1308,1308,7,384,547,377,775,10.29,71.77,158.82,32,57578.33
+friday-arrival,vendor,Main Street counter 2,1394,1394,19,491,554,349,919,17.09,66.71,116.10,22,61288.45
+friday-arrival,vendor,Main Street counter 3,1280,1280,6,313,545,422,687,4.84,52.49,95.95,18,56525.79
+friday-arrival,vendor,Main Street counter 4,1351,1351,12,450,526,375,863,18.34,80.16,219.04,38,59347.28
+friday-arrival,vendor,Main Street counter 5,1356,1356,35,422,566,368,945,32.38,215.59,293.75,52,58912.05
+friday-arrival,vendor,Main Street counter 6,1285,1285,10,407,529,349,675,2.79,59.13,192.34,33,57529.48
+friday-arrival,vendor,Main Street counter 7,1279,1279,15,395,575,309,809,15.49,96.10,155.08,29,55805.21
+friday-break,gate,All,12440,12027,142,6540,4181,1306,744,0.00,0.00,30.79,18,112152.61
+friday-break,gate,Forest screening,279,279,5,0,211,68,53,0.00,6.44,13.44,3,2520.48
+friday-break,gate,GA screening,11395,11386,133,6540,3691,1155,485,0.00,0.00,26.10,17,102704.37
+friday-break,gate,Ranch screening,363,363,3,0,234,129,103,0.00,8.01,24.08,5,3265.63
+friday-break,gate,Sherwood Court screening,403,403,5,0,376,27,103,0.00,8.28,30.79,6,3662.13
+friday-break,vendor,All,9006,9006,97,6540,1584,882,4777,3.71,58.81,186.33,58,397149.92
+friday-break,vendor,Main Street counter 1,1316,1316,14,952,256,108,794,10.30,84.24,186.33,32,58948.54
+friday-break,vendor,Main Street counter 2,1255,1255,1,950,192,113,631,1.18,38.26,102.03,19,55422.61
+friday-break,vendor,Main Street counter 3,1338,1338,11,945,247,146,771,8.82,65.86,122.79,21,58591.80
+friday-break,vendor,Main Street counter 4,1291,1291,8,947,224,120,753,11.11,66.40,129.08,22,56515.33
+friday-break,vendor,Main Street counter 5,1370,1370,28,994,240,136,778,7.63,60.77,115.51,22,60429.39
+friday-break,vendor,Main Street counter 6,1277,1277,18,917,222,138,627,0.00,41.45,99.16,19,56100.94
+friday-break,vendor,Main Street counter 7,1159,1159,17,835,203,121,423,0.00,27.25,91.65,18,51141.31
+friday-meet,gate,All,19981,18959,207,2862,12192,3905,11747,5.27,188.79,251.29,448,180277.53
+friday-meet,gate,Forest screening,859,859,8,0,719,140,453,2.10,23.39,100.93,23,7724.78
+friday-meet,gate,GA screening,17221,17098,183,2862,10537,3699,10019,5.19,192.64,251.29,443,155148.72
+friday-meet,gate,Ranch screening,695,694,9,0,585,109,361,1.90,19.69,137.65,28,6397.73
+friday-meet,gate,Sherwood Court screening,1206,1206,20,0,1136,70,914,11.01,56.41,120.67,24,11006.30
+friday-meet,vendor,All,9253,9253,104,2862,3842,2549,5689,13.27,92.14,294.57,85,406692.70
+friday-meet,vendor,Main Street counter 1,1308,1308,7,384,547,377,794,10.96,69.43,159.53,32,57866.74
+friday-meet,vendor,Main Street counter 2,1394,1394,19,491,554,349,912,16.19,64.10,109.95,21,60720.12
+friday-meet,vendor,Main Street counter 3,1280,1280,6,313,545,422,688,4.33,55.50,100.63,19,56517.94
+friday-meet,vendor,Main Street counter 4,1351,1351,12,450,526,375,849,18.34,78.35,202.61,37,59067.21
+friday-meet,vendor,Main Street counter 5,1356,1356,35,422,566,368,951,31.10,212.65,294.57,53,59144.38
+friday-meet,vendor,Main Street counter 6,1285,1285,10,407,529,349,679,3.65,59.80,186.76,32,57388.89
+friday-meet,vendor,Main Street counter 7,1279,1279,15,395,575,309,816,17.39,101.57,158.42,30,55987.42

@@ -1,0 +1,65 @@
+// Generate offline with the same finite, single-send worker as the browser.
+// Supply a case id to rebuild one, or omit it to regenerate all combinations.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { grid, siteData } from './radio_audit.mjs';
+import { programRequestAt } from '../web/festival-program.mjs';
+import { firmwareConfig } from '../web/firmware.mjs';
+import { setup } from '../web/journeys.mjs';
+import { webDefaults, festivalScenarios, generate } from '../web/scene.mjs';
+import { scenarioMessage, storyConfig } from '../web/scenarios.mjs';
+import { densityOf } from '../web/rf.mjs';
+import { geometryTag, siteTag } from '../web/paths.mjs';
+import { referenceKey, encodeReference, decodeReference } from '../web/reference-run.mjs';
+import { standardCases } from '../web/standard-replays.mjs';
+import { referenceModelDigest } from './reference-freshness.mjs';
+
+const id = process.argv[2];
+if (!id) {
+  for (const row of standardCases) {
+    const child = spawnSync(process.execPath, [process.argv[1], row.id], { stdio: 'inherit' });
+    assert.equal(child.status, 0, row.id);
+  }
+} else {
+  const row = standardCases.find(r => r.id === id);
+  assert.ok(row, 'Unknown standard replay');
+  const modelDigest = await referenceModelDigest();
+  const site = siteData();
+  site.tag = siteTag(site);
+  const home = row.page === 'home';
+  const input = firmwareConfig({ ...webDefaults, scene: 'day', ...festivalScenarios.day,
+    move: false, preset: row.preset }, row.firmware);
+  const { base, config, source, friend, dm, group } = home
+    ? { base: generate(input, site), config: input, source: 0, friend: -1, dm: false, group: [] }
+    : setup(storyConfig(input), row.page, site);
+  if (home) base.pathSet = 'afternoon';
+  const c = { ...config, probeGroup: group, probeAt: programRequestAt,
+    ...(home ? { probeText: '', departureShare: 0 } :
+      { probeText: scenarioMessage(row.page, config), burstStart: programRequestAt - 10 }) };
+  const tag = geometryTag({ ...site, density: densityOf(base.people) }, c, base.nodes);
+  const signature = referenceKey(c, base, source, friend, dm, tag);
+  let result;
+  globalThis.self = { postMessage(message) {
+    if (message.error) throw Error(message.error);
+    if (message.result) result = message.result;
+  } };
+  await import('../web/engine.mjs');
+  self.onmessage({ data: { id, prepare: true, buffer: grid('site'), fine: grid('canopy'),
+    paths: grid('2026/afternoon'), c } });
+  self.onmessage({ data: { id, key: 1, c, base, source, friend, dm, frame: 0,
+    isolated: false, live: false, continuous: false } });
+  assert.equal(result?.trials?.length, 1);
+  assert.equal(result.trials[0].forward.length, base.nodes.length);
+  assert.equal(await referenceModelDigest(), modelDigest, 'Model changed during recording');
+  const record = { modelDigest, signature, result };
+  const encoded = encodeReference(record);
+  assert.ok(encoded.length <= 4 * 1024 * 1024, 'Recording exceeds browser limit: ' + encoded.length);
+  const packed = gzipSync(encoded, { level: 9 });
+  assert.deepStrictEqual(decodeReference(gunzipSync(packed)), record);
+  writeFileSync(new URL('../web/data/2026/' + id + '-reference.bin.gz', import.meta.url), packed);
+  console.log(JSON.stringify({ id, source, friend, transmissions: result.trials[0].events.length,
+    gzipBytes: packed.length, inflated: encoded.length }));
+  process.exit(0);
+}

@@ -1,0 +1,138 @@
+# Who moves when a set ends?
+
+At Electric Forest, the stages rarely empty together. On Friday, June 26, 2026, the 9 pm Sherwood Court set ended at 10:15 pm. Tripolee ran to 10:45 pm and Ranch ran to 11 pm. See the [official timetable](https://electricforest.com/set-times/) and [text schedule](https://plursky.com/past/electric-forest-2026/).
+
+## Choose a question
+
+- **Festival circulation** follows crews through a meeting, a second destination and a return trip. The Friday scenarios start this clock automatically. In Network load, starting or holding a walk leaves the network clock running.
+- **During sets** spreads departures across ten minutes. At 5%, one in twenty people in each stage audience starts walking during that window. Some reach another stage before others leave.
+- **One set ends** replaces the departure rate at the selected stage. By default 40% leave over five minutes, with the most departures around 90 seconds. The other 60% stay. Other stages keep their usual rate.
+- **All sets end** applies the five-minute departure share to each stage on the 2026 map. Set it to 100% to stress the network. **Gradual** spreads 20% of each audience over 15 minutes. A ten-minute run shows only part of that window.
+
+The 5% and 40% defaults are **test assumptions**. No Electric Forest counts establish either rate. Change one slider at a time while keeping the fleet and text demand fixed. A slider applies to the people at a stage, including those without radios. A small sample of handhelds can move at a very different rate.
+
+## Festival circulation
+
+At the Friday 4 pm meetup, two members of the same radio squad set out from Sherwood Court and Honeycomb. With the reference layout they reach distinct standing places at Ranch about 7 and 10 minutes after the clock starts. They wait for each other before walking to their next destination. These times describe physical arrival. A radio can receive the meetup text while its owner is still on the way.
+
+The venue map supplies connected public paths, doors and stage approaches. A party shares a destination, a departure time, a walking pace and an entrance where the approaches permit. Its members keep individual starting positions and reserve separate standing spots within six metres of the meeting landmark. Non-radio visitors can form local parties of up to three. Linking non-radio companions to a specific radio owner remains a field-data gap.
+
+Each feasible itinerary includes three legs. The first goes to a stage. The second goes to another stage or to GA Main Street on the campground side of the main entrance. The third returns to the starting area. Members wait for the last arrival before departing again. Recorded speeds include the density of people along each route. The model estimates two-minute corridor entries on a preliminary timetable and applies one bounded delay for competing walkers in both directions. Turning off crowd flow removes the density and directional delays. Several party cadences (80, 120 and 240 minutes) run within a repeating four-hour cycle. A paused walking clock holds both the crowd and its radios at their current positions.
+
+**Evidence and transfer.** At Mysteryland, 109 visitors carried GPS trackers and completed a survey of their activities and routes. At Roskilde, 33 fixed Bluetooth scanners observed repeated social and concert-going patterns over eight days. These studies motivate persistent parties and multiple stops. Neither study supplies Electric Forest's origin-to-destination counts. [Mysteryland field study](https://resolver.tudelft.nl/uuid:17ba7101-30fa-4dee-be68-53f54f134e6c) · [Roskilde field study](https://arxiv.org/abs/1306.3133)
+
+Moussaïd and colleagues tracked 4,559 pedestrians across two public settings in Toulouse and found that social group size affected walking speed. Zhang and colleagues found that bidirectional laboratory streams carried less maximum flow than unidirectional streams. Straight corridors in a laboratory and urban shopping streets give limited evidence about a muddy festival approach. [Social-group observations](https://doi.org/10.1371/journal.pone.0010047) · [Counterflow experiments](https://doi.org/10.1088/1742-5468/2012/02/P02002)
+
+### Why did just 7,476 people travel?
+
+The earlier Ranch run at `135292f` gave each ordinary party one 30% chance over four hours. Of 14,967 selected people, only one of 6,195 selected campers could reach a public path. Campers had to start in Good Life or Sherwood Tent Only within eight metres of one of three mapped approaches. The resulting trips came from 4,093 stagegoers, one camper and 3,382 people in public areas.
+
+The revised run treats the 5% input as a ten-minute chance. Across 24 intervals the chance of at least one trip is `1 − 0.95²⁴`, about 71%. The planner draws that combined probability once per party, then staggers departures within feasible windows. The named meetup and people already between the rails get priority. Set the share to zero to suppress ordinary departures. This is a scenario assumption. No attendance count establishes the correct trip probability.
+
+| Ranch starting area | People | Selected | Reach an approach | Complete trip |
+| --- | ---: | ---: | ---: | ---: |
+| Stages | 14,000 | 9,860 | 9,860 | 9,859 |
+| Camp | 20,500 | 14,535 | 13,844 | 12,192 |
+| Paths and gates | 15,500 | 11,083 | 10,875 | 7,458 |
+| Total | 50,000 | 35,478 | 34,579 | 29,509 |
+
+Campers follow open cells between parked cars out to the edge of their field. Inferred connectors join the public network. Unverified access at Back 40 and Lucky Lake stays unresolved. A route to a public path alone is insufficient. Both destinations need standing room and each leg must fit the map and the available time. In this run 14,522 people were never selected, 899 selected people lacked access and another 5,070 lacked a complete trip. [Camp routes](web/camp-walk.mjs) · [Itinerary planner](web/festival-walk.mjs)
+
+Walking speeds start at 1.1–1.5 m/s, with a 3.5% reduction for each additional companion up to three. Stage stays are 10–30 minutes and camp-service stays are 4–12 minutes, plus time waiting for companions. Thirty percent of candidate parties choose a Main Street service stop. Directional traffic can add up to 30% to a segment's estimated walking time. Those parameters still need festival measurements.
+
+| Friday setup | Travelers | Legs in four hours | Main Street visits | Median leg | 90th percentile leg time | Median transit speed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gate check-in | 29,507 | 119,031 | 9,253 | 907 m | 26.6 min | 0.98 m/s |
+| Ranch meetup | 29,509 | 119,043 | 9,253 | 907 m | 26.6 min | 0.98 m/s |
+| After midnight | 28,062 | 131,520 | 9,006 | 679 m | 19.9 min | 0.93 m/s |
+
+The guide profile starts with 50,000 attendees and 500 handhelds. At Ranch, 321 handhelds travel. After one hour, 9,351 people are in transit, including time in lines and service. The median stop lasts 18.8 minutes. The counts use the initial plans before a check-in can change the walk. Reproduce with `node scripts/festival_walk.mjs`. [Counts and starting areas](out/festival-walk.csv)
+
+### What if a friend misses the DM?
+
+The Ranch friends expect an update by 4:01 pm. The friend keeps walking if the DM arrived and they checked their phone. Without a timely decode, or with the phone put away in **Review → Details**, the friend retraces 30 seconds of the approach, waits 90 seconds and returns to the planned route. This costs 150 seconds in the default walk. The sender can receive an ACK in the phone-away case. A later decode does not undo the detour. The next departure stays together if there is enough time for the detour. A friend who has already arrived, needs service on the first leg or lacks time to rejoin keeps the original route.
+
+The one-minute deadline and fallback are examples of an agreed plan for this pair. Other visitors have no notification-driven decisions. No probability of reading a DM can be inferred from receipt. [Decision logic](web/meetup-plan.mjs) · [Delivery and Live tests](simtests/meetup-plan.test.mjs)
+
+### How close do people get?
+
+Walkers favor the right side of each public path. At a sampled position, a nearby walker can step sideways or fall behind, checking the next space against other people, obstacles and parked vehicles. Radio wearers keep their exact path for propagation and GPS. Other walkers give way to them first. The 0.40 m center spacing is a modeling threshold. All 50,000 starting spots and two reserved stops per traveler clear it in each scenario. Every return leg ends at its owner's starting position.
+
+| One-hour snapshot | Reserved locations | Pairs under 40 cm before sidesteps | Remaining pairs | Both in transit | Involving a radio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gate check-in | 109,014 | 1,760 | 11 | 7 | 11 |
+| Ranch meetup | 109,018 | 1,737 | 13 | 7 | 13 |
+| After midnight | 106,124 | 1,589 | 14 | 4 | 13 |
+
+The **24 ten-minute snapshots** of the Ranch run had 35,710 close pairs before local avoidance and 165 afterward. Of those remaining, 163 involved a radio wearer. These are observations, so a pair can appear more than once. The 110-minute snapshot exposed a problem with diagonal approaches to the GA arch. The revised route passes between the towers and enters the assigned lane from its tail. Vehicles along Camp Jimmy also forced a change to the Main Street approach. Reproduce the sweep with `node scripts/festival_walk.mjs --intervals`. [Ten-minute observations](out/festival-intervals.csv)
+
+There were no standing–standing conflicts at that instant. A walker can still pass through another person between samples, two wearers can cross, and an occupied lane can lack a feasible step. The after-midnight minimum was only 5.72 cm. No result establishes safe crowd density. Replay moves the radios over a crowd snapshot. Live interpolates anonymous visitors between minute samples and checks nearby positions again at high zoom. The four-hour plans repeat, with a single estimate of corridor demand. New crowd counts and timed anonymous walks would help calibrate departures, counterflow and spillback. Reproduce with `node scripts/festival_walk.mjs --spacing`. [Spacing results](out/festival-spacing.csv) · [Avoidance](web/walk-avoidance.mjs)
+
+## A ten-minute example
+
+The tables below were recorded before the destination-spacing change, using 50,000 people, 500 handhelds and the mapped 2026 venue. This first example uses crowd seed 2025 and radio seed 42. The last column measures straight-line displacement from the starting point at minute ten. A Smart Position request also depends on fix timing, the last reported location, channel settings and firmware checks.
+
+| Crowd | Movement | People who left a stage | Handhelds that moved | Handhelds at least 200 m away |
+| --- | --- | ---: | ---: | ---: |
+| Afternoon | During sets | 1,052 | 9 | 5 |
+| Afternoon | Sherwood Court ends | 2,522 | 28 | 24 |
+| Peak night | During sets | 2,250 | 17 | 10 |
+| Peak night | Sherwood Court ends | 6,345 | 55 | 48 |
+
+In the afternoon, Sherwood starts with 4,200 people. Changing its departure rate from 5% to 40% adds 1,470 walkers. At night its audience is 11,700 and the same change adds 4,095 walkers. People leaving early may already be at another stage by minute ten.
+
+## Is 5% walking at once?
+
+The slider controls how many **start** a trip. How many are still going depends on distance and speed. We held the 50,000 people and their routes fixed, then tried 20 samples of 500 radio wearers. We counted the radios on the way each second. The mean covers the first ten minutes. Peak counts give the range of each layout's busiest second.
+
+| Crowd | Movement | Mean walking at once | Share of 500 | Peak counts |
+| --- | --- | ---: | ---: | ---: |
+| Afternoon | During sets | 5.3 | 1.1% | 5–16 |
+| Afternoon | Sherwood Court ends | 16.3 | 3.3% | 15–32 |
+| Peak night | During sets | 12.2 | 2.4% | 16–32 |
+| Peak night | Sherwood Court ends | 44.2 | 8.8% | 48–68 |
+
+With radio seed 42 at night, 55 handhelds left a stage when Sherwood ended. As many as 51 were walking at once and 44 were still in transit at minute ten. People near the front must cross a dense floor before covering much distance. The [GPS trigger](GPS-DYNAMICS.md) is displacement from the last accepted position, so someone can spend minutes walking without sending.
+
+Run `node scripts/set_walkers.mjs` to check radio seeds 42–61 with the current model. The archived 80 rows use the earlier movement code. Varying those seeds measures variation in who has a radio. [Walker count](scripts/set_walkers.mjs) · [Archived data and revision](https://github.com/cuuush/sim/blob/027028b4420bcbd739e99f816b9a6511d17034b8/out/set-walkers.csv)
+
+## How the single set-change model works
+
+1. The simulator ranks people separately on each floor, then selects the nearest whole number for the chosen percentage. Increasing the share extends the selected cohort. People at camp and on paths, fixed beacons and manually placed radios stay put. The [gate audit](SITE-AUDIT.md#crowd-bottlenecks) explains what this means for congestion studies.
+2. Half the people use choices shared within a 10 m square on the same floor. The other half choose individually. Nearby friends can leave together or split up. Group membership never forces a distant friend to move. Other stages attract walkers in proportion to their initial audience weights. A custom layout with only one stage populated sends walkers to the next stage in the list.
+3. Walkers approach a nearby entrance and follow paths that clear stage barriers, vendors, trucks and buildings. Each route has its own offset within the trail. On the destination floor, each walker needs a standing spot at least 40 cm from other arrivals and people staying there. On crowded floors a departing visitor's spot can be reused once that person has left. A walker who cannot find a feasible spot and route stays at their starting point. Walkers can still cross or overlap while in transit. [Estimated footprints](STRUCTURES.md)
+4. Free walking speed ranges from 1.09 to 1.59 m/s. The starting density in a 12 m square reduces speed using the [Weidmann relation](https://transp-or.epfl.ch/documents/technicalReports/PedCTM_2013.pdf#page=8). The slowdown decays with a two-minute time constant. The spread of speeds and recovery time are assumptions.
+5. GPS fixes and live radio dots follow the route at the requested time. Moving links use the nearest five-second pose, within about four metres of travel at maximum speed. Crowd density uses the nearest minute and passive receiver paths use 15-second samples. Departures stop after ten minutes. People already walking finish their route. Radios, queues and position timers continue after the last person arrives.
+
+The badge and the wave stay at the radio position used when that packet went on air. A walking dot can move ahead of its badge. Between radio samples, the colored field interpolates estimated signal strengths. The speed of the expanding wave is an illustration. To keep the map responsive, the background figures and density display interpolate between minute positions. A figure can cut a corner that its radio follows on the path.
+
+## What evidence is missing?
+
+[Dance-event tracking in Amsterdam](https://doi.org/10.1140/epjds/s13688-021-00292-9) showed bursts of activity and changes in behavior around external events. [Roskilde Bluetooth observations](https://arxiv.org/pdf/1306.3133) found recurring nearby groups at roughly 10 m detection range. Neither study establishes departure percentages, group coordination, or the five-minute pulse shape at Electric Forest.
+
+The single set-change tests omit bathroom and vendor trips, late arrivals, individual collision avoidance, changing bottlenecks and the day’s actual artist schedule. Overhead canopy coverage alone does not identify walkable ground. Estimated path widths, entry points and floor geometry need field checks. To calibrate the largest uncertainties, count people leaving a stage through each exit in 30-second bins before and after a set. Compare with aggregate radio fix and transmission counts over the same window.
+
+Verify movement with `node --test --test-isolation=none simtests/set-motion.test.mjs`. Run `node scripts/set_dynamics.mjs day 0` or `node scripts/set_dynamics.mjs night 0` to compare the matched network runs.
+
+## How long do people wait at gates and vendors?
+
+In the four-hour Friday Ranch walk, **18,959 people pass through screening 19,981 times**. That includes 12,192 distinct people starting at camp, 3,905 on paths or near gates and 2,862 on stage floors. Returning from a food trip can cause a second check. A total of 207 of those travelers carry handhelds. People who leave through the same gates pass without a screening delay.
+
+| Friday walk | Line | Completed visits | Visits with a wait | Median wait | 90th percentile | Longest wait | Peak people waiting |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gate check-in | Screening | 19,979 | 11,807 | 5 s | 190 s | 238 s | 455 |
+| Gate check-in | Vendors | 9,253 | 5,673 | 13 s | 91 s | 294 s | 82 |
+| Ranch meetup | Screening | 19,981 | 11,747 | 5 s | 189 s | 251 s | 448 |
+| Ranch meetup | Vendors | 9,253 | 5,689 | 13 s | 92 s | 295 s | 85 |
+| After midnight | Screening | 12,440 | 744 | 0 s | 0 s | 31 s | 18 |
+| After midnight | Vendors | 9,006 | 4,777 | 4 s | 59 s | 186 s | 58 |
+
+Each row covers one seeded scenario with 50,000 people. Wait runs from joining a line until service starts, including zero waits. The separate service period covers screening or ordering. The peak counts people awaiting service across the four gates or seven vendor banks at the same instant. At night, 771 of 12,440 screening visits encounter a wait, so even the 90th percentile is zero. [Breakdown by station, origin, handhelds and service time](out/walk-queues.csv)
+
+The model assigns 20 lanes at GA and two at each of three Good Life entrances. Each inbound check takes a seeded 5–13 seconds. Electric Forest describes possible bag checks at entrances. CISA uses nine seconds for a walk-through detector and 16 seconds for a handheld detector in worked throughput examples. Those examples give context for a sensitivity test. The actual Forest lane count, screening method and throughput still need observation. [Festival security information](https://electricforest.com/mobile-app/) · [CISA patron flow examples, page 11](https://www.cisa.gov/sites/default/files/publications/patron-screening-guide-03-16-508.pdf#page=14) · [Mapped approaches](web/footways.mjs)
+
+Main Street uses seven modeled banks of eight staff positions across the north frontage. Each order takes an assumed 24–64 seconds before a separate food or rest stop. A seeded draw selects a Main Street trip for 30% of candidate parties before route checks. Every member on that trip orders individually. Friends sharing an order, split food pickup, closed stalls and walkaways would change the results.
+
+People already between rails retain their lane. Others take the next available lane. Each line serves people in arrival order and advances the next person 0.8 m over one second. Radio wearers keep their devices during waits. The last member to arrive determines when the crew can move on. Parties using a gate or counter plan a single three-leg tour with a reserve for delays in each four-hour cycle. A tour that cannot finish before the cycle ends loses its reservations. This can undercount demand under extreme congestion. Spillback holds at the end of the modeled line, and a blocked counter approach holds at a reachable aisle point. The geometry cannot establish real queue footprints or safe capacity. [Service scheduling](web/walk-queues.mjs) · [Queue and movement tests](simtests/walk-queues.test.mjs)
+
+Reproduce the table with `node scripts/walk_queue_audit.mjs > out/walk-queues.csv`. The audit checks for conflicting bookings and verifies each scheduled service against that person's mapped activity. To calibrate the model, sample actual operating lanes, line length, arrivals and service completions in the same 30-second bins at each check and vendor row. Track order-to-pickup delay separately. [Audit script](scripts/walk_queue_audit.mjs)
