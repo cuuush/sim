@@ -1,0 +1,101 @@
+"""Exercise the shipped crowd-only route with a phone viewport and actual Worker transfers."""
+import argparse
+import functools
+import http.server
+import json
+import shutil
+import threading
+from playwright.sync_api import sync_playwright
+from profile_mobile import QuietHandler
+
+OBSERVE = """
+window.framesSeen = [];
+window.workers = [];
+window.packets = [];
+window.Worker = class extends Worker {
+  constructor(url, ...rest) {
+    super(url, ...rest);
+    window.workers.push(String(url));
+    this.addEventListener('message', ({data}) => {
+      if (data.error) throw Error(data.error);
+      if (data.people) packets.push([data.start, data.people.length, data.people[0].length]);
+    });
+  }
+};
+const original = CanvasRenderingContext2D.prototype.clearRect;
+CanvasRenderingContext2D.prototype.clearRect = function(...args) {
+  if (this.canvas.id === 'waves') framesSeen.push(performance.now());
+  return original.call(this, ...args);
+};
+"""
+
+
+def run(root, slowdown=1, broken=False):
+    errors, requests = [], []
+    handler = functools.partial(QuietHandler, directory=root)
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as playwright:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = playwright.chromium.launch(executable_path=shutil.which('chromium'), args=['--disable-dev-shm-usage'])
+        page = browser.new_page(viewport={'width': 393, 'height': 852}, device_scale_factor=2,
+                                is_mobile=True, has_touch=True)
+        page.set_default_timeout(100000)
+        cdp = page.context.new_cdp_session(page)
+        cdp.send('Emulation.setCPUThrottlingRate', {'rate': slowdown})
+        page.add_init_script(OBSERVE)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('request', lambda req: requests.append(req.url))
+        if broken:
+            page.route('**/crowd-layout.bin.gz', lambda route: route.fulfill(body=b'bad'))
+        page.goto(f'http://127.0.0.1:{server.server_port}/?crowd=path')
+        page.wait_for_function("document.querySelector('#walkTime').textContent === '00:00:01'")
+        first_second = page.evaluate('performance.now()')
+        report = {}
+        for place in ('path', 'stage', 'forest'):
+            page.locator('#walkPlace').select_option(place)
+            page.evaluate('framesSeen.length = 0')
+            page.wait_for_timeout(5300)
+            times = page.evaluate('framesSeen')
+            gaps = sorted(b - a for a, b in zip(times, times[1:]) if b - a > 2)
+            assert len(gaps) >= 10, (place, times, errors, page.inner_text('#walkInfo'), page.evaluate('packets'))
+            report[place] = dict(p50_ms=round(gaps[len(gaps)//2], 1), p95_ms=round(gaps[int(len(gaps)*.95)], 1),
+                                 max_ms=round(max(gaps), 1), draws=len(times), clock=page.inner_text('#walkTime'))
+        page.locator('#walkToggle').tap()
+        paused = page.inner_text('#walkTime')
+        page.wait_for_timeout(1250)
+        assert page.inner_text('#walkTime') == paused
+        page.wait_for_function("!document.querySelector('#walkPlace option[value=friends]').disabled")
+        page.locator('#walkPlace').select_option('friends')
+        page.wait_for_function("document.querySelector('#walkInfo').innerText.endsWith('together')")
+        assert page.locator('#walkRate').input_value() == '1'
+        page.locator('#walkToggle').tap()
+        page.wait_for_function("document.querySelector('#walkInfo').innerText.includes('heading out')")
+        page.locator('#walkPlace').select_option('rejoin')
+        page.wait_for_function("document.querySelector('#walkInfo').innerText.includes('returning')")
+        page.wait_for_function("document.querySelector('#walkInfo').innerText.endsWith('together')")
+        page.locator('#walkToggle').tap()
+        for seconds in (7200, 128, 14398):
+            page.locator('#walkSeek').evaluate("""(el,t) => {
+              el.value=t; el.dispatchEvent(new Event('input',{bubbles:true}));
+            }""", seconds)
+            page.wait_for_function('t=>packets.some(p=>p[0]===Math.floor(t/4)*4)', arg=seconds)
+        page.locator('#walkToggle').tap()
+        page.wait_for_function("document.querySelector('#walkTime').textContent.startsWith('00:00:')")
+        page.locator('#walkToggle').tap()
+        assert not errors, errors
+        assert page.evaluate('workers.length === 1 && workers[0].includes("crowd-worker")')
+        assert not any(('reference.bin' in url or 'engine.mjs' in url or 'afternoon.bin' in url) for url in requests)
+        assert page.evaluate('packets.every(p=>p[1]===3 && p[2]===100000)')
+        assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+        print(json.dumps(dict(slowdown=slowdown, damaged_cache=broken, first_second_ms=round(first_second),
+                              segments=page.evaluate('packets.length'), views=report)), flush=True)
+        browser.close()
+        server.shutdown()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--root', default='out/raw/pages')
+    parser.add_argument('--slowdown', default=1, type=float)
+    parser.add_argument('--broken', action='store_true')
+    args = parser.parse_args()
+    run(args.root, args.slowdown, args.broken)

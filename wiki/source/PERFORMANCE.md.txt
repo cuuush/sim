@@ -1,5 +1,7 @@
 # Mobile performance and result equivalence
 
+**Earlier measurements.** The [current crowd study](WALKWAY-FLOW.md) covers the revised through traffic, attraction visits, radio headings and streaming player. The figures below describe the preceding release.
+
 [Open Forest Mesh](https://cuuush.github.io/sim/) · [Read the raw timings](out/festival-mobile.csv) · [See the radio study](FESTIVAL.md)
 
 ## Opening the map and editing a send

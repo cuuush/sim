@@ -1,0 +1,121 @@
+# What happens between sets?
+
+[Watch the Ranch path](https://cuuush.github.io/sim/?crowd=path) · [Ranch audience](https://cuuush.github.io/sim/?crowd=stage) · [The Chapel](https://cuuush.github.io/sim/?crowd=forest) · [Silent Disco](https://cuuush.github.io/sim/?crowd=disco) · [GA screening](https://cuuush.github.io/sim/?crowd=gate) · [Main Street](https://cuuush.github.io/sim/?crowd=market)
+
+Use **Map view → Watch festival crowd** to explore a four-hour walk. The scrubber shows elapsed time. At 1×, a simulated second takes one real second while the player has data. Use the location selector to compare a busy path with a stage audience at the same time. Pause, pan or zoom to inspect a group. The regular signal map remains a snapshot for link inspection.
+
+**Phone recordings at 1×** · [Path traffic](charts/festival-path.mp4) · [Watching and dancing](charts/festival-stage.mp4) · [A friend returns](charts/festival-rejoin.mp4)
+
+In the reunion clip, follow the amber ring from the left toward two green rings. At 48 minutes 26 seconds of simulated time, the returning friend is back at the group’s spot. Each clip is a screen recording in a phone-sized Chromium window. The stage crowd includes still spectators. Some figures overlap at busy points, particularly where groups pass one another. These clips show how the simulation behaves. They cannot establish how the real audience moved.
+
+## Why were people standing on the path?
+
+Two things went wrong. The normal set model selected spectators to leave a stage. It overlooked people who were already between stages. The Friday replay also drew the general public at a single minute while the radios moved. Fixing only the animation would have left the pedestrian positions used for radio loss wrong.
+
+Compare the [earlier Live recording](charts/festival-before.mp4) with the [updated Live recording](charts/festival-after.mp4). Both show the same junction during the Friday Ranch opening at 1×. Watch the fork just above the channel graph. In the earlier view the traffic counters change while most figures stay put. The updated view follows groups along both approaches. The camera was positioned for comparison. These are different revisions of the simulation, so the radio counters can also differ.
+
+On the same 50,000-person afternoon layout, **3 of 6,363** unqueued path occupants previously moved more than half a metre in the first ten seconds of a normal set. Now **6,363 of 6,363** do. That includes 808 west of GA on Main Street and 67 people carrying simulated radios. The scanner uses the actual widths of mapped footways, so it also finds people placed by a nearby audience or camp generator.
+
+A spectator at a set can stay where they are. People already on a through route set out right away. Friends can approach a clearing together, pause off the main path, wait their turn at a gate or counter and continue. At close zoom, walkers alternate steps and arm swings. Some audience members move to a beat while others watch. Dance poses leave the wearer's simulated position unchanged.
+
+## How much movement survives a long run?
+
+These are four snapshots of **Friday Ranch** with 500 radios, 50,000 people, layout seed 2025 and radio seed 42. Each row counts people on a walkway at the beginning of the interval. The count excludes gate holding areas and people waiting or being served. Movement means more than 0.5 m of net displacement in the next five seconds. A tight turn can produce a small net displacement.
+
+| Elapsed | Moving | Free walkway occupants | Median speed |
+| --- | ---: | ---: | ---: |
+| Start | 7,787 | 7,793 | 1.12 m/s |
+| 2 min | 7,583 | 7,583 | 0.93 m/s |
+| 2 h | 11,216 | 11,217 | 0.97 m/s |
+| 3 h 59 min 50 s | 8,047 | 8,047 | 1.09 m/s |
+
+**31,052 people** have at least one trip. Of these, 9,615 start at stages, 9,815 at camp and 11,622 in the paths and gates population. The early result of 7,476 travelers reflected a single departure window. A person with a trip can still spend much of the four hours at one set. The four-hour afternoon and Friday night layouts route 29,890 and 29,286 people respectively.
+
+Across twelve sampled intervals in these three scenarios, 99.91–100% of free walkway occupants moved. No five-second sample in this audit exceeded 2 m/s. These checks detect frozen paths and large jumps. They cannot rule out near passes between samples, validate queue capacity or establish safe crowd limits.
+
+**Queues remain visible.** At two minutes the Ranch scenario has 920 people waiting for screening. Across 17,137 simulated screening visits the 90th percentile wait is 274 s and the longest is 1,241 s. Across 7,304 counter orders the same figures are 36 s and 141 s. The wait is measured before service. Lane counts, service rates and demand are assumptions. The long tail is a consequence of that model, not an observed wait at the festival.
+
+[Download the measurements](out/walkway-flow.json) · [Reproduce the audit](scripts/audit_walkways.mjs) · [Opening and later path tests](simtests/set-walkways.test.mjs)
+
+## Do friends stay together?
+
+[Watch friends split up](https://cuuush.github.io/sim/?crowd=friends) or [jump to the reunion](https://cuuush.github.io/sim/?crowd=rejoin). The player selects one group from the live plan and highlights its members. Green rings mark the group and amber rings mark people on a side trip. The two menu entries become available when the worker finishes building the plan.
+
+**26,119 of 29,890 travelers** in the general afternoon example have a companion with a trip. The model creates local parties of varying sizes and preserves the separate identities of radio crews. It keeps stage spectators, gate lines and through walkers in separate groups. Nearby companions share access routes and standing areas. They walk in adjacent tracks. Faster walkers ease off to match the slower members on common path segments.
+
+| Afternoon simulation, 48 samples | Before adjusting group behavior | Current |
+| --- | ---: | ---: |
+| Median separation of walking pairs on the same leg | 3.37 m | 1.12 m |
+| Walking pairs within two metres | 28.3% | 67.7% |
+| Walkers with their nearest walking companion within two metres | 43.3% | 83.0% |
+| Pairs within two metres during the same stop | 30.2% | 86.1% |
+
+In groups of three or more, a seeded 20% draw allows a short separation during a shared show. There must be an open standing spot, a walkable route and enough time to reunite before the next trip. One member can leave, or two in a group of five or more. Named meetups and service slots take priority. This is a scenario choice. No festival-specific split rate was available.
+
+**821 of 9,837 traveling groups** split deliberately. The 868 people who stepped away spent a median 5½ minutes out. Their median distance to the nearest friend who stayed was 26 m during the visit and 0.91 m after returning. All 868 got back within five metres in this sample. They return to a known spot. The model does not yet simulate a failed search for a group that moved without them.
+
+A radio chat group can span the site. In the afternoon layout, 98% of sampled radio pairs in the same traveling group start more than 20 m apart. That opening distribution suits a meetup scenario better than a festival where most friends already stand together. On the shared walk between stops, 96% of those radio-pair observations are within five metres. When a clearing fills, even companions with the same destination can end up far apart. In 13 pair comparisons, the planned stops even had different place names. A scheduled group departure waits for the last planned arrival without checking whether everyone can see each other. One radio on a path can also prompt an immediate departure by distant crew members. The 48 samples include 328,700 same-leg pair observations, with repeated measurements of the same people. They exclude queues and planned splits from the walking comparison.
+
+[Earlier run](out/party-walk-before.json) · [Current run](out/party-walk.json) · [Friday Ranch](out/party-walk-ranch.json) · [Measurement method](scripts/audit_party_walk.mjs) · [Group pace](web/party-walk.mjs) · [Side trips](web/breakaways.mjs)
+
+## What draws people into the trees?
+
+Among eligible parties already inside the venue, 40% of forest explorers and 12% of others try an attraction stop. Groups near the trees favor nearby choices. If a site lacks safe standing space or a connected route the original plan remains. Named meetups keep their appointments. In the Friday Ranch sample 2,462 attendees stop at an attraction, including 994 whose approach is shorter than 250 m.
+
+| Place | Visitors | Median time at stop |
+| --- | ---: | ---: |
+| The Chapel | 1,134 | 6.5 min |
+| Memorial Trees area | 601 | 5.1 min |
+| Silent Disco | 440 | 14.2 min |
+| Giving Tree | 287 | 3.9 min |
+
+The organizer describes [festival activities](https://www.electricforest.com/experiences-and-activities/), [Chapel events](https://www.electricforest.com/chapel-parties/) and [Memorial Trees](https://www.electricforest.com/memorial-trees/). The Memorial Trees gathering point is approximate. The Giving Tree is a separate stop near the south approach. Positions represent meeting outside an attraction. They do not establish building entry, program hours or attendance.
+
+The [party itineraries](web/festival-walk.mjs) and [attraction choices](web/forest-visits.mjs) are seeded. Some parties repeat their circuit. Visits to the same attraction are limited to two per four-hour cycle. A real crowd has more destinations, spontaneous choices and changes of mind. Some accessible paths are missing from the route graph and can produce long detours. The finite normal-set test drains as people arrive. Use festival circulation to study sustained movement.
+
+## What changes when a backpack turns?
+
+A rear clip has its clearest path behind the wearer. In front, the signal passes toward the torso. The simulator projects the other radio's bearing onto the wearer's heading separately at the transmitting and receiving ends. It adds both body losses to the path loss. A mast adds none. Open **Link details** for the placement, bearing and loss at each end.
+
+| Carry position at one end | Other radio straight ahead | At the side | Straight behind |
+| --- | ---: | ---: | ---: |
+| Clip on back of pack | 8.25 dB | 5.50 dB | 2.75 dB |
+| Inside backpack | 9.63 dB | 6.88 dB | 4.13 dB |
+| Front pocket | 4.95 dB | 8.25 dB | 11.55 dB |
+
+These figures use the default 5.5 dB control and body multiplier 1. A half-turn of one rear clip can change the margin by **5.5 dB** with the same distance, terrain and hardware. Walkers face along their route. A stopped person faces the service lane, stage or attraction. An unscheduled pause keeps the last approach direction. The initial snapshot has its own seeded headings. Radio endpoints are sampled on a five-second clock and the bystander density grid updates once per minute.
+
+[Body-worn LoRa measurements](https://www.ursi.org/proceedings/procGA20/papers/PID6348681.pdf) and [Márquez et al.](https://uvadoc.uva.es/bitstream/handle/10324/62166/lemarquez_Effects_of_Body_Shadowing_in_LoRa_Localization_Systems.pdf) support a directional effect. The values above remain scenario assumptions for these radios. The model omits exact antenna tilt, water bladders, bag contents, torso twists with every dance beat and rapid fading. A clip on a front shoulder strap would have different geometry. Compare front, side and rear orientations with the same device, channel, height and distance before relying on a marginal link.
+
+[Link calculation](web/rf.mjs) · [Heading tests](simtests/radio-direction.test.mjs) · [Moving link tests](simtests/moving-links.test.mjs)
+
+## What comes from crowd research?
+
+- [Moussaïd and colleagues](https://pubmed.ncbi.nlm.nih.gov/20383280/) describe the spacing and speed of social groups. Companions here share routes and stops, with lower free speeds for larger parties. The model does not reproduce every measured formation.
+- [Fujita and colleagues](https://pubmed.ncbi.nlm.nih.gov/31330706/) studied how neighbors affect speed. Here local density, traffic on shared corridors and short-range sidesteps influence travel. Close approaches can still occur. Finite set modes use visual separation at close zoom and simpler lane positions for radio density.
+- [Lane formation experiments](https://www.bath.ac.uk/announcements/stick-to-your-lane-hidden-order-in-chaotic-crowds/) describe how opposing walkers organize. The simulator approximates this with directional offsets on paths. It does not solve a full behavioral model at every footstep.
+
+Validation at Forest would require time-stamped entrance counts, paired directional counts across several paths, walk and dwell times, queue lengths, and consensual measurements of carry position and radio reception. This is an exploratory simulation. Do not use it to certify crowd safety or emergency coverage.
+
+## What does the phone calculate?
+
+The [crowd viewer](web/crowd-view.mjs) skips radio routing and signal maps. A [worker](web/crowd-worker.mjs) generates walking positions in short intervals and transfers typed arrays. The screen interpolates between positions and draws detailed figures only at close zoom. The standard afternoon walk and both group links each have a verified 30-second opening. The browser fetches only the requested one while a worker prepares the itinerary. Changing the camera to either group view jumps directly to eight seconds before the event. Playback starts at 1×. Custom layouts calculate their own paths. After the opening the player requests four seconds at a time, with poses two seconds apart. Pausing, hiding the tab and seeking do not require simulating every intervening frame.
+
+Live and message replay use [five-second crowd samples](web/crowd-stream.mjs) on the radio walk clock. A long relay wait needs only the nearby display frames. Scrubbing goes directly to the requested interval. On a slow device the player can wait for the next segment. The clock stops during that wait to avoid jumping through the crowd.
+
+
+### How smoothly did it play?
+
+We ran the [phone test](scripts/check_crowd.py) at 393 × 852 CSS pixels with a device pixel ratio of two. These are intervals in milliseconds between overlay redraws during one 5.3-second sample at each location. The 95th percentile means that approximately one gap in twenty was longer. The timings include browser and host scheduling.
+
+| Location | Usual CPU, median | Usual CPU, 95th percentile | CPU slowed 4×, median | CPU slowed 4×, 95th percentile |
+| --- | ---: | ---: | ---: | ---: |
+| Ranch path | 33.4 | 37.3 | 35.5 | 59.5 |
+| Ranch audience | 33.3 | 38.4 | 52.4 | 95.1 |
+| Chapel approach | 33.4 | 52.4 | 43.7 | 81.5 |
+
+On a local server the first elapsed second appeared 2.24 seconds after navigation, or 5.76 seconds with CPU throttling. Playback ran at 1× in both tests. The longest measured gap was 309 ms at the stage in the throttled test. The checks also covered pausing, splitting, returning, seeking across the four-hour cycle and wrapping back to the beginning. Neither run loaded the radio engine or a packet recording.
+
+A separate test corrupted the walking download while other CPU-intensive checks were running. The worker recalculated the walk, and the first simulated second appeared after 18 seconds. The longest gap in that run was 1.11 seconds at Ranch. Competing work prevents a direct comparison with the cached run.
+
+These are Chromium emulation results. Real phones may spend longer on downloads, decoding, heat management or graphics. A busy host can also cause larger pauses. A useful field test would include a cold cellular load, a sustained stage view, a return from screen lock and a crowded entrance on actual iOS and Android hardware.

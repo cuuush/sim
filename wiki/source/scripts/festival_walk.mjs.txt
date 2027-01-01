@@ -1,0 +1,138 @@
+// Audit one physical crowd without drawing additional users or running packets.
+// node scripts/festival_walk.mjs > out/festival-walk.csv
+// node scripts/festival_walk.mjs --spacing > out/festival-spacing.csv
+// node scripts/festival_walk.mjs --intervals > out/festival-intervals.csv
+import { siteData } from './radio_audit.mjs';
+import { setup } from '../web/journeys.mjs';
+import { fridayFleet } from '../web/festival-program.mjs';
+import { festivalPose } from '../web/festival-walk.mjs';
+import { M, webDefaults } from '../web/scene.mjs';
+import { festivalItineraries, festivalMeetupArrivals, routeMinutes, setMovement } from '../web/set-motion.mjs';
+
+// Visit each close unordered pair once. Group 0/1 means home/stop in the
+// inventory and stationary/walking in the live snapshot. The sweep also
+// keeps any pair that could reduce the exact global minimum.
+function clearance(points) {
+  points.sort((a, b) => a.x - b.x);
+  const close = [0, 0, 0];
+  let nearest = Infinity, withRadio = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    for (let j = i + 1; j < points.length; j++) {
+      const b = points[j], dx = (b.x - a.x) * M;
+      if (dx >= Math.max(0.4, nearest)) break;
+      const distance = Math.hypot(dx, (b.y - a.y) * M);
+      nearest = Math.min(nearest, distance);
+      if (distance < 0.4) {
+        close[a.group + b.group]++;
+        if (a.radio || b.radio) withRadio++;
+      }
+    }
+  }
+  return { close, nearest, withRadio };
+}
+
+function snapshotAt(base, config, tours, minute) {
+  const raw = [], live = [];
+  const wearers = new Set(base.nodes.filter(node => !node.beacon).map(node => node.person));
+  const seconds = 60 * minute, pose = setMovement(base, config, seconds);
+  let transit = 0;
+  for (let i = 0; i < base.people.length; i += 2) {
+    const tour = tours[i / 2];
+    const phase = tour && seconds % tour.period;
+    const walking = tour?.legs.some((leg, j) => phase >= tour.starts[j] && phase < tour.starts[j] + leg.duration);
+    const original = festivalPose(tour, seconds);
+    const group = walking ? 1 : 0;
+    transit += group;
+    raw.push({ x: original?.x ?? base.people[i], y: original?.y ?? base.people[i + 1], group });
+    live.push({ x: pose.people[i], y: pose.people[i + 1], group, radio: wearers.has(i / 2) });
+  }
+  const before = clearance(raw).close.reduce((a, b) => a + b, 0);
+  const snapshot = clearance(live);
+  const after = snapshot.close.reduce((a, b) => a + b, 0);
+  return { ...snapshot, before, after, transit };
+}
+
+function spacingRow(id, base, config, selected, tours) {
+  const spots = [];
+  for (let i = 0; i < base.people.length; i += 2)
+    spots.push({ x: base.people[i], y: base.people[i + 1], group: 0 });
+  let changedReturns = 0;
+  for (const person of selected) {
+    const { legs } = tours[person];
+    for (const { path } of legs.slice(0, 2))
+      spots.push({ x: path.at(-3), y: path.at(-2), group: 1 });
+    const end = legs[2].path;
+    if (end.at(-3) !== base.people[2 * person] || end.at(-2) !== base.people[2 * person + 1]) changedReturns++;
+  }
+  const inventory = clearance(spots), snapshot = snapshotAt(base, config, tours, 60);
+  return [id, base.people.length / 2, selected.length, spots.length, changedReturns, ...inventory.close,
+    inventory.nearest.toFixed(6), ...snapshot.close, snapshot.nearest.toFixed(6),
+    snapshot.before, snapshot.withRadio];
+}
+
+const site = siteData();
+const q = (values, quantile) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) * quantile)];
+};
+const spacing = process.argv.includes('--spacing');
+const intervals = process.argv.includes('--intervals');
+const zoneFields = ['stage', 'camp', 'path'].flatMap(zone =>
+  ['origins', 'sampled', 'connected', 'travelers'].map(field => zone + '_' + field));
+if (intervals)
+  console.log('scenario,minute,people,travelers,in_transit,pairs_under_0.4m_before_sidestep,pairs_under_0.4m_after_sidestep,pairs_under_0.4m_involving_radio,standing_standing_pairs_under_0.4m,standing_transit_pairs_under_0.4m,transit_transit_pairs_under_0.4m,closest_pair_m');
+else console.log(spacing
+  ? 'scenario,people,travelers,reserved_locations,return_location_mismatches,home_home_pairs_under_0.4m,home_stop_pairs_under_0.4m,stop_stop_pairs_under_0.4m,closest_reserved_m,standing_standing_pairs_under_0.4m_at_60min,standing_transit_pairs_under_0.4m_at_60min,transit_transit_pairs_under_0.4m_at_60min,closest_pair_m_at_60min,pairs_under_0.4m_before_sidestep_at_60min,pairs_under_0.4m_involving_radio_at_60min'
+  : 'scenario,people,travelers,active_handhelds,completed_legs_4h,camp_service_visits_4h,median_leg_m,p90_leg_min,median_transit_mps,median_stop_min,in_transit_at_10min,in_transit_at_60min,in_transit_at_120min,in_transit_at_180min,in_transit_at_245min,meet_first_s,meet_last_s,' + zoneFields.join(','));
+for (const id of ['friday-arrival', 'friday-meet', 'friday-break']) {
+  const { base, config } = setup(fridayFleet(webDefaults), id, site);
+  const { selected, tours, origins, sampled, connected } = festivalItineraries(base, config);
+  if (intervals) {
+    for (let minute = 10; minute <= routeMinutes(base, config); minute += 10) {
+      const s = snapshotAt(base, config, tours, minute);
+      console.log([id, minute, base.people.length / 2, selected.length, s.transit, s.before, s.after,
+        s.withRadio, ...s.close, s.nearest.toFixed(6)].join(','));
+    }
+    continue;
+  }
+  if (spacing) {
+    console.log(spacingRow(id, base, config, selected, tours).join(','));
+    continue;
+  }
+  const cycle = routeMinutes(base, config) * 60;
+  const distances = [], durations = [], speeds = [], stays = [];
+  const minutes = [10, 60, 120, 180, 245], moving = minutes.map(() => 0);
+  let trips = 0, services = 0;
+  const travelers = [0, 0, 0];
+  for (const person of selected) {
+    const zone = person < origins[0] ? 0 : person < origins[0] + origins[1] ? 1 : 2;
+    travelers[zone]++;
+    const { starts, legs, period } = tours[person];
+    for (let j = 0; j < legs.length; j++) {
+      const { path, duration, name } = legs[j];
+      let distance = 0;
+      for (let i = 3; i < path.length; i += 3)
+        distance += M * Math.hypot(path[i] - path[i - 3], path[i + 1] - path[i - 2]);
+      trips += cycle / period;
+      if (name === 'Main Street · camp services') services += cycle / period;
+      for (let k = 0; k < cycle / period; k++) {
+        distances.push(distance);
+        durations.push(duration / 60);
+        speeds.push(distance / duration);
+        if (j < 2) stays.push((starts[j + 1] - starts[j] - duration) / 60);
+      }
+      minutes.forEach((m, k) => {
+        const phase = m * 60 % period;
+        if (phase >= starts[j] && phase < starts[j] + duration) moving[k]++;
+      });
+    }
+  }
+  const active = base.nodes.filter(p => !p.beacon && tours[p.person]).length;
+  const zones = origins.flatMap((n, i) => [n, sampled[i], connected[i], travelers[i]]);
+  const arrivals = festivalMeetupArrivals(base, config).filter(Number.isFinite);
+  console.log([id, config.attendees, selected.length, active, trips, services, Math.round(q(distances, 0.5)),
+    q(durations, 0.9).toFixed(1), q(speeds, 0.5).toFixed(2), q(stays, 0.5).toFixed(1), ...moving,
+    arrivals.length ? Math.round(Math.min(...arrivals)) : '', arrivals.length ? Math.round(Math.max(...arrivals)) : '',
+    ...zones].join(','));
+}

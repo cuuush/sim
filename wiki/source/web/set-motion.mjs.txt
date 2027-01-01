@@ -1,5 +1,7 @@
 import { distribution, stages, slowdown, maxCount } from './audiences.mjs';
 import { avenues, trails } from './footways.mjs';
+import { addWalkwayTrips } from './set-walkways.mjs';
+import { onWalkway } from './walkway-membership.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
 import { obstructed, floorPoint, walkable, covered, audienceWeight, clearingPoint, nearbyCorners, audienceTarget } from './venue-crowd.mjs';
@@ -46,7 +48,6 @@ export function wearerAt(base, c, index, seconds) {
   const p = base.nodes[index];
   if (!isSetMotion(base, c) || seconds <= 0 || p.beacon || p.moved) return p;
   if (isFestivalWalk(c)) return festivalPose(continuous(base, c).tours[p.person], seconds) ?? p;
-  if (p.group >= stages.length) return p;
   const walk = prepare(base, c).walks[p.person];
   return walk && seconds > walk.start ? position(walk, seconds) : p;
 }
@@ -78,14 +79,18 @@ export function setMovement(base, c, seconds) {
     if (seconds > walk.start) position(walk, seconds, people, 2 * person);
   }
   const nodes = base.nodes.map((p) => {
-    if (p.beacon || p.group >= stages.length) return p;
+    if (p.beacon) return p;
     if (p.moved) {
       people[2 * p.person] = p.x;
       people[2 * p.person + 1] = p.y;
       return p;
     }
     const walk = walks[p.person];
-    return walk && seconds > walk.start ? { ...p, ...position(walk, seconds), floorDraw: walk.floorDraw } : p;
+    if (!walk || seconds <= walk.start) return p;
+    // A through route depends on the initial lane and reserved endpoints.
+    // Send only the owner's path so Live need not rebuild every walk.
+    return { ...p, ...position(walk, seconds),
+      ...(walk.through ? { walkwayTrip: walk } : { floorDraw: walk.floorDraw }) };
   });
   return { ...base, nodes, people };
 }
@@ -346,7 +351,7 @@ function planWalker(c, base, count, person, stage, room, firstDraw = 0) {
     // Prefer empty spots. On a crowded floor, also try accepted walkers'
     // spots when even a straight, free-speed trip would arrive after they left.
     const earliest = attempt < 512 ? -Infinity : start + Math.hypot(p.x - x, p.y - y) * M / speed;
-    return room.available(p.x, p.y, earliest);
+    return (!c.venue2026 || !onWalkway(p.x, p.y, 0.3)) && room.available(p.x, p.y, earliest);
   });
   const trip = route(x, y, stage, to, rng, floorMask, available, firstDraw);
   if (!trip) return;
@@ -374,7 +379,10 @@ export function mapWearerAt(base, c) {
   let count;
   return (index, seconds, waypoint) => {
     const p = nodes[index];
-    if (seconds <= 0 || p.beacon || p.moved || p.group >= stages.length) return p;
+    if (seconds <= 0 || p.beacon || p.moved) return p;
+    if (waypoint?.walkwayTrip) walks[index] = waypoint.walkwayTrip;
+    if (walks[index]?.through) return position(walks[index], seconds);
+    if (p.group >= stages.length) return p;
     if (waypoint?.floorDraw == null) return wearerAt(base, c, index, seconds);
     graph ??= routes();
     count ??= occupancy(people, c.flow);
@@ -390,6 +398,7 @@ function prepare(base, c) {
   // Stage partitions belong to the initial people array. In-place edits
   // (parking and pinning) invalidate it separately.
   if (cached && cached.seed === c.crowdSeed && cached.flow === c.flow &&
+      cached.occupancy === c.occupancy && cached.venue2026 === c.venue2026 &&
       cached.mode === c.setMotion && cached.setStage === setStage &&
       cached.turnover === c.turnover && cached.departingStage === base.departingStage &&
       cached.moveShare === moveShare && cached.departShare === departShare &&
@@ -401,6 +410,10 @@ function prepare(base, c) {
   const pinned = new Set(base.nodes.filter(p => p.moved && !p.beacon).map(p => p.person));
   const waiting = [];
   let room;
+  if (c.venue2026 && moveShare > 0 && base.departingStage == null) {
+    room = standingRoom(people);
+    addWalkwayTrips(base, c, graph, walks, selected, pinned, room, count, floor);
+  }
   function assign(person, stage, retry = true) {
     if (pinned.has(person)) return;
     room ??= standingRoom(people);
@@ -419,21 +432,24 @@ function prepare(base, c) {
       : endingAt(c, stage) ? departShare : c.setMotion === 'all' ? 20 : moveShare;
     const n = groups[stage], offset = end;
     end += n;
-    const total = Math.min(n, Math.round(n * share / 100));
-    if (!total) continue;
+    if (!share) continue;
     // Rank independently per floor, with stable ties. A slider change
     // adds/removes walkers without changing existing people's plans.
     const order = new Float64Array(n);
+    let eligible = 0;
     for (let j = 0; j < n; j++) {
+      // Those already walking past a stage are not departing spectators.
+      if (walks[offset + j]) continue;
       // The seeded RNG yields a 32-bit fraction. Pack rank then index
       // into an exact integer for a fast sort without per-person objects.
       const rank = choice(c.crowdSeed, people, stage, offset + j)() * 2 ** 32;
-      order[j] = rank * n + j;
+      order[eligible++] = rank * n + j;
     }
-    order.sort();
+    const total = Math.min(eligible, Math.round(eligible * share / 100));
+    order.subarray(0, eligible).sort();
     // Give the usual trickle first choice. Increasing only the ending
     // stage's pulse preserves the plans already assigned on other floors.
-    const ordinary = Math.round(n * moveShare / 100);
+    const ordinary = Math.round(eligible * moveShare / 100);
     for (let j = 0; j < total; j++) {
       const person = offset + (order[j] % n);
       if (j < ordinary) assign(person, stage);
@@ -445,7 +461,8 @@ function prepare(base, c) {
   // Keep anyone who still cannot find a feasible route at their origin.
   for (const [person, stage] of waiting) assign(person, stage, false);
   const plan = {
-    seed: c.crowdSeed, flow: c.flow, mode: c.setMotion, setStage, moveShare, departShare,
+    seed: c.crowdSeed, flow: c.flow, occupancy: c.occupancy, venue2026: c.venue2026,
+    mode: c.setMotion, setStage, moveShare, departShare,
     turnover: c.turnover, departingStage: base.departingStage,
     stage: c.stage, camp: c.camp, split: [...c.split], walks, selected,
   };

@@ -1,7 +1,8 @@
 import { wearerAt, isSetMotion, isFestivalWalk, routeMinutes, festivalMeetupArrivals } from './set-motion.mjs';
+import { liveCrowd, replayCrowd, unpackCrowd } from './crowd-stream.mjs';
 import { decodeReference, referenceKey, referenceAvailable, referenceMatches } from './reference-run.mjs';
 import { captureFrames, replayFrames } from './friday-worker.mjs';
-import { linkTime, trialWalk } from './moving-links.mjs';
+import { trialWalk } from './moving-links.mjs';
 import { trialEnd } from './forwarding.mjs';
 import { receivers } from './receivers.mjs';
 import { summarizeAreas } from './traffic-results.mjs';
@@ -23,7 +24,7 @@ import { controlledStudy, quietTrial } from './benchmark.mjs';
 import { siteTag, unpackPaths, snapshot, lazyRows, rasterKey } from './paths.mjs';
 
 let site, bundle, extraBundle, scans, geometryKey, result, resultKey, fieldKey, heat;
-let displayOnly, forecastRoute, opening, recorded = false;
+let playback, displayOnly, forecastRoute, opening, recorded = false;
 const sampleFields = sampler((message) => self.postMessage(message, [message.grid.buffer]), true);
 let painting,
   quiet,
@@ -56,20 +57,27 @@ function sendPulse({ id, trial: index, frame, source, c, isolated }) {
       fields.walking = {};
       const first = trialWalk(trial, 0);
       const span = trial.live && !trial.live.walking ? 0 : Math.min(trial.walkCycle, trialEnd(trial));
-      for (let t = linkTime(first); t <= linkTime(first + span); t += 5) {
+      for (let t = 5 * Math.floor(first / 5); t <= 5 * Math.ceil((first + span) / 5); t += 5) {
         const phase = t % trial.walkCycle;
         fields.walking[phase] ??= pulsePositions(base.nodes.map((_, i) => wearerAt(base, c, i, phase)));
         if (!phase) fields.walking[trial.walkCycle] = fields.walking[phase];
       }
     } else if (base && isSetMotion(base, c)) {
       const stop = (route.length - 1) * 60;
-      const end = Math.min(stop, linkTime(trialWalk(trial, trialEnd(trial))));
+      const end = Math.min(stop, 5 * Math.ceil(trialWalk(trial, trialEnd(trial)) / 5));
       fields.walking = {};
-      for (let t = Math.min(stop, linkTime(trialWalk(trial, 0))); t <= end; t += 5)
+      for (let t = Math.min(stop, 5 * Math.floor(trialWalk(trial, 0) / 5)); t <= end; t += 5)
         fields.walking[t] = pulsePositions(base.nodes.map((_, i) => wearerAt(base, c, i, t)));
     }
   }
-  self.postMessage({ id, fields, trial: index });
+  const base = scans[0].movementBase;
+  playback = null;
+  if (base && isSetMotion(base, c) && (!trial.live || trial.live.walking)) {
+    playback = { id, index, base, c, trial, saved: !!replay };
+    fields.crowd = replay?.crowd ? unpackCrowd(replay.crowd, base.people) :
+      replayCrowd(base, c, trial, trialWalk(trial, 0), !!replay);
+  }
+  self.postMessage({ id, fields, trial: index }, fields.crowd?.people.map(p => p.buffer) ?? []);
 }
 
 // A full 44,100-ray field can take seconds. Yield while computing it so the
@@ -193,11 +201,24 @@ self.onmessage = ({ data }) => {
       if (stream?.id === id) stream.route[data.index]?.prefetch?.(data.livePath);
       return;
     }
+    if (data.crowdAt != null) {
+      if (playback?.id === id && playback.index === data.trial && Number.isFinite(data.crowdAt)) {
+        const job = playback;
+        const segment = replayCrowd(job.base, job.c, job.trial, data.crowdAt, job.saved);
+        self.postMessage({ id, trial: data.trial, replayCrowd: segment }, segment.people.map(p => p.buffer));
+      }
+      return;
+    }
     if (data.pull) {
       if (stream?.id === id) {
         const samples = stream.session.advance(data.pull, data.inject, data.edits);
         const transfer = [];
         for (const sample of samples) {
+          const crowd = stream.crowd?.(sample);
+          if (crowd) {
+            sample.crowd = crowd;
+            transfer.push(...crowd.people.map(p => p.buffer));
+          }
           const next = Math.ceil(sample.walk / 60);
           if (sample.row.movement?.changes !== stream.changes) {
             stream.changes = sample.row.movement?.changes;
@@ -323,7 +344,7 @@ self.onmessage = ({ data }) => {
       site.tag = siteTag(site);
     }
     if (data.prepare) return;
-    if (!data.timing) stream = null;
+    if (!data.timing) stream = playback = null;
     const starting = data.extraKey ? extraBundle : c.users === 800 && walk[4] ? walk[4] : bundle;
     // The report still measures the usual first four minutes. A queued
     // map message can outlive that window. Give its retries, GPS traffic
@@ -435,7 +456,8 @@ self.onmessage = ({ data }) => {
       if (data.continuous) {
         const route = scans;
         const session = openNetwork({ ...liveOptions, campListeners: true }, route, source, friend, dm);
-        stream = { id, session, c, route, sent: motion.length, rf: motion.length, levels: receivers(c, scans[0].nodes).levels };
+        const crowd = liveCrowd(route[0].movementBase, { ...c, move: true });
+        stream = { id, session, c, route, crowd, sent: motion.length, rf: motion.length, levels: receivers(c, scans[0].nodes).levels };
         traffic = {
           load: {
             stream: true,
@@ -488,7 +510,7 @@ self.onmessage = ({ data }) => {
         direct,
         result: data.live ? null : result,
         recorded: !data.live && !data.isolated && recorded,
-        ...(data.mapFrame && !data.live && !useOpening && isFestivalWalk(c) && current.people && {
+        ...(data.mapFrame && !data.live && isSetMotion(scans[0].movementBase, liveTrial ? { ...c, move: true } : c) && current.people && {
           mapFrame: { index: frame, people: current.people,
             nodes: current.nodes.map(({ festivalTour, ...radio }) => radio) },
         }),

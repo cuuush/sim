@@ -1,0 +1,229 @@
+{
+  "scenario": "day",
+  "attendees": 50000,
+  "users": 500,
+  "crowdSeed": 2025,
+  "seed": 42,
+  "travelers": 30027,
+  "partiesBySize": {
+    "1": 2011,
+    "2": 1554,
+    "3": 8239,
+    "4": 12,
+    "5": 7,
+    "6": 2,
+    "7": 1,
+    "8": 3,
+    "13": 5
+  },
+  "multiPersonParties": 9823,
+  "groupedTravelers": 28016,
+  "identity": "second departure",
+  "definitions": {
+    "units": "Metres on the site. Thresholds describe separation, not measured festival norms.",
+    "sampled": "48 staggered crowd snapshots over four hours including sidesteps. People without tours excluded.",
+    "pairs": "One observation per unordered pair per snapshot. Same leg or same stop, excluding service and intentional splits. Mixed phases separate. Both home omitted.",
+    "walkingNearest": "Nearest companion on the same leg per walker with such a companion. Span is the maximum pair distance when the whole party walks one leg.",
+    "routes": "One observation per pair, comparing planned positions before sidesteps, independent of time spent at each stop.",
+    "destinations": "Pairs reaching different named places or ending over 20 m apart within one place, by first and second stop.",
+    "radio": "Radio pairs carry two handhelds. Local walking covers all other pairs. Crew members can start far apart.",
+    "split": "One observation per member taking a break. Nearest non-splitting companion at midpoint of visit and one second after rejoining."
+  },
+  "pairs": {
+    "walking": {
+      "n": 339795,
+      "median": 3.372,
+      "p90": 14.052,
+      "p95": 30.002,
+      "max": 1851.833,
+      "within2Pct": 28.303,
+      "within5Pct": 66.392,
+      "over20Pct": 7.139
+    },
+    "firstLeg": {
+      "n": 114439,
+      "median": 4.866,
+      "p90": 20.227,
+      "p95": 44.223,
+      "max": 1851.833,
+      "within2Pct": 17.861,
+      "within5Pct": 51.226,
+      "over20Pct": 10.106
+    },
+    "betweenVisits": {
+      "n": 119700,
+      "median": 2.581,
+      "p90": 8.055,
+      "p95": 16.38,
+      "max": 721.746,
+      "within2Pct": 37.364,
+      "within5Pct": 79.59,
+      "over20Pct": 4.391
+    },
+    "returning": {
+      "n": 105656,
+      "median": 3.272,
+      "p90": 13.922,
+      "p95": 29.331,
+      "max": 1553,
+      "within2Pct": 29.348,
+      "within5Pct": 67.867,
+      "over20Pct": 7.04
+    },
+    "dwelling": {
+      "n": 455375,
+      "median": 2.755,
+      "p90": 4.874,
+      "p95": 6.316,
+      "max": 721.989,
+      "within2Pct": 30.207,
+      "within5Pct": 91.189,
+      "over20Pct": 2.556
+    },
+    "queueOrService": {
+      "n": 4415,
+      "median": 5.25,
+      "p90": 28.043,
+      "p95": 325.671,
+      "max": 1652.466,
+      "within2Pct": 23.692,
+      "within5Pct": 48.335,
+      "over20Pct": 16.24
+    },
+    "mixed": {
+      "n": 18628,
+      "median": 293.37,
+      "p90": 1057.998,
+      "p95": 1165.885,
+      "max": 2028.691,
+      "within2Pct": 1.906,
+      "within5Pct": 6.963,
+      "over20Pct": 83.713
+    },
+    "plannedSplit": {
+      "n": 0
+    },
+    "radioWalking": {
+      "n": 5064,
+      "median": 6.404,
+      "p90": 670.999,
+      "p95": 948.711,
+      "max": 1851.833,
+      "within2Pct": 19.648,
+      "within5Pct": 45.004,
+      "over20Pct": 41.647
+    },
+    "localWalking": {
+      "n": 334731,
+      "median": 3.354,
+      "p90": 13.417,
+      "p95": 26.733,
+      "max": 1107.147,
+      "within2Pct": 28.434,
+      "within5Pct": 66.716,
+      "over20Pct": 6.617
+    },
+    "radioBetweenVisits": {
+      "n": 2110,
+      "median": 2.622,
+      "p90": 7.088,
+      "p95": 10.161,
+      "max": 119.34,
+      "within2Pct": 36.303,
+      "within5Pct": 79.953,
+      "over20Pct": 2.607
+    },
+    "radioDwelling": {
+      "n": 16445,
+      "median": 2.649,
+      "p90": 4.407,
+      "p95": 4.785,
+      "max": 62.713,
+      "within2Pct": 32.417,
+      "within5Pct": 96.759,
+      "over20Pct": 0.553
+    }
+  },
+  "walkingNearest": {
+    "n": 357937,
+    "median": 2.32,
+    "p90": 8.555,
+    "p95": 15.798,
+    "max": 1851.833,
+    "within2Pct": 43.286,
+    "within5Pct": 79.378,
+    "over20Pct": 4
+  },
+  "walkingSpan": {
+    "n": 123397,
+    "median": 5.047,
+    "p90": 20.362,
+    "p95": 40.824,
+    "max": 1851.833,
+    "within2Pct": 11.195,
+    "within5Pct": 49.519,
+    "over20Pct": 10.187
+  },
+  "routes": {
+    "atStart": {
+      "n": 26938,
+      "median": 5.737,
+      "p90": 10.485,
+      "p95": 11.893,
+      "max": 2082.134,
+      "within2Pct": 9.566,
+      "within5Pct": 41.844,
+      "over20Pct": 2.814
+    },
+    "radioAtStart": {
+      "n": 773,
+      "median": 652.207,
+      "p90": 1369.185,
+      "p95": 1548.741,
+      "max": 2082.134,
+      "within2Pct": 0.129,
+      "within5Pct": 0.517,
+      "over20Pct": 98.06
+    },
+    "firstStop": {
+      "n": 26938,
+      "median": 2.807,
+      "p90": 5.054,
+      "p95": 7.844,
+      "max": 719.465,
+      "within2Pct": 29.579,
+      "within5Pct": 89.535,
+      "over20Pct": 2.903
+    },
+    "secondStop": {
+      "n": 26938,
+      "median": 2.756,
+      "p90": 4.865,
+      "p95": 5.867,
+      "max": 721.989,
+      "within2Pct": 30.425,
+      "within5Pct": 91.239,
+      "over20Pct": 2.565
+    },
+    "differentDestination": [
+      43,
+      48
+    ],
+    "sameDestinationOver20": [
+      739,
+      643
+    ]
+  },
+  "split": {
+    "parties": 0,
+    "durationSeconds": {
+      "n": 0
+    },
+    "away": {
+      "n": 0
+    },
+    "rejoined": {
+      "n": 0
+    }
+  }
+}

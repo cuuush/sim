@@ -23,8 +23,8 @@ export function airtimeIndex(events, earliest = 0) {
   return (t) => (bins[Math.floor(t)] || []).filter((i) => events[i].t <= t && t < events[i].end);
 }
 
-function interpolate(frames, t) {
-  const slot = clamp(t / 60, 0, frames.length - 1),
+function interpolate(frames, t, step = 60) {
+  const slot = clamp(t / step, 0, frames.length - 1),
     i = Math.floor(slot);
   return [frames[i], frames[i + 1] || frames[i], slot - i];
 }
@@ -158,7 +158,193 @@ function emitter(ctx, x, y, event, t, dropping) {
   } else dot(ctx, x, y, 4, color);
 }
 
-export class TrafficLayer extends PulseLayer {
+// Each segment belongs to the walking clock, independent of the packet
+// timer. Live can be 11 s ahead at 24× (6 s lead + a 5 s worker pull).
+// Four 5 s segments cover the playhead, even when it falls just before
+// a boundary. A route edit can replace an already-buffered segment.
+export function rememberCrowd(recent, segment) {
+  const replaced = recent.findIndex(item => item.start === segment.start);
+  if (replaced !== -1) recent.splice(replaced, 1);
+  recent.push(segment);
+  if (recent.length > 4) recent.shift();
+}
+
+export const crowdEnd = segment => segment.start + (segment.people.length - 1) * segment.step;
+export function crowdAt(recent, walk, includeEnd = true) {
+  for (let i = (recent?.length ?? 0) - 1; i >= 0; i--) {
+    const segment = recent[i];
+    const end = crowdEnd(segment);
+    if (walk >= segment.start && (walk < end || (includeEnd && walk === end))) return segment;
+  }
+}
+
+// Replay and Live paint people on the moving overlay. Never leave a
+// second copy of the same people in the stationary map underneath.
+export class WalkingLayer extends PulseLayer {
+  draw(map) {
+    const { effect: ctx, w, h, zoom: z, cx, cy } = map;
+    const ratio = map.effectRatio ?? map.ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!map.layers.people || !this.segment) return;
+    const space = this.crowd(ctx, x => (x - cx) * z + w / 2, y => (y - cy) * z + h / 2, z, w, h, map, this.segment);
+    const group = this.party;
+    if (!group || this.walk < group.ready || this.walk >= group.leave) return;
+    const { people, start, step } = this.segment;
+    const [a, b, f] = interpolate(people, this.walk - start, step);
+    // Follow the sidestep painted in this batch. Offscreen and overview
+    // positions must never read an old close-up from the reusable buffer.
+    const at = i => space?.moving[i >> 1] ? space.people[i] : a[i] + (b[i] - a[i]) * f;
+    ctx.save();
+    for (const id of group.ids) {
+      const x = (at(id * 2) - cx) * z + w / 2, y = (at(id * 2 + 1) - cy) * z + h / 2;
+      const away = group.away.includes(id) && this.walk >= group.start && this.walk < group.end;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(7, z * 0.49), 0, turn);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#10222a';
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = away ? '#ffbd58' : '#bbff99';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  dispose() {
+    super.dispose();
+    this.walkers = this.walkSpace = this.waitingFigures = this.visiblePeople = null;
+    if (this.grid) this.grid.canvas.width = 0;
+  }
+  crowd(ctx, sx, sy, z, w, h, map, segment, walk = this.walk ?? this.time) {
+    const [a, b, f] = segment
+      ? interpolate(segment.people, walk - segment.start, segment.step)
+      : interpolate(this.people, walk);
+    // Fade the three-metre density raster into the same pre-rendered
+    // figures used in stationary views, at the same camera scale.
+    if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
+    const detail = figureOpacity(z);
+    if (detail < 1) {
+      ctx.globalAlpha = 0.86 * (1 - detail);
+      this.density(ctx, sx, sy, z, a, b, f, map, walk);
+      ctx.globalAlpha = 1;
+    }
+    if (detail > 0) {
+      const { figures } = map;
+      // At stage scale, thousands of people can share the screen while
+      // advancing a fraction of a pixel per frame. Limit reuse by actual
+      // travel, as for a pinch. Only a gesture needs off-screen padding.
+      const cache = (map.gesturing || z <= 5) && z <= 24 && w * h <= 700000;
+      if (cache && projectWalkers(ctx, this.walkers, map, this.blocks, f, detail)) return this.walkers.space;
+      this.walkers = null;
+      const pad = cache && map.gesturing;
+      const px = pad ? Math.ceil(w * 0.09) : 0, py = pad ? Math.ceil(h * 0.09) : 0;
+      if (cache) {
+        ctx.save();
+        ctx.translate(-px, -py);
+      }
+      figures.begin(ctx, z, h + 2 * py, map.scene, map.c, a.length / 2, w + 2 * px, walk, a);
+      const marginX = figures.margin + px, marginY = figures.margin + py;
+      const { bounds } = this.blocks;
+      // At walking scale, resolve close passes in the visible part of
+      // the interpolated frame. Minute samples already include avoidance.
+      // Keep wearable figures at their actual live marker coordinates.
+      const routed = map.c?.setMotion === 'festival' || (map.c?.venue2026 &&
+        ['during', 'change', 'all'].includes(map.c.setMotion));
+      const separate = (f > 0 || segment) && z >= 6 && (routed || this.segment);
+      let space;
+      if (separate) {
+        const nodes = this.xy ? (this.frames?.[0] ?? map.scene.nodes) : [];
+        space = this.walkSpace ??= new WalkSpace(a.length / 2, nodes);
+        space.reset(this.visiblePeople ??= new Float32Array(a.length), map.site?.cars);
+        space.moving.fill(0);
+        this.waitingFigures ??= [];
+        this.waitingFigures.length = 0;
+        for (const [index, node] of nodes.entries()) {
+          if (node.beacon || node.person == null || !space.radio[node.person] || space.moving[node.person]) continue;
+          const i = node.person * 2;
+          const ax = this.xy[index * 2], ay = this.xy[index * 2 + 1];
+          const x = sx(ax), y = sy(ay);
+          if (x < -marginX || x > w + marginX || y < -marginY || y > h + marginY) continue;
+          space.people[i] = ax;
+          space.people[i + 1] = ay;
+          space.moving[node.person] = 1;
+          space.insert(node.person);
+          figures.add(node.person, x + px, y + py, ax, ay, b[i] - a[i], b[i + 1] - a[i + 1], f);
+        }
+      }
+      const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
+      for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
+        if (sx(at(j)) > w + marginX || sx(at(j + 1)) < -marginX ||
+            sy(at(j + 2)) > h + marginY || sy(at(j + 3)) < -marginY) continue;
+        const last = Math.min(start + block, a.length);
+        for (let i = start; i < last; i += 2) {
+          const dx = b[i] - a[i], ax = a[i] + dx * f, x = sx(ax);
+          if (x < -marginX || x > w + marginX) continue;
+          const dy = b[i + 1] - a[i + 1], ay = a[i + 1] + dy * f, y = sy(ay);
+          if (y < -marginY || y > h + marginY) continue;
+          if (space) {
+            if (space.radio[i / 2]) continue;
+            space.people[i] = ax;
+            space.people[i + 1] = ay;
+            if (dx || dy) {
+              this.waitingFigures.push(i);
+              continue;
+            }
+            space.insert(i / 2);
+          }
+          figures.add(i / 2, x + px, y + py, ax, ay, dx, dy, f);
+        }
+      }
+      if (space) for (const i of this.waitingFigures) {
+        const dx = b[i] - a[i], dy = b[i + 1] - a[i + 1];
+        const other = space.obstacle(space.people[i], space.people[i + 1]);
+        if (other >= 0) {
+          space.sidestep(i / 2, other, dx, dy);
+          space.moving[i / 2] = 1;
+        }
+        space.insert(i / 2);
+        const ax = space.people[i], ay = space.people[i + 1];
+        figures.add(i / 2, sx(ax) + px, sy(ay) + py, ax, ay, dx, dy, f);
+      }
+      if (detail < 1) ctx.globalAlpha = detail;
+      figures.finish();
+      if (cache) {
+        ctx.restore();
+        if (figures.lastBatch) this.walkers = {
+          batch: figures.lastBatch, blocks: this.blocks, space, f, z, cx: map.cx, cy: map.cy,
+        };
+      }
+      if (detail < 1) ctx.globalAlpha = 1;
+      return space;
+    }
+  }
+  density(ctx, sx, sy, z, a, b, f, map, walk) {
+    if (!this.grid) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      this.grid = canvas.getContext('2d');
+      this.im = this.grid.createImageData(size, size);
+    }
+    const tick = Math.floor(walk * 4);
+    // The density bitmap covers the entire map, including offscreen dots.
+    // Defer its upload until some person could have moved half a CSS pixel.
+    // Zooming in rechecks the same travel bound at the new camera scale.
+    const dragging = map.mobile && map.gesturing;
+    const tolerance = this.compactPulses ? 2 : 0.5;
+    if (!this.rasterBounds || (!dragging && (this.rasterBounds !== this.blocks ||
+        (tick !== this.tick && Math.abs(this.rasterFraction - f) * this.blocks.travel * z >= tolerance)))) {
+      this.tick = tick;
+      this.rasterBounds = this.blocks;
+      this.rasterFraction = f;
+      paintPopulation(this.grid, a, size, {
+        next: b, fraction: f, buffer: this.im, colorAt: map.peopleColor, seed: map.c.crowdSeed,
+      });
+    }
+    ctx.drawImage(this.grid.canvas, sx(LOW), sy(LOW), (HIGH - LOW) * z, (HIGH - LOW) * z);
+  }
+}
+
+export class TrafficLayer extends WalkingLayer {
   constructor(data) {
     const { frames, load, people, heatmap = false, wearerAt } = data;
     super({ events: load.transmissions }, load.margins);
@@ -183,8 +369,6 @@ export class TrafficLayer extends PulseLayer {
   }
   dispose() {
     super.dispose();
-    this.walkers = this.walkSpace = this.waitingFigures = this.visiblePeople = null;
-    if (this.grid) this.grid.canvas.width = 0;
     if (this.glow) this.glow.canvas.width = 0;
     if (this.markers) this.markers.canvas.width = 0;
     this.markers = null;
@@ -204,7 +388,7 @@ export class TrafficLayer extends PulseLayer {
       for (let i = 0; i < base.length; i++) {
         const p = base[i];
         if (this.moving[i] || p.beacon || p.moved) continue;
-        if (!frame[i].festivalTour && frame[i].x === p.x && frame[i].y === p.y) continue;
+        if (!frame[i].festivalTour && !frame[i].walkwayTrip && frame[i].x === p.x && frame[i].y === p.y) continue;
         this.movers.push(i);
         this.moving[i] = 1;
       }
@@ -252,124 +436,6 @@ export class TrafficLayer extends PulseLayer {
     return this.sampledTile(e, key, xy, margins);
   }
 
-  crowd(ctx, sx, sy, z, w, h, map) {
-    const [a, b, f] = interpolate(this.people, this.walk ?? this.time);
-    // Fade the three-metre density raster into the same pre-rendered
-    // figures used in stationary views, at the same camera scale.
-    if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
-    const detail = figureOpacity(z);
-    if (detail < 1) {
-      ctx.globalAlpha = 0.86 * (1 - detail);
-      this.density(ctx, sx, sy, z, a, b, f, map);
-      ctx.globalAlpha = 1;
-    }
-    if (detail > 0) {
-      const { figures } = map;
-      // At stage scale, thousands of people can share the screen while
-      // advancing a fraction of a pixel per frame. Limit reuse by actual
-      // travel, as for a pinch. Only a gesture needs off-screen padding.
-      const cache = (map.gesturing || z <= 5) && z <= 24 && w * h <= 700000;
-      if (cache && projectWalkers(ctx, this.walkers, map, this.blocks, f, detail)) return;
-      this.walkers = null;
-      const pad = cache && map.gesturing;
-      const px = pad ? Math.ceil(w * 0.09) : 0, py = pad ? Math.ceil(h * 0.09) : 0;
-      if (cache) {
-        ctx.save();
-        ctx.translate(-px, -py);
-      }
-      figures.begin(ctx, z, h + 2 * py, map.scene, map.c, a.length / 2, w + 2 * px);
-      const marginX = figures.margin + px, marginY = figures.margin + py;
-      const { bounds } = this.blocks;
-      // At walking scale, resolve close passes in the visible part of
-      // the interpolated frame. Minute samples already include avoidance.
-      // Keep wearable figures at their actual live marker coordinates.
-      const separate = f > 0 && z >= 6 && map.c?.setMotion === 'festival';
-      let space;
-      if (separate) {
-        space = this.walkSpace ??= new WalkSpace(a.length / 2, this.frames[0]);
-        space.reset(this.visiblePeople ??= new Float32Array(a.length), map.site?.cars);
-        space.moving.fill(0);
-        this.waitingFigures ??= [];
-        this.waitingFigures.length = 0;
-        for (const [index, node] of this.frames[0].entries()) {
-          if (node.beacon || !space.radio[node.person] || space.moving[node.person]) continue;
-          const i = node.person * 2;
-          const ax = this.xy[index * 2], ay = this.xy[index * 2 + 1];
-          const x = sx(ax), y = sy(ay);
-          if (x < -marginX || x > w + marginX || y < -marginY || y > h + marginY) continue;
-          space.people[i] = ax;
-          space.people[i + 1] = ay;
-          space.moving[node.person] = 1;
-          space.insert(node.person);
-          figures.add(node.person, x + px, y + py, ax, ay, b[i] - a[i], b[i + 1] - a[i + 1], f);
-        }
-      }
-      const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
-      for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
-        if (sx(at(j)) > w + marginX || sx(at(j + 1)) < -marginX ||
-            sy(at(j + 2)) > h + marginY || sy(at(j + 3)) < -marginY) continue;
-        const last = Math.min(start + block, a.length);
-        for (let i = start; i < last; i += 2) {
-          const dx = b[i] - a[i], ax = a[i] + dx * f, x = sx(ax);
-          if (x < -marginX || x > w + marginX) continue;
-          const dy = b[i + 1] - a[i + 1], ay = a[i + 1] + dy * f, y = sy(ay);
-          if (y < -marginY || y > h + marginY) continue;
-          if (space) {
-            if (space.radio[i / 2]) continue;
-            space.people[i] = ax;
-            space.people[i + 1] = ay;
-            if (dx || dy) {
-              this.waitingFigures.push(i);
-              continue;
-            }
-            space.insert(i / 2);
-          }
-          figures.add(i / 2, x + px, y + py, ax, ay, dx, dy, f);
-        }
-      }
-      if (space) for (const i of this.waitingFigures) {
-        const dx = b[i] - a[i], dy = b[i + 1] - a[i + 1];
-        const other = space.obstacle(space.people[i], space.people[i + 1]);
-        if (other >= 0) space.sidestep(i / 2, other, dx, dy);
-        space.insert(i / 2);
-        const ax = space.people[i], ay = space.people[i + 1];
-        figures.add(i / 2, sx(ax) + px, sy(ay) + py, ax, ay, dx, dy, f);
-      }
-      if (detail < 1) ctx.globalAlpha = detail;
-      figures.finish();
-      if (cache) {
-        ctx.restore();
-        if (figures.lastBatch) this.walkers = {
-          batch: figures.lastBatch, blocks: this.blocks, f, z, cx: map.cx, cy: map.cy,
-        };
-      }
-      if (detail < 1) ctx.globalAlpha = 1;
-    }
-  }
-  density(ctx, sx, sy, z, a, b, f, map) {
-    if (!this.grid) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = size;
-      this.grid = canvas.getContext('2d');
-      this.im = this.grid.createImageData(size, size);
-    }
-    const tick = this.people.length > 1 ? Math.floor((this.walk ?? this.time) * 4) : 0;
-    // The density bitmap covers the entire map, including offscreen dots.
-    // Defer its upload until some person could have moved half a CSS pixel.
-    // Zooming in rechecks the same travel bound at the new camera scale.
-    const dragging = map.mobile && map.gesturing;
-    const tolerance = this.compactPulses ? 2 : 0.5;
-    if (!this.rasterBounds || (!dragging && (this.rasterBounds !== this.blocks ||
-        (tick !== this.tick && Math.abs(this.rasterFraction - f) * this.blocks.travel * z >= tolerance)))) {
-      this.tick = tick;
-      this.rasterBounds = this.blocks;
-      this.rasterFraction = f;
-      paintPopulation(this.grid, a, size, {
-        next: b, fraction: f, buffer: this.im, colorAt: map.peopleColor, seed: map.c.crowdSeed,
-      });
-    }
-    ctx.drawImage(this.grid.canvas, sx(LOW), sy(LOW), (HIGH - LOW) * z, (HIGH - LOW) * z);
-  }
   queueField(ctx, sample, x, y, extent) {
     if (!this.glow) {
       const canvas = document.createElement('canvas');
@@ -446,7 +512,7 @@ export class TrafficLayer extends PulseLayer {
       active = this.air(t);
     // A silent, stationary map changes only at queue sample boundaries.
     // Erase the previous emitter and always honor map invalidation.
-    const idle = this.frames.length === 1 && !active.length;
+    const idle = this.frames.length === 1 && !this.data?.recentCrowds?.length && !active.length;
     const health = this.heatmap && this.load.health;
     const second = health ? (health.stream ? Math.floor(t) : clamp(Math.floor(t), 0, health.duration)) : -1;
     const started = performance.now();
@@ -492,7 +558,10 @@ export class TrafficLayer extends PulseLayer {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#050b1a52';
     ctx.fillRect(0, 0, w, h);
-    if (this.people?.length > 1 && layers.people) this.crowd(ctx, sx, sy, z, w, h, map);
+    if (layers.people) {
+      const segment = crowdAt(this.data?.recentCrowds, walk);
+      if (segment || this.people?.length > 1) this.crowd(ctx, sx, sy, z, w, h, map, segment);
+    }
     // On a phone drag the markers below still show the radios, queue
     // colors and every current emitter. Resume the expensive decorative
     // glow and expanding RF fills from the actual clock on release.

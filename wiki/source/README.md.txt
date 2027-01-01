@@ -8,7 +8,7 @@
 
 **[Why can encrypted texts keep relaying?](ENCRYPTED-QUEUE-AUDIT.md)** Follow a single group broadcast through 16-slot radio queues. Compare its useful deliveries, later relays and evictions with a send that every radio can read.
 
-**[Who actually moves?](MOVEMENT.md)** The Ranch example now routes 29,509 people, including 12,192 campers. Open **Review** to inspect walking and queue times. **Watch the live crowd** shows the number waiting at gates and vendors. **Details** lets you compare a missed notification and follow lingering radio copies beyond the five-minute Friday review. [Meshtastic queue checks](FIRMWARE.md)
+**[Watch the festival crowd](https://cuuush.github.io/sim/?crowd=path)** · [Dancing at Ranch](https://cuuush.github.io/sim/?crowd=stage) · [Explore the forest](https://cuuush.github.io/sim/?crowd=forest) · [Friends step away](https://cuuush.github.io/sim/?crowd=friends) · [Watch them return](https://cuuush.github.io/sim/?crowd=rejoin). The Friday Ranch simulation now routes 31,052 people, including 9,815 campers. [See the walkway counts, queues and backpack shadowing](WALKWAY-FLOW.md).
 
 **[Mobile performance and model checks](PERFORMANCE.md)** Compare end-to-end touch timings with the cost of planning trips, sampling the crowd and calculating radio paths.
 
@@ -211,7 +211,7 @@ Try a burst without resetting the simulation.
 1. Set **Edit mix → Group** to 100%. Slide **texts/h** to the right for a few seconds, then tap **Stop**. Dotted marks show when edits took effect. Queued copies, retries, automatic reports and separately scheduled surges can continue.
 2. Open **Mix → Mesh sends** for a minute of stacked bars. Each bar counts one second of transmissions by type, including retries and relays. The key totals the latest five seconds. Switch to **Local airtime** to see how each type contributed to the selected meter. Tap **Channel use** for seconds relayed by radios without the key.
 3. Compare **Queues** and **Drops** near a stage and camp. An individual dropped copy can coexist with successful delivery. The [channel meter guide](CHANNEL-USE.md#read-the-chart) explains why the graph falls in steps.
-4. **Walk** starts the selected movement. **Hold walk** freezes positions while the radio clock runs. Campers and manually placed radios stay put. Walkers finish their trips after the departure window closes. Playback ranges from ¼× to 24×.
+4. **Walk** starts the selected movement. **Hold walk** freezes positions while the radio clock runs. In festival circulation, campers can walk, queue and return. Manually placed radios hold their positions. Finite set changes wind down as people arrive. Playback starts at 1×. Leaving Live or restarting a run clears fast-forward.
 5. Tap **Channel use → GPS activity** to compare movement, fix samples, new position requests, rejections and packets actually sent. The [set-change audit](DYNAMICS.md) follows one queue from request to transmission.
 
 The pace beside **texts/h** estimates how often someone starts a new text. Compare it with the last five seconds of requests and relays. [Why so many relays?](RELAY-MIX.md) · [Why traffic continues after Stop](BURST-RECOVERY.md)
@@ -301,14 +301,15 @@ EF27 as decided 12-22 (REPORT section 8): `--bits 19 --sec-own --sec-keepalive 1
 (`--help` lists the sensitivity knobs: hop limit, smart interval, range, gates, event mode).
 Seeds are fixed, so a rerun gives the same numbers. Docker is not used.
 
-The production build prepares five opening layouts for the default map, the gate and the three Friday examples. It can also replay 12 verified single sends. The default map and gate each cover EF27 and stock firmware on Medium Turbo and Medium Fast. The Friday examples include both phone choices at Ranch. Continuous Network load always advances the packet queue. The raw `web/` directory computes trials locally.
+The production build prepares five starting layouts for the default map, the gate and the three Friday examples. It also prepares three separate 30-second crowd openings for the path, the group split and the reunion. The simulator can replay 12 verified single sends. The default map and gate each cover EF27 and stock firmware on Medium Turbo and Medium Fast. The Friday examples include both phone choices at Ranch. Continuous Network load always advances the packet queue. The raw `web/` directory computes trials locally.
 
 To refresh the recorded sends after a model change, run these commands from the repository root.
 
 ```sh
 node scripts/build_standard_replays.mjs
 node scripts/build_friday_replays.mjs
+node scripts/audit_friday_results.mjs --check
 npm run build
 ```
 
-The build regenerates layouts and filters stale recordings automatically. A missing recording leaves that case on the regular worker. With the built simulator on port 3000, run `python3 scripts/check_precomputed.py` to test all default links, edit and restore the hop limit and inject corrupted assets. Run `python3 scripts/profile_startup.py` from the repository root to time a fresh touch session against the built files. [Mobile timings and limitations](PERFORMANCE.md)
+The build regenerates layouts and filters stale recordings automatically. Use `python3 scripts/check_crowd.py` after building to verify the crowd viewer, `--slowdown 4` for a slower CPU or `--broken` to test a damaged opening. A missing recording leaves that case on the regular worker. With the built simulator on port 3000, run `python3 scripts/check_precomputed.py` to test all default links, edit and restore the hop limit and inject corrupted assets. Run `python3 scripts/profile_startup.py` from the repository root to time a fresh touch session against the built files. [Mobile timings and limitations](PERFORMANCE.md)

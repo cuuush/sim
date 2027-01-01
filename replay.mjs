@@ -732,7 +732,7 @@ export function createReplay(element, options) {
     }
   }
   function play() {
-    if (guided) return startStep(page + 1 < guide.steps.length ? page + 1 : 0);
+    if (guided) return page + 1 < guide.steps.length ? startStep(page + 1) : cue();
     stopFade();
     if (destroyed || timer.playing || !span) return;
     if (state.done) cue();
@@ -758,6 +758,14 @@ export function createReplay(element, options) {
     render(plan.at(timer.time), 'inspect');
   }
   function cue() {
+    // A replay starts in real time unless the viewer chose slow motion.
+    // Ordinary pause, resume, scrubbing and step changes keep their rate.
+    if (timer.speed === 'auto' || timer.speed > 1) {
+      speed.value = '1';
+      plan.speed = 1;
+      timer.rate(1, performance.now());
+    }
+    if (guided) return startStep(0);
     timer.seek(compact.start);
     render(plan.at(timer.time));
   }
@@ -851,7 +859,7 @@ export function createReplay(element, options) {
     },
     restart() {
       pause();
-      if (guided) return startStep(0);
+      if (guided) return cue();
       compact.highlight = -1;
       for (const button of hopButtons) button.setAttribute('aria-pressed', 'false');
       cue();

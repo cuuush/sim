@@ -1,10 +1,12 @@
 // Visual detail only. One drawing per visible attendee, including the
 // people carrying radios. No placement or simulator randomness is consumed.
 import { compactZoom, CrowdRaster } from './crowd-raster.mjs';
-import { looks } from './attendee-art.mjs';
+import { looks, portraitRows } from './attendee-art.mjs';
 import { clamp, distribution, stages, LOW, HIGH } from './scene.mjs';
 import { index } from './rf.mjs';
-import { audienceTarget } from './venue-crowd.mjs';
+import { audienceTarget, clearingAt, mainFloorAt } from './venue-crowd.mjs';
+import { onWalkway } from './walkway-membership.mjs';
+import { fridayPrograms, programRequestAt } from './festival-program.mjs';
 
 // Geometry in CSS pixels. A dense dance floor needs smaller figures than
 // an open path for the same scale. Draw forwards in y to occlude feet,
@@ -17,6 +19,32 @@ function mix(n) {
   n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
   n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
   return (n ^ (n >>> 16)) >>> 0;
+}
+
+// Use the floor under a person's feet, not their original ticket group.
+// A former audience member can now be waiting at a vendor or a gate.
+function stageAt(x, y) {
+  const point = { x, y };
+  const main = mainFloorAt(point);
+  let i = main ? stages.findIndex(s => s.name === main) : -1;
+  if (i < 0) for (let j = 3; j < stages.length; j++)
+    if (clearingAt(j, point)) { i = j; break; }
+  return i >= 0 && !onWalkway(x, y) ? i : -1;
+}
+
+const stride = [2, 4, 3, 5];
+
+// Friday's two published snapshots include an early opening and a long
+// break. Keep those floors still until the listed starts. No start time
+// is supplied for a generic changeover, so leave those viewers watching.
+function playing(stage, program, seconds) {
+  if (!stage) return false;
+  if (!program) return true;
+  const status = program.status[stage.name];
+  const minute = program.requestMinute + (seconds - programRequestAt) / 60;
+  if (status === 'beforeFirst') return minute >= 16 * 60 + 30;
+  if (status === 'longBreak') return minute >= 26 * 60 + 15;
+  return status === 'playing';
 }
 
 // At venue scale a pixel covers 1.5–3 m. Preserve the texture of the
@@ -93,7 +121,7 @@ class Wardrobe {
     // The first request may already be a close-up. Start both downloads
     // on zoom, while still using the small sheet as soon as it's decoded.
     const small = sheet('crowd', 20, 6);
-    const full = sheet('attendees', 64, 24);
+    const full = sheet('attendees', 64, portraitRows);
     this.small = await small;
     if (this.small) {
       try {
@@ -109,7 +137,7 @@ class Wardrobe {
   paint(ctx, code, x, y, size) {
     // Vary detail with the actual footprint of each figure. Crowded
     // sections stay simple for longer than the people on open paths.
-    const full = this.full && (size >= 22 + code % 8 || !this.small);
+    const full = this.full && (size >= 22 + code % 8 || !this.small || this.animate);
     const image = full ? this.full : this.small;
     if (!image) {
       ctx.fillStyle = '#ffbd90';
@@ -143,7 +171,7 @@ export class People {
     this.dropTile();
     this.wardrobe.raster?.release();
     this.lastBatch = null;
-    this.scene = this.ctx = this.owners = null;
+    this.scene = this.ctx = this.owners = this.poseFrame = null;
   }
   // At stage scale thousands of tiny people may share the viewport. Keep
   // one padded image (at most 6 MiB) underneath the interactive radio
@@ -195,7 +223,7 @@ export class People {
     this.finish(map.signalVisible && z >= 36 ? scene.nodes[map.selected]?.person : undefined);
     if (this.tile) ctx.drawImage(this.tile.image, (w - width) / 2, (h - height) / 2, width, height);
   }
-  begin(ctx, z, h, scene, c, n = scene.people.length / 2, w = 0) {
+  begin(ctx, z, h, scene, c, n = scene.people.length / 2, w = 0, seconds, frame) {
     this.lastBatch = null;
     if (this.scene !== scene || this.seed !== c.crowdSeed || this.next?.length !== n) {
       this.scene = scene;
@@ -204,15 +232,25 @@ export class People {
       for (const p of scene.nodes) if (!p.beacon) this.owners.set(p.person, p);
       this.audiences = distribution(c, false);
       this.targets = stages.map((s, i) => c.venue2026 ? audienceTarget(i, s.front) : s.front);
+      this.program = fridayPrograms[scene.festivalProgram];
+      this.poseFrame = null;
       if (this.next?.length !== n) {
         this.next = new Int32Array(n);
         this.codes = new Uint16Array(n);
         this.x = new Float32Array(n);
         this.y = new Float32Array(n);
         this.size = new Float32Array(n);
+        this.standing = new Uint8Array(n);
       }
     }
     this.ctx = ctx;
+    this.seconds = seconds;
+    this.venue2026 = c.venue2026;
+    this.animate = this.wardrobe.animate = z >= 12 && Number.isFinite(seconds);
+    if (this.animate && this.poseFrame !== (frame ?? scene.people)) {
+      this.standing.fill(0);
+      this.poseFrame = frame ?? scene.people;
+    }
     this.z = z;
     this.width = w;
     this.height = h;
@@ -236,24 +274,45 @@ export class People {
       if (owner.carry >= 2) look = look - (look % 4) + 1;
     }
     let direction, pose = 0;
+    const phase = (hash >>> 16) / 65536;
     if (dx || dy) {
       direction = facing(dx, dy);
-      // Alternate feet by distance traveled. At accelerated playback or on
-      // rewind the same simulation instant gives the very same step.
-      const strides = Math.hypot(dx, dy) * step + (hash >>> 16) / 65536;
-      pose = 2 + (Math.floor(strides * 2) & 1);
-      y -= (1 - Math.cos(4 * Math.PI * strides)) * this.z * 0.012;
+      // A map unit is 1.5 m, close to one full stride. Round the number
+      // of cycles per segment so adjacent samples join on the same foot.
+      const strides = Math.max(1, Math.round(Math.hypot(dx, dy))) * step + phase;
+      pose = stride[Math.floor(strides * 4) & 3];
+      const pass = strides * 2 % 1;
+      y -= pass * (1 - pass) * this.z * 0.15;
     } else {
-      let k = id, group = 0;
-      while (group < stages.length && k >= this.audiences[group]) k -= this.audiences[group++];
-      const stage = stages[group];
-      if (owner) direction = facing(owner.fx, owner.fy);
-      else if (stage) {
-        const front = this.targets[group];
-        const angle = Math.atan2(front[1] - ay, front[0] - ax) + (hash / 4294967296 - 0.5) * 1.8;
-        direction = facing(Math.cos(angle), Math.sin(angle));
-      } else direction = (hash >>> 8) % 6;
-      pose = Number(!!stage && (hash & 256) !== 0);
+      // Cache audience membership and facing for visible people only.
+      // A new pair of waypoints invalidates it, including backward seeks.
+      let resting = this.animate && this.standing[id];
+      if (!resting) {
+        let group = 0, k = id;
+        if (this.animate && this.venue2026) group = stageAt(ax, ay);
+        else while (group < stages.length && k >= this.audiences[group]) k -= this.audiences[group++];
+        const stage = stages[group];
+        if (owner) direction = facing(owner.fx, owner.fy);
+        else if (stage) {
+          const front = this.targets[group];
+          const angle = Math.atan2(front[1] - ay, front[0] - ax) + (phase - 0.5) * 1.8;
+          direction = facing(Math.cos(angle), Math.sin(angle));
+        } else direction = (hash >>> 8) % 6;
+        resting = 1 + direction + (playing(stage, this.program, this.seconds) && (hash & 256) ? 6 : 0);
+        if (this.animate) this.standing[id] = resting;
+      }
+      direction = (resting - 1) % 6;
+      if (resting > 6) {
+        pose = 1;
+        if (this.animate) {
+          // A visual two-beat rhythm. Some follow half time. A fixed
+          // phase and amplitude per person preserve their style on seek.
+          const beat = this.seconds * ((hash & 512) ? 2 : 1) + phase * 0.45;
+          const f = beat % 1;
+          y -= 4 * f * (1 - f) * this.z * (0.055 + (hash & 7) * 0.007);
+          if (beat % 2 < 1) pose = 6;
+        }
+      }
     }
     const density = this.scene.density?.[index(ax, ay)] || 0;
     this.size[id] = figureSize(this.z, density) * (0.95 + (hash >>> 28) / 150);
@@ -268,7 +327,8 @@ export class People {
     const ctx = this.ctx;
     let focused = false;
     const raster = this.wardrobe.raster;
-    const batch = this.z <= compactZoom && this.count >= 128 && raster?.start(this.width, this.height);
+    const batch = this.z <= compactZoom && this.count >= 128 &&
+      raster?.start(this.width, this.height, this.animate && this.wardrobe.full);
     const painter = batch ? raster : this.wardrobe;
     ctx.save();
     const opacity = clamp(0.54 + this.z / 42, 0.84, 1);

@@ -173,8 +173,9 @@ export class WalkSpace {
 // without allocating a Map entry and an array for each accepted spot.
 export function festivalRoom(people) {
   let count = people.length / 2;
-  const space = new WalkSpace(count * 3, []);
-  const spots = new Float64Array(people.length * 3);
+  // Home, two stops and at most one brief side trip per visitor.
+  const space = new WalkSpace(count * 4, []);
+  const spots = new Float64Array(people.length * 4);
   spots.set(people);
   space.reset(spots);
   for (let i = 0; i < count; i++) space.insert(i);
@@ -198,6 +199,7 @@ export function avoidWalkers(people, plan, seconds, nodes, sample) {
   const { moving, radio } = space;
   moving.fill(0);
   let walking = 0;
+  const clock = seconds % (4 * 3600);
   for (const person of plan.selected) {
     // During a full RF update the position calculation already knows the
     // active leg. Standalone callers can supply pre-sampled positions.
@@ -210,7 +212,14 @@ export function avoidWalkers(people, plan, seconds, nodes, sample) {
     // Wearers keep the same continuous path as the packet, GPS and Live
     // calculations. Nearby walkers yield to those positions first.
     if (radio[person]) continue;
-    const { period, starts, legs } = plan.tours[person];
+    const { period, starts, legs, breakaway } = plan.tours[person];
+    if (breakaway && clock >= breakaway.start && clock < breakaway.end) {
+      if (clock < breakaway.out || clock >= breakaway.back) {
+        moving[person] = 4;
+        walking++;
+      }
+      continue;
+    }
     const phase = seconds % period;
     const leg = phase < starts[1] ? 0 : phase < starts[2] ? 1 : 2;
     const elapsed = phase - starts[leg];
@@ -226,9 +235,10 @@ export function avoidWalkers(people, plan, seconds, nodes, sample) {
     const index = 2 * person, x = people[index], y = people[index + 1];
     const other = space.obstacle(x, y);
     if (other >= 0) {
-      const { period, starts, legs } = plan.tours[person];
+      const { period, starts, legs, breakaway } = plan.tours[person];
       const leg = moving[person] - 1;
-      const t = seconds % period - starts[leg], { path } = legs[leg];
+      const t = leg === 3 ? clock - breakaway.start : seconds % period - starts[leg];
+      const { path } = leg === 3 ? breakaway : legs[leg];
       let i = 5;
       while (i < path.length - 1 && path[i] < t) i += 3;
       const dx = path[i - 2] - path[i - 5], dy = path[i - 1] - path[i - 4];

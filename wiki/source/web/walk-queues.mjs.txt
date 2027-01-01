@@ -209,7 +209,8 @@ function insertStops(leg, departure) {
     delta = added + delay;
     push(anchor, departure + path[index + 2] + delta);
     first = index + 3;
-    stops.push({ name: station.name, arrival: arrival - departure, start: start - departure, end: end - departure });
+    stops.push({ name: station.name, fx: station.dx, fy: station.dy,
+      arrival: arrival - departure, start: start - departure, end: end - departure });
   }
   for (let i = first; i < path.length; i += 3)
     points.push(path[i], path[i + 1], path[i + 2] + delta);

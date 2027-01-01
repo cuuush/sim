@@ -1,0 +1,30 @@
+// Print the times shown in the festival-day report from the actual shipped
+// trials. Pass --check to catch stale rows after a model or cast change.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import { decodeReference } from '../web/reference-run.mjs';
+import { referenceModelDigest } from './reference-freshness.mjs';
+
+const digest = await referenceModelDigest();
+const check = process.argv.includes('--check');
+const report = check && await readFile(new URL('../FESTIVAL-DAY-AUDIT.md', import.meta.url), 'utf8');
+const format = t => Number.isFinite(t) ? t.toFixed(2) + ' s' : 'Unobserved';
+const cases = [
+  ['arrival', 'Entrance to Tripolee'],
+  ['meet', 'Meeting at Ranch'],
+  ['break', 'Kilowatt to Ranch'],
+  ['meet-away', 'Ranch with phone away'],
+];
+for (const [id, title] of cases) {
+  const file = new URL('../web/data/2026/friday-' + id + '-reference.bin.gz', import.meta.url);
+  const recording = decodeReference(gunzipSync(await readFile(file)));
+  assert.equal(recording.modelDigest, digest, 'Rebuild the recording for ' + id);
+  const [, , source, friend] = JSON.parse(recording.signature);
+  const [trial] = recording.result.trials;
+  const fields = [title, format(trial.forward[friend]?.at), format(trial.backward?.[source]?.at),
+    trial.events.length, format(trial.end), trial.openWaits?.length ?? 0];
+  const row = '| ' + fields.join(' | ') + ' |';
+  console.log(row);
+  if (check) assert.ok(report.includes(row), 'Update the report for ' + id);
+}

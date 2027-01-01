@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { siteData } from '../scripts/radio_audit.mjs';
+import { distribution, festivalScenarios, generate, movement, webDefaults } from '../web/scene.mjs';
+import { waitingGate } from '../web/walk-queues.mjs';
+import { onWalkway } from '../web/walkway-membership.mjs';
+import { mapWearerAt, routeMinutes, wearerAt } from '../web/set-motion.mjs';
+import { M } from '../web/map-scale.mjs';
+
+test('finite sets start unqueued pedestrian traffic across the full map and settle it clear of the lanes', () => {
+  const site = siteData();
+  const c = { ...webDefaults, scene: 'day', ...festivalScenarios.day, move: true, setMotion: 'during' };
+  const base = generate(c, site);
+  const publicStart = c.attendees - distribution(c, false)[8];
+  const initial = movement(base, c, 5), a = initial.people;
+  const end = movement(base, c, routeMinutes(base, c) * 60).people;
+  const mapAt = mapWearerAt(base, c);
+  let street = 0, outside = 0, cross = 0, queues = 0, radios = 0;
+  for (let person = 0; person < c.attendees; person++) {
+    const i = 2 * person, x = base.people[i], y = base.people[i + 1];
+    const d = Math.hypot(a[i] - x, a[i + 1] - y) * M;
+    if (waitingGate(x, y) >= 0) {
+      queues++;
+      assert.equal(d, 0);
+    } else if (onWalkway(x, y)) {
+      street++;
+      if (x < 904) outside++;
+      if (person < publicStart) cross++;
+      assert.ok(d > 0.05, 'idle walkway occupant ' + person);
+      assert.ok(!onWalkway(end[i], end[i + 1]), 'stationary endpoint in path ' + person);
+    } else if (person >= publicStart) assert.equal(d, 0);
+  }
+  assert.ok(street > 5500 && outside > 700 && cross > 250 && queues > 400);
+  // Check the occupants *then* on each path, including spectators who
+  // have joined it since the opening. A single turn may give a small net
+  // displacement, so use both the midpoint and the end of the interval.
+  for (const [t, minimum] of [[60, 4000], [120, 3500], [600, 800]]) {
+    const now = movement(base, c, t).people;
+    const mid = movement(base, c, t + 5).people;
+    const next = movement(base, c, t + 10).people;
+    let count = 0, walking = 0;
+    for (let i = 0; i < now.length; i += 2) {
+      const x = now[i], y = now[i + 1];
+      if (!onWalkway(x, y) || waitingGate(x, y) >= 0) continue;
+      count++;
+      if (M * Math.max(Math.hypot(mid[i] - x, mid[i + 1] - y),
+        Math.hypot(next[i] - x, next[i + 1] - y)) > 0.5) walking++;
+    }
+    assert.ok(count >= minimum, 'unexpectedly empty lanes at ' + t);
+    assert.ok(walking / count > 0.99, walking + ' of ' + count + ' walking at ' + t);
+  }
+  for (const [i, p] of base.nodes.entries()) {
+    if (p.beacon || !onWalkway(p.x, p.y) || waitingGate(p.x, p.y) >= 0) continue;
+    radios++;
+    const at = wearerAt(base, c, i, 5);
+    assert.equal(at.x, a[p.person * 2]);
+    assert.equal(at.y, a[p.person * 2 + 1]);
+    assert.ok(Math.hypot(p.x - at.x, p.y - at.y) * M <= 1.59 * 5 + 0.001);
+    const t = 3.25, map = mapAt(i, t, initial.nodes[i]), worker = wearerAt(base, c, i, t);
+    assert.equal(map.x, worker.x);
+    assert.equal(map.y, worker.y);
+  }
+  assert.ok(radios > 40);
+});
+
+test('through traffic honors pause, zero participation, pins, directed departures and seek order', () => {
+  const c = { ...webDefaults, scene: 'night', ...festivalScenarios.night, move: true, attendees: 3000, users: 200 };
+  const base = generate(c);
+  const marked = base.nodes.filter(p => p.group === 8 && onWalkway(p.x, p.y) && waitingGate(p.x, p.y) < 0);
+  assert.ok(marked.length > 1);
+  const [fixed, other] = marked;
+  fixed.moved = true;
+  const start = [other.x, other.y];
+  const xy = (frame, p) => [frame.people[2 * p.person], frame.people[2 * p.person + 1]];
+  for (const setMotion of ['during', 'change', 'all']) {
+    const config = { ...c, setMotion };
+    const early = movement(base, config, 3);
+    assert.deepEqual(xy(early, fixed), [fixed.x, fixed.y]);
+    assert.notDeepEqual(xy(early, other), start);
+    movement(base, config, 120);
+    assert.deepEqual(movement(base, config, 3).people, early.people);
+    assert.deepEqual(xy(movement(base, { ...config, move: false }, 60), other), start);
+    assert.deepEqual(xy(movement(base, { ...config, moveShare: 0, departShare: 0 }, 60), other), start);
+    assert.deepEqual(xy(movement({ ...base, departingStage: 0 }, config, 60), other), start);
+  }
+});

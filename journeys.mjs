@@ -1,4 +1,5 @@
 import { invalidateMotion } from './set-motion.mjs';
+import { onWalkway } from './walkway-membership.mjs';
 import { campAt } from './camping.mjs';
 import { fridayPrograms, programCrowd } from './festival-program.mjs';
 import { squadPeers, squadRosters } from './squads.mjs';
@@ -7,7 +8,7 @@ import { scenarios, festivalScenarios, generate, distribution, distance, stages,
 // Scripts always start with the current fleet, mast layout seed and radio settings.
 export const messages = {
   'friday-meet': 'On my way to Ranch. Still meeting there at 4:25?',
-  'friday-arrival': 'Just through the gate. Are you still at Tripolee?',
+  'friday-arrival': 'At the main gate. Are you still at Tripolee?',
   'friday-break': 'Back at camp. Are you staying at Ranch for the rest of the set?',
   back40: 'Just got to Back 40. Are you still in GA?',
   cars: 'Which row are you in? I’m by the blue flag.',
@@ -135,12 +136,12 @@ function casting(base, c, site, eligible) {
   const counts = distribution(c, false);
   const taken = new Set();
   const owners = new Set(base.nodes.slice(0, c.users).map((p) => p.person));
-  return (group, point = stages[group], name = point.name, wooded = false) => {
+  return (group, point = stages[group], name = point.name, wooded = false, offPath = false) => {
     const stage = stages[group];
     const score = (p) => {
       const underTrees = site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW];
       const wrongCamp = group === 7 && campAt(p.x, p.y) !== name;
-      return distance(p, point) + (wrongCamp || (wooded && site?.canopy && !underTrees) ? 10000 : 0);
+      return distance(p, point) + (offPath && onWalkway(p.x, p.y) ? 20000 : 0) + (wrongCamp || (wooded && site?.canopy && !underTrees) ? 10000 : 0);
     };
     let best = Infinity,
       chosen = -1;
@@ -257,13 +258,18 @@ export function setup(c, id, site) {
       break;
     case 'friday-arrival':
       source = pick(8, { x: 904, y: 968 }, 'Main entrance');
-      friend = pick(2);
+      // Choose an audience spot before computing any link. The friend
+      // waits through screening, rather than leaving with a passing crew.
+      friend = pick(2, stages[2], stages[2].name, false, true);
+      base.nodes[friend].stayUntil = 30 * 60;
       base.festivalMeetup = { people: [base.nodes[source].person], stage: 2 };
       dm = true;
       break;
     case 'friday-break':
-      source = campFriend();
-      friend = pick(0);
+      source = pick(7, { x: 765, y: 1146 }, 'Kilowatt', false, true);
+      friend = pick(0, stages[0], stages[0].name, false, true);
+      base.nodes[source].stayUntil = 4 * 3600;
+      base.nodes[friend].stayUntil = 30 * 60;
       dm = true;
       break;
     case 'back40':

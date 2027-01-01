@@ -1,7 +1,7 @@
 import { mapWearerAt, isSetMotion } from './set-motion.mjs';
 import { wikiLinks } from './wiki.mjs';
 import { observerReport } from './local-observer.mjs';
-import { trafficLegend } from './traffic-layer.mjs';
+import { rememberCrowd, trafficLegend } from './traffic-layer.mjs';
 import { streamView } from './stream-view.mjs';
 import { createLive } from './live.mjs';
 import { channelGate, mixReport } from './live-charts.mjs';
@@ -70,6 +70,9 @@ export function trafficMode({ festivalTime, map, c, base, track, open, exit, app
     compact.onchange = null;
     if (!player) return;
     ({ selected, speed, view } = player);
+    // A fresh network can keep slow motion, but fast-forward only
+    // applies to the previous run.
+    speed = Math.min(1, speed);
     if (!$('dialog').open) resume = player.playing;
     player.destroy();
     player = stream = data = null;
@@ -146,7 +149,7 @@ export function trafficMode({ festivalTime, map, c, base, track, open, exit, app
     const snaps = [base, ...motion];
     const walkConfig = { ...c, move: true };
     data = { frames: snaps.map(s => s.nodes), people: snaps.map(s => s.people), load,
-      recentFrames: [], recentMargins: [],
+      recentFrames: [], recentMargins: [], recentCrowds: [],
       onDetail(compact) { data.compactPulses = compact; controls(); },
       wearerAt: isSetMotion(base, walkConfig) ? mapWearerAt(base, walkConfig) : null,
       heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i),
@@ -232,6 +235,11 @@ export function trafficMode({ festivalTime, map, c, base, track, open, exit, app
     accept(samples) {
       if (!stream) return;
       for (const sample of samples) {
+        if (sample.crowd) {
+          const first = data.recentCrowds.length === 0;
+          rememberCrowd(data.recentCrowds, sample.crowd);
+          if (visible && first) map.redraw();
+        }
         if (sample.waypoint) {
           const { index, nodes, people } = sample.waypoint;
           const first = data.frames.length === 1;

@@ -1,11 +1,19 @@
 // Continuous sensitivity mode. All distances use the registered venue map.
-// The four-hour cycle includes home dwell so returning to zero is continuous.
+// At the four-hour boundary, everyone reaches their original coordinates.
 import { distribution, stages, slowdown, maxCount } from './audiences.mjs';
+import { audienceTarget } from './venue-crowd.mjs';
+import { planBreakaway } from './breakaways.mjs';
 import { M } from './map-scale.mjs';
 import { walkingLane, clearOfCars } from './walk-avoidance.mjs';
 import { markService, serveQueues, waitingGate } from './walk-queues.mjs';
+import { onWalkway } from './walkway-membership.mjs';
+import { walkwayGate } from './walkway-access.mjs';
+import { vehicles } from './vehicles.mjs';
 import { random } from './random.mjs';
 import { campAccess } from './camp-walk.mjs';
+import { forestVisit } from './forest-visits.mjs';
+import { venueGates } from './footways.mjs';
+import { localPartySize, partyLane, paceParty } from './party-walk.mjs';
 import { clearingAt, mainFloorAt, covered, obstructed, walkable } from './venue-crowd.mjs';
 
 export const festivalCycle = 240 * 60;
@@ -16,6 +24,8 @@ const serviceName = 'Main Street · camp services';
 const stageName = i => i === 3 ? 'Center Stage' : stages[i]?.name;
 const isFloor = (stage, p) => stage < 3 ? mainFloorAt(p) === stages[stage].name : clearingAt(stage, p);
 const cell = (x, y) => (x >> 3) + (y >> 3) * 256;
+
+const stageTargets = new Map(stages.map((s, i) => [stageName(i), audienceTarget(i, s.front)]));
 
 function parties(base, c) {
   const sizes = distribution(c, false);
@@ -33,22 +43,36 @@ function parties(base, c) {
       const named = meetup.has(person);
       // Radio crews are persistent identities. Other attendees form small
       // local parties without requiring every nearby stranger to walk together.
-      const local = !named && radio?.crewId == null;
-      const key = named ? -1 : local ? (area * 1048576 + cell(x, y)) : -2 - radio.crewId;
+      // 'Paths & gates' also includes the forest and shaded gathering
+      // places. Test the actual origin, including any stage-floor overlap.
+      const line = c.moveShare !== 0 && waitingGate(x, y) >= 0;
+      const through = c.moveShare !== 0 && (line || onWalkway(x, y));
+      // Respect a prior commitment in the Friday cast. Only that person
+      // stays. A party member already on a path can still keep walking.
+      const stayUntil = !through && base.festivalProgram ? radio?.stayUntil ?? 0 : 0;
+      const local = !named && radio?.crewId == null && !stayUntil;
+      // Don't pull a settled spectator into a nearby stream of walkers
+      // or pair somebody in the entry rails with a passing pedestrian.
+      const space = line ? 2 : through ? 1 : 0;
+      const key = stayUntil ? radio : named ? -1 :
+        local ? (area * 3 + space) * 1048576 + cell(x, y) : -2 - radio.crewId;
       let group = buckets.get(key);
-      if (!group || (local && group.members.length === 3)) {
-        group = { seed: named ? 619 : local ? person + 1101 : 63827 + radio.crewId, named, members: [] };
+      if (!group || (local && group.members.length === group.capacity)) {
+        const seed = named ? 619 : local || stayUntil ? person + 1101 : 63827 + radio.crewId;
+        group = { stayUntil, seed, named, members: [] };
+        if (local) group.capacity = localPartySize(group.seed ^ c.crowdSeed);
         buckets.set(key, group);
         groups.push(group);
       }
       const name = area < stages.length ? stageName(area) : radio?.name ?? (area === 7 ? 'Camp' : 'Paths & gates');
-      group.members.push({ person, x, y, area, name });
-      if (area === 8 && c.moveShare !== 0 && waitingGate(x, y) >= 0) group.initialLine = true;
+      group.members.push({ person, x, y, area, name, through, line });
+      if (through) group.through = true;
     }
     first += sizes[area];
   }
-  // Cast the explicitly chosen meetup before reserving other floor positions.
-  return groups.sort((a, b) => Number(b.named) - Number(a.named));
+  // Reserve places first for scripted meetups and people already en
+  // route. Others still have a standing spot if a venue fills up.
+  return groups.sort((a, b) => Number(b.named) - Number(a.named) || Number(!!b.through) - Number(!!a.through));
 }
 
 function chooseStage(weights, except, rng) {
@@ -71,12 +95,14 @@ function nearest(p, points, limit) {
 
 // Draw adjacent standing spots around a shared meeting landmark. Large crews
 // can spread to the edge of the cluster. Reserve only complete itineraries.
-function stop(stage, anchor, rng, base, geo) {
+function stop(stage, anchor, rng, base, geo, companion = false) {
   for (let attempt = 0; attempt < 72; attempt++) {
     const a = 2 * Math.PI * rng();
-    const r = Math.sqrt(rng()) * (attempt < 36 ? 3 : 6) / M;
+    const radius = companion ? (attempt < 48 ? 1.6 : 4) : (attempt < 36 ? 3 : 6);
+    const r = Math.sqrt(rng()) * radius / M;
     const x = Math.fround(anchor.x + r * Math.cos(a)), y = Math.fround(anchor.y + r * Math.sin(a));
-    if (!geo.room.available(x, y)) continue;
+    // The room reservation must cover a stop outside the pedestrian lane.
+    if (!geo.room.available(x, y) || onWalkway(x, y, 0.3)) continue;
     const p = { x, y, area: stage, name: stage === service ? serviceName : stageName(stage) };
     if (obstructed(p)) continue;
     if (stage !== service && (!isFloor(stage, p) || covered(base.floorMask, stage, p))) continue;
@@ -100,16 +126,27 @@ function partyAccess(p, shared, geo) {
   return access(p, geo);
 }
 
+// The unrestricted shortest route can cross out of the Forest gate,
+// use the Good Life market aisle, then enter again at Ranch or vice
+// versa. Keep journeys between the two venue gates on the public side.
+function venueRoute(graph, from, to) {
+  const { graph: { distance: d }, forest, ranch, fork } = graph;
+  const via = Math.min(d[from][forest] + d[ranch][to], d[from][ranch] + d[forest][to]);
+  return Math.abs(d[from][to] - via - d[forest][ranch]) < 1e-6 ? fork : to;
+}
+
 function leg(start, end, geo, speed, lane) {
   let i = start.gate.id;
   const j = end.gate.id;
   if (!Number.isFinite(geo.graph.distance[i][j])) return;
+  let goal = venueRoute(geo, i, j);
   const xy = [start, ...start.gate.bends];
   for (;;) {
     const point = geo.graph.points[i];
     xy.push({ x: point.x, y: point.y, junction: i });
     if (i === j) break;
-    i = geo.graph.next[i][j];
+    if (i === goal) goal = j;
+    i = geo.graph.next[i][goal];
   }
   xy.push(...end.gate.bends.slice().reverse(), end);
   walkingLane(xy, geo.graph.points, lane);
@@ -147,19 +184,34 @@ function leg(start, end, geo, speed, lane) {
   return { path, duration: time, name: end.name, edges };
 }
 
+// Walkers seen on the path at the opening are partway through a trip.
+// Split the wait between the two stops so a return to the opening point
+// coincides with the next cycle. Vary the number of trips across parties
+// and keep service appointments on the full four-hour clock.
+const intervals = [1440, 1600, 1800, 2400, 2880, 3600, 4800, 7200, festivalCycle];
+
 function schedule(party) {
   const maxima = [0, 0, 0];
   for (const { legs } of party.members)
     legs.forEach((l, j) => { maxima[j] = Math.max(maxima[j], l.duration); });
   const total = maxima.reduce((x, y) => x + y, party.stays[0] + party.stays[1]);
-  if (total > festivalCycle - 60) return;
+  if (total + party.stayUntil > festivalCycle - 60) return;
+  // Leave time for a full set after exploring. Avoid repeating a short
+  // attraction loop many times in a single afternoon.
+  const minimum = party.visit ? festivalCycle / 2 : 0;
+  if (party.through && !party.named) {
+    const period = party.service ? festivalCycle : intervals.find(t => t >= minimum && t >= total + 60);
+    const spare = period - total;
+    // Spend spare time at the show, not at a short forest stop.
+    const firstStay = party.stays[0] + (party.visit ? 0 : spare * (0.2 + party.fraction * 0.6));
+    return { period, starts: [0, maxima[0] + firstStay, period - maxima[2]] };
+  }
   const period = party.service ? festivalCycle :
-    [4800, 7200, festivalCycle].find(seconds => seconds >= party.minimum && seconds > total + 60);
+    [4800, 7200, festivalCycle].find(seconds => seconds >= Math.max(minimum, party.minimum) && seconds > total + party.stayUntil + 60);
   if (!period) return;
-  // Leave a reserve for screening and orders. Members already in a
-  // gate queue approach the checkpoint from their starting positions.
-  const window = Math.max(0, period - total - (party.service ? 1200 : 2));
-  const departure = party.named ? 12 + party.fraction * 30 : party.initialLine ? 0 : party.fraction * window;
+  // Leave a reserve for screening and orders.
+  const window = Math.max(0, period - total - party.stayUntil - (party.service ? 1200 : 2));
+  const departure = party.named ? 12 + party.fraction * 30 : party.stayUntil + party.fraction * window;
   return { period, starts: [departure, departure + maxima[0] + party.stays[0],
     departure + maxima[0] + party.stays[0] + maxima[1] + party.stays[1]] };
 }
@@ -205,6 +257,10 @@ function corridorDelays(parties, counterCount) {
 function build(base, c, geometry) {
   const geo = geometry();
   geo.config = c;
+  const junction = ([x, y]) => geo.graph.points.findIndex(p => p.x === x && p.y === y);
+  geo.forest = junction(venueGates[2]);
+  geo.ranch = junction(venueGates[3]);
+  geo.fork = junction([1218, 683]);
   const tours = new Array(base.people.length / 2), selected = [];
   const traveling = [];
   // moveShare is the chance of deciding to leave during ten minutes.
@@ -214,18 +270,20 @@ function build(base, c, geometry) {
   const participation = 1 - (1 - share) ** (festivalCycle / 600);
   const origins = [0, 0, 0], sampled = [0, 0, 0], connected = [0, 0, 0];
   const zone = p => p.area < 7 ? 0 : p.area - 6;
-  // Distribute waiting areas along the frontage. Counter service has
-  // separate physical lanes and times, before the food/rest stop.
-  const market = rng => ({ x: 711 + rng() * 140, y: 989 + rng() * 8 });
+  // The vendor counter is on the north frontage. Cross the aisle after
+  // receiving an order to eat in the open area on the opposite side.
+  const market = rng => ({ x: 711 + rng() * 140, y: 1002 + rng() * 6 });
   for (const group of parties(base, c)) {
     const rng = random(c.crowdSeed ^ Math.imul(group.seed, 0x51af31));
     for (const home of group.members) origins[zone(home)]++;
-    if (rng() >= participation && !group.named && !group.initialLine) continue;
+    if (group.stayUntil >= festivalCycle || (rng() >= participation && !group.named && !group.through)) continue;
     for (const home of group.members) sampled[zone(home)]++;
     const homeArea = group.members[0].area;
     const first = group.named ? base.festivalMeetup.stage : chooseStage(c.split, homeArea, rng);
     if (!stages[first]) continue;
-    const second = rng() < 0.30 ? service : chooseStage(c.split, first, rng);
+    // A return from camp services would require another inbound screening
+    // at the end of a through route. Keep these parties inside after entry.
+    const second = rng() < 0.30 && !group.through ? service : chooseStage(c.split, first, rng);
     const a = geo.floor(first, rng);
     const b = second === service ? market(rng) : geo.floor(second, rng);
     if (!a || !b) continue;
@@ -234,10 +292,32 @@ function build(base, c, geometry) {
     const speed = (1.1 + 0.4 * rng()) * (1 - 0.035 * Math.min(3, group.members.length - 1));
     const stays = [600 + 1200 * rng(), second === service ? 240 + 480 * rng() : 600 + 1200 * rng()];
     const fraction = rng(), cadence = rng(), members = [];
-    for (const home of group.members) {
-      home.gate = access(home, geo);
-      if (!home.gate) continue;
-      connected[zone(home)]++;
+    const visit = !group.named && second !== service ? forestVisit(group, geo) : null;
+    if (visit) stays[0] = visit.seconds;
+    const alternatives = [];
+    // When a small woodland show fills up, people already passing through
+    // should continue to a reachable open floor. Keep alternate landmarks
+    // common to the party and keep the two stops at different stages.
+    const alternate = (slot, other, from) => {
+      if (!alternatives[slot] || alternatives[slot].stage === other) {
+        const options = [0, 1, 2].filter(i => i !== other && i !== from);
+        const stage = options[Math.floor(rng() * options.length)];
+        alternatives[slot] = { stage, anchor: geo.floor(stage, rng) };
+      }
+      return alternatives[slot];
+    };
+    // Use actual reserved destinations as the group's anchors, including
+    // a party that had to move from a full clearing to another floor.
+    let leader;
+    for (const [index, home] of group.members.entries()) {
+      const road = home.through && !home.line;
+      if (road && (home.x < 700 || home.x >= 1383))
+        geo.cars ??= vehicles(c.occupancy, c.crowdSeed, false).heights;
+      const meet = leader && !home.through && !leader.home.through && home.area === leader.home.area &&
+        home.area < stages.length && M * Math.hypot(home.x - leader.home.x, home.y - leader.home.y) < 18;
+      home.gate = meet ? partyAccess(home, leader.home.gate, geo) : access(home, geo);
+      if (!home.gate && !road) continue;
+      if (home.gate) connected[zone(home)]++;
       const own = random(c.crowdSeed ^ Math.imul(home.person + 1, 0x39a211));
       // The front of a clearing can be full while the rear has space.
       // Retry on the same floor before abandoning a selected trip.
@@ -249,15 +329,36 @@ function build(base, c, geometry) {
         }
         return spot;
       };
-      const p = pick(first, a);
+      const redirect = (slot, other, from) => {
+        if (!home.through || group.named) return;
+        const { stage, anchor } = alternate(slot, other, from);
+        if (anchor) return pick(stage, anchor);
+      };
+      const nearby = slot => leader && stop(leader[slot].area, leader[slot], own, base, geo, true);
+      const p = visit?.points[index] ?? nearby('p') ?? pick(first, a) ?? redirect(0, second, home.area);
       if (!p) continue;
-      const q = pick(second, b);
+      const q = nearby('q') ?? pick(second, b) ?? redirect(1, p.area, home.area);
       if (!q) continue;
-      p.gate = partyAccess(p, entryA, geo);
-      q.gate = partyAccess(q, entryB, geo);
+      p.gate ??= partyAccess(p, leader?.p.gate ?? (p.area === first ? entryA : null), geo);
+      q.gate = partyAccess(q, leader?.q.gate ?? (q.area === second ? entryB : null), geo);
       if (!p.gate || !q.gate) continue;
-      const lane = (own() - 0.5) * 0.8;
-      const points = [home, p, q, home], legs = [];
+      const lane = group.named || group.members.length === 1 ? (own() - 0.5) * 0.8 :
+        partyLane(group.seed ^ c.crowdSeed, group.members.length, index);
+      let end = home;
+      if (road) {
+        const entry = walkwayGate(home.x, home.y, geo.graph, p.gate.id, geo.cars);
+        const exit = walkwayGate(home.x, home.y, geo.graph, q.gate.id, geo.cars);
+        if (!home.gate && entry != null) connected[zone(home)]++;
+        if (entry != null) home.gate = { id: entry, bends: [] };
+        else if (home.x < 700 && clearOfCars(geo.cars, home.x, home.y, 670, 995.5)) {
+          // Connect to Main Street through the open Camp Jimmy aisle.
+          const id = geo.graph.points.findIndex(p => p.x === 711 && p.y === 996);
+          if (id >= 0) home.gate = { id, bends: [{ x: 670, y: 995.5 }] };
+        }
+        if (exit != null) end = { ...home, gate: { id: exit, bends: [] } };
+      }
+      if (!home.gate) continue;
+      const points = [home, p, q, end], legs = [];
       for (let j = 0; j < 3; j++) {
         const trip = leg(points[j], points[j + 1], geo, speed, lane)
           ?? leg(points[j], points[j + 1], geo, speed, 0);
@@ -265,24 +366,36 @@ function build(base, c, geometry) {
         legs.push(trip);
       }
       if (legs.length < 3) continue;
+      if (!group.named && !leader) leader = { home, p, q };
       geo.room.reserve(p.x, p.y);
       geo.room.reserve(q.x, q.y);
-      members.push({ person: home.person, legs });
+      members.push({ person: home.person, through: home.through, legs });
     }
     if (!members.length) continue;
     const minimum = cadence < 0.35 ? 4800 : cadence < 0.8 ? 7200 : festivalCycle;
-    const party = { named: group.named, initialLine: group.initialLine, members, fraction, stays, minimum };
+    const party = { stayUntil: group.stayUntil, named: group.named, through: group.through, visit, members, fraction, stays, minimum };
     markService(party, serviceName);
     party.timing = schedule(party);
     if (party.timing) traveling.push(party);
   }
   if (c.flow) corridorDelays(traveling, geo.graph.counterCount);
-  for (const party of traveling) party.timing = schedule(party);
+  for (const party of traveling) {
+    paceParty(party);
+    party.timing = schedule(party);
+    if (party.timing && party.through && !party.named && party.service) {
+      // The queue solver shifts the next departure from the actual last
+      // arrival. Preserve the staggered dwell at the first off-road stop.
+      const longest = party.members.reduce((t, m) => Math.max(t, m.legs[0].duration), 0);
+      party.stays[0] = party.timing.starts[1] - longest;
+    }
+  }
   const queues = serveQueues(traveling, c.crowdSeed, festivalCycle);
   for (const party of traveling) {
     const { timing } = party;
     if (!timing) continue;
-    for (const { person, legs } of party.members) {
+    // First member is a stable numeric identity for this physical party.
+    const partyId = party.members[0].person;
+    for (const { person, legs, through } of party.members) {
       // Drop temporary routing fields in one pass. Deleting properties
       // in place puts leg records in V8's slow dictionary layout, which
       // is particularly expensive when revisiting every tour each minute.
@@ -290,9 +403,17 @@ function build(base, c, geometry) {
         const { path, duration, name, stops } = legs[i];
         legs[i] = stops ? { path, duration, name, stops } : { path, duration, name };
       }
-      tours[person] = { ...timing, legs };
+      if (party.visit) legs[0].lookAt = party.visit.lookAt;
+      const tour = tours[person] = { ...timing, legs, partyId };
+      // Members may have different distances back to the opening point.
+      // Keep their first two departures together, then leave the last
+      // stop at the time required to continue straight into the next lap.
+      // Never move a gate appointment already assigned on the final leg.
+      if (through && !legs[2].stops)
+        tour.starts = [timing.starts[0], timing.starts[1], timing.period - legs[2].duration];
       selected.push(person);
     }
+    planBreakaway(party, tours, c, geo.room, base.floorMask);
   }
   return { tours, selected, cars: geo.cars, origins, sampled, connected, queues };
 }
@@ -300,10 +421,10 @@ function build(base, c, geometry) {
 export function festivalPlan(base, c, geometry) {
   const old = plans.get(base);
   if (old && old.seed === c.crowdSeed && old.share === c.moveShare && old.flow === c.flow && old.occupancy === c.occupancy &&
-      old.stage === c.stage && old.camp === c.camp && old.meetup === base.festivalMeetup &&
+      old.stage === c.stage && old.camp === c.camp && old.meetup === base.festivalMeetup && old.program === base.festivalProgram &&
       old.split.every((v, i) => v === c.split[i])) return old;
   const plan = { ...build(base, c, geometry), seed: c.crowdSeed, share: c.moveShare, flow: c.flow, occupancy: c.occupancy,
-    stage: c.stage, camp: c.camp, meetup: base.festivalMeetup, split: [...c.split] };
+    stage: c.stage, camp: c.camp, meetup: base.festivalMeetup, program: base.festivalProgram, split: [...c.split] };
   plans.set(base, plan);
   return plan;
 }
@@ -313,11 +434,15 @@ export function festivalPose(tour, seconds, out, offset, moving) {
   if (tour.original && seconds >= tour.period) tour = tour.original;
   const t = seconds % tour.period;
   const k = t < tour.starts[1] ? 0 : t < tour.starts[2] ? 1 : 2;
-  const elapsed = t - tour.starts[k];
+  const split = tour.breakaway;
+  if (split) seconds %= festivalCycle;
+  const away = split && seconds >= split.start && seconds < split.end;
+  const elapsed = away ? seconds - split.start : t - tour.starts[k];
   if (elapsed < 0) return;
-  const leg = tour.legs[k];
+  const leg = away ? split : tour.legs[k];
   if (k === 2 && elapsed >= leg.duration) return;
-  if (moving && elapsed < leg.duration) moving[offset / 2] = k + 1;
+  const resting = away && seconds >= split.out && seconds < split.back;
+  if (moving && (away ? !resting : elapsed < leg.duration)) moving[offset / 2] = away ? 4 : k + 1;
   const path = leg.path;
   const settled = elapsed >= path[path.length - 1];
   if (settled && out) {
@@ -331,26 +456,41 @@ export function festivalPose(tour, seconds, out, offset, moving) {
   const dx = path[i - 2] - path[i - 5], dy = path[i - 1] - path[i - 4];
   const x = Math.fround(path[i - 5] + dx * fraction), y = Math.fround(path[i - 4] + dy * fraction);
   if (out) { out[offset] = x; out[offset + 1] = y; return; }
-  const length = Math.hypot(dx, dy) || 1;
   const { checkIn: check, stops, name } = leg;
-  if (check && elapsed >= check.turn && elapsed < check.resume)
-    return { x, y, fx: dx / length, fy: dy / length,
-      name: elapsed < check.hold ? 'Returning to check for friend' : 'Waiting for missed check-in' };
   const stop = stops?.find(s => elapsed >= s.arrival && elapsed < s.end);
-  const label = stop ? (elapsed < stop.start ? 'Queue · ' : 'Service · ') + stop.name :
+  const checking = check && elapsed >= check.turn && elapsed < check.resume;
+  const label = away ? (resting ? 'Watching separately · ' + name :
+    seconds < split.out ? 'Leaving friends briefly' : 'Rejoining friends') :
+    checking ? (elapsed < check.hold ? 'Returning to check for friend' : 'Waiting for missed check-in') :
+    stop ? (elapsed < stop.start ? 'Queue · ' : 'Service · ') + stop.name :
     settled ? name : 'Walking to ' + name;
-  return { x, y, fx: dx / length, fy: dy / length, name: label };
+  // A backpack still has a front/back pattern during a stationary wait.
+  // Face the service lane, the performance or the installation. Otherwise
+  // keep the last approach bearing through a zero-length holding segment.
+  const target = (settled || resting) && (leg.lookAt ?? stageTargets.get(name));
+  let hx = stop?.fx ?? (target ? target[0] - x : dx);
+  let hy = stop?.fy ?? (target ? target[1] - y : dy);
+  for (let j = i; !hx && !hy && j >= 5; j -= 3) {
+    hx = path[j - 2] - path[j - 5];
+    hy = path[j - 1] - path[j - 4];
+  }
+  const length = Math.hypot(hx, hy) || 1;
+  return { x, y, fx: hx / length, fy: hy / length, name: label };
 }
 
 export function festivalStats(plan, nodes, seconds) {
   let departed = 0, enRoute = 0;
+  const clock = seconds % festivalCycle;
   for (const p of nodes) {
     let tour = !p.beacon && plan.tours[p.person];
     if (!tour) continue;
     if (tour.original && seconds >= tour.period) tour = tour.original;
     const t = seconds % tour.period;
     if (seconds >= tour.starts[0]) departed++;
-    if (tour.legs.some((l, i) => t >= tour.starts[i] && t < tour.starts[i] + l.duration)) enRoute++;
+    const split = tour.breakaway;
+    if ((split && ((clock >= split.start && clock < split.out) ||
+        (clock >= split.back && clock < split.end))) ||
+        tour.legs.some((l, i) => t >= tour.starts[i] && t < tour.starts[i] + l.duration)) enRoute++;
   }
   // Arrival events are sorted. A difference array avoids visiting every
   // gate and counter reservation on each live sample.

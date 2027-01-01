@@ -254,6 +254,7 @@ def check_group(page):
     assert all(not e["reply"] and not e["receipt"] for e in replay["log"])
     assert all(e["opaque"] == (str(e["from"]) not in ids) for e in replay["log"] if e["wave"])
     assert replay["request"] == 130
+    page.locator(".replay-speed").select_option("auto")
     finish_replay(page)
     delivery = page.locator(".replay-delivery b").inner_text()
     assert re.fullmatch(r"[0-4] / 4", delivery), delivery
@@ -267,6 +268,7 @@ def check_group(page):
         assert full_end >= last_receipt
     page.locator(".replay-play").click()
     expect(page.locator(".replay-play")).to_have_text("Pause")
+    expect(page.locator(".replay-speed")).to_have_value("1")
     page.locator(".replay-details").click()
     expect(page.locator("#dialogTitle")).to_have_text("Private group chat")
     if any(e["opaque"] for e in replay["log"]):
@@ -284,8 +286,10 @@ def check_group(page):
     page.locator("#order summary").click()
     page.locator("#eventList button").last.click()
     assert float(slider.get_attribute("max")) == full_end
+    page.locator(".replay-speed").select_option("0.5")
     finish_replay(page)
     page.locator(".replay-play").click()
+    expect(page.locator(".replay-speed")).to_have_value("0.5")
     full_end = max(replay["lastRemoval"], max(e["end"] for e in replay["log"]))
     assert abs(float(slider.get_attribute("max")) - full_end) < 1e-6
     if last_receipt is not None:
@@ -400,6 +404,7 @@ def check_load(page):
     el(".live-loss").tap()
     expect(el(".live-total")).to_be_visible()
     el(".live-monitor").select_option("3")
+    expect(el(".live-speed")).to_have_value("4")
     check_width(page)
     el(".live-settings").tap()
     el("#stress-users").fill("800")
@@ -408,7 +413,7 @@ def check_load(page):
     el("#watchTraffic").tap()
     expect(el(".live-monitor")).to_have_value("3", timeout=TIMEOUT)
     expect(el(".live-exact")).to_have_value("0")
-    expect(el(".live-speed")).to_have_value("4")
+    expect(el(".live-speed")).to_have_value("1")
     el(".live-close").tap()
     expect(el(".area-readings")).to_have_count(0)
     el("#reset").tap()

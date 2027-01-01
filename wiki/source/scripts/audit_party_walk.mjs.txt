@@ -1,0 +1,152 @@
+// node scripts/audit_party_walk.mjs [day|friday-meet|friday-break]
+// Observe the physical crowd. No packet traffic or missed-text intervention.
+import { siteData } from './radio_audit.mjs';
+import { fridayFleet } from '../web/festival-program.mjs';
+import { festivalCycle, festivalPose } from '../web/festival-walk.mjs';
+import { setup } from '../web/journeys.mjs';
+import { generate, festivalScenarios, M, movement, webDefaults } from '../web/scene.mjs';
+import { festivalItineraries } from '../web/set-motion.mjs';
+
+const scenario = process.argv[2] ?? 'day';
+if (!['day', 'friday-meet', 'friday-break'].includes(scenario))
+  throw new Error('Choose day, friday-meet or friday-break.');
+const day = { ...webDefaults, scene: 'day', ...festivalScenarios.day, move: true, setMotion: 'festival' };
+const site = siteData();
+const { base, config } = scenario === 'day' ? { base: generate(day, site), config: day }
+  : setup(fridayFleet(day), scenario, site);
+const { tours, selected } = festivalItineraries(base, config);
+const radios = new Set(base.nodes.filter(p => !p.beacon).map(p => p.person));
+const groups = new Map();
+for (const id of selected) {
+  const tour = tours[id];
+  // Old plans have no ID. They share a full-precision second departure
+  // within each party, including after any gate or vendor delays.
+  const key = tour.partyId ?? tour.starts[1];
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(id);
+}
+const parties = [...groups.values()].filter(g => g.length > 1);
+const sizes = {};
+for (const g of groups.values()) sizes[g.length] = (sizes[g.length] ?? 0) + 1;
+
+function summary(samples, metres = true) {
+  if (!samples.length) return { n: 0 };
+  samples.sort((a, b) => a - b);
+  const p = q => samples[Math.floor(q * (samples.length - 1))];
+  const within = d => 100 * samples.filter(x => x <= d).length / samples.length;
+  return { n: samples.length, median: p(0.5), p90: p(0.9), p95: p(0.95), max: p(1),
+    ...(metres && { within2Pct: within(2), within5Pct: within(5), over20Pct: 100 - within(20) }) };
+}
+
+// Use the actual starts and stops, including waits at service counters.
+// Negative states are separate from travel (0..2) and visits (3..4).
+function state(tour, t) {
+  const b = tour.breakaway;
+  if (b && t >= b.start && t < b.end) return -3;
+  const phase = t % tour.period;
+  const i = phase < tour.starts[1] ? 0 : phase < tour.starts[2] ? 1 : 2;
+  const elapsed = phase - tour.starts[i], leg = tour.legs[i];
+  if (elapsed < 0 || (i === 2 && elapsed >= leg.duration)) return -1;
+  if (elapsed >= leg.duration) return i + 3;
+  if (leg.stops?.some(s => elapsed >= s.arrival && elapsed < s.end)) return -2;
+  return i;
+}
+
+const pairs = { walking: [], firstLeg: [], betweenVisits: [], returning: [], dwelling: [],
+  queueOrService: [], mixed: [], plannedSplit: [], subgroup: [], radioWalking: [], localWalking: [],
+  radioBetweenVisits: [], radioDwelling: [] };
+const walkingSpan = [], walkingNearest = [], atStart = [], firstStop = [], secondStop = [];
+const label = ['firstLeg', 'betweenVisits', 'returning'];
+const distance = (xy, a, b) => M * Math.hypot(xy[2 * a] - xy[2 * b], xy[2 * a + 1] - xy[2 * b + 1]);
+const pointDistance = (a, b) => M * Math.hypot(a.x - b.x, a.y - b.y);
+const point = (id, t) => festivalPose(tours[id], t) ?? { x: base.people[2 * id], y: base.people[2 * id + 1] };
+const snapshots = 48;
+let groupedWalking = 0;
+// One sample per five-minute interval with a varying offset, so repeated
+// short itineraries do not always land at the same phase of their walks.
+for (let i = 0; i < snapshots; i++) {
+  const t = (i + (i + 1) * 0.61803398875 % 1) * festivalCycle / snapshots;
+  const xy = movement(base, config, t).people;
+  for (const ids of parties) {
+    const states = ids.map(id => state(tours[id], t));
+    const nearest = ids.map(() => Infinity);
+    let span = 0;
+    for (let j = 1; j < ids.length; j++) for (let k = 0; k < j; k++) {
+      const a = ids[j], b = ids[k], u = states[j], v = states[k];
+      const d = distance(xy, a, b);
+      const crew = radios.has(a) && radios.has(b);
+      if (u === -3 && v === -3) pairs.subgroup.push(d);
+      else if (u === -3 || v === -3) pairs.plannedSplit.push(d);
+      else if (u === -2 || v === -2) pairs.queueOrService.push(d);
+      else if (u !== v) pairs.mixed.push(d);
+      else if (u >= 3) {
+        pairs.dwelling.push(d);
+        if (crew) pairs.radioDwelling.push(d);
+      } else if (u >= 0) {
+        pairs.walking.push(d);
+        pairs[label[u]].push(d);
+        (crew ? pairs.radioWalking : pairs.localWalking).push(d);
+        if (crew && u === 1) pairs.radioBetweenVisits.push(d);
+        nearest[j] = Math.min(nearest[j], d);
+        nearest[k] = Math.min(nearest[k], d);
+        span = Math.max(span, d);
+      }
+    }
+    for (const s of states) if (s >= 0 && s < 3) groupedWalking++;
+    for (const d of nearest) if (Number.isFinite(d)) walkingNearest.push(d);
+    if (states[0] >= 0 && states[0] < 3 && states.every(s => s === states[0])) walkingSpan.push(span);
+  }
+}
+
+// Also inspect every planned endpoint and split, including short trips
+// missed by the time sample. These are exact route poses before sidesteps.
+const away = [], rejoined = [], duration = [], splitGroups = new Set();
+const radioAtStart = [], differentDestination = [0, 0], sameDestinationOver20 = [0, 0];
+for (const ids of parties) {
+  for (const [i, id] of ids.entries()) {
+    const tour = tours[id];
+    for (let j = 0; j < i; j++) {
+      const origin = distance(base.people, id, ids[j]);
+      atStart.push(origin);
+      if (radios.has(id) && radios.has(ids[j])) radioAtStart.push(origin);
+      for (const [k, samples] of [firstStop, secondStop].entries()) {
+        const a = tour.legs[k].path, b = tours[ids[j]].legs[k].path;
+        const d = M * Math.hypot(a.at(-3) - b.at(-3), a.at(-2) - b.at(-2));
+        samples.push(d);
+        if (tour.legs[k].name !== tours[ids[j]].legs[k].name) differentDestination[k]++;
+        else if (d > 20) sameDestinationOver20[k]++;
+      }
+    }
+    const split = tour.breakaway;
+    if (!split) continue;
+    splitGroups.add(ids);
+    duration.push(split.end - split.start);
+    const stayed = ids.filter(j => !tours[j].breakaway);
+    if (!stayed.length) continue;
+    const separation = t => Math.min(...stayed.map(j => pointDistance(point(id, t), point(j, t))));
+    away.push(separation((split.out + split.back) / 2));
+    rejoined.push(separation(split.end + 1));
+  }
+}
+
+const result = {
+  scenario, attendees: config.attendees, users: config.users, crowdSeed: config.crowdSeed, seed: config.seed,
+  travelers: selected.length, partiesBySize: sizes, multiPersonParties: parties.length,
+  groupedTravelers: selected.length - (sizes[1] ?? 0), identity: tours[selected[0]]?.partyId != null ? 'partyId' : 'second departure',
+  definitions: {
+    units: 'Metres on the site. Thresholds describe separation, not measured festival norms.',
+    sampled: '48 staggered snapshots over four hours including sidesteps. Distances exclude solo travelers and people without tours.',
+    pairs: 'One observation per unordered pair per snapshot. Walking and dwelling require the same leg or stop number. Mixed phases, service and splits separate. Both home omitted.',
+    walkingNearest: 'Nearest companion on the same leg for each walker with one. groupedWalking includes those without one. Span covers the whole party walking one leg.',
+    routes: 'One observation per pair, comparing planned positions before sidesteps, independent of time spent at each stop.',
+    destinations: 'Pairs reaching different named places or ending over 20 m apart within one place, by first and second stop.',
+    radio: 'Radio pairs carry two handhelds. Local walking covers all other pairs. Crew members can start far apart.',
+    split: 'Nearest non-splitting companion per side trip, at midpoint of visit and one second after rejoining. Subgroup measures two people away together in snapshots.',
+  },
+  pairs: Object.fromEntries(Object.entries(pairs).map(([k, list]) => [k, summary(list)])),
+  groupedWalking, walkingNearest: summary(walkingNearest), walkingSpan: summary(walkingSpan),
+  routes: { atStart: summary(atStart), radioAtStart: summary(radioAtStart),
+    firstStop: summary(firstStop), secondStop: summary(secondStop), differentDestination, sameDestinationOver20 },
+  split: { parties: splitGroups.size, durationSeconds: summary(duration, false), away: summary(away), rejoined: summary(rejoined) },
+};
+console.log(JSON.stringify(result, (_, value) => typeof value === 'number' ? +value.toFixed(3) : value, 2));

@@ -1,0 +1,31 @@
+// Dedicated walking-only player. The worker has no radio session, propagation
+// matrices, log or timer. It advances only when the visible player requests it.
+import { exampleParty } from './group-view.mjs';
+import { setMovement, festivalItineraries } from './set-motion.mjs';
+import { festivalCycle } from './festival-walk.mjs';
+
+let base, config, previous, until;
+const step = 2;
+self.onmessage = ({ data }) => {
+  try {
+    if (data.base) {
+      base = data.base;
+      config = { ...data.c, move: true, setMotion: 'festival' };
+      previous = until = undefined;
+    }
+    const start = data.start;
+    if (!Number.isFinite(start) || start < 0 || start >= festivalCycle) return;
+    const pose = time => time % festivalCycle ? setMovement(base, config, time).people : base.people.slice();
+    const people = [start === until ? previous : pose(start)];
+    for (let n = 1; n <= 2; n++) people.push(pose(start + n * step));
+    // Retain one endpoint, transfer ownership of everything else.
+    until = (start + 2 * step) % festivalCycle;
+    previous = people.at(-1).slice();
+    const plan = festivalItineraries(base, config);
+    self.postMessage({ start, step, people, travelers: plan.selected.length,
+      ...(data.base && { party: exampleParty(plan) }) },
+      people.map(frame => frame.buffer));
+  } catch (error) {
+    self.postMessage({ error: error.message });
+  }
+};

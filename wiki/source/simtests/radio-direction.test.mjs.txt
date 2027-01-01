@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webDefaults as c } from '../web/scene.mjs';
+import { bodyShadow, pathLoss, densityOf, radioAtPose } from '../web/rf.mjs';
+import { festivalPose } from '../web/festival-walk.mjs';
+import { siteData } from '../scripts/radio_audit.mjs';
+
+const owner = { x: 1160, y: 785, fx: 1, fy: 0, person: 0, carry: 0 };
+const other = { x: 1195, y: 785, fx: -1, fy: 0, person: 1, carry: 1 };
+
+test('body losses use the actual line of sight and add up at both ends of the ray', () => {
+  const site = { ...siteData(), density: densityOf(Float32Array.of(owner.x, owner.y, other.x, other.y)) };
+  const back = radioAtPose(owner, { fx: -1 });
+  assert.equal(bodyShadow(c, owner, other).loss, 8.25);
+  assert.equal(bodyShadow(c, back, other).loss, 2.75);
+  assert.equal(bodyShadow(c, back, other).bearing, 'toward back');
+  assert.equal(bodyShadow(c, { ...owner, beacon: true }, other).loss, 0);
+  assert.ok(bodyShadow(c, { ...owner, carry: 2 }, other).loss < bodyShadow(c, { ...back, carry: 2 }, other).loss);
+  for (const from of [owner, back, other]) {
+    const to = from === other ? owner : other;
+    const ray = pathLoss(site, c, from, to, []);
+    assert.ok(Math.abs(bodyShadow(c, from, to).loss + bodyShadow(c, to, from).loss - ray.body) < 1e-8);
+  }
+});
+
+test('a stopped wearer faces the line, show or installation instead of losing direction', () => {
+  const leg = { name: 'Ranch Arena', duration: 20,
+    path: Float32Array.of(1180, 766, 0, 1180, 776, 10, 1180, 776, 20),
+    stops: [{ name: 'Gate', arrival: 10, start: 18, end: 20, fx: -1, fy: 0 }] };
+  const tour = { legs: [leg], starts: [0, 100, 200], period: 300 };
+  assert.equal(festivalPose(tour, 4).fy, 1);
+  assert.equal(festivalPose(tour, 15).fx, -1);
+  assert.equal(festivalPose(tour, 19).fx, -1);
+  assert.equal(festivalPose(tour, 21).fx, 1);
+  leg.lookAt = [1180, 740];
+  assert.equal(festivalPose(tour, 21).fy, -1);
+  delete leg.stops;
+  assert.equal(festivalPose(tour, 15).fy, 1);
+});

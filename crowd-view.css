@@ -1,0 +1,31 @@
+#watchCrowd { width: 100%; margin-top: 9px; min-height: 38px; gap: 7px; }
+body.watching :is(#panel, .map-info, .feedback, .dock, .map-top, #select, #tip, header nav),
+body.playing #watchCrowd, body.traffic #watchCrowd { display: none !important; }
+body.watching main .zoom { top: 15px; }
+#walkViewer {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(465px, calc(100% - 20px));
+  padding: 11px 13px 12px;
+  pointer-events: auto;
+  display: grid;
+  gap: 8px;
+}
+#walkViewer[hidden] { display: none; }
+#walkViewer > div { display:flex; gap: 8px; align-items:center; }
+#walkViewer strong { color: var(--lime); font-size: 14px; }
+#walkInfo { color: var(--muted); font-size: 12px; }
+#walkClose { margin-left: auto; padding: 5px 10px; color: var(--blue); min-height: 32px; }
+#walkViewer select { font: inherit; font-size: 13px; border-radius: 8px; background: #23363d; min-height: 40px;
+  padding: 0 7px; border: 1px solid var(--edge); width: auto; min-width: 0; }
+#walkViewer #walkPlace { flex: 1; }
+#walkTime { width: 68px; font-size: 13px; }
+#walkViewer #walkSeek { flex: 1; margin: 0; height: 23px; min-width: 0; accent-color: var(--lime); }
+#walkToggle { min-width: 72px; min-height: 40px; }
+@media (max-height: 480px) and (min-width: 600px) {
+  #walkViewer { width: min(780px, 95%); grid-template-columns: 1fr 1fr; }
+  #walkViewer > div:first-child { grid-column: 1 / -1; }
+}

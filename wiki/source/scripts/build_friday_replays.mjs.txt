@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { packCrowd } from '../web/crowd-stream.mjs';
 import { grid, siteData } from './radio_audit.mjs';
 import { fridayFleet, fridayPrograms, programRequestAt } from '../web/festival-program.mjs';
 import { setup } from '../web/journeys.mjs';
@@ -53,7 +54,7 @@ if (!id) {
       result.trials[0].events.forEach((event, i) => {
         if (!event.margins) extraMargins[i] = margins[i];
       });
-      Object.assign(opening, { positions, walking, extraMargins });
+      Object.assign(opening, { positions, walking, extraMargins, crowd: packCrowd(message.fields.crowd, base.people) });
     }
   } };
   await import('../web/engine.mjs');

@@ -36,7 +36,7 @@ const sections = [
     ['TRAFFIC-AUDIT','Live traffic checks'],
   ]],
   ['Movement, groups and GPS', [
-    ['CROWD-AUDIT','Crowds and position reports'],
+    ['WALKWAY-FLOW','Walking, dancing and radio direction'], ['CROWD-AUDIT','Crowds and position reports'],
     ['DYNAMICS','What happens when a set ends?'], ['MOVEMENT','Who moves between stages?'],
     ['GPS-DYNAMICS','What triggers a position update?'], ['SQUAD-DYNAMICS','Where friends stand'],
     ['SQUADS','Squad sizes and radio placement'], ['DEMAND-VALIDATION','Traffic and GPS checks'],
@@ -53,7 +53,7 @@ const sections = [
 ];
 const reports = sections.flatMap(([section, entries]) => entries.map(([id, name]) =>
   ({ src: id+'.md', file: (id === 'experiments/README' ? 'patches' : id.toLowerCase()) + '.html', name, section })));
-const guides = new Set(['FAQ', 'README', 'SITE-AUDIT', 'REALISM', 'EVIDENCE', 'FIELD-DATA', 'FESTIVAL-DAY-AUDIT', 'GATE-DELAY', 'PERFORMANCE',
+const guides = new Set(['WALKWAY-FLOW', 'FAQ', 'README', 'SITE-AUDIT', 'REALISM', 'EVIDENCE', 'FIELD-DATA', 'FESTIVAL-DAY-AUDIT', 'GATE-DELAY', 'PERFORMANCE',
   'LIVE-REACH', 'BURST-RECOVERY', 'RELAY-MIX', 'SHERWOOD-RF', 'LOSS-OVERLAP', 'CARD-EVIDENCE', 'RECEIVER-EVIDENCE', 'WATER-ROAD',
   'CHANNEL-PRESSURE', 'TIMING-AUDIT', 'TERRAIN-AUDIT', 'CROWD-AUDIT', 'SIMULATION', 'FIRMWARE', 'ENCRYPTED-QUEUE-AUDIT', 'experiments/README',
   'STRUCTURES', 'TREES', 'MOVEMENT', 'DYNAMICS', 'GPS-DYNAMICS', 'SQUAD-DYNAMICS', 'SQUADS',
@@ -171,9 +171,10 @@ function renderFAQ(parser, source, report, index) {
 export async function buildWiki(root, pages) {
   const out = join(pages, 'wiki');
   await mkdir(out, { recursive: true });
-  const snapshot = process.env.WIKI_SNAPSHOT === '1' ? snapshotSources(root, out) : null;
+  const live = process.env.WIKI_SNAPSHOT === 'live';
+  const snapshot = live || process.env.WIKI_SNAPSHOT === '1' ? snapshotSources(root, out) : null;
   for (const file of ['wiki.css','wiki.js']) await cp(join(root,'wiki',file),join(out,file));
-  const data = ['camp-summary.csv','camp-audit.csv','court-delivery.jsonl','sherwood-rf.csv','sherwood-map.csv',
+  const data = ['party-walk-ranch.json','party-walk.json','party-walk-before.json','walkway-flow.json','camp-summary.csv','camp-audit.csv','court-delivery.jsonl','sherwood-rf.csv','sherwood-map.csv',
     'sherwood-replay.csv','sherwood-paths.csv','relay-mix.csv','relay-types.csv','relay-history.csv',
     'gate-delay.jsonl','friday-arrival-checkpoints.jsonl','conversation-replies.jsonl','festival-walk.csv',
     'festival-spacing.csv','festival-intervals.csv','walk-queues.csv','festival-walking-mobile.csv','festival-costs.csv',
@@ -191,7 +192,8 @@ export async function buildWiki(root, pages) {
       const [path, hash] = url.split('#');
       const file = normalize(join(dirname(r.src),path));
       const local = reports.find(item => item.src===file);
-      if (/^charts\/[a-z0-9_-]+\.(svg|png|webp)$/i.test(file)) {
+      if (/^charts\/[a-z0-9_-]+\.(svg|png|webp)$/i.test(file) ||
+          /^charts\/festival-(path|stage|rejoin|before|after)\.mp4$/.test(file)) {
         assets.add(file);
         return file;
       }
@@ -225,7 +227,7 @@ export async function buildWiki(root, pages) {
       <details class="browse"><summary>Browse the wiki</summary>${nav(r)}</details>
       ${toc.length ? '<details class="toc"><summary>On this page</summary>'+toc.join('')+'</details>' : ''}</aside>
       <article><div class="meta"><a href="./">${escape(r.section)}</a><a href="${markdown ?? git + 'blob/main/' + r.src}">Markdown →</a></div>
-${markdown?'<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>':''}
+${markdown && !live?'<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>':''}
 ${historical?'<p class="notice">Earlier study · Its settings and timing can differ from the current simulator. <a href="realism.html">See the model audit</a>.</p>':''}
       ${html.replace('<!-- compare -->',compare).replace('<!-- court -->',court).replace('<!-- rf -->',rf).replace('<!-- relay -->',relay)}
       <div class="end"><a href="./">← Wiki home</a>${markdown ? '' : `<a href="${git}edit/main/${r.src}">Suggest an edit →</a>`}</div></article></div>`;

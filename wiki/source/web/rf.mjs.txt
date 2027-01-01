@@ -149,6 +149,20 @@ function wearable(node, ux, uy) {
   return mode ? mode.wear * (1 + mode.facing * facing) : 1 + 0.5 * facing;
 }
 
+// Only the detailed link view needs the per-endpoint breakdown. Use the
+// exact same projection and 1 m range floor as the RF budget.
+export function bodyShadow(c, node, other) {
+  const scale = M / Math.max(1, distance(node, other));
+  const ux = (other.x - node.x) * scale, uy = (other.y - node.y) * scale;
+  const dot = node.fx == null ? null : node.fx * ux + node.fy * uy;
+  return {
+    loss: wearable(node, ux, uy) * c.wear * c.bodies,
+    placement: node.beacon ? 'Mast' : carries[node.carry]?.name ?? 'Reference handheld',
+    bearing: node.beacon || dot == null || !(ux || uy) ? null :
+      dot > 0.5 ? 'toward front' : dot < -0.5 ? 'toward back' : 'to the side',
+  };
+}
+
 // One synchronous ray at a time per worker. Reuse ~93 KiB for even the
 // map diagonal at 75 cm spacing. No buffer escapes into the returned
 // profile. Float64 keeps clearances identical to recomputing the ray.

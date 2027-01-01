@@ -19,6 +19,8 @@ const outfits = [
   ['#437272', '#e6de8a', '#2c4250', '#a25433'],
 ];
 export const looks = 24;
+// Standing, hands up, two stride contacts, two passing legs, bent knees.
+export const portraitRows = 7 * 6;
 
 // Identical outline, face and clothing proportions in each level. Small
 // symbols keep the head and shoulders readable without subpixel details.
@@ -34,8 +36,10 @@ export function illustrate(ctx, look, direction, pose, detail) {
   const cap = cut === 2 || cut === 6;
   const cx = profile ? 5 : 1.4;
   const cy = -27;
-  const dancing = pose === 1, walking = pose > 1;
-  const step = walking ? (pose === 2 ? -1 : 1) : 0;
+  const dancing = pose === 1 || pose === 6, dip = pose === 6;
+  const walking = pose >= 2 && pose <= 5;
+  const passing = pose === 4 || pose === 5;
+  const step = walking && !passing ? (pose === 2 ? -1 : 1) : 0;
   const raised = dancing && look % 3 !== 0;
   const sign = direction & 1 ? -1 : 1;
   ctx.lineJoin = ctx.lineCap = 'round';
@@ -79,13 +83,17 @@ export function illustrate(ctx, look, direction, pose, detail) {
   // Legs, low-cut trainers and shoe soles. Alternate the step on the
   // interpolated walk, never on an independent wall clock.
   for (const i of [-1, 1]) {
-    const x = i * (profile ? 6 : 9);
-    const spread = i * step * 7;
-    const ankle = x + (profile ? spread : i * 2) + (dancing ? 4 : 0);
-    const y = 35 + (profile ? i * 3 : spread * 0.55);
-    line(ink, 12, x, 14, ankle, y);
-    line(skin, 8, x, 14, ankle, y);
-    line(shorts, 12, x, 12, x + (ankle - x) / 2, 23);
+    const x = i * (profile ? 5 : 9);
+    const swing = passing && (pose === 4 ? i > 0 : i < 0);
+    const spread = i * step * 14;
+    const ankle = profile && walking ? spread + i * 2 - (swing ? 7 : 0) :
+      x + i * 2 + (dancing ? dip ? -3 : 3 : 0);
+    const y = 35 + (profile ? i * 2 : spread * 0.42) - (swing ? 7 : dip ? 2 : 0);
+    const knee = (ankle + x) / 2 + (swing ? 8 : dip ? i * 5 : 0);
+    const bend = swing ? 19 : 23;
+    line(ink, 12, x, 14, knee, bend, ankle, y);
+    line(skin, 8, x, 14, knee, bend, ankle, y);
+    line(shorts, 12, x, 12, knee, bend);
     box(sole, ankle - 6, y - 2, 14, 9, 4.3, 2.4);
     box(look % 3 ? trim : shorts, ankle - 5, y - 2, 10, 5, 2.5);
   }
@@ -94,10 +102,10 @@ export function illustrate(ctx, look, direction, pose, detail) {
   function arm(i) {
     const up = raised && (i === 1 || look % 5 === 0);
     const x = 16 * i * turn;
-    const elbow = (24 + (up ? 5 : 0)) * i * turn - step * i * 3;
-    const hand = (up ? 33 : 23) * i * turn - step * i * 10;
-    const mid = up ? -18 : 4;
-    const end = up ? -38 : 17 - (walking ? 6 : 0);
+    const elbow = (24 + (up ? 5 : 0)) * i * turn - step * i * 6;
+    const hand = (up ? dip ? 41 : 31 : 23) * i * turn - step * i * 14;
+    const mid = up ? dip ? -11 : -21 : 4;
+    const end = up ? dip ? -23 : -41 : walking ? 11 - step * i * 6 : dancing && dip ? 7 : 17;
     line(ink, 12, x, -9, elbow, mid, hand, end);
     line(skin, 8, x, -9, elbow, mid, hand, end);
     line(ink, 15, x, -9, (x + elbow) / 2, (mid - 9) / 2);

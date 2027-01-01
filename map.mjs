@@ -20,10 +20,33 @@ import { canopyLayer } from './trees.mjs';
 import { chain } from './preview.mjs';
 import { hopColor as waveColor, decay, trailLength, beforeColor, currentColor } from './hops.mjs';
 import { People, figureOpacity, figureSize, paintPopulation } from './people.mjs';
-import { TrafficLayer } from './traffic-layer.mjs';
-import { PulseLayer, atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
+import { crowdAt, crowdEnd, rememberCrowd, TrafficLayer, WalkingLayer } from './traffic-layer.mjs';
+import { trialEnd } from './forwarding.mjs';
+import { atTime, decoded, decodedPath, transmitted } from './pulse.mjs';
 
 const $ = (id) => document.getElementById(id);
+const liveCrowd = live => live?.people?.length > 1 || live?.data?.recentCrowds?.length > 0;
+const replayCrowd = pulse => !!pulse?.fields?.crowd && !pulse.overview?.guide;
+const animatedPeople = map => !!map.crowdMotion || liveCrowd(map.live) || replayCrowd(map.animation);
+
+// The RF log rounds to the nearest 5 s. The opening or closing fraction
+// of an interval can have just one RF pose. Use the matching bodies for
+// the missing endpoint without modifying the recorded radio positions.
+function bodyPositions(pulse, segment, nodes, second) {
+  const frame = segment?.people[(second - segment.start) / segment.step];
+  if (!frame) return;
+  const cache = pulse.bodyPositions ??= new WeakMap();
+  if (cache.has(frame)) return cache.get(frame);
+  const xy = new Float32Array(nodes.length * 2);
+  for (let i = 0; i < nodes.length; i++) {
+    const p = nodes[i], fixed = p.beacon || p.moved || p.person == null;
+    xy[2 * i] = fixed ? p.x : frame[2 * p.person];
+    xy[2 * i + 1] = fixed ? p.y : frame[2 * p.person + 1];
+  }
+  cache.set(frame, xy);
+  return xy;
+}
+
 const TAU = 2 * Math.PI,
   blue = '#78e6ff',
   gold = '#ffbf57',
@@ -394,7 +417,7 @@ export class MapView {
     }
   }
   showCoverage() {
-    return this.coverage && !this.live && !this.animation && !this.inbound &&
+    return this.coverage && !this.live && !this.animation && !this.crowdMotion && !this.inbound &&
       !this.drag?.preview && this.signalVisible && this.view === 'signal';
   }
   // While the field grows, use a temporary middle layer. Land stays on
@@ -690,7 +713,8 @@ export class MapView {
       });
     }
     const walkingReplay = this.animation?.scenario && this.animation.fields?.walking && !this.animation.overview?.guide;
-    const moving = this.live?.people?.length > 1 || walkingReplay;
+    const animated = animatedPeople(this);
+    const moving = animated || walkingReplay;
     // At overview scale, keep the same backing stores on touch and
     // release. Resizing either canvas clears all its pixels and state.
     const overview = this.mobile && this.style === 'festival' && !detail;
@@ -704,11 +728,10 @@ export class MapView {
     // Cache them together: repeatedly redrawing parked vehicles, guide
     // labels and festival artwork stalls touch events even at overview zoom.
     // The moving crowd, radios and on-air frames stay on the live canvas.
-    // A replay's stationary crowd raster also projects correctly from
-    // the padded picture. Its individual portraits use the real viewport.
-    const walking = this.mobile && this.gesturing &&
-      (this.live?.people?.length > 1 || (walkingReplay && !detail));
-    const key = 'walking-' + this.style + (walkingReplay ? '-replay' : '') + (fitted ? '-fit-' + this.view : '');
+    const walking = this.mobile && this.gesturing && (animated || (walkingReplay && !detail));
+    // A static crowd from a previous story cannot reappear during a walk.
+    const key = 'walking-' + this.style + (walkingReplay ? '-replay' : '') + (animated ? '-crowd' : '') +
+      (fitted ? '-fit-' + this.view : '');
     if (!overview && this.backdrop?.tile?.ratio) this.backdrop.release();
     if ((fitted || walking) && this.backdrop.paint(this, key, (ctx, viewport) =>
       this.drawGeography(ctx, viewport.w, viewport.h, true, now, fitted), { native: !this.gesturing })) {
@@ -766,7 +789,7 @@ export class MapView {
     return image;
   }
   drawGeography(ctx, w, h, padded, now, deferLabels = false) {
-    const dynamic = this.animation || this.live;
+    const dynamic = this.animation || this.live || this.crowdMotion;
     const view = this.live ? 'traffic' : this.view;
     const preview =
       !dynamic && view === 'signal' && !this.drag?.preview && this.preview?.depth[this.selected] === 0
@@ -843,7 +866,8 @@ export class MapView {
       tile(this.heat);
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
-    if (view === 'crowd') tile((this.cloud ??= this.crowdRaster(this.scene)));
+    const walking = animatedPeople(this);
+    if (view === 'crowd' && !walking) tile((this.cloud ??= this.crowdRaster(this.scene)));
     if (!padded) ctx = this.coverageForeground(now);
     if (!festival && this.layers.camps) {
       for (const [, l, t, r, b] of camps) {
@@ -867,7 +891,6 @@ export class MapView {
       this.mini.width = 0;
       this.mini = null;
     }
-    const walking = this.live?.people?.length > 1;
     if (!this.layers.people) {
       this.figures.release();
       if (this.people) this.people.width = 0;
@@ -1051,7 +1074,7 @@ export class MapView {
     }
     if (this.layers.labels) {
       this.guide(ctx, sx, sy, z, w, h, festival, preview, nodes);
-      const camper = !this.live && this.c.scene === 'solo' && nodes.find(node => node.camper);
+      const camper = !this.live && !this.crowdMotion && this.c.scene === 'solo' && nodes.find(node => node.camper);
       if (camper?.name === 'Camp AC' && !this.animation?.scenario) {
         const [x, y] = this.screen(camper);
         if (visible(x, y)) {
@@ -1145,6 +1168,7 @@ export class MapView {
     this.effectsDirty = false;
     if (this.live) this.live.draw(this, force);
     else if (this.animation) this.drawReplay();
+    else if (this.crowdMotion) this.crowdMotion.draw(this);
     else if (this.sweep && this.showCoverage()) {
       this.sweep.clearRect(0, 0, this.w, this.h);
       this.paintCoverage(this.sweep, now);
@@ -1247,6 +1271,29 @@ export class MapView {
       }
     }
   }
+  // The Crowd viewer owns the clock. Keep its camera and drawing layer
+  // separate from Live's radio session, queue meters and station labels.
+  showCrowdMotion(segment, walk) {
+    if (!this.crowdMotion) {
+      this.drag = null;
+      $('tip').hidden = true;
+      this.crowdMotion = new WalkingLayer({ events: [] });
+      this.redraw();
+    }
+    this.crowdMotion.segment = segment;
+    this.crowdMotion.walk = walk;
+    if (!this.pending) this.requestEffects();
+  }
+  stopCrowdMotion() {
+    if (!this.crowdMotion) return;
+    this.crowdMotion.dispose();
+    this.crowdMotion = null;
+    if (!this.live && !this.animation) {
+      this.effect.resetTransform();
+      this.effect.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    }
+    this.redraw();
+  }
   traffic(data, seconds, selected) {
     if (!this.live) {
       if (this.animation) this.stop();
@@ -1304,8 +1351,10 @@ export class MapView {
       this.animation.fields !== fields ||
       this.animation.scenario !== scenario
     ) {
+      const recent = this.animation?.trial === trial ? this.animation.recentCrowds : undefined;
       this.animation?.dispose();
-      this.animation = new PulseLayer(trial, fields);
+      this.animation = new WalkingLayer(trial, fields);
+      this.animation.recentCrowds = recent;
       this.animation.grids = this.waveWindow;
       this.animation.scenario = scenario;
       this.redraw();
@@ -1313,6 +1362,7 @@ export class MapView {
     const pulse = this.animation;
     const changed =
       pulse.overview !== overview || pulse.highlight !== overview?.highlight || pulse.settle !== settle;
+    if (fields?.crowd && !!pulse.overview?.guide !== !!overview?.guide) this.redraw();
     pulse.overview = overview;
     pulse.highlight = overview?.highlight;
     pulse.settle = settle;
@@ -1523,6 +1573,39 @@ export class MapView {
     if (this.spotlight >= 0 && nodes[this.spotlight])
       dot(ctx, ...screen(this.spotlight), 15, null, '#fff', 2);
   }
+  // A seek can jump past a whole chunk before the worker replies. Retain
+  // a bounded set of neighbours and redraw a paused frame when it arrives.
+  acceptReplayCrowd(trial, segment) {
+    const pulse = this.animation;
+    if (!pulse || pulse.trial !== trial || !pulse.fields?.crowd) return;
+    rememberCrowd(pulse.recentCrowds ??= [], segment);
+    const walk = trialWalk(trial, pulse.time);
+    if (pulse.requestedCrowd >= segment.start && pulse.requestedCrowd < crowdEnd(segment))
+      pulse.requestedCrowd = undefined;
+    if (walk >= segment.start && walk <= crowdEnd(segment)) this.requestEffects();
+  }
+  crowdSegment(walk) {
+    const pulse = this.animation, { trial, fields, time } = pulse;
+    const opening = fields.crowd;
+    const segment = crowdAt(pulse.recentCrowds, walk) ??
+      (walk >= opening.start && walk <= crowdEnd(opening) ? opening : undefined);
+    const end = segment ? Math.min(crowdEnd(segment), trial.walkCycle || Infinity) : walk;
+    const left = end - walk;
+    // A saved opening may need a cold itinerary compilation. Prefetch
+    // its successor immediately if the trial continues past the opening.
+    const early = segment === opening || left <= segment?.step;
+    if (!segment || (early && time + left < trialEnd(trial))) {
+      let next = segment ? end : Math.floor(walk / opening.step) * opening.step;
+      if (trial.walkCycle) next %= trial.walkCycle;
+      const covered = (next >= opening.start && next < crowdEnd(opening)) ||
+        crowdAt(pulse.recentCrowds, next, false);
+      if (!covered && pulse.requestedCrowd !== next) {
+        pulse.requestedCrowd = next;
+        this.actions?.requestCrowd?.(trial, next);
+      }
+    }
+    return segment;
+  }
   drawReplay() {
     const pulse = this.animation;
     const { trial, fields, time, targets } = pulse;
@@ -1556,9 +1639,15 @@ export class MapView {
         ? state.snapshot
         : undefined;
     const walkTime = trialWalk(trial, time);
-    const displayTime = Math.floor(walkTime * 4) / 4;
+    // At venue scale a quarter-second is a fraction of a pixel. At
+    // walking zoom that same tick would move someone several pixels on
+    // screen in a single jump. Tighten the interval to match the zoom.
+    const fps = Math.min(60, Math.max(4, Math.ceil(z * 2)));
+    const displayTime = Math.floor(walkTime * fps) / fps;
     const previous = Math.floor(displayTime / 5) * 5;
-    const a = fields?.walking?.[previous], b = fields?.walking?.[previous + 5];
+    const segment = replayCrowd(pulse) ? this.crowdSegment(walkTime) : undefined;
+    const a = fields?.walking?.[previous] ?? bodyPositions(pulse, segment, nodes, previous);
+    const b = fields?.walking?.[previous + 5] ?? bodyPositions(pulse, segment, nodes, previous + 5);
     let positions = fields?.walking?.[linkTime(walkTime)] ?? fields?.positions[pulse.waypoint];
     if (!overview?.guide && a && b) {
       positions = pulse.walkPositions ??= new Float32Array(a.length);
@@ -1603,6 +1692,8 @@ export class MapView {
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
     if (overview?.guide) return this.drawStep(pulse, screen, screenAt, sx, sy);
+    if (segment && this.layers.people)
+      pulse.crowd(ctx, sx, sy, z, this.w, this.h, this, segment, walkTime);
     // A receipt is recorded at the end of a successful frame. Failed
     // attempts never create a line. Trails live on the display clock and
     // cannot cause a receipt, an extra hop or a busy channel.
@@ -1685,9 +1776,9 @@ export class MapView {
     for (const i of state.active) if (visible(events[i])) onAir[events[i].from] = 1;
     // Even when the channel goes quiet, moving radios can change
     // waypoint. Bound both directions for backward scrubbing.
-    if (fields?.walking && !overview?.guide && (a || b)) {
+    if ((fields?.walking && (a || b)) || (fields?.crowd && this.layers.people)) {
       idleFrom = Math.max(idleFrom, time - (walkTime - displayTime));
-      idleUntil = Math.min(idleUntil, time + 0.25 - (walkTime - displayTime));
+      idleUntil = Math.min(idleUntil, time + 1 / fps - (walkTime - displayTime));
     } else if (pulse.scenario && this.c.move) {
       idleFrom = Math.max(idleFrom, waypoint * 60 - 30 - trial.at);
       if (fields?.positions[waypoint + 1]) idleUntil = Math.min(idleUntil, waypoint * 60 + 30 - trial.at);
@@ -1863,6 +1954,7 @@ export class MapView {
     }
   }
   nearest(x, y, range, touch = false) {
+    if (this.crowdMotion) return -1;
     // A miss badge is painted over the other receivers in a dense crowd.
     // Its touch target must identify the missed radio under that badge.
     let badge,
@@ -1979,7 +2071,7 @@ export class MapView {
       $('tip').hidden = true;
       if (this.pointers.size === 1) {
         // Traffic can already be open while the worker is preparing the first frame.
-        const locked = this.live || document.body.classList.contains('monitoring');
+        const locked = this.live || this.crowdMotion || document.body.classList.contains('monitoring');
         const touch = e.pointerType === 'touch';
         const id = locked ? -1 : this.nearest(x, y, touch ? 13 : 8, touch);
         const radio = this.scene.nodes[id];
@@ -2018,7 +2110,7 @@ export class MapView {
         if (e.pointerType === 'mouse') {
           const i = this.live ? -1 : this.nearest(x, y, 9);
           el.style.cursor = i >= 0 ? 'pointer' : 'grab';
-          if (!this.live) this.actions.tip(i, x, e.clientY);
+          if (!this.live && !this.crowdMotion) this.actions.tip(i, x, e.clientY);
         }
         return;
       }
@@ -2053,7 +2145,7 @@ export class MapView {
     el.onpointerup = (e) => {
       const g = this.drag;
       if (this.live && g && !g.moved && this.pointers.size === 1) g.tap?.();
-      if (!this.live && g && this.pointers.size === 1) {
+      if (!this.live && !this.crowdMotion && g && this.pointers.size === 1) {
         if (g.moved && g.id >= 0 && g.allowed) {
           const [x, y] = pos(e);
           this.drag = null;

@@ -1,7 +1,7 @@
+import { watchCrowd } from './crowd-view.mjs';
 import { layoutAvailable, startLayout } from './start-layout.mjs';
 import { matchesRequest, standardId } from './standard-replays.mjs';
-import { referenceAvailable } from './reference-run.mjs';
-import { fridayDisplay } from './friday-display.mjs';
+import { referenceAvailable, referenceKey } from './reference-run.mjs';
 import { mainFloorAt } from './venue-crowd.mjs';
 import { isSetMotion, wearerAt, festivalItineraries } from './set-motion.mjs';
 import { checkInGrace, checkInOutcome, resetCheckIn } from './meetup-plan.mjs';
@@ -64,7 +64,7 @@ import {
   clearParking,
   clearSpot,
 } from './scene.mjs';
-import { presets, readSite, densityOf, modem, pathLoss, radioAtPose, txPower } from './rf.mjs';
+import { presets, readSite, densityOf, modem, pathLoss, radioAtPose, txPower, bodyShadow } from './rf.mjs';
 import { MapView } from './map.mjs';
 import { setup, journeys, relocate } from './journeys.mjs';
 import { festivalClock, fridayFleet, fridayPrograms, programRequestAt } from './festival-program.mjs';
@@ -241,14 +241,57 @@ function where(p) {
 function placeName(p) {
   return c.structures ? p.name.replace('Carousel Club', 'Center Stage') : p.name;
 }
+let viewer;
+const verifiedHomeWalks = new WeakMap();
+function crowdOpening(place) {
+  const id = place === 'friends' || place === 'rejoin' ? 'crowd-' + place : 'crowd';
+  return layoutAvailable(id) && optionalPath('2026/' + id + '-layout');
+}
+async function homeWalk(input, cast) {
+  if (!layoutAvailable('crowd') || input.scene !== 'day') return;
+  // Recheck the current fleet, positions and settings on a return from
+  // the map. A moved wearer or revised input needs its own walk.
+  let key = verifiedHomeWalks.get(cast);
+  if (!key) {
+    const bytes = await optionalPath('2026/home-layout');
+    const home = bytes && startLayout('home', input, site, bytes);
+    if (!home || input !== c || cast !== base) return;
+    key = referenceKey(input, home.base);
+    verifiedHomeWalks.set(cast, key);
+  }
+  if (key === referenceKey(input, cast)) return crowdOpening('path');
+}
+function openCrowd(place, opening, direct = false) {
+  if (!base || live || viewer || pulsing) return;
+  dismiss();
+  if (map.inbound) endIncoming();
+  if (intent) cancelPick();
+  const close = () => {
+    viewer?.();
+    viewer = null;
+    if (direct) location.replace(location.pathname);
+    else $('basemap').focus();
+  };
+  try {
+    if (!direct) opening = homeWalk(c, base);
+    viewer = watchCrowd(map, base, c, place, opening, close);
+  } catch (error) {
+    loadFailure('Couldn’t start crowd playback.', error);
+  }
+}
 const map = new MapView({
+  requestCrowd(current, crowdAt) {
+    const index = packet()?.trials.indexOf(current) ?? -1;
+    if (!live && index >= 0 && Number.isFinite(crowdAt))
+      worker?.postMessage({ id: version, trial: index, crowdAt });
+  },
   dismiss,
   placement: () => (intent === 'place' ? -2 : intent === 'move' ? movingId : -1),
   selectingReceiver: () => intent === 'recipient',
-  canDrag: (id) => !intent && !pulsing && map.signalVisible && id === source && dragSelection === base.nodes[id],
+  canDrag: (id) => !viewer && !intent && !pulsing && map.signalVisible && id === source && dragSelection === base.nodes[id],
   campLabel: (p) => campAt(p.x, p.y),
   choose(id, point) {
-    if (live) return;
+    if (live || viewer) return;
     if (map.inbound) {
       if (id < 0 || id === source) endIncoming();
       else {
@@ -640,7 +683,7 @@ function optionalPath(name, options) {
 // A slow or unavailable layout must never hold the map behind a long timeout.
 let firstLayout, firstRecording;
 function preloadOpening() {
-  const page = linkParams.get('scenario') || 'home';
+  const page = linkParams.has('crowd') ? 'home' : linkParams.get('scenario') || 'home';
   if (!layoutAvailable(page) || !globalThis.crypto?.subtle || !c.structures ||
       c.seed !== defaults.seed || c.crowdSeed !== defaults.crowdSeed || c.users !== defaults.users ||
       c.attendees !== defaults.attendees || c.scene !== 'day') return;
@@ -650,7 +693,7 @@ function preloadOpening() {
   const standardHome = home && !linkParams.has('source') && !linkParams.has('inspect') &&
     matchesRequest(id, { ...c, probeGroup: [], probeAt: 130 }, 0, -1, false);
   if (home && !standardHome && saved.current) return;
-  if (referenceAvailable(id) && (!home || standardHome) && linkParams.get('quiet') !== '1' &&
+  if (!linkParams.has('crowd') && referenceAvailable(id) && (!home || standardHome) && linkParams.get('quiet') !== '1' &&
       linkParams.get('series') !== '8')
     firstRecording = { id, bytes: recordingBytes(id) };
   return optionalPath('2026/' + page + '-layout', { timeoutMs: 3000 });
@@ -658,7 +701,10 @@ function preloadOpening() {
 function openingLayout(id, input) {
   const bytes = firstLayout;
   firstLayout = null;
-  return bytes && startLayout(id, input, site, bytes);
+  const scene = bytes && startLayout(id, input, site, bytes);
+  if (scene && id === 'home' && !linkParams.has('crowd'))
+    verifiedHomeWalks.set(scene.base, referenceKey(input, scene.base));
+  return scene;
 }
 function recordingBytes(id) {
   return optionalPath('2026/' + id + '-reference', { timeoutMs: 6000 });
@@ -840,12 +886,10 @@ const mapMotion = () => currentForecast && !c.move ? { ...c, move: true } : c;
 function updateMap(reset) {
   if (shownKey !== geo + ':' + frame) {
     shownKey = geo + ':' + frame;
-    const cached = isScenario() && c.move && c.setMotion === 'festival'
-      ? fridayDisplay(story, packetConfig(), base, source, friend, dm, 60 * frame) : null;
-    // A custom four-hour plan can take seconds. Keep the starting crowd
-    // interactive until the packet worker sends its request-time map.
-    awaitingMap = !cached && !!frame && mapMotion().move && c.setMotion === 'festival' && c.venue2026;
-    shown = cached ?? { ...(awaitingMap ? base : movement(base, mapMotion(), 60 * frame)) };
+    // Load only the selected recorded layout from the worker. For an
+    // edited walk keep the opening crowd interactive while routes compile.
+    awaitingMap = !!frame && isSetMotion(base, mapMotion());
+    shown = { ...(awaitingMap ? base : movement(base, mapMotion(), 60 * frame)) };
     shown.density = densityOf(shown.people);
   }
   controls();
@@ -1138,6 +1182,10 @@ function campReport(beacon) {
 }
 function receive({ data: d }) {
   if (d.id !== version) return;
+  if (d.replayCrowd) {
+    if (!live) map.acceptReplayCrowd(packet()?.trials[d.trial], d.replayCrowd);
+    return;
+  }
   if (live) {
     if (d.heatReady && latest) map.setHeat(d.heatReady);
     return;
@@ -2060,6 +2108,10 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
     threshold = id < 0 ? hardware.reference : hardware.levels[id],
     margin = d.rssi - threshold;
   const loss = (v) => v.toFixed(1) + ' dB';
+  const shadow = (role, node, other) => {
+    const { loss: amount, placement, bearing } = bodyShadow(c, node, other);
+    return [role + ' · ' + placement + (bearing ? ' · ' + bearing : ''), loss(amount)];
+  };
   const crowns = canopyStats(site, dest.x, dest.y);
   const steps = preview ? chain(preview, id) : [];
   const sample = preview?.trial.forward[id];
@@ -2131,6 +2183,8 @@ function link(id, point, { from = source, snapshot = frame, walk, level, back, p
         ['Vegetation · ' + Math.round(d.canopy) + ' m', loss(d.forest)],
         ['Crowd in path', loss(d.crowd)],
         ['Carriers’ bodies', loss(d.body)],
+        shadow('Sender', origin, dest),
+        shadow('Receiver', dest, origin),
       ]) +
       obstacleReport(obstacles) +
       (id >= 0 && latest && (direct || level != null)
@@ -2358,7 +2412,7 @@ function advanced() {
   open(
     'Advanced settings',
     '<form id="tuning"><h3>Radio & propagation</h3>' +
-      '<p>Adjust how people carry radios under Crowd layout. Height and body loss below refer to a radio outside a backpack. Other placements sit lower.</p>' +
+      '<p>Adjust how people carry radios under Crowd layout. The model assumes a clip on the back of a pack. The wearer blocks more signal toward their front. A front pocket reverses this effect. The link details show each end’s estimated loss.</p>' +
       '<label>2026 buildings and vendors<input type="checkbox" name="structures" ' +
       (c.structures ? 'checked' : '') +
       '></label><p class="sub">Test estimated roofs, stages, vendor rows and tents. Uses the 2026 map and aerial photos. Recalculating paths can take longer on a phone.</p>' +
@@ -2908,6 +2962,7 @@ function wire() {
   $('cancelPick').onclick = cancelPick;
   document.addEventListener('keydown', (event) => {
     if (!dialog.open && event.key === 'Escape') {
+      if (viewer) return $('walkClose').click();
       if (!$('mapbox').hidden || !$('layerbox').hidden) {
         const button = $('mapbox').hidden ? $('layers') : $('basemap');
         mapMenu();
@@ -2919,6 +2974,7 @@ function wire() {
       else dismiss();
     }
   });
+  $('watchCrowd').onclick = () => openCrowd('path');
   $('layers').onclick = () => mapMenu('layers');
   $('basemap').onclick = () => mapMenu('basemap');
   for (const b of $('mapPlaces').children)
@@ -3146,9 +3202,10 @@ function updateParking() {
 }
 async function init() {
   status('Loading terrain and trees…');
+  const walkingOnly = linkParams.has('crowd');
   // A blocked worker must not prevent viewing the map or retrying startup.
   try {
-    startWorker();
+    if (!walkingOnly) startWorker();
   } catch (error) {
     console.error('Could not start radio worker', error);
   }
@@ -3158,7 +3215,7 @@ async function init() {
   ]);
   // Decode concurrently with the mandatory grids, and prepare the worker
   // as soon as its inputs are available. A missing cache triggers full RF.
-  pathRequest = Promise.all([grids, startupPaths && load(startupPaths + '.bin')])
+  if (!walkingOnly) pathRequest = Promise.all([grids, startupPaths && load(startupPaths + '.bin')])
     .then(([[ground, canopy], cache]) => {
       paths = cache;
       pathRequest = null;
@@ -3171,6 +3228,7 @@ async function init() {
       console.error('Could not prepare radio worker', error);
     });
   const layout = preloadOpening();
+  const opening = walkingOnly && layout && crowdOpening(linkParams.get('crowd'));
   wire();
   controls();
   $('loadTest').disabled = $('stories').disabled = $('panel').inert = $('editor').inert = true;
@@ -3181,6 +3239,15 @@ async function init() {
   map.setSite(site);
   if (layout) firstLayout = await Promise.race([layout, new Promise(resolve => setTimeout(resolve, 200))]);
   const params = new URLSearchParams(location.search);
+  if (walkingOnly) {
+    const cached = openingLayout('home', c);
+    base = cached?.base ?? generate(c, site);
+    shown = { ...base, density: densityOf(base.people) };
+    map.setScene(shown, c, 0, true);
+    status();
+    openCrowd(params.get('crowd'), cached && opening, true);
+    return;
+  }
   const entry = params.get('scenario');
   if (journeys.some(([id]) => id === entry)) startStory(entry);
   else {

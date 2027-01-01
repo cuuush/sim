@@ -1,0 +1,113 @@
+// node scripts/audit_walkways.mjs > walkways.json
+// Samples production movement (including local avoidance) on the mapped site.
+import { siteData } from './radio_audit.mjs';
+import { fridayFleet } from '../web/festival-program.mjs';
+import { festivalCycle, festivalReport } from '../web/festival-walk.mjs';
+import { setup } from '../web/journeys.mjs';
+import { festivalScenarios, generate, M, movement, webDefaults } from '../web/scene.mjs';
+import { festivalItineraries } from '../web/set-motion.mjs';
+import { waitingGate } from '../web/walk-queues.mjs';
+import { onWalkway } from '../web/walkway-membership.mjs';
+
+const site = siteData();
+const defaults = { ...webDefaults, ...festivalScenarios.day, scene: 'day' };
+const step = 5;
+const cell = (x, y) => (x >> 3) + (y >> 3) * 256;
+const area = (8 * M) ** 2;
+
+function stats(samples) {
+  if (!samples.length) return null;
+  samples.sort((a, b) => a - b);
+  const p = q => samples[Math.floor((samples.length - 1) * q)];
+  return { mean: samples.reduce((s, x) => s + x, 0) / samples.length,
+    p10: p(0.1), median: p(0.5), p90: p(0.9), max: p(1) };
+}
+
+function sample(base, config, plan, t) {
+  const a = movement(base, config, t).people, b = movement(base, config, t + step).people;
+  const busy = new Set(), waiting = { gate: 0, vendor: 0 }, serving = { gate: 0, vendor: 0 };
+  for (const q of plan.queues) {
+    if (q.arrival <= t && t < q.end) {
+      busy.add(q.person);
+      (t < q.start ? waiting : serving)[q.kind]++;
+    }
+  }
+  const grid = new Uint16Array(256 * 256);
+  for (let i = 0; i < a.length; i += 2) grid[cell(a[i], a[i + 1])]++;
+  const lane = { occupants: 0, withoutTour: 0, moved: 0, busy: 0, free: 0, freeMoved: 0, freeOver2: 0 };
+  const speeds = [], densities = [];
+  let gateFootprint = 0, allOver2 = 0, maxSpeed = 0;
+  for (let i = 0; i < a.length; i += 2) {
+    const x = a[i], y = a[i + 1], d = Math.hypot(x - b[i], y - b[i + 1]) * M;
+    const v = d / step;
+    if (v > 2) allOver2++;
+    maxSpeed = Math.max(maxSpeed, v);
+    if (waitingGate(x, y) >= 0) { gateFootprint++; continue; }
+    if (!onWalkway(x, y)) continue;
+    lane.occupants++;
+    if (!plan.tours[i / 2]) lane.withoutTour++;
+    if (d > 0.5) lane.moved++;
+    if (busy.has(i / 2)) { lane.busy++; continue; }
+    lane.free++;
+    if (d > 0.5) lane.freeMoved++;
+    if (v > 2) lane.freeOver2++;
+    speeds.push(v);
+    densities.push(grid[cell(x, y)] / area);
+  }
+  const speed = stats(speeds);
+  return { t, waiting, serving, gateFootprint, lane, speed,
+    medianStepM: speed && speed.median * step, density: stats(densities), allOver2, maxSpeed };
+}
+
+function attractions(plan) {
+  const spots = {};
+  for (const tour of plan.tours) {
+    const leg = tour?.legs[0];
+    if (!leg?.lookAt) continue;
+    const { name, duration, path } = leg;
+    const visit = spots[name] ??= { visitors: 0, visits: 0, under250m: 0, dwell: [] };
+    visit.visitors++;
+    visit.visits += festivalCycle / tour.period;
+    visit.dwell.push(tour.starts[1] - tour.starts[0] - duration);
+    let distance = 0;
+    for (let i = 3; i < path.length; i += 3)
+      distance += M * Math.hypot(path[i] - path[i - 3], path[i + 1] - path[i - 2]);
+    if (distance < 250) visit.under250m++;
+  }
+  for (const spot of Object.values(spots)) spot.dwell = stats(spot.dwell);
+  return spots;
+}
+
+function audit(id) {
+  const day = { ...defaults, move: true, setMotion: 'festival' };
+  const { base, config } = id === 'day' ? { base: generate(day, site), config: day }
+    : setup(fridayFleet(defaults), id, site);
+  const plan = festivalItineraries(base, config);
+  const { origins, sampled, connected, ...report } = festivalReport(plan);
+  const zones = ['stage', 'camp', 'pathsAndGates'].map((zone, i) => ({
+    zone, population: origins[i], sampled: sampled[i], connected: connected[i], travelers: 0, onLane: 0,
+  }));
+  for (let p = 0; p < base.people.length / 2; p++) {
+    const z = zones[p < origins[0] ? 0 : p < origins[0] + origins[1] ? 1 : 2];
+    if (plan.tours[p]) z.travelers++;
+    const x = base.people[2 * p], y = base.people[2 * p + 1];
+    if (waitingGate(x, y) < 0 && onWalkway(x, y)) z.onLane++;
+  }
+  return { id, people: base.people.length / 2, users: config.users, seed: config.seed, crowdSeed: config.crowdSeed, moveShare: config.moveShare,
+    zones, ...report, attractions: attractions(plan), samples: [0, 120, 7200, festivalCycle - 10].map(t => sample(base, config, plan, t)) };
+}
+
+const result = {
+  definitions: {
+    scenarios: 'Festival walking, no message intervention. Afternoon, Friday Ranch meetup, Friday night break.',
+    t: 'Simulation seconds. Gate and vendor report p90 and max waits in seconds over all scheduled visits.',
+    lane: 'Public footways at t excluding the gate holding areas. Zones are seed categories, onLane is geometric.',
+    busy: 'Scheduled waiting or service at t. Waiting and serving totals cover the entire site. Free excludes busy.',
+    moved: 'Net displacement greater than 0.5 m over the next 5 s, including collision avoidance.',
+    speed: 'Net m/s over 5 s for all free lane occupants. allOver2 and maxSpeed include everyone on site.',
+    attractions: 'Distinct visitors, total visits in four hours, and visitors walking under 250 m. Dwell seconds include waiting for companions.',
+    density: 'People per square metre in each free lane occupant’s 12 m square, counting everyone in that cell.',
+  },
+  cases: ['day', 'friday-meet', 'friday-break'].map(audit),
+};
+console.log(JSON.stringify(result, (_, v) => typeof v === 'number' ? +v.toFixed(4) : v, 2));

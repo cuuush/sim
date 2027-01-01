@@ -164,7 +164,11 @@ export function driveStream(timer, stream, draw, visible) {
     setVisible(value) {
       if (visible === value || destroyed) return;
       visible = value;
-      timer.tick(performance.now());
+      // Exit keeps this network running behind the map. Account for
+      // elapsed time at the chosen rate before dropping fast-forward.
+      const now = performance.now();
+      if (!visible && timer.speed > 1) timer.rate(1, now);
+      else timer.tick(now);
       refresh();
     },
     destroy() {
@@ -512,6 +516,7 @@ export function createLive(element, {
     setVisible(value) {
       second = -1;
       driver.setVisible(value);
+      rate.value = timer.speed;
     },
     play: () => playback(true),
     pause: () => playback(false),

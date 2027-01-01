@@ -1,0 +1,767 @@
+{
+  "definitions": {
+    "scenarios": "Festival walking, no message intervention. Afternoon, Friday Ranch meetup, Friday night break.",
+    "t": "Simulation seconds. Gate and vendor report p90 and max waits in seconds over all scheduled visits.",
+    "lane": "Public footways at t excluding the gate holding areas. Zones are seed categories, onLane is geometric.",
+    "busy": "Scheduled waiting or service at t. Waiting and serving totals cover the entire site. Free excludes busy.",
+    "moved": "Net displacement greater than 0.5 m over the next 5 s, including collision avoidance.",
+    "speed": "Net m/s over 5 s for all free lane occupants. allOver2 and maxSpeed include everyone on site.",
+    "attractions": "Distinct visitors, total visits in four hours, and visitors walking under 250 m. Dwell seconds include waiting for companions.",
+    "density": "People per square metre in each free lane occupant’s 12 m square, counting everyone in that cell."
+  },
+  "cases": [
+    {
+      "id": "day",
+      "people": 50000,
+      "users": 500,
+      "seed": 42,
+      "crowdSeed": 2025,
+      "moveShare": 5,
+      "zones": [
+        {
+          "zone": "stage",
+          "population": 21000,
+          "sampled": 15020,
+          "connected": 15020,
+          "travelers": 12902,
+          "onLane": 340
+        },
+        {
+          "zone": "camp",
+          "population": 16500,
+          "sampled": 11593,
+          "connected": 11016,
+          "travelers": 7704,
+          "onLane": 10
+        },
+        {
+          "zone": "pathsAndGates",
+          "population": 12500,
+          "sampled": 10773,
+          "connected": 10598,
+          "travelers": 9284,
+          "onLane": 6013
+        }
+      ],
+      "travelers": 29890,
+      "gate": {
+        "visits": 15403,
+        "delayed": 3809,
+        "p90": 190.7743,
+        "max": 962.5844
+      },
+      "vendor": {
+        "visits": 7703,
+        "delayed": 3343,
+        "p90": 39.4492,
+        "max": 123.9831
+      },
+      "attractions": {
+        "Silent Disco": {
+          "visitors": 432,
+          "visits": 823,
+          "under250m": 193,
+          "dwell": {
+            "mean": 848.8739,
+            "p10": 531.6782,
+            "median": 828.3222,
+            "p90": 1220.8589,
+            "max": 1454.7103
+          }
+        },
+        "Giving Tree": {
+          "visitors": 339,
+          "visits": 620,
+          "under250m": 29,
+          "dwell": {
+            "mean": 256.7682,
+            "p10": 162.235,
+            "median": 262.6961,
+            "p90": 342.3579,
+            "max": 622.7938
+          }
+        },
+        "The Chapel": {
+          "visitors": 1093,
+          "visits": 2039,
+          "under250m": 467,
+          "dwell": {
+            "mean": 381.159,
+            "p10": 218.2626,
+            "median": 379.64,
+            "p90": 544.2049,
+            "max": 788.1457
+          }
+        },
+        "Sherwood Forest · Memorial Trees": {
+          "visitors": 578,
+          "visits": 1101,
+          "under250m": 251,
+          "dwell": {
+            "mean": 317.8374,
+            "p10": 176.193,
+            "median": 311.7421,
+            "p90": 448.9715,
+            "max": 756.4214
+          }
+        }
+      },
+      "samples": [
+        {
+          "t": 0,
+          "waiting": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "gateFootprint": 641,
+          "lane": {
+            "occupants": 6363,
+            "withoutTour": 0,
+            "moved": 6357,
+            "busy": 0,
+            "free": 6363,
+            "freeMoved": 6357,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 1.0957,
+            "p10": 0.8529,
+            "median": 1.1139,
+            "p90": 1.34,
+            "max": 1.4981
+          },
+          "medianStepM": 5.5697,
+          "density": {
+            "mean": 0.1295,
+            "p10": 0.0486,
+            "median": 0.1111,
+            "p90": 0.2361,
+            "max": 1.2361
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4981
+        },
+        {
+          "t": 120,
+          "waiting": {
+            "gate": 739,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 23,
+            "vendor": 0
+          },
+          "gateFootprint": 729,
+          "lane": {
+            "occupants": 6562,
+            "withoutTour": 0,
+            "moved": 6538,
+            "busy": 53,
+            "free": 6509,
+            "freeMoved": 6509,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 0.922,
+            "p10": 0.8052,
+            "median": 0.926,
+            "p90": 1.0571,
+            "max": 1.4324
+          },
+          "medianStepM": 4.63,
+          "density": {
+            "mean": 0.1841,
+            "p10": 0.0556,
+            "median": 0.1667,
+            "p90": 0.3264,
+            "max": 0.9236
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.489
+        },
+        {
+          "t": 7200,
+          "waiting": {
+            "gate": 0,
+            "vendor": 15
+          },
+          "serving": {
+            "gate": 9,
+            "vendor": 32
+          },
+          "gateFootprint": 96,
+          "lane": {
+            "occupants": 10101,
+            "withoutTour": 0,
+            "moved": 10096,
+            "busy": 9,
+            "free": 10092,
+            "freeMoved": 10092,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 0.9834,
+            "p10": 0.8183,
+            "median": 0.9652,
+            "p90": 1.1938,
+            "max": 1.4981
+          },
+          "medianStepM": 4.8261,
+          "density": {
+            "mean": 0.2353,
+            "p10": 0.0833,
+            "median": 0.2083,
+            "p90": 0.4167,
+            "max": 1.2639
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4981
+        },
+        {
+          "t": 14390,
+          "waiting": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "gateFootprint": 429,
+          "lane": {
+            "occupants": 6546,
+            "withoutTour": 0,
+            "moved": 6546,
+            "busy": 0,
+            "free": 6546,
+            "freeMoved": 6546,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 1.0874,
+            "p10": 0.86,
+            "median": 1.0875,
+            "p90": 1.3241,
+            "max": 1.4987
+          },
+          "medianStepM": 5.4375,
+          "density": {
+            "mean": 0.1756,
+            "p10": 0.0625,
+            "median": 0.1319,
+            "p90": 0.3542,
+            "max": 1.8125
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4987
+        }
+      ]
+    },
+    {
+      "id": "friday-meet",
+      "people": 50000,
+      "users": 500,
+      "seed": 42,
+      "crowdSeed": 2025,
+      "moveShare": 5,
+      "zones": [
+        {
+          "zone": "stage",
+          "population": 14000,
+          "sampled": 10052,
+          "connected": 10052,
+          "travelers": 9615,
+          "onLane": 262
+        },
+        {
+          "zone": "camp",
+          "population": 20500,
+          "sampled": 14523,
+          "connected": 13840,
+          "travelers": 9815,
+          "onLane": 10
+        },
+        {
+          "zone": "pathsAndGates",
+          "population": 15500,
+          "sampled": 13408,
+          "connected": 13191,
+          "travelers": 11622,
+          "onLane": 7521
+        }
+      ],
+      "travelers": 31052,
+      "gate": {
+        "visits": 17137,
+        "delayed": 6223,
+        "p90": 273.628,
+        "max": 1240.9596
+      },
+      "vendor": {
+        "visits": 7304,
+        "delayed": 2794,
+        "p90": 35.5656,
+        "max": 140.8716
+      },
+      "attractions": {
+        "Silent Disco": {
+          "visitors": 440,
+          "visits": 845,
+          "under250m": 219,
+          "dwell": {
+            "mean": 869.2165,
+            "p10": 559.4124,
+            "median": 851.1942,
+            "p90": 1232.1125,
+            "max": 1357.0212
+          }
+        },
+        "Giving Tree": {
+          "visitors": 287,
+          "visits": 537,
+          "under250m": 55,
+          "dwell": {
+            "mean": 240.8898,
+            "p10": 139.3282,
+            "median": 232.1334,
+            "p90": 341.8681,
+            "max": 358.4214
+          }
+        },
+        "The Chapel": {
+          "visitors": 1134,
+          "visits": 2149,
+          "under250m": 503,
+          "dwell": {
+            "mean": 387.5024,
+            "p10": 225.2235,
+            "median": 388.8306,
+            "p90": 557.8534,
+            "max": 737.3121
+          }
+        },
+        "Sherwood Forest · Memorial Trees": {
+          "visitors": 601,
+          "visits": 1149,
+          "under250m": 217,
+          "dwell": {
+            "mean": 302.196,
+            "p10": 151.1865,
+            "median": 303.9784,
+            "p90": 440.0548,
+            "max": 835.3344
+          }
+        }
+      },
+      "samples": [
+        {
+          "t": 0,
+          "waiting": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "gateFootprint": 730,
+          "lane": {
+            "occupants": 7793,
+            "withoutTour": 0,
+            "moved": 7787,
+            "busy": 0,
+            "free": 7793,
+            "freeMoved": 7787,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 1.0981,
+            "p10": 0.8602,
+            "median": 1.1161,
+            "p90": 1.3388,
+            "max": 1.4991
+          },
+          "medianStepM": 5.5805,
+          "density": {
+            "mean": 0.1478,
+            "p10": 0.0625,
+            "median": 0.1389,
+            "p90": 0.2431,
+            "max": 0.9792
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4991
+        },
+        {
+          "t": 120,
+          "waiting": {
+            "gate": 920,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 25,
+            "vendor": 0
+          },
+          "gateFootprint": 891,
+          "lane": {
+            "occupants": 7636,
+            "withoutTour": 0,
+            "moved": 7608,
+            "busy": 53,
+            "free": 7583,
+            "freeMoved": 7583,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 0.9177,
+            "p10": 0.8022,
+            "median": 0.927,
+            "p90": 1.0538,
+            "max": 1.4746
+          },
+          "medianStepM": 4.635,
+          "density": {
+            "mean": 0.2218,
+            "p10": 0.0694,
+            "median": 0.2083,
+            "p90": 0.375,
+            "max": 1.0625
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4968
+        },
+        {
+          "t": 7200,
+          "waiting": {
+            "gate": 0,
+            "vendor": 9
+          },
+          "serving": {
+            "gate": 18,
+            "vendor": 48
+          },
+          "gateFootprint": 114,
+          "lane": {
+            "occupants": 11253,
+            "withoutTour": 0,
+            "moved": 11220,
+            "busy": 36,
+            "free": 11217,
+            "freeMoved": 11216,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 0.9924,
+            "p10": 0.8233,
+            "median": 0.9738,
+            "p90": 1.2095,
+            "max": 1.5702
+          },
+          "medianStepM": 4.869,
+          "density": {
+            "mean": 0.2555,
+            "p10": 0.0903,
+            "median": 0.2431,
+            "p90": 0.4583,
+            "max": 0.5972
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.5702
+        },
+        {
+          "t": 14390,
+          "waiting": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "gateFootprint": 460,
+          "lane": {
+            "occupants": 8047,
+            "withoutTour": 0,
+            "moved": 8047,
+            "busy": 0,
+            "free": 8047,
+            "freeMoved": 8047,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 1.0872,
+            "p10": 0.8567,
+            "median": 1.0866,
+            "p90": 1.3222,
+            "max": 1.51
+          },
+          "medianStepM": 5.433,
+          "density": {
+            "mean": 0.2018,
+            "p10": 0.0694,
+            "median": 0.1597,
+            "p90": 0.4306,
+            "max": 1.8819
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.51
+        }
+      ]
+    },
+    {
+      "id": "friday-break",
+      "people": 50000,
+      "users": 500,
+      "seed": 42,
+      "crowdSeed": 2025,
+      "moveShare": 5,
+      "zones": [
+        {
+          "zone": "stage",
+          "population": 33500,
+          "sampled": 23889,
+          "connected": 23889,
+          "travelers": 20796,
+          "onLane": 788
+        },
+        {
+          "zone": "camp",
+          "population": 10000,
+          "sampled": 7050,
+          "connected": 6738,
+          "travelers": 3659,
+          "onLane": 2
+        },
+        {
+          "zone": "pathsAndGates",
+          "population": 6500,
+          "sampled": 5830,
+          "connected": 5753,
+          "travelers": 4831,
+          "onLane": 3860
+        }
+      ],
+      "travelers": 29286,
+      "gate": {
+        "visits": 11494,
+        "delayed": 794,
+        "p90": 0,
+        "max": 338.7986
+      },
+      "vendor": {
+        "visits": 8027,
+        "delayed": 3447,
+        "p90": 35.7523,
+        "max": 105.6451
+      },
+      "attractions": {
+        "Silent Disco": {
+          "visitors": 508,
+          "visits": 968,
+          "under250m": 136,
+          "dwell": {
+            "mean": 895.5889,
+            "p10": 566.8328,
+            "median": 900.1982,
+            "p90": 1257.0151,
+            "max": 1317.0106
+          }
+        },
+        "Giving Tree": {
+          "visitors": 410,
+          "visits": 740,
+          "under250m": 71,
+          "dwell": {
+            "mean": 229.7751,
+            "p10": 148.6804,
+            "median": 221.8743,
+            "p90": 338.2747,
+            "max": 374.5347
+          }
+        },
+        "The Chapel": {
+          "visitors": 1042,
+          "visits": 1933,
+          "under250m": 264,
+          "dwell": {
+            "mean": 394.4559,
+            "p10": 224.6829,
+            "median": 401.2148,
+            "p90": 552.757,
+            "max": 1020.274
+          }
+        },
+        "Sherwood Forest · Memorial Trees": {
+          "visitors": 586,
+          "visits": 1120,
+          "under250m": 208,
+          "dwell": {
+            "mean": 311.4415,
+            "p10": 165.2492,
+            "median": 312.7844,
+            "p90": 446.7136,
+            "max": 961.4549
+          }
+        }
+      },
+      "samples": [
+        {
+          "t": 0,
+          "waiting": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "gateFootprint": 73,
+          "lane": {
+            "occupants": 4650,
+            "withoutTour": 0,
+            "moved": 4649,
+            "busy": 0,
+            "free": 4650,
+            "freeMoved": 4649,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 1.1036,
+            "p10": 0.8501,
+            "median": 1.1162,
+            "p90": 1.3416,
+            "max": 1.4994
+          },
+          "medianStepM": 5.581,
+          "density": {
+            "mean": 0.174,
+            "p10": 0.0347,
+            "median": 0.0764,
+            "p90": 0.5417,
+            "max": 1.5069
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4994
+        },
+        {
+          "t": 120,
+          "waiting": {
+            "gate": 140,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 19,
+            "vendor": 0
+          },
+          "gateFootprint": 156,
+          "lane": {
+            "occupants": 5117,
+            "withoutTour": 0,
+            "moved": 5100,
+            "busy": 29,
+            "free": 5088,
+            "freeMoved": 5087,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 0.9258,
+            "p10": 0.7954,
+            "median": 0.9297,
+            "p90": 1.0601,
+            "max": 1.3884
+          },
+          "medianStepM": 4.6483,
+          "density": {
+            "mean": 0.218,
+            "p10": 0.0486,
+            "median": 0.1389,
+            "p90": 0.4722,
+            "max": 1.2569
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4803
+        },
+        {
+          "t": 7200,
+          "waiting": {
+            "gate": 0,
+            "vendor": 12
+          },
+          "serving": {
+            "gate": 16,
+            "vendor": 42
+          },
+          "gateFootprint": 88,
+          "lane": {
+            "occupants": 8003,
+            "withoutTour": 0,
+            "moved": 7973,
+            "busy": 41,
+            "free": 7962,
+            "freeMoved": 7962,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 0.9774,
+            "p10": 0.8166,
+            "median": 0.9587,
+            "p90": 1.1908,
+            "max": 1.5599
+          },
+          "medianStepM": 4.7936,
+          "density": {
+            "mean": 0.2827,
+            "p10": 0.0556,
+            "median": 0.2222,
+            "p90": 0.5278,
+            "max": 1.2986
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.5599
+        },
+        {
+          "t": 14390,
+          "waiting": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "serving": {
+            "gate": 0,
+            "vendor": 0
+          },
+          "gateFootprint": 45,
+          "lane": {
+            "occupants": 4640,
+            "withoutTour": 0,
+            "moved": 4640,
+            "busy": 0,
+            "free": 4640,
+            "freeMoved": 4640,
+            "freeOver2": 0
+          },
+          "speed": {
+            "mean": 1.0879,
+            "p10": 0.8571,
+            "median": 1.093,
+            "p90": 1.3227,
+            "max": 1.4991
+          },
+          "medianStepM": 5.4648,
+          "density": {
+            "mean": 0.1848,
+            "p10": 0.0417,
+            "median": 0.0903,
+            "p90": 0.5347,
+            "max": 1.4931
+          },
+          "allOver2": 0,
+          "maxSpeed": 1.4991
+        }
+      ]
+    }
+  ]
+}

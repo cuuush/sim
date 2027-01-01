@@ -1,0 +1,265 @@
+{
+  "scenario": "day",
+  "attendees": 50000,
+  "users": 500,
+  "crowdSeed": 2025,
+  "seed": 42,
+  "travelers": 29890,
+  "partiesBySize": {
+    "1": 3771,
+    "2": 5356,
+    "3": 2963,
+    "4": 1125,
+    "5": 382,
+    "6": 2,
+    "7": 1,
+    "8": 3,
+    "13": 5
+  },
+  "multiPersonParties": 9837,
+  "groupedTravelers": 26119,
+  "identity": "partyId",
+  "definitions": {
+    "units": "Metres on the site. Thresholds describe separation, not measured festival norms.",
+    "sampled": "48 staggered snapshots over four hours including sidesteps. Distances exclude solo travelers and people without tours.",
+    "pairs": "One observation per unordered pair per snapshot. Walking and dwelling require the same leg or stop number. Mixed phases, service and splits separate. Both home omitted.",
+    "walkingNearest": "Nearest companion on the same leg for each walker with one. groupedWalking includes those without one. Span covers the whole party walking one leg.",
+    "routes": "One observation per pair, comparing planned positions before sidesteps, independent of time spent at each stop.",
+    "destinations": "Pairs reaching different named places or ending over 20 m apart within one place, by first and second stop.",
+    "radio": "Radio pairs carry two handhelds. Local walking covers all other pairs. Crew members can start far apart.",
+    "split": "Nearest non-splitting companion per side trip, at midpoint of visit and one second after rejoining. Subgroup measures two people away together in snapshots."
+  },
+  "pairs": {
+    "walking": {
+      "n": 328700,
+      "median": 1.124,
+      "p90": 6.856,
+      "p95": 13.953,
+      "max": 1854.978,
+      "within2Pct": 67.712,
+      "within5Pct": 87.281,
+      "over20Pct": 3.633
+    },
+    "firstLeg": {
+      "n": 109248,
+      "median": 1.125,
+      "p90": 11.046,
+      "p95": 24.304,
+      "max": 1854.978,
+      "within2Pct": 60.862,
+      "within5Pct": 80.158,
+      "over20Pct": 5.753
+    },
+    "betweenVisits": {
+      "n": 115998,
+      "median": 1.11,
+      "p90": 2.25,
+      "p95": 3.375,
+      "max": 679.229,
+      "within2Pct": 79.922,
+      "within5Pct": 96.659,
+      "over20Pct": 1.815
+    },
+    "returning": {
+      "n": 103454,
+      "median": 1.176,
+      "p90": 7.907,
+      "p95": 14.355,
+      "max": 1548.945,
+      "within2Pct": 61.254,
+      "within5Pct": 84.289,
+      "over20Pct": 3.433
+    },
+    "dwelling": {
+      "n": 411028,
+      "median": 1.272,
+      "p90": 2.247,
+      "p95": 2.77,
+      "max": 688.232,
+      "within2Pct": 86.076,
+      "within5Pct": 97.891,
+      "over20Pct": 0.672
+    },
+    "queueOrService": {
+      "n": 3775,
+      "median": 4.2,
+      "p90": 25.517,
+      "p95": 312.264,
+      "max": 1482.71,
+      "within2Pct": 27.921,
+      "within5Pct": 55.762,
+      "over20Pct": 13.695
+    },
+    "mixed": {
+      "n": 9527,
+      "median": 319.826,
+      "p90": 1099.738,
+      "p95": 1339.87,
+      "max": 1993.583,
+      "within2Pct": 1.249,
+      "within5Pct": 3.852,
+      "over20Pct": 87.95
+    },
+    "plannedSplit": {
+      "n": 2313,
+      "median": 24.963,
+      "p90": 36.65,
+      "p95": 38.405,
+      "max": 41.341,
+      "within2Pct": 1.6,
+      "within5Pct": 3.891,
+      "over20Pct": 69.823
+    },
+    "subgroup": {
+      "n": 53,
+      "median": 0.975,
+      "p90": 0.975,
+      "p95": 0.978,
+      "max": 1.33,
+      "within2Pct": 100,
+      "within5Pct": 100,
+      "over20Pct": 0
+    },
+    "radioWalking": {
+      "n": 5079,
+      "median": 3.483,
+      "p90": 681.894,
+      "p95": 952.976,
+      "max": 1854.978,
+      "within2Pct": 37.665,
+      "within5Pct": 54.105,
+      "over20Pct": 41.425
+    },
+    "localWalking": {
+      "n": 323621,
+      "median": 1.124,
+      "p90": 6.41,
+      "p95": 12.536,
+      "max": 679.229,
+      "within2Pct": 68.183,
+      "within5Pct": 87.802,
+      "over20Pct": 3.04
+    },
+    "radioBetweenVisits": {
+      "n": 2146,
+      "median": 1.125,
+      "p90": 3.375,
+      "p95": 4.467,
+      "max": 90.801,
+      "within2Pct": 69.991,
+      "within5Pct": 96.132,
+      "over20Pct": 0.839
+    },
+    "radioDwelling": {
+      "n": 16389,
+      "median": 1.362,
+      "p90": 2.294,
+      "p95": 2.664,
+      "max": 40.838,
+      "within2Pct": 80.359,
+      "within5Pct": 99.152,
+      "over20Pct": 0.092
+    }
+  },
+  "groupedWalking": 339118,
+  "walkingNearest": {
+    "n": 337619,
+    "median": 1.067,
+    "p90": 4.202,
+    "p95": 8.922,
+    "max": 1854.978,
+    "within2Pct": 82.965,
+    "within5Pct": 91.339,
+    "over20Pct": 2.232
+  },
+  "walkingSpan": {
+    "n": 125365,
+    "median": 1.234,
+    "p90": 9.101,
+    "p95": 16.461,
+    "max": 1854.978,
+    "within2Pct": 60.576,
+    "within5Pct": 83.782,
+    "over20Pct": 4.102
+  },
+  "routes": {
+    "atStart": {
+      "n": 25340,
+      "median": 5.55,
+      "p90": 10.345,
+      "p95": 11.87,
+      "max": 2082.134,
+      "within2Pct": 10.379,
+      "within5Pct": 44.049,
+      "over20Pct": 2.995
+    },
+    "radioAtStart": {
+      "n": 773,
+      "median": 655.68,
+      "p90": 1369.185,
+      "p95": 1548.741,
+      "max": 2082.134,
+      "within2Pct": 0.129,
+      "within5Pct": 0.388,
+      "over20Pct": 98.189
+    },
+    "firstStop": {
+      "n": 25340,
+      "median": 1.315,
+      "p90": 2.694,
+      "p95": 4.285,
+      "max": 688.232,
+      "within2Pct": 81.046,
+      "within5Pct": 95.959,
+      "over20Pct": 1.085
+    },
+    "secondStop": {
+      "n": 25340,
+      "median": 1.266,
+      "p90": 2.179,
+      "p95": 2.641,
+      "max": 663.484,
+      "within2Pct": 87.289,
+      "within5Pct": 98.264,
+      "over20Pct": 0.781
+    },
+    "differentDestination": [
+      3,
+      10
+    ],
+    "sameDestinationOver20": [
+      272,
+      188
+    ]
+  },
+  "split": {
+    "parties": 821,
+    "durationSeconds": {
+      "n": 868,
+      "median": 330.153,
+      "p90": 450.171,
+      "p95": 470.454,
+      "max": 514.89
+    },
+    "away": {
+      "n": 868,
+      "median": 26,
+      "p90": 36.582,
+      "p95": 38.322,
+      "max": 40.916,
+      "within2Pct": 0,
+      "within5Pct": 0,
+      "over20Pct": 78.917
+    },
+    "rejoined": {
+      "n": 868,
+      "median": 0.913,
+      "p90": 1.423,
+      "p95": 1.508,
+      "max": 3.594,
+      "within2Pct": 99.424,
+      "within5Pct": 100,
+      "over20Pct": 0
+    }
+  }
+}

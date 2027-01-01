@@ -30,21 +30,23 @@ export function captureFrames(scans, frame, trial) {
 export function replayFrames(base, site, frames) {
   const route = [];
   for (const [minute, { changed, radios }] of Object.entries(frames)) {
-    let terrain;
+    let terrain, people;
     const nodes = base.nodes.slice();
     for (const [index, pose] of radios) nodes[index] = { ...nodes[index], ...pose };
     route[minute] = {
       nodes,
-      get terrain() {
-        if (!terrain) {
-          const people = base.people.slice();
+      get people() {
+        if (!people) {
+          people = base.people.slice();
           for (let i = 0; i < changed.length; i += 3) {
             people[changed[i]] = changed[i + 1];
             people[changed[i] + 1] = changed[i + 2];
           }
-          terrain = { ...site, density: densityOf(people) };
         }
-        return terrain;
+        return people;
+      },
+      get terrain() {
+        return terrain ??= { ...site, density: densityOf(this.people) };
       },
     };
   }
