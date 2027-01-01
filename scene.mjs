@@ -176,6 +176,7 @@ export const defaults = {
   forest: 1,
   structures: false,
   squadShare: 65,
+  squadKeysByCrew: false,
   variedSquads: false, // Historic trials partitioned the fleet into groups of five.
   privatePositionShare: 100,
   forestPositions: true,
@@ -185,6 +186,7 @@ export const defaults = {
   shadow: 5,
   relay: 100,
   traffic: 1, // Historical multiplier for old presets and published experiments.
+  conversationReplyShare: 0,
   messagesPerHour: null, // null follows the handheld count until a total is chosen.
   textMix: null, // Optional percentages of new routine messages, excluding surges.
   shortTexts: false,
@@ -236,8 +238,9 @@ export const interactiveDefaults = {
 export const planningDefaults = { ...interactiveDefaults, beacons: 10, independentBackoff: true };
 // The web UI opens on Turbo. Keep the published EF27 reference runs on MediumFast.
 export const webDefaults = {
-  ...planningDefaults, preset: 'MediumTurbo', venue2026: true,
-  nearbySquads: true, stableDevices: true, setMotion: 'during', moveShare: 5, departShare: 40, setStage: 1,
+  ...planningDefaults, preset: 'MediumTurbo', venue2026: true, phoneIngress: true,
+  nearbySquads: true, separateProbeGroup: true, stableDevices: true,
+  setMotion: 'during', moveShare: 5, departShare: 40, setStage: 1,
   carryMix: { clip: 80, pack: 20, pocket: 0 }, squadShare: 100, variedSquads: true,
 };
 

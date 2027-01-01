@@ -149,6 +149,19 @@ function wearable(node, ux, uy) {
   return mode ? mode.wear * (1 + mode.facing * facing) : 1 + 0.5 * facing;
 }
 
+// One synchronous ray at a time per worker. Reuse ~93 KiB for even the
+// map diagonal at 75 cm spacing. No buffer escapes into the returned
+// profile. Float64 keeps clearances identical to recomputing the ray.
+const rayCapacity = Math.ceil(Math.SQRT2 * (HIGH - LOW) * M / 0.75);
+function rayBuffers(size) {
+  return {
+    clearances: new Float64Array(size),
+    cells: new Int32Array(size),
+    tops: new Float64Array(size),
+  };
+}
+const scratch = rayBuffers(rayCapacity);
+
 export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacles = null) {
   const { ground, trees, density, canopy: fine, cars } = site;
   const ha = antennaHeight(c, a),
@@ -176,6 +189,7 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
   const sampleCars = parking && !site.ignoreRoofs;
   const steps = Math.ceil(d / (parking ? 0.75 : fine || c.structures ? 1.5 : 3)),
     step = d / steps;
+  const { clearances, cells, tops } = steps <= rayCapacity ? scratch : rayBuffers(steps);
   const curvature = (d * d) / (2 * (4 / 3) * 6371000);
   let canopy = 0,
     people = 0,
@@ -191,99 +205,92 @@ export function pathLoss(site, c, a, b, profile = null, exposure = null, obstacl
     metalR = 0,
     under = false,
     canReflect = true;
-  // First determine both horizons using the direct segment. A second pass is
-  // needed only when terrain lifts the integration path above that segment.
-  for (let pass = 0; pass < 2; pass++) {
-    if (pass && !left) break;
-    canopy = 0;
-    people = 0;
-    sharedCanopy = sharedPeople = 0;
-    for (let i = 0; i < steps; i++) {
-      const u = (i + 0.5) / steps,
-        q = 1 - u;
-      const x = ax + dx * u - LOW,
-        y = ay + dy * u - LOW;
-      const cell = (y >> 1) * W + (x >> 1);
-      const earth = ground[cell] + curvature * u * q,
-        ray = za + (zb - za) * u;
-      let h = ray - earth,
-        car = 0,
-        r = 0;
-      if (!pass) {
-        car = sampleCars ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
-        // The same sloping, curvature-corrected ray used for vehicles.
-        // Take one peak per footprint, also when bare earth blocks the ray.
-        const screen = screens && screens[(y | 0) * 2 * W + (x | 0)];
-        // Height-dependent and narrow screens use continuous intersections
-        // below, even when their drawing also occupies a coarse cell.
-        if (screen && !structures[screen - 1].rfClass) {
-          const s = structures[screen - 1];
-          const nu = (Math.SQRT2 * (s.height - h)) / Math.sqrt(wavelength * d * u * q);
-          peaks ??= new Map();
-          if (nu > (peaks.get(s) ?? -Infinity)) peaks.set(s, nu);
-          if (profile && h <= s.height) canReflect = false;
-        }
-        if (h < 0) {
-          left = Math.max(left, -h / u);
-          right = Math.max(right, -h / q);
-        }
-        if (car && car > h) {
-          metalL = Math.max(metalL, (car - h) / u);
-          metalR = Math.max(metalR, (car - h) / q);
-        }
-        // Once terrain blocks a path, both diffraction terms will use
-        // horizon slopes and a second pass will integrate the clutter.
-        // Skip discarded work, retaining every sample for a drawn profile.
-        if (left && !profile) continue;
-        r = Math.sqrt(wavelength * d * u * q);
-        const vi = (-Math.SQRT2 * h) / r;
-        if (vi > v) {
-          v = vi;
-          ridge = u;
-        }
-        if (car) carV = Math.max(carV, (Math.SQRT2 * (car - h)) / r);
-        if (profile) {
-          if (car && !under && car > h) roofs++;
-          under = car > 0 && car > h;
-          if (h - car + clearance < 2 * Math.min(q * ha, u * hb)) canReflect = false;
-        }
-      } else {
-        // Correct the terrain path before integrating forest and crowd.
-        // The virtual obstacle formed by two roofs can be far above either
-        // roof. Using that height for foliage would erase intervening woods.
-        const rise = Math.min(left * u, right * q);
-        h += rise;
-        if (profile) profile[i].path = ray + rise;
-      }
-      const top = fine ? fine[(y | 0) * 2 * W + (x | 0)] : trees[cell];
-      if (top && h < top) canopy += step;
-      if (h < 2.05 || (profile && !pass)) {
-        let rho = density[cell];
-        if (rho) {
-          if (carrierA >= 0 && u * d < reachA) rho -= contribution(cell, carrierA);
-          if (carrierB >= 0 && q * d < reachB) rho -= contribution(cell, carrierB);
-          rho = Math.max(0, rho);
-          if (h < 2.05) {
-            const amount = rho * step * clamp((2.05 - h) / 0.6, 0, 1);
-            people += amount;
-            if (exposure && top && h < top && amount > 0) {
-              sharedCanopy += step;
-              sharedPeople += amount;
-            }
-          }
-        }
-        if (profile && !pass) {
-          const sample = { u, earth, top, car, ray, r, density: rho, path: ray };
-          if (screens) {
-            const id = screens[(y | 0) * 2 * W + (x | 0)];
-            if (id && !structures[id - 1].rfClass) sample.screen = structures[id - 1];
-          }
-          profile.push(sample);
-        }
-      }
+  // Trace the direct ray once, keeping the terrain samples until the
+  // horizons are known. A hill can raise the path over an earlier tree.
+  for (let i = 0; i < steps; i++) {
+    const u = (i + 0.5) / steps,
+      q = 1 - u;
+    const x = ax + dx * u - LOW,
+      y = ay + dy * u - LOW;
+    const cell = (y >> 1) * W + (x >> 1);
+    const earth = ground[cell] + curvature * u * q,
+      ray = za + (zb - za) * u;
+    const h = ray - earth;
+    const car = sampleCars ? cars[((y * 2) | 0) * 4 * W + ((x * 2) | 0)] * 0.1 : 0;
+    // The same sloping, curvature-corrected ray used for vehicles.
+    // Take one peak per footprint, also when bare earth blocks the ray.
+    const screen = screens && screens[(y | 0) * 2 * W + (x | 0)];
+    // Height-dependent and narrow screens use continuous intersections
+    // below, even when their drawing also occupies a coarse cell.
+    if (screen && !structures[screen - 1].rfClass) {
+      const s = structures[screen - 1];
+      const nu = (Math.SQRT2 * (s.height - h)) / Math.sqrt(wavelength * d * u * q);
+      peaks ??= new Map();
+      if (nu > (peaks.get(s) ?? -Infinity)) peaks.set(s, nu);
+      if (profile && h <= s.height) canReflect = false;
     }
-    metalL = Math.max(left, metalL);
-    metalR = Math.max(right, metalR);
+    if (h < 0) {
+      left = Math.max(left, -h / u);
+      right = Math.max(right, -h / q);
+    }
+    if (car && car > h) {
+      metalL = Math.max(metalL, (car - h) / u);
+      metalR = Math.max(metalR, (car - h) / q);
+    }
+    const top = fine ? fine[(y | 0) * 2 * W + (x | 0)] : trees[cell];
+    clearances[i] = h;
+    cells[i] = cell;
+    tops[i] = top;
+    // Once terrain blocks a path, both diffraction terms will use
+    // horizon slopes. The profile still needs each Fresnel radius.
+    if (left && !profile) continue;
+    const r = Math.sqrt(wavelength * d * u * q);
+    const vi = (-Math.SQRT2 * h) / r;
+    if (vi > v) {
+      v = vi;
+      ridge = u;
+    }
+    if (car) carV = Math.max(carV, (Math.SQRT2 * (car - h)) / r);
+    if (profile) {
+      if (car && !under && car > h) roofs++;
+      under = car > 0 && car > h;
+      if (h - car + clearance < 2 * Math.min(q * ha, u * hb)) canReflect = false;
+      const sample = { u, earth, top, car, ray, r, density: 0, path: ray };
+      if (screen && !structures[screen - 1].rfClass) sample.screen = structures[screen - 1];
+      profile.push(sample);
+    }
+  }
+  metalL = Math.max(left, metalL);
+  metalR = Math.max(right, metalR);
+
+  // Integrate the clutter along the terrain envelope. Vehicle roof
+  // horizons affect diffraction, never the integration height.
+  for (let i = 0; i < steps; i++) {
+    const u = (i + 0.5) / steps, q = 1 - u, cell = cells[i], top = tops[i];
+    let h = clearances[i];
+    if (left) {
+      const rise = Math.min(left * u, right * q);
+      h += rise;
+      if (profile) profile[i].path = profile[i].ray + rise;
+    }
+    if (top && h < top) canopy += step;
+    if (h < 2.05 || profile) {
+      let rho = density[cell];
+      if (rho) {
+        if (carrierA >= 0 && u * d < reachA) rho -= contribution(cell, carrierA);
+        if (carrierB >= 0 && q * d < reachB) rho -= contribution(cell, carrierB);
+        rho = Math.max(0, rho);
+        if (h < 2.05) {
+          const amount = rho * step * clamp((2.05 - h) / 0.6, 0, 1);
+          people += amount;
+          if (exposure && top && h < top && amount > 0) {
+            sharedCanopy += step;
+            sharedPeople += amount;
+          }
+        }
+      }
+      if (profile) profile[i].density = rho;
+    }
   }
   const slant = Math.hypot(d, za - zb);
   const fs = freeSpace(slant),

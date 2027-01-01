@@ -1,4 +1,6 @@
+import { layoutBytesMatch } from './start-layout.mjs';
 import { W } from './scene.mjs';
+import { referenceBytesMatch } from './reference-run.mjs';
 
 const terrain = new Map([
   ['site.bin', W * W * 3],
@@ -65,11 +67,12 @@ function validPaths(buffer) {
   if (buffer.byteLength < 8 || buffer.byteLength % 4) return false;
   const len = new DataView(buffer).getUint32(0, true);
   if (!len || len > 4096 || len + 4 > buffer.byteLength) return false;
-  const { users, from } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
+  const { users, from, relativeTo } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, len)));
   if (!Number.isInteger(users) || users < 1 || users > 1000) return false;
   if (from != null && (!Number.isInteger(from) || from < 0 || from >= users)) return false;
   const count = (n) => (n * (n - 1)) / 2;
-  const entries = count(users) + (from == null ? 210 * 210 : -count(from));
+  if (relativeTo != null && (typeof relativeTo !== 'string' || !relativeTo || from != null)) return false;
+  const entries = count(users) + (relativeTo != null ? 0 : from == null ? 210 * 210 : -count(from));
   return buffer.byteLength === 4 * (1 + Math.ceil(len / 4) + entries);
 }
 
@@ -81,7 +84,13 @@ async function download(name, options) {
   if (Number(response.headers.get('content-length')) > maxBytes) throw Error('oversized download');
   const size = terrain.get(name);
   const buffer = await decode(await response.arrayBuffer(), size, options.signal);
-  if (size ? buffer.byteLength !== size : !validPaths(buffer)) throw Error('invalid data');
+  // Full packet recordings are UTF-8 envelopes. The worker validates their
+  // model, geometry, complete inputs and trial before displaying a result.
+  const reference = /^2026\/([a-z-]+)-reference\.bin$/.exec(name);
+  if (reference && !await referenceBytesMatch(reference[1], buffer)) throw Error('stale recording');
+  const layout = /^2026\/([a-z-]+)-layout\.bin$/.exec(name);
+  if (layout && !await layoutBytesMatch(layout[1], buffer)) throw Error('stale layout');
+  if (size ? buffer.byteLength !== size : !reference && !layout && !validPaths(buffer)) throw Error('invalid data');
   return buffer;
 }
 

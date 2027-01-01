@@ -1,6 +1,9 @@
+import { Events } from './events.mjs';
+import { festivalReport } from './festival-walk.mjs';
+import { checkInGrace, checkInOutcome, resetCheckIn } from './meetup-plan.mjs';
 import { linkTime, movingLinks } from './moving-links.mjs';
 import { marginCode } from './pulse.mjs';
-import { wearerAt, isSetMotion, radioMovement } from './set-motion.mjs';
+import { wearerAt, isSetMotion, isFestivalWalk, radioMovement, festivalItineraries, festivalMeetupArrivals } from './set-motion.mjs';
 import { logSurvival } from './poisson.mjs';
 import { localObserver } from './local-observer.mjs';
 import { reliability } from './reliability.mjs';
@@ -14,7 +17,7 @@ import { listeners } from './monitors.mjs';
 import { fleet } from './energy.mjs';
 import { receivers as receiverFleet } from './receivers.mjs';
 import { decoder, receptionFailure, radioReadout } from './reception.mjs';
-import { channelKeys, claimOpaque, opaqueHistorySize, packetPriority, cancelReadable, receptionPath, trialEnd } from './forwarding.mjs';
+import { channelKeys, claimOpaque, opaqueHistorySize, readableHistory, packetPriority, cancelReadable, receptionPath, trialEnd } from './forwarding.mjs';
 import { positionFrame, ackFrame, probeSize, nodeInfoFrame, telemetryFrame } from './frames.mjs';
 // A time-ordered, co-channel packet model. The same engine runs in the worker and Node.
 import { deviceMeters, uptimeOffsets, telemetryPoll } from './radio-time.mjs';
@@ -23,7 +26,7 @@ import { modem, shadowSlots, txPower } from './rf.mjs';
 import { positionClock } from './position.mjs';
 import { positionFingerprint, publicPositionHistory } from './position-history.mjs';
 import { buildOf, intervalScale } from './firmware.mjs';
-import { hourlyTexts, routineMessage, peer, routineShares, messageRate, maxHourly, kinds } from './traffic-mix.mjs';
+import { hourlyTexts, routineMessage, peer, plannedAnswer, routineShares, messageRate, maxHourly, kinds } from './traffic-mix.mjs';
 import { random, clamp, distance } from './scene.mjs';
 
 const reasons = {
@@ -42,6 +45,7 @@ const reasons = {
   halfDuplex: 'This radio was transmitting when the strongest usable copy arrived.',
   queued: 'The packet was still in this radio’s queue at the end of the run.',
   rejected: 'The transmit queue was full and had no lower priority packet to replace.',
+  phoneLimited: 'The radio rejected a second text from this phone within two seconds, before it entered the transmit queue.',
   evicted: 'A higher priority packet displaced this copy from the transmit queue.',
   cutoff: 'Transmission started too late to finish before the end of the run.',
   unsent: 'No radio transmitted this packet during the run.',
@@ -97,50 +101,6 @@ function backoffSlots(seed, channel, ids) {
   const keys = Int32Array.from(ids, id => mix32(key ^ Math.imul(id + 1, 0x9e3779b9)));
   const draws = new Uint32Array(ids.length);
   return (from, cw) => mix32(keys[from] ^ mix32(++draws[from])) >>> (32 - cw);
-}
-
-// EF27 AirTime::Windows::syncNow ages the counter before a read or write.
-// A synchronized burst can land exactly on a ten-second bucket boundary.
-// Preserve request order for simultaneous sends. An unrelated event changing
-// the heap shape must not shuffle which sender receives each backoff draw.
-const earlier = (a, b) =>
-  a.t < b.t || (a.t === b.t && (a.rollover !== b.rollover ? a.rollover : a.order < b.order));
-
-class Events {
-  items = [];
-  order = 0;
-  add(t, f, rollover = false, order = this.order++) {
-    const a = this.items,
-      event = { t, f, rollover, order };
-    let i = a.length;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (!earlier(event, a[parent])) break;
-      a[i] = a[parent];
-      i = parent;
-    }
-    a[i] = event;
-  }
-  run(end, exclusive = false) {
-    const a = this.items;
-    while (a.length && (exclusive ? a[0].t < end : a[0].t <= end)) {
-      const current = a[0],
-        last = a.pop();
-      if (a.length) {
-        let i = 0;
-        while (2 * i + 1 < a.length) {
-          let k = i * 2 + 1;
-          if (k + 1 < a.length && earlier(a[k + 1], a[k])) k++;
-          if (!earlier(a[k], last)) break;
-          a[i] = a[k];
-          i = k;
-        }
-        a[i] = last;
-      }
-      this.now = current.t;
-      current.f(current.t);
-    }
-  }
 }
 
 // Warm up for one minute. Score the requested window, allowing the final flood to drain.
@@ -304,6 +264,7 @@ function run(
   // squads that supplied earlier encrypted traffic or their GPS updates.
   if (forecast) keys.squads = channelKeys(forecast.initial, n, forecast.source,
     !forecast.dm && forecast.friend < 0, scans[0].nodes).squads;
+  const conversations = random(c.seed + 83147);
   const demand = random(c.seed + 803),
     roles = random(c.seed + 15),
     texts = random(c.seed + 301),
@@ -322,9 +283,12 @@ function run(
   // position fixes, area membership and passive receivers share this clock.
   let walked = 0, walkAt = 0, walking = rolling && (c.move ?? scans.length > 1);
   const routeEnd = (scans.length - 1) * 60;
-  const routeTime = rolling
-    ? (t) => Math.min(routeEnd, walked + (walking ? Math.max(0, t - walkAt) : 0))
+  const walkCycle = isFestivalWalk(c) && routeEnd ? routeEnd : 0;
+  const elapsedWalk = rolling
+    ? (t) => walked + (walking ? Math.max(0, t - walkAt) : 0)
     : motionClock ?? ((t) => t);
+  const routeTime = walkCycle ? t => Math.max(0, elapsedWalk(t)) % walkCycle
+    : rolling ? t => Math.min(routeEnd, elapsedWalk(t)) : elapsedWalk;
   // A live session may begin stationary, then walk or hold without changing
   // the firmware clock. All three consumers use the same movement model.
   const mapBase = scans.length > 1 && scans[0].movementBase;
@@ -332,6 +296,12 @@ function run(
   const routed = mapBase && isSetMotion(mapBase, motionConfig);
   const location = routed ? (index, seconds) => wearerAt(mapBase, motionConfig, index, seconds) : null;
   const routedLinks = routed ? movingLinks(motionConfig, mapBase) : null;
+  const festival = routed && walkCycle && mapBase.festivalProgram;
+  const plan = festival ? festivalItineraries(mapBase, motionConfig) : null;
+  if (plan) resetCheckIn(plan, scans);
+  const meetup = festival === 'friday-meet' && dmProbe && !isolated && !forecast &&
+    mapBase.festivalMeetup?.people[1] === mapBase.nodes[friend]?.person;
+  let checkIn;
   // Only auditLoad can supply this observer and decoder study. User presets
   // cannot override the receiving model or the measured powers here.
   const rfStudy = audit?.rfStudy;
@@ -370,6 +340,7 @@ function run(
   // and its ACK use a fresh channel so even floods longer than 30 s cannot
   // disturb the next trial. Relative motion still follows the festival clock.
   const channels = [];
+  let nextIdentity = 0;
   function createChannel() {
     const state = {
       active: new Set(),
@@ -379,6 +350,7 @@ function run(
       deadline: new Float64Array(n).fill(Infinity),
       waiting: new Uint8Array(n),
       opaqueWrites: new Uint32Array(n),
+      readable: c.firmware && !isolated ? Array.from({ length: n }, readableHistory) : null,
       meters: deviceMeters(offsets, !isolated),
       // Integer slots as in EF27 RadioInterface::getTxDelayMsec.
       slots: backoffSlots(c.seed, channels.length, independent ? ids : null),
@@ -422,11 +394,19 @@ function run(
     stalePositions = 0,
     textHits = 0,
     textPairs = 0,
+    textWithin30 = 0,
     uplink = 0,
     uplinkHits = 0,
     dm = 0,
     dmHits = 0,
+    dmWithin30 = 0,
+    humanReplies = 0,
+    unavailableSquadRequests = 0,
+    phoneLimited = 0,
     ack = 0;
+  // One connected phone per handheld. Independent of the RF queue, and
+  // shared by all TEXT_MESSAGE_APP channels, including direct messages.
+  const lastPhoneText = c.phoneIngress && !isolated ? new Float64Array(c.users).fill(-Infinity) : null;
   const snapshot = (t) => clamp(Math.round(routeTime(t) / 60), 0, scans.length - 1);
   // A matched outage keeps node IDs, shadow draws, and the demand RNG stable.
   const disabled = new Set(c.offlineBeacons ?? []);
@@ -528,7 +508,7 @@ function run(
     events.add(-30, pollHops); // first check 30 seconds into the one-minute warm-up
   }
   // Router.cpp:631–650 applies the routine limit at the source only.
-  function send(t, from, kind, size, to = -1, limit = c.hops, answered = null, once = false, trace = null) {
+  function send(t, from, kind, size, to = -1, limit = c.hops, answered = null, once = false, trace = null, conversation = null) {
     // A diagnostic extreme where no background DM has a known destination
     // key. Keep the offered message schedule and every non-DM draw intact.
     if (audit?.noDMKeys && kind === 'dm') return null;
@@ -536,6 +516,10 @@ function run(
     // A private channel message is one broadcast with a different key.
     // Only unicast uses the PKI/recipient-ACK path.
     const privateChat = kind === 'group' || (kind === 'text' && !c.mixedTraffic && c.chatSize);
+    if (c.squadKeysByCrew && privateChat && !keys.squads[from].targets) {
+      if (t >= 0 && t < end) unavailableSquadRequests++;
+      return null;
+    }
     if (kind === 'group') kind = 'text';
     const text = kind === 'probe' || kind === 'text' || kind === 'dm';
     const pki = text && to >= 0;
@@ -548,6 +532,7 @@ function run(
     const tracing = kind === 'trace' || kind === 'traceReply';
     const receipt = kind === 'receipt';
     const p = {
+      identity: ++nextIdentity,
       via: -1,
       size,
       tries: 0,
@@ -576,6 +561,9 @@ function run(
       reached: 0,
       atBeacon: false,
     };
+    const replyTo = conversation?.replyTo;
+    if (conversation?.ask && (privateChat || kind === 'dm'))
+      p.userAnswer = plannedAnswer(c.conversationReplyShare, from, to, group?.ids, conversations, c.shortTexts);
     if (positionHistory && kind === 'position') p.positionMark = positionFingerprint(positionClocks[from].point);
     if (audit && text) p.auditKind = pki ? 'dm' : (privateChat || group) ? 'group' : 'public';
     p.seen[from] = 2;
@@ -637,7 +625,8 @@ function run(
       }
     }
     if (t >= 0 && t < end) {
-      load?.offered(t, kind, p.air, text ? (pki ? 'dm' : group ? 'group' : 'text') : null);
+      if (replyTo) humanReplies++;
+      load?.offered(t, kind, p.air, text ? (pki ? 'dm' : group ? 'group' : 'text') : null, !!replyTo);
       if (audit && text) audit.offered[p.auditKind]++;
       // DeviceTelemetry.cpp:103–117 samples the sender's meter when the
       // report is built. Queue delay and forwarding never change that value.
@@ -660,6 +649,7 @@ function run(
           heard: 0,
           targets: p.targets,
           private: !!group || pki,
+          ...(replyTo && { replyTo }),
         };
         if (!rolling && c.collectText && kind === 'text') {
           p.message.recipientIds = group ? group.ids.filter((id) => id !== from) : null;
@@ -677,6 +667,20 @@ function run(
         fixes.add(from);
       }
       if (kind === 'dm') dm++;
+    }
+    // PhoneAPI.cpp:2145–2167 in both pins. Keep rejected requests in
+    // demand, but create no queue entry, timer, airtime or peer ACK. The
+    // cooldown starts before RF admission, even if that queue is full.
+    if (lastPhoneText && text && from < c.users) {
+      const ms = Math.floor(1000 * t);
+      if (ms - lastPhoneText[from] < 2000) {
+        if (t >= 0 && t < end) phoneLimited++;
+        p.phoneLimited = true;
+        if (p.message) p.message.dropped = p.message.phoneLimited = true;
+        if (p.details) for (const status of p.details) status.reason = 'phoneLimited';
+        return p.message;
+      }
+      lastPhoneText[from] = ms;
     }
     if (p.channel.pending[from]?.size)
       retries.extend(p.channel.pending[from], radio.air(size - (pki ? 14 : 2)));
@@ -736,11 +740,16 @@ function run(
     }
     root.removals?.push({
       t: time - root.requestedAt, from, wave, reply: !!p.answered, reason,
+      ...(wave && opaqueAt(p, from) && { opaque: true }),
       queuedAt: entry ? entry.queuedAt - root.requestedAt : null,
       wait: entry ? time - entry.queuedAt : 0,
     });
   }
   function enqueue(p, from, wave, now, cw = 0, branch = null, replaceHead = false, receivedFrom = -1, retry = false) {
+    // FloodingRouter / NextHopRouter record our own outgoing identity
+    // before radio admission. Broadcast loopback also reaches the text app.
+    if (!wave && p.channel.readable)
+      p.channel.readable[from].remember(p.identity, p.text && p.to < 0 && now === p.born);
     if (p.root) p.root.queueStats.offered++;
     const q = p.channel.queues[from],
       opaque = wave > 0 && opaqueAt(p, from),
@@ -1151,7 +1160,15 @@ function run(
 
           const repeat = !wave && p.tries > 1 && (i === p.to || (originRepeat && relay[i]));
           if (i === from) continue;
-          const seen = p.seen[i] === 2 && !echo && !repeat;
+          // A late private or public text can outlive both readable histories.
+          // Preserve the application first-hit bitmap even when this radio
+          // would now forward the packet again. Never refresh on a failed RX.
+          let reappeared = false;
+          if (state.readable && !opaqueAt(p, i) && capable(frame, i) && !receptionFailure(frame, i)) {
+            const duplicate = state.readable[i].remember(p.identity, p.text && (p.to < 0 || p.to === i));
+            reappeared = !duplicate && p.text && p.to < 0 && p.seen[i] && i !== p.from && relay[i];
+          }
+          const seen = p.seen[i] === 2 && !echo && !repeat && !reappeared;
           const onlyTimer = seen && state.pending[i]?.size && !opaqueAt(p, i);
           if (!echo && i === p.from && !onlyTimer) continue;
           if (seen && !event && !onlyTimer) continue;
@@ -1316,6 +1333,19 @@ function run(
             if (i < c.users) p.reached++;
             if (intended) {
               p.hits++;
+              if (p.userAnswer?.responder === i) {
+                const at = now + p.userAnswer.delay;
+                if (at < demandEnd) {
+                  const original = { from: p.from, born: p.born, received: now };
+                  const replyKind = p.pki ? 'dm' : 'group';
+                  const destination = p.pki ? p.from : -1;
+                  const bytes = p.userAnswer.size;
+                  events.add(at, t => {
+                    if (c.messagesPerHour !== 0) send(t, i, replyKind, bytes, destination, c.hops,
+                      null, false, null, { replyTo: original });
+                  });
+                }
+              }
               // Passive offline timings. Count each intended recipient once
               // and retain late deliveries even during the extra drain.
               if (study?.onDelivery && p.message) study.onDelivery(p.message, now - p.born, i);
@@ -1331,6 +1361,7 @@ function run(
               if (p.kind === 'text') {
                 if (intended) {
                   textHits++;
+                  if (now - p.born <= 30) textWithin30++;
                   if (from >= c.users) campStats[from - c.users].first++;
                 } else if (i >= c.users) campStats[i - c.users].received++;
               }
@@ -1413,6 +1444,7 @@ function run(
                 if (p.message) p.message.delivered = true;
                 if (p.born >= 0 && p.born < end) {
                   dmHits++;
+                  if (now - p.born <= 30) dmWithin30++;
                   if (!rolling) delays.push(now - p.born);
                 }
               }
@@ -1459,7 +1491,7 @@ function run(
             // These categories say which rule let this exact copy through.
             // A retry arriving after FIFO turnover would qualify either way.
             if (event || study?.onService) opaqueCause = !previous ? 'first' : inserted ? 'expired' : 'retry';
-          } else if (!first) {
+          } else if (!first && !reappeared) {
             const q = state.queues[i];
             const at = q.findIndex((entry) => entry.p === p);
             const queued = q[at];
@@ -1507,6 +1539,10 @@ function run(
                 }
               : opaqueCause ? { opaqueCause } : null;
           if (status && status.tx < 0) status.reason = 'queued';
+          if (reappeared) {
+            p.seen[i] = 1; // allow later readable duplicates to cancel this queued copy
+            if (audit) audit.readableTextReentries = (audit.readableTextReentries ?? 0) + 1;
+          }
           enqueue(p, i, wave + 1, now, cw, ancestry, replaceHead, from, opaqueRetry);
         }
         // Redraw backoff after this frame has been credited and any decoded
@@ -1583,7 +1619,9 @@ function run(
     }
     demand(); // Keep the historical demand phases after removing the ESP32 mix.
     const scale = intervalScale(c, radio, neighbours[i]);
-    const squad = demand() < squadShare && (!c.variedSquads || keys.squads[i].targets > 0);
+    const active = demand() < squadShare;
+    const squad = c.squadKeysByCrew ? keys.squads[i].targets > 0
+      : active && (!c.variedSquads || keys.squads[i].targets > 0);
     if ((rolling || shares) && squad && keys.squads[i].targets) groupSenders.push(i);
     // EF27 PositionPrecision.cpp:25–56. The published sample squad key
     // cannot send fixes. A provisioned member can text without enabling
@@ -1699,7 +1737,8 @@ function run(
         ? groupSenders[Math.floor(choice * groupSenders.length)] : i;
       const to = kind === 'dm'
         ? peer(c.users, i, choice, c.mixedTraffic && squad ? keys.squads[i].ids : null) : -1;
-      send(t, from, kind, size, to);
+      send(t, from, kind, size, to, c.hops, null, false, null,
+        c.conversationReplyShare > 0 ? { ask: true } : null);
     };
     if (rolling) writers.push({ squad, request });
     if (!rate) continue;
@@ -1777,8 +1816,16 @@ function run(
     traceResult = 'No verified traceroute response before this send.';
     send(t, source, 'trace', traceFrame(false, 0), friend);
   }
-  function sendProbe(t) {
+  function sendProbe(t, appointment = false) {
     send(t, source, 'probe', probeSize(c, dmProbe), dmProbe ? friend : -1);
+    const packet = probes.at(-1);
+    if (meetup && (rolling ? appointment : probeTimes.length === 1) && !checkIn && packet) {
+      events.add(t + checkInGrace, now => {
+        if (checkIn) return;
+        checkIn = checkInOutcome(plan, scans, mapBase.nodes[friend].person, routeTime(now),
+          packet.details[friend].at != null, c.phoneAway);
+      });
+    }
   }
   // Discovery is an explicit simulator action. EF27 can learn from the
   // response, but never requires a traceroute before every ordinary DM.
@@ -1815,6 +1862,11 @@ function run(
     if (!forecast) for (const t of probeTimes) events.add(t, sendProbe);
   }
   if (rolling) {
+    // The named Ranch walk has one agreed check-in on the festival clock.
+    if (meetup && Number.isFinite(c.probeAt)) events.add(c.probeAt, t => {
+      requestedAt = t;
+      sendProbe(t, true);
+    });
     let clock = 0,
       requestedAt;
     const earlier = { all: 0, partial: 0, missed: 0, unsent: 0 };
@@ -1857,6 +1909,7 @@ function run(
         done,
         ack: !!p.confirmed,
         dropped: done && lostBeforeStart,
+        ...(p.phoneLimited && { phoneLimited: true }),
         retrying: !done && lostBeforeStart,
         queueStats: { ...p.queueStats },
         earlier: { active, ...earlier },
@@ -1912,6 +1965,7 @@ function run(
       sample.walk = routeTime(clock);
       sample.row.rate = messageRate(c);
       sample.row.pendingGPS = pendingGPS;
+      if (lastPhoneText) sample.row.phoneLimited = phoneLimited;
       sample.row.walking = walking && sample.walk < routeEnd;
       if (routed) sample.row.movement = radioMovement(mapBase, motionConfig, sample.walk);
       sample.row.observer = observer.read(shared.meters.seconds(source, clock), shared.queues[source].length, clock);
@@ -1930,7 +1984,7 @@ function run(
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) throw Error('Invalid clock step');
         if (edits) tune(edits);
         if (inject) {
-          // Live has no scheduled probes. The first explicit DM can
+          // The first explicit DM can
           // request discovery on this same channel, with normal retries.
           if (requestedAt != null && !probes.length) throw Error('Route discovery in progress');
           if (requestedAt == null && traceFirst) {
@@ -1983,7 +2037,12 @@ function run(
   // Check only work descended from selected requests. Routine traffic
   // continues indefinitely, so the whole event heap never becomes empty.
   // Chunk size only affects progress notifications, never the event clock.
-  if (follow) {
+  // Interactive Friday reviews observe the first five model minutes.
+  // A cutoff leaves outstanding copies pending. It never expires a queue
+  // entry or changes the background traffic, even beyond the chart window.
+  const reviewWindow = festival && !rolling && !traceFirst && !c.followAllRelays && probeTimes.length === 1;
+  if (reviewWindow && airborne) for (const p of probes) if (p.airborne) p.truncated = true;
+  if (follow && !reviewWindow) {
     let through = backgroundThrough;
     while (airborne || hasWork((p) => p.root)) {
       through += 10;
@@ -2015,10 +2074,11 @@ function run(
   let unsent = 0;
   for (const { queues, pending } of channels) {
     for (const q of queues)
-      for (const { wave, p, queuedAt } of q) {
+      for (const { wave, p, queuedAt, opaque } of q) {
         if (p.root) {
           p.root.truncated = true;
           (p.root.openWaits ??= []).push(queuedAt - p.root.requestedAt);
+          if (opaque) p.root.openOpaque = (p.root.openOpaque ?? 0) + 1;
         }
         if (!wave && p.message && p.message.start == null) p.message.queued = true;
         if (!wave && p.born >= 0 && p.born < end) unsent++;
@@ -2044,6 +2104,9 @@ function run(
   const trials = probes.map((p, i) => ({
     at: p.requestedAt,
     ...(liveState && { live: liveState }),
+    ...(plan && { meetupArrivals: festivalMeetupArrivals(mapBase, motionConfig) }),
+    ...(checkIn && { checkIn }),
+    ...(walkCycle && { walkCycle }),
     senderMeter: p.senderMeter,
     senderBusy: senderAir ? clamp((senderAir[i] * 100) / 60, 0, 100) : null,
     busyDeferrals: p.busyDeferrals,
@@ -2051,10 +2114,12 @@ function run(
     echo: p.echo ?? null,
     firstOverheard: p.firstOverheard ?? null,
     originAttempts: p.tries,
+    ...(p.phoneLimited && { phoneLimited: true }),
     broadcastAck: !!(c.broadcastAck && !p.pki),
     trace: p.trace,
     queueStats: p.queueStats,
     openWaits: p.openWaits,
+    ...(p.openOpaque && { openOpaque: p.openOpaque }),
     removals: p.removals,
     events: p.events,
     end: p.events.reduce((last, e) => Math.max(last, e.end), 0),
@@ -2090,11 +2155,12 @@ function run(
   const percentile = (a, q) => a[Math.floor((a.length - 1) * q)];
   const pct = (a, b) => (b ? (100 * a) / b : null);
   const delivery = {
+    ...(plan && { festival: festivalReport(plan) }),
     reach, delivered, confirmed, trials, example, probes: probes.length,
     trace: sample?.trace ?? [], parent: sample?.parent ?? new Int32Array(n).fill(-1),
     exampleAt: sample?.requestedAt ?? null, mesh: probes.length ? pct(mean, receivers) : null,
   };
-  if (forecast) return { ...delivery, backgroundThrough, queueDrops, sourceDrops };
+  if (forecast) return { ...delivery, backgroundThrough, queueDrops, sourceDrops, ...(lastPhoneText && { phoneLimited }) };
   const utilization = Array.from(channel.slice(0, c.users), (v) => (v * 100) / end).sort((a, b) => a - b);
   return {
     load: load
@@ -2117,6 +2183,8 @@ function run(
     unsent,
     ...delivery,
     text: pct(textHits, textPairs),
+    textTargets: textPairs,
+    textWithin30,
     positions: pct(uplinkHits, uplink),
     onAirPos,
     positionStartsInWindow,
@@ -2126,6 +2194,10 @@ function run(
     heardOrigins: campFixes.size,
     dm,
     dmHits,
+    dmWithin30,
+    humanReplies,
+    ...(lastPhoneText && { phoneLimited }),
+    unavailableSquadRequests,
     ack,
     delays,
     attempts,

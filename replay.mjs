@@ -221,6 +221,7 @@ export function createReplay(element, options) {
       <button type="button" class="replay-close" aria-label="Close replay" title="Return to editing">${icon('Close')}</button>
     </div>
     <div class="replay-message" hidden></div>
+    ${options.festivalTime ? '<div class="replay-local" role="timer" aria-label="Festival local time"></div>' : ''}
     ${(options.group || plan.later || trial.truncated || plan.removals.length) ? `<div class="replay-landmarks">
       ${plan.lastArrival == null ? '<span>' + (trial.truncated ? 'No delivery yet' : 'No delivery') + '</span>' :
         '<button class="replay-arrival" title="Jump to last observed delivery">Last delivery ' + seconds(plan.lastArrival) + ' s</button>'}
@@ -280,6 +281,7 @@ export function createReplay(element, options) {
     next = find('next');
   const range = find('seek'),
     speed = find('speed'),
+    localClock = find('local'),
     clock = find('clock b'),
     endTime = find('clock span');
   const stats = find('stats'),
@@ -379,7 +381,12 @@ export function createReplay(element, options) {
   const write = (node, text) => {
     if (node.textContent !== text) node.textContent = text;
   };
+  let lastLocalSecond;
   function showTime(time) {
+    if (localClock && lastLocalSecond !== Math.floor(time)) {
+      lastLocalSecond = Math.floor(time);
+      write(localClock, options.festivalTime(time));
+    }
     write(clock, seconds(time));
     write(endTime, ' / ' + seconds(duration) + ' s');
   }
@@ -618,6 +625,7 @@ export function createReplay(element, options) {
     if (!guided || destroyed) return;
     const previous = stepState;
     stepState = stepFrame(guide, page, stepClock?.time ?? 0, trial);
+    showTime(stepState.time);
     onSeek(stepState.time, { ...compact, guide: stepState, highlight: -1 });
     stepSeek.disabled = page < 0;
     if (page >= 0) {

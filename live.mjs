@@ -205,7 +205,8 @@ export function liveProbeReading(test, submitting = false, sendAt = null) {
   const status = [];
   if (submitting) status.push(request);
   status.push('#' + test.number);
-  if (test.dropped) status.push('Dropped before send');
+  if (test.phoneLimited) status.push('Phone limit · one text per 2 s');
+  else if (test.dropped) status.push('Dropped before send');
   else if (test.retrying) status.push('Retry pending');
   else if (!test.starts) status.push(test.done ? 'Not sent' : 'Queued');
   else {
@@ -313,7 +314,7 @@ const markup = `
   </div>`;
 
 export function createLive(element, {
-  load, c, track, stream, onSettings, onClose, onMode, onInspect, onTune, onSeek,
+  load, c, track, stream, festivalTime, onSettings, onClose, onMode, onInspect, onTune, onSeek,
   selected = 0, speed = 1, playing = true, view = 'airtime', visible = true,
 }) {
   const timer = liveClock(Infinity, 0, speed, null, stream.ceiling);
@@ -324,6 +325,17 @@ export function createLive(element, {
   element.classList.add('live-dock');
   const cache = {};
   const find = name => cache[name] ??= bar.querySelector('.live-' + name);
+  if (festivalTime) {
+    const local = document.createElement('small');
+    local.className = 'live-festival-time';
+    local.setAttribute('aria-label', 'Festival local time');
+    find('clock').append(local);
+  }
+  const line = document.createElement('div');
+  if (c.setMotion === 'festival') {
+    line.className = 'live-person-waits';
+    find('data').append(line);
+  }
   const monitor = find('monitor'), rate = find('speed'), playButton = find('play');
   const paths = [...find('stacks').children];
   const segments = [...find('stack').children], types = [...find('keys').querySelectorAll('b')];
@@ -350,6 +362,10 @@ export function createLive(element, {
   }
   function showChart() {
     const n = series.length, row = series.at(-1);
+    const movement = (row ?? load.initialSample?.row)?.movement;
+    if (movement?.gate != null)
+      text(line, `People waiting · Gates ${movement.gate} · Vendors ${movement.vendor}` +
+        (movement.changes ? ' · Friend turned back' : ''));
     const reading = liveReading(load, n, selected);
     const mesh = meshByView[view];
     const chart = history(load, selected, view, mesh);
@@ -418,13 +434,14 @@ export function createLive(element, {
     walk(load.walk >= load.routeEnd);
     state();
     text(find('time'), clock(timer.time));
+    if (festivalTime) text(find('festival-time'), festivalTime(timer.time));
   }
   const driver = driveStream(timer, stream, () => {
     if (second !== Math.floor(timer.time)) {
       second = Math.floor(timer.time);
       showChart();
     }
-    onSeek(timer.time, selected);
+    onSeek(timer.time, selected, timer.playing);
   }, visible);
   function playback(start) {
     if (destroyed) return;

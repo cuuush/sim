@@ -95,6 +95,7 @@ export function liveTuning(find, c, track, patch) {
     move.setAttribute('aria-pressed', !!moving);
     move.textContent = moving ? 'Hold walk' : 'Walk';
     move.title = moving ? 'Hold walkers in place. Radios keep running.'
+      : c.setMotion === 'festival' ? 'Start shared festival walks'
       : c.setMotion === 'change' ? 'Start departures from the selected set'
       : c.setMotion === 'during' ? 'Start gradual movement during sets' : 'Start departures from all stages';
   }

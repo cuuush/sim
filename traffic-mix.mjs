@@ -118,8 +118,25 @@ export function routineMessage(c, squad, draw, sizeDraw, shares = routineShares(
 
 // A PKI contact must already be known. Choose a groupmate for active
 // squad users, keeping the same one random draw per offered message.
-export function peer(users, from, draw, ids) {
-  if (!ids || ids.length < 2) return (from + 1 + Math.floor(draw * (users - 1))) % users;
+function groupPeer(from, draw, ids) {
   const i = Math.floor(draw * (ids.length - 1));
   return ids[i] === from ? ids.at(-1) : ids[i];
+}
+export function peer(users, from, draw, ids) {
+  if (ids?.length > 1) return groupPeer(from, draw, ids);
+  return (from + 1 + Math.floor(draw * (users - 1))) % users;
+}
+
+// Model an answer to a private check-in, separate from the firmware ACK.
+// Choose one responder before reception so losing their copy prevents the
+// follow-up. The 15–90 s handling delay and payload mix are hypotheses.
+const replyTexts = ['ok', 'here', 'on my way', 'At the back left of Sherwood, by the path to the forest.'];
+const answers = frameSizes({ dm: replyTexts, group: replyTexts });
+export function plannedAnswer(share, from, to, members, draw, short) {
+  if (!(share > 0) || (to < 0 && !(members?.length > 1)) || draw() * 100 >= share) return null;
+  const responder = to >= 0 ? to : groupPeer(from, draw(), members);
+  const delay = 15 + draw() * 75;
+  const sizes = answers[to >= 0 ? 'dm' : 'group'];
+  const size = sizes[Math.floor(draw() * (short ? 3 : sizes.length))];
+  return { responder, delay, size };
 }

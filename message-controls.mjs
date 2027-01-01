@@ -51,12 +51,19 @@ export function messageControls(root, c, track, commit) {
       <button type="button" id="quickMessages">Check-ins</button>
       <label><input type="checkbox" id="shortTexts">Short texts</label>
     </div>
-    <small class="message-note"></small>`;
+    <small class="message-note"></small>
+    <label for="humanReplies">Private check-ins inviting a reply <output for="humanReplies"></output></label>
+    <input type="range" min="0" max="100" step="1" id="humanReplies">
+    <small>One designated friend can answer after their radio decodes the text and they check it. Replies add traffic to the hourly total.</small>`;
   const find = selector => root.querySelector(selector);
   const slider = find('#stress-traffic'), exact = find('#hourlyTotal');
   const short = find('#shortTexts');
   let previous, drag, rangeMax = 1000;
   function paint(settings = c, editing = false) {
+    const replies = find('#humanReplies');
+    replies.value = settings.conversationReplyShare ?? 0;
+    track(replies);
+    find('output[for="humanReplies"]').value = replies.value + '%';
     const rate = +messageRate(settings).toFixed(2);
     const shares = textShares(settings);
     const amounts = splitTotals(Math.round(rate), shares);
@@ -119,6 +126,9 @@ export function messageControls(root, c, track, commit) {
       drag = null;
     };
   }
+  const replies = find('#humanReplies');
+  replies.oninput = () => paint({ ...c, conversationReplyShare: replies.valueAsNumber }, true);
+  replies.onchange = () => apply({ conversationReplyShare: replies.valueAsNumber });
   short.onchange = () => apply({
     shortTexts: short.checked,
     ...(!c.mixedTraffic ? { mixedTraffic: true, textMix: mixOf(c) } : {}),

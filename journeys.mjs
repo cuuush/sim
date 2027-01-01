@@ -1,10 +1,14 @@
 import { invalidateMotion } from './set-motion.mjs';
 import { campAt } from './camping.mjs';
-import { squadPeers } from './squads.mjs';
+import { fridayPrograms, programCrowd } from './festival-program.mjs';
+import { squadPeers, squadRosters } from './squads.mjs';
 import { scenarios, festivalScenarios, generate, distribution, distance, stages, LOW, W } from './scene.mjs';
 
 // Scripts always start with the current fleet, mast layout seed and radio settings.
 export const messages = {
+  'friday-meet': 'On my way to Ranch. Still meeting there at 4:25?',
+  'friday-arrival': 'Just through the gate. Are you still at Tripolee?',
+  'friday-break': 'Back at camp. Are you staying at Ranch for the rest of the set?',
   back40: 'Just got to Back 40. Are you still in GA?',
   cars: 'Which row are you in? I’m by the blue flag.',
   gate: 'Made it through the gate. Meet at Tripolee in 15?',
@@ -14,6 +18,9 @@ export const messages = {
   exit: 'Leaving Ranch now. Are you still at Tripolee?',
 };
 export const journeys = [
+  ['friday-meet', 'walk', 'Meet before the Ranch set', 'Two friends walk to their agreed meeting point before the 4:30 set.'],
+  ['friday-arrival', 'sun', 'Friday gate check-in', 'Send a DM from the main entrance to Tripolee at 4 pm.'],
+  ['friday-break', 'moon', 'After midnight at Ranch', 'Send a DM from Kilowatt to Ranch during the Sherwood Court break.'],
   [
     'back40',
     'route',
@@ -66,7 +73,7 @@ export const journeys = [
     'lone',
     'tent',
     'Lone camper',
-    'Broadcast from Ranch Arena to a friend at Camp AC. Everyone else is at the stage.',
+    'Broadcast from Ranch Arena to a friend at Camp AC. Every other handheld starts at Ranch.',
   ],
   [
     'back',
@@ -124,7 +131,7 @@ export function relocate(base, id, point, name) {
 // Select by location before computing ANY link budgets. Prefer an existing
 // wearer within the target area. If no radio is there, give a radio to an
 // attendee already there. Never add a person or put a wearer on a car roof.
-function casting(base, c, site) {
+function casting(base, c, site, eligible) {
   const counts = distribution(c, false);
   const taken = new Set();
   const owners = new Set(base.nodes.slice(0, c.users).map((p) => p.person));
@@ -139,7 +146,7 @@ function casting(base, c, site) {
       chosen = -1;
     for (let i = 0; i < c.users; i++) {
       const p = base.nodes[i];
-      if (p.group !== group || taken.has(i)) continue;
+      if (p.group !== group || taken.has(i) || (eligible && !eligible.has(i))) continue;
       const d = score(p);
       if (d < best) {
         best = d;
@@ -163,9 +170,9 @@ function casting(base, c, site) {
         if (chosen < 0) {
           // With a tiny fleet borrow from the most represented group.
           const size = Array(9).fill(0);
-          for (let i = 0; i < c.users; i++) if (!taken.has(i)) size[base.nodes[i].group]++;
+          for (let i = 0; i < c.users; i++) if (!taken.has(i) && (!eligible || eligible.has(i))) size[base.nodes[i].group]++;
           chosen = base.nodes.findIndex(
-            (p, i) => !p.beacon && !taken.has(i) && size[p.group] === Math.max(...size),
+            (p, i) => !p.beacon && !taken.has(i) && (!eligible || eligible.has(i)) && size[p.group] === Math.max(...size),
           );
         }
         const node = base.nodes[chosen];
@@ -187,28 +194,54 @@ function casting(base, c, site) {
   };
 }
 
+// Pick people before running RF. Keep their normal squad, including when
+// a sparse fleet needs two of that squad's radios cast on occupied floors.
+function walkingFriends(base, c, site, program) {
+  const squads = squadRosters(c, base.nodes);
+  let best = -1, pair;
+  for (const roster of squads) {
+    for (const [index, a] of roster.entries()) {
+      const left = base.nodes[a].group;
+      if (left === 0 || left >= stages.length) continue;
+      for (const b of roster.slice(index + 1)) {
+        const right = base.nodes[b].group;
+        if (left === right || right === 0 || right >= stages.length) continue;
+        const score = [left, right].filter(i => program.status[stages[i].name] === 'playing').length;
+        if (score > best) { best = score; pair = [a, b]; }
+        if (score === 2) return pair;
+      }
+    }
+  }
+  if (pair) return pair;
+  const pick = casting(base, c, site, new Set(squads.find(ids => ids.length >= 2)));
+  return [pick(1), pick(5)];
+}
+
 export function setup(c, id, site) {
   if (messages[id]) c = { ...c, festivalLayout: true };
-  const scene = ['gate', 'day', 'cars', 'back40'].includes(id)
+  const program = Object.hasOwn(fridayPrograms, id) ? fridayPrograms[id] : null;
+  const scene = program?.scene ?? (['gate', 'day', 'cars', 'back40'].includes(id)
     ? 'day'
     : id === 'lone' || id === 'back'
       ? 'solo'
-      : 'night';
+      : 'night');
   const { stage, camp, split } = (c.festivalLayout ? festivalScenarios : scenarios)[scene];
-  const config = {
+  const config = programCrowd({
     ...c,
     scene,
     stage,
     camp,
     split: [...split],
     focus: 0,
-    move: !!c.move || id === 'turnover' || id === 'exit',
+    move: program ? true : !!c.move || id === 'turnover' || id === 'exit',
     ...(c.setMotion && (id === 'turnover' || id === 'exit') && { setMotion: 'all' }),
-    turnover: !!c.turnover && id !== 'turnover' && id !== 'exit',
+    ...(program && { setMotion: 'festival', venue2026: true }),
+    turnover: !program && !!c.turnover && id !== 'turnover' && id !== 'exit',
     probeText: messages[id] || '',
     departureShare: id === 'exit' ? 20 : 0,
-  };
+  }, id);
   const base = generate(config, site);
+  if (program) base.festivalProgram = id;
   const find = (g) => base.nodes.findIndex((p) => p.group === g);
   let source = 0,
     friend = -1,
@@ -217,6 +250,22 @@ export function setup(c, id, site) {
   const pick = casting(base, config, site);
   const campFriend = (y = 1146) => pick(7, { x: 765, y }, 'Kilowatt');
   switch (id) {
+    case 'friday-meet':
+      [source, friend] = walkingFriends(base, config, site, program);
+      base.festivalMeetup = { people: [base.nodes[source].person, base.nodes[friend].person], stage: 0 };
+      dm = true;
+      break;
+    case 'friday-arrival':
+      source = pick(8, { x: 904, y: 968 }, 'Main entrance');
+      friend = pick(2);
+      base.festivalMeetup = { people: [base.nodes[source].person], stage: 2 };
+      dm = true;
+      break;
+    case 'friday-break':
+      source = campFriend();
+      friend = pick(0);
+      dm = true;
+      break;
     case 'back40':
       source = pick(7, { x: 1434, y: 1233 }, 'Back 40');
       friend = campFriend();

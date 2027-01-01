@@ -15,7 +15,7 @@
     <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
       <details class="toc"><summary>On this page</summary><a href="#try-the-same-sender">Try the same sender</a><a href="#how-much-does-timing-matter">How much does timing matter?</a><a href="#which-change-is-worth-testing">Which change is worth testing?</a><a href="#what-is-filling-the-channel">What is filling the channel?</a><a href="#assumptions-to-decide-together">Assumptions to decide together</a><a href="#reproduce-the-checks">Reproduce the checks</a></details></aside>
       <article><div class="meta"><a href="./">Coverage and beacon placement</a><a href="source/SHERWOOD.md.txt">Markdown →</a></div>
-<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>
+
 
       <h1 id="can-a-broadcast-get-out-of-sherwood-court">Can a broadcast get out of Sherwood Court?</h1>
 <p><strong>Yes, in all of the front-of-stage examples we tried.</strong> We could not reproduce a total blackout. A broadcast can still miss hundreds of radios. EF27 has no 40% cutoff for chat. If the only radio linking two groups misses a packet, everyone beyond it can miss the message too.</p>

@@ -165,7 +165,14 @@ export function queueReport(health, index, second, queues = false) {
     <p>At ${time}, ${s.radios} ${s.radios === 1 ? 'radio is' : 'radios are'} within ${health.radius} m of this listener. Nearby areas can overlap.</p>
     <h3>Packets waiting now</h3>
     ${metric('Waiting packets', s.pending)}
-    ${s.dmRelays != null ? metric('Of these, DM relays', s.dmRelays) + metric('Position packets incl. relays', s.positions) : ''}
+    ${s.groupRelays != null ? metric('Group texts · sender / relay', s.groupOrigins + ' / ' + s.groupRelays)
+      + metric('Group relays without the key', s.opaqueGroupRelays)
+      + metric('Oldest group copy', waiting(s.groupOrigins + s.groupRelays ? s.oldestGroup : null)) : ''}
+    ${s.groupOrigins || s.groupRelays ? '<p class="sub">One private group text goes out as a channel broadcast. Several radios can queue copies. A relay without the key can keep its copy even after hearing a neighbor repeat it.</p>' : ''}
+    ${s.dmRelays != null ? metric('DM relays', s.dmRelays) + metric('Position packets incl. relays', s.positions) : ''}
+    ${s.opaqueRelays != null ? metric('All relays without the key', s.opaqueRelays)
+      + metric('Including private GPS', s.opaquePositions)
+      + metric('Oldest unreadable relay', waiting(s.opaqueRelays ? s.oldestOpaque : null)) : ''}
     ${metric('Radios with a queue', s.queuedRadios + ' / ' + s.radios)}
     ${metric('Average per radio', queueValue(meanQueue(s)))}
     ${metric('Fullest queue', s.radios ? s.maxDepth + ' / ' + limit : '—')}

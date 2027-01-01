@@ -55,6 +55,36 @@ export function removalRow(e, name) {
     <span>${e.reply ? 'Reply · ' : ''}${e.wave ? 'Hop ' + e.wave : 'Direct'} · ${reasons[e.reason]}${e.queuedAt == null ? '' : ' after ' + time(e.wait)}</span></button>`;
 }
 
+// Classify by the forwarding radio's ability to read this copy. The
+// request itself and a readable ACK belong to different populations.
+export function encryptedQueue(trial) {
+  const gone = (trial.removals ?? []).filter(e => e.opaque);
+  const sent = trial.events.filter(e => e.opaque);
+  const waiting = trial.openOpaque ?? 0;
+  const count = reason => gone.filter(e => e.reason === reason).length;
+  const rejected = count('rejected'), evicted = count('evicted');
+  const waits = sent.filter(e => Number.isFinite(e.waitMs)).sort((a, b) => a.waitMs - b.waitMs);
+  const slow = waits.at(-1);
+  return {
+    offered: gone.length + sent.length + waiting, sent: sent.length,
+    waiting, rejected, evicted, cancelled: gone.length - rejected - evicted,
+    radios: new Set(sent.map(e => e.from)).size,
+    median: waits[Math.floor((waits.length - 1) / 2)]?.waitMs,
+    max: slow?.waitMs, toHead: slow?.toHeadMs, overtaken: slow?.overtaken,
+  };
+}
+
+function encryptedNote(trial) {
+  const q = encryptedQueue(trial);
+  if (!q.offered) return '';
+  const seconds = ms => time(ms / 1000);
+  const delay = q.max == null ? '' : `<p class="sub">For copies that went on air, the median wait was ${seconds(q.median)} and the longest was ${seconds(q.max)}.${q.toHead == null ? '' :
+    ` The slowest spent ${seconds(q.toHead)} getting to the front. ${q.overtaken ?? 0} other packets moved ahead of it.`} These are relay waits, independent of when friends got the text.</p>`;
+  return `<details class="queue-keys"><summary>Relays without the key · ${q.sent} sends</summary>
+    <p class="sub">${q.radios} radios forwarded a copy they couldn’t read. A repeated packet can occupy more than one slot. Hearing a neighbor repeat it usually leaves the queued copy in place.</p>
+    <p class="sub">Of ${q.offered} queue attempts, ${q.sent} started transmitting, ${q.rejected} were rejected, ${q.evicted} evicted, ${q.cancelled} cancelled and ${q.waiting} still waiting.</p>${delay}</details>`;
+}
+
 // The full event arrays stay in Delivery, outside the Review history.
 export function queueNote(trial) {
   const q = trial.queueStats;
@@ -79,5 +109,5 @@ export function queueNote(trial) {
       queued + ' joined a queue that already held a copy. ' + repeated +
       ' went on air despite hearing a repeat while waiting. These two counts can overlap.</p>';
   }
-  return end + '<details class="queue-counts"><summary>' + counts + '</summary>' + info + opaqueInfo + '</details>';
+  return end + encryptedNote(trial) + '<details class="queue-counts"><summary>' + counts + '</summary>' + info + opaqueInfo + '</details>';
 }

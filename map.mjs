@@ -103,6 +103,34 @@ function relayBadge(ctx, x, y, event, color) {
   ctx.fillText(String(event.wave), x, y);
   ctx.restore();
 }
+// Drawing text on the visible canvas can force layout after every scrubber
+// update. Cache only the artwork. The event, position and highlight are
+// evaluated at the current playback time, even on a backwards seek.
+function replayStamp(pulse, key, width, height, paint) {
+  const stamps = pulse.stamps ??= new Map();
+  if (!stamps.has(key)) {
+    const image = document.createElement('canvas');
+    image.width = width * 2;
+    image.height = height * 2;
+    const pen = image.getContext('2d');
+    if (!pen) return null;
+    pen.scale(2, 2);
+    paint(pen);
+    stamps.set(key, image);
+  }
+  return stamps.get(key);
+}
+function roleLabel(ctx, you, left, y, width) {
+  ctx.beginPath();
+  roundedRect(ctx, left, y - 10, width, 20, 7);
+  ctx.fillStyle = '#07141cf2';
+  ctx.fill();
+  ctx.fillStyle = you ? lime : targetPink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 11px Manrope';
+  ctx.fillText(you ? 'You' : 'Friend', left + width / 2, y);
+}
 function dot(ctx, x, y, r, color, stroke, width = 1) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
@@ -211,17 +239,36 @@ export class MapView {
   }
   async prepareLayers(site) {
     if (site !== this.site) return;
-    this.figures.load(() => this.redraw());
+    // While the opening layout is loading, put independent artwork in
+    // separate tasks. A scene arriving between tasks can draw immediately
+    // and reuse anything ready. Never wait on these tasks to show a map.
+    if (this.mobile && !this.scene) {
+      const tasks = [
+        () => this.layers.cars && this.parkingOverview(site.parking),
+        () => this.style === 'festival' && this.festival.textureFor(this.ctx),
+        () => this.style === 'festival' && this.layers.trees && this.festival.pines(),
+      ];
+      for (const prepare of tasks) {
+        prepare();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (site !== this.site) return;
+        if (this.scene) break;
+      }
+    }
+    let lines, canopy;
     try {
-      this.lines = surface(site, 'lines');
-      const canopy = await canopyLayer(site);
-      if (site !== this.site) return;
-      this.canopy = canopy;
+      lines = surface(site, 'lines');
+      canopy = await canopyLayer(site);
     } catch (error) {
       // A browser can refuse an extra canvas under memory pressure. Keep
       // the base map usable and any contours that finished rendering.
       console.warn('Unable to draw terrain or canopy overlay', error);
     }
+    // Publish both together. A result arriving while the canopy is
+    // shading can keep using the same phone backdrop until it's ready.
+    if (site !== this.site) return;
+    this.lines = lines;
+    this.canopy = canopy;
     this.redraw();
   }
   size() {
@@ -237,25 +284,39 @@ export class MapView {
     this.resizeBuffers(ratio);
     this.fit();
   }
-  resizeBuffers(ratio) {
+  resizeBuffers(ratio, effectRatio = ratio) {
     this.ratio = ratio;
-    const width = Math.round(this.w * ratio), height = Math.round(this.h * ratio);
-    for (const canvas of [this.canvas, this.overlay]) {
+    this.effectRatio = effectRatio;
+    for (const [canvas, scale] of [[this.canvas, ratio], [this.overlay, effectRatio]]) {
+      const width = Math.round(this.w * scale), height = Math.round(this.h * scale);
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
     }
   }
   // Resize directly before drawing both layers, never between the two paints.
   moving(wheel = false) {
+    const first = !this.gesturing;
     this.gesturing = true;
+    if (first && this.deferWaves()) this.waveWindow?.stop();
     clearTimeout(this.settle);
     if (wheel) this.settle = setTimeout(() => this.settled(), 135);
   }
+  deferWaves() {
+    return this.mobile && this.gesturing &&
+      (this.live || (this.animation?.scenario && this.animation.fields?.walking && !this.animation.overview?.guide));
+  }
   settled() {
     if (!this.gesturing) return;
+    const resume = this.deferWaves();
     this.gesturing = false;
-    this.backdrop.release();
+    if (!this.backdrop.tile?.ratio) this.backdrop.release();
     clearTimeout(this.settle);
+    // A paused view has no next clock tick to request its field.
+    if (resume) {
+      const pulse = this.animation;
+      if (this.live) this.waveWindow?.seek(this.live.time, this.live.load.transmissions);
+      else this.waveWindow?.seek(pulse.time, pulse.trial.events, !!pulse.fields.raster, pulse.overview?.inspect);
+    }
     this.redraw();
   }
   setScene(scene, c, selected, reset) {
@@ -477,8 +538,13 @@ export class MapView {
     // Keep friends and their tap targets to the left of the zoom controls.
     const right = trial ? 40 : 28;
     const margin = trial ? 17 : 47.5;
+    // The first fit precedes the actual relay path. Keep the pair centred
+    // without drawing a street-level crowd for just this loading frame.
+    // The final fit (or any user zoom in the meantime) is unrestricted.
+    const staging = this.mobile && !trial && !route && this.scene.festivalProgram &&
+      this.c.move && this.c.setMotion === 'festival';
     this.zoom = Math.min(
-      9,
+      staging ? 0.6 : 9,
       Math.max(48, this.w - left - right - 2 * margin) / (r - l + 1),
       Math.max(48, this.h - top - bottom - 32) / (b - t + 1),
     );
@@ -615,9 +681,91 @@ export class MapView {
   }
   draw(now) {
     if (!this.scene || !this.w || !this.cx) return;
-    const ratio = this.gesturing ? 1 : this.displayRatio;
-    if (ratio && ratio !== this.ratio) this.resizeBuffers(ratio);
+    const detail = figureOpacity(this.zoom);
+    // Neither the static nor the walking overview uses portrait sheets.
+    // If a pinch ends before decode, don't redraw an unrelated overview.
+    if (detail && this.layers.people && !this.figures.ready) {
+      this.figures.load(() => {
+        if (this.layers.people && figureOpacity(this.zoom)) this.redraw();
+      });
+    }
+    const walkingReplay = this.animation?.scenario && this.animation.fields?.walking && !this.animation.overview?.guide;
+    const moving = this.live?.people?.length > 1 || walkingReplay;
+    // At overview scale, keep the same backing stores on touch and
+    // release. Resizing either canvas clears all its pixels and state.
+    const overview = this.mobile && this.style === 'festival' && !detail;
+    const fitted = overview && moving;
+    const ratio = this.gesturing && !overview ? 1 : this.displayRatio;
+    const effectRatio = this.mobile && moving ? Math.min(ratio, 1.25) : ratio;
+    if (ratio && (ratio !== this.ratio || effectRatio !== this.effectRatio)) this.resizeBuffers(ratio, effectRatio);
     this.readings?.layout();
+    this.ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    // During a phone drag these layers are fixed in world coordinates.
+    // Cache them together: repeatedly redrawing parked vehicles, guide
+    // labels and festival artwork stalls touch events even at overview zoom.
+    // The moving crowd, radios and on-air frames stay on the live canvas.
+    // A replay's stationary crowd raster also projects correctly from
+    // the padded picture. Its individual portraits use the real viewport.
+    const walking = this.mobile && this.gesturing &&
+      (this.live?.people?.length > 1 || (walkingReplay && !detail));
+    const key = 'walking-' + this.style + (walkingReplay ? '-replay' : '') + (fitted ? '-fit-' + this.view : '');
+    if (!overview && this.backdrop?.tile?.ratio) this.backdrop.release();
+    if ((fitted || walking) && this.backdrop.paint(this, key, (ctx, viewport) =>
+      this.drawGeography(ctx, viewport.w, viewport.h, true, now, fitted), { native: !this.gesturing })) {
+      if (fitted) {
+        // Names, control exclusion zones and the bottom fade are relative
+        // to the visible viewport, never to the larger cached picture.
+        const { w, h, zoom: z, ctx } = this;
+        const sx = x => (x - this.cx) * z + w / 2, sy = y => (y - this.cy) * z + h / 2;
+        // Live station labels already follow the camera. Defer secondary
+        // place names so measuring fonts cannot force a layout after
+        // moving the station leaders on every touch event.
+        if (this.layers.labels && !(this.live && this.gesturing)) {
+          if (this.layers.camps) drawNames(ctx, { sx, sy, z, w, h, skip: this.readings?.names });
+          this.guide(ctx, sx, sy, z, w, h, true, false, this.scene.nodes);
+        }
+        this.mobileFade(ctx, w, h);
+        this.missedMarkers = [];
+      }
+    } else {
+      this.drawGeography(this.ctx, this.w, this.h, false, now);
+    }
+    this.scale();
+    this.paintEffects(now);
+  }
+  guide(ctx, sx, sy, z, w, h, festival, preview, nodes) {
+    drawGuide(ctx, {
+      sx, sy, z, w, h, mobile: this.mobile, festival, live: !!this.live,
+      showStructures: this.c.structures && this.layers.structures,
+      showTrees: this.layers.trees,
+      edition: this.c.venue2026, context: this.layers.camps,
+      preview: !!preview, selected: this.signalVisible && nodes[this.selected] && this.screen(nodes[this.selected]),
+    });
+  }
+  mobileFade(ctx, w, h) {
+    const gradient = ctx.createLinearGradient(0, h * 0.75, 0, h);
+    gradient.addColorStop(0, '#09131800');
+    gradient.addColorStop(1, '#091318ab');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, h * 0.75, w, h * 0.25);
+  }
+  parkingOverview(parking) {
+    const width = this.mobile ? W : 2 * W;
+    if (this.parking === parking && this.mini?.width === width) return this.mini;
+    if (this.mini) this.mini.width = 0;
+    const image = raster(width);
+    const mini = image.getContext('2d');
+    mini.scale(width / (2 * W), width / (2 * W));
+    parking.draw(mini, {
+      overview: true,
+      sx: x => x - LOW, sy: y => y - LOW,
+      z: 1, w: 2 * W, h: 2 * W,
+    });
+    this.parking = parking;
+    this.mini = image;
+    return image;
+  }
+  drawGeography(ctx, w, h, padded, now, deferLabels = false) {
     const dynamic = this.animation || this.live;
     const view = this.live ? 'traffic' : this.view;
     const preview =
@@ -625,17 +773,13 @@ export class MapView {
         ? this.preview
         : null;
     const inbound = !dynamic && this.inbound;
-    let ctx = this.ctx;
-    const z = this.zoom,
-      w = this.w,
-      h = this.h;
+    const z = this.zoom;
     const sx = (x) => (x - this.cx) * z + w / 2,
       sy = (y) => (y - this.cy) * z + h / 2;
     const pt = (p) => [sx(p[0]), sy(p[1])],
       nodes = this.drag?.preview ? this.scene.nodes.slice() : this.scene.nodes;
     if (this.drag?.preview) nodes[this.drag.id] = this.drag.preview;
     const visible = (x, y, r = 50) => x >= -r && x <= w + r && y >= -r && y <= h + r;
-    ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.fillStyle = '#0b2022';
     ctx.fillRect(0, 0, w, h);
     ctx.imageSmoothingQuality = 'low';
@@ -657,8 +801,15 @@ export class MapView {
           g.fillRect(0, 0, w, h);
         } else this.foreground(g, viewport, 0.16);
       };
-      if (!this.gesturing || !this.backdrop.paint(this, view, land))
-        land(ctx, { sx, sy, z, w, h, layers: this.layers, gesturing: false });
+      // On a stationary phone map the initial view, coverage sweep and
+      // final result share native-resolution land. Keep changing data,
+      // labels and markers outside the cache. Reuse the gesture buffer.
+      // Paint the provisional land directly while the canopy is loading.
+      // The survey would invalidate a padded copy almost immediately.
+      const native = this.mobile && !this.gesturing && !figureOpacity(z) && (!this.layers.trees || !!canopy);
+      if (padded || (!native && !this.gesturing) ||
+          !this.backdrop.paint(this, view, land, { native, landOnly: true }))
+        land(ctx, { sx, sy, z, w, h, layers: this.layers, gesturing: padded });
     } else {
       if (!this.aerial) {
         this.aerial = image('data/aerial.jpg');
@@ -693,7 +844,7 @@ export class MapView {
       drawBoundary(ctx, this.boundary, sx(LOW), sy(LOW), ((HIGH - LOW) * z) / this.heat.width);
     }
     if (view === 'crowd') tile((this.cloud ??= this.crowdRaster(this.scene)));
-    ctx = this.coverageForeground(now);
+    if (!padded) ctx = this.coverageForeground(now);
     if (!festival && this.layers.camps) {
       for (const [, l, t, r, b] of camps) {
         ctx.strokeStyle = '#edcf925e';
@@ -709,25 +860,7 @@ export class MapView {
     // actual vehicles are drawn directly at their full resolution.
     if (this.layers.cars) {
       const parking = this.site.parking;
-      if (z < 1.4) {
-        const width = this.mobile ? W : 2 * W;
-        if (this.parking !== parking || this.mini?.width !== width) {
-          this.parking = parking;
-          if (this.mini) this.mini.width = 0;
-          this.mini = raster(width);
-          const mini = this.mini.getContext('2d');
-          mini.scale(width / (2 * W), width / (2 * W));
-          parking.draw(mini, {
-            overview: true,
-            sx: (x) => x - LOW,
-            sy: (y) => y - LOW,
-            z: 1,
-            w: 2 * W,
-            h: 2 * W,
-          });
-        }
-        tile(this.mini, clamp((1.4 - z) * 1.3, 0, 1));
-      }
+      if (z < 1.4) tile(this.parkingOverview(parking), clamp((1.4 - z) * 1.3, 0, 1));
       parking.draw(ctx, { sx, sy, z, w, h, gesturing: this.gesturing });
     }
     if (this.mini && (!this.layers.cars || (z >= 1.4 && !this.mobile))) {
@@ -767,6 +900,7 @@ export class MapView {
       drawLandmarks(ctx, { sx, sy, z, w, h }, this.c.structures && this.layers.structures, festival && this.layers.trees);
       ctx.restore();
     }
+    if (deferLabels) return;
     // Until the packet model returns, the selected endpoints are just
     // markers. A line must identify an actual simulated reception.
     if (festival && this.layers.labels && this.layers.camps && z <= 23)
@@ -916,13 +1050,7 @@ export class MapView {
         dot(ctx, ...this.screen(nodes[this.target]), 10, null, '#fff', 2);
     }
     if (this.layers.labels) {
-      drawGuide(ctx, {
-        sx, sy, z, w, h, mobile: this.mobile, festival, live: !!this.live,
-        showStructures: this.c.structures && this.layers.structures,
-        showTrees: this.layers.trees,
-        edition: this.c.venue2026, context: this.layers.camps,
-        preview: !!preview, selected: this.signalVisible && nodes[this.selected] && this.screen(nodes[this.selected]),
-      });
+      this.guide(ctx, sx, sy, z, w, h, festival, preview, nodes);
       const camper = !this.live && this.c.scene === 'solo' && nodes.find(node => node.camper);
       if (camper?.name === 'Camp AC' && !this.animation?.scenario) {
         const [x, y] = this.screen(camper);
@@ -969,13 +1097,7 @@ export class MapView {
     }
     if (preview && nodes[preview.focus] && preview.focus !== this.selected)
       this.drawHopRoute(ctx, nodes, preview);
-    if (this.mobile) {
-      const gradient = ctx.createLinearGradient(0, h * 0.75, 0, h);
-      gradient.addColorStop(0, '#09131800');
-      gradient.addColorStop(1, '#091318ab');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, h * 0.75, w, h * 0.25);
-    }
+    if (this.mobile) this.mobileFade(ctx, w, h);
     if (this.drag?.preview?.beacon) {
       const p = this.drag.preview,
         [x, y] = this.screen(p);
@@ -1008,8 +1130,6 @@ export class MapView {
       ctx.fillText(message, cx, cy);
       ctx.restore();
     }
-    this.scale();
-    this.paintEffects(now);
   }
   // RF grids can arrive several times within a display frame. A pending
   // map paint, clock tick or seek already picks up the latest samples.
@@ -1146,6 +1266,9 @@ export class MapView {
     this.readings.update(selected);
     this.live.time = seconds;
     this.live.walk = data.motionAt?.(seconds) ?? seconds;
+    // Pointer events and clock ticks can land in the same frame. The
+    // pending camera paint already uses the latest time and positions.
+    if (this.deferWaves()) return this.requestEffects();
     this.waveWindow?.seek(seconds, data.load.transmissions);
     if (!this.pending) this.paintEffects(undefined, !!this.effectsDirty);
   }
@@ -1194,7 +1317,8 @@ export class MapView {
     pulse.highlight = overview?.highlight;
     pulse.settle = settle;
     pulse.time = seconds;
-    if (fields) this.waveWindow?.seek(seconds, trial.events, !!fields.raster, overview?.inspect);
+    const defer = this.deferWaves();
+    if (fields && !defer) this.waveWindow?.seek(seconds, trial.events, !!fields.raster, overview?.inspect);
     const sameAudience = pulse.audience === audience;
     if (!sameAudience) {
       pulse.audience = audience;
@@ -1205,12 +1329,13 @@ export class MapView {
     // edits and viewport changes still force a draw through redraw().
     if (this.pending || (!changed && sameAudience && seconds >= pulse.idleFrom && seconds < pulse.idleUntil))
       return;
-    this.paintEffects();
+    if (defer) this.requestEffects();
+    else this.paintEffects();
   }
   // When paused on a transmission, incorporate arriving samples without
   // seeking the deck or repainting the fixed festival map.
   refreshField({ from, snapshot }) {
-    if (this.pending) return;
+    if (this.pending || this.deferWaves()) return;
     const layer = this.live ?? this.animation;
     if (!layer) return;
     const time = layer.time;
@@ -1430,13 +1555,25 @@ export class MapView {
       : fields?.positions[state.snapshot]
         ? state.snapshot
         : undefined;
-    const positions = fields?.walking?.[linkTime(trialWalk(trial, time))] ?? fields?.positions[pulse.waypoint];
+    const walkTime = trialWalk(trial, time);
+    const displayTime = Math.floor(walkTime * 4) / 4;
+    const previous = Math.floor(displayTime / 5) * 5;
+    const a = fields?.walking?.[previous], b = fields?.walking?.[previous + 5];
+    let positions = fields?.walking?.[linkTime(walkTime)] ?? fields?.positions[pulse.waypoint];
+    if (!overview?.guide && a && b) {
+      positions = pulse.walkPositions ??= new Float32Array(a.length);
+      if (pulse.walkPositionsTime !== displayTime) {
+        pulse.walkPositionsTime = displayTime;
+        const fraction = (displayTime - previous) / 5;
+        for (let i = 0; i < a.length; i++) positions[i] = a[i] + (b[i] - a[i]) * fraction;
+      }
+    }
     pulse.positions = positions;
     // Reuse one projection per radio across links, markers and progress
     // rings. Reproject after seeking to another waypoint or panning.
     const projection = (pulse.projection ??= nodes.map(() => [0, 0]));
     if (
-      pulse.xy !== positions ||
+      pulse.xy !== positions || (positions === pulse.walkPositions && pulse.displayTime !== displayTime) ||
       pulse.z !== z ||
       pulse.cx !== this.cx ||
       pulse.cy !== this.cy ||
@@ -1449,6 +1586,7 @@ export class MapView {
       }
       Object.assign(pulse, { xy: positions, z, cx: this.cx, cy: this.cy, w: this.w, h: this.h });
     }
+    pulse.displayTime = displayTime;
     const screen = (i) => projection[i];
     // Radios keep walking. Draw each historical path and active emitter
     // at the waypoint that supplied the link budget for that packet.
@@ -1459,7 +1597,8 @@ export class MapView {
     const segmentAtSend = ({ from, to, tx }) => {
       return [screenAt(from, events[tx]), screenAt(to, events[tx])];
     };
-    ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    const effectRatio = this.effectRatio ?? this.ratio;
+    ctx.setTransform(effectRatio, 0, 0, effectRatio, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = '#040c1a57';
     ctx.fillRect(0, 0, this.w, this.h);
@@ -1485,9 +1624,13 @@ export class MapView {
       for (const id of e.received) recent[id] = Math.max(recent[id], level);
       trails.push({ index, level });
     }
-    pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h, trails);
+    // A directed walk keeps its verified delivery route, moving owners
+    // and emitters during a pan. Restore the full reception fan on release.
+    const defer = this.deferWaves();
+    if (!defer)
+      pulse.paint(ctx, state.active, time, sx(LOW), sy(LOW), (HIGH - LOW) * z, this.w, this.h, trails);
 
-    if (this.layers.links) {
+    if (this.layers.links && !(defer && focused)) {
       // Show every logged first decode in each direction. Hearing an ACK
       // at an intermediate radio does not establish that it reached the
       // original sender. Only the fully decoded return route is emphasized.
@@ -1522,6 +1665,8 @@ export class MapView {
         const color = waveColor(parent.wave);
         path(ctx, [a, b], color + (e.end > time ? 'ef' : '72'), e.end > time ? 2 : 1.2, [4, 4]);
       }
+    }
+    if (this.layers.links) {
       const route = (id, ack = false) => {
         for (const leg of decodedPath(trial, id, time, ack)) {
           if (!visible(events[leg.tx])) continue;
@@ -1540,9 +1685,12 @@ export class MapView {
     for (const i of state.active) if (visible(events[i])) onAir[events[i].from] = 1;
     // Even when the channel goes quiet, moving radios can change
     // waypoint. Bound both directions for backward scrubbing.
-    if (pulse.scenario && this.c.move) {
+    if (fields?.walking && !overview?.guide && (a || b)) {
+      idleFrom = Math.max(idleFrom, time - (walkTime - displayTime));
+      idleUntil = Math.min(idleUntil, time + 0.25 - (walkTime - displayTime));
+    } else if (pulse.scenario && this.c.move) {
       idleFrom = Math.max(idleFrom, waypoint * 60 - 30 - trial.at);
-      if (waypoint < 4) idleUntil = Math.min(idleUntil, waypoint * 60 + 30 - trial.at);
+      if (fields?.positions[waypoint + 1]) idleUntil = Math.min(idleUntil, waypoint * 60 + 30 - trial.at);
     }
     pulse.idleFrom = idleFrom;
     pulse.idleUntil = idleUntil;
@@ -1666,22 +1814,26 @@ export class MapView {
       dot(ctx, ...screen(id), 15, null, '#fff', 2);
     }
     // Only an on-air relay carries a hop number.
+    const stamps = this.mobile && pulse.scenario && ctx.drawImage &&
+      typeof document !== 'undefined' && document.fonts?.status === 'loaded';
     for (const i of state.active) {
       const e = events[i],
         [x, y] = screenAt(e.from, e);
       if (x < -32 || x > this.w + 32 || y < -32 || y > this.h + 32) continue;
       if (!visible(e)) continue;
       const color = waveColor(e.wave);
-      glow(ctx, x, y, 27, color);
-      if (e.wave) relayBadge(ctx, x, y, e, color);
-      else dot(ctx, x, y, 5, color, 'white', 1.6);
+      const badge = (pen, x, y) => {
+        glow(pen, x, y, 27, color);
+        if (e.wave) relayBadge(pen, x, y, e, color);
+        else dot(pen, x, y, 5, color, 'white', 1.6);
+      };
+      const image = stamps && replayStamp(pulse, e.wave, 56, 56, pen => badge(pen, 28, 28));
+      if (image) ctx.drawImage(image, x - 28, y - 28, 56, 56);
+      else badge(ctx, x, y);
       if (i === overview?.inspect) dot(ctx, x, y, 13, null, '#fff', 2);
     }
     if (pulse.scenario) {
       ctx.save();
-      ctx.font = '800 11px Manrope';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
       const labels = targets.size === 1 ? [source, ...targets] : [source];
       for (const id of labels) {
         const [x, y] = screen(id);
@@ -1691,12 +1843,9 @@ export class MapView {
         const dy = (labels.length > 1 && screen(labels[+you])[1] === y ? (you ? -1 : 1) : side) * 28;
         const width = you ? 38 : 53;
         const left = clamp(x - width / 2, 3, this.w - width - 3);
-        ctx.beginPath();
-        roundedRect(ctx, left, y + dy - 10, width, 20, 7);
-        ctx.fillStyle = '#07141cf2';
-        ctx.fill();
-        ctx.fillStyle = you ? lime : targetPink;
-        ctx.fillText(you ? 'You' : 'Friend', left + width / 2, y + dy);
+        const image = stamps && replayStamp(pulse, you, width, 20, pen => roleLabel(pen, you, 0, 10, width));
+        if (image) ctx.drawImage(image, left, y + dy - 10, width, 20);
+        else roleLabel(ctx, you, left, y + dy, width);
       }
       ctx.restore();
     }

@@ -22,6 +22,13 @@ const snapshot = (totals) => ({
   radios: 0,
   pending: 0,
   dmRelays: 0,
+  groupOrigins: 0,
+  groupRelays: 0,
+  opaqueGroupRelays: 0,
+  opaqueRelays: 0,
+  opaquePositions: 0,
+  oldestOpaque: 0,
+  oldestGroup: 0,
   positions: 0,
   queuedRadios: 0,
   full: 0,
@@ -101,9 +108,24 @@ export function queueHealth(scans, points, duration, routeTime = t => t, locatio
         count = q.length;
       depth[(rolling ? 0 : s) * n + id] = count;
       let oldest = 0, dmRelays = 0, positions = 0;
+      let opaqueRelays = 0, opaquePositions = 0, oldestOpaque = 0;
+      let groupOrigins = 0, groupRelays = 0, opaqueGroupRelays = 0, oldestGroup = 0;
       for (const entry of q) {
         oldest = Math.max(oldest, s - entry.queuedAt);
+        if (entry.wave && entry.opaque) {
+          opaqueRelays++;
+          if (entry.p.kind === 'privateFix') opaquePositions++;
+          oldestOpaque = Math.max(oldestOpaque, s - entry.queuedAt);
+        }
         if (entry.wave && entry.p.text && entry.p.pki) dmRelays++;
+        if (entry.p.text && entry.p.group && !entry.p.pki) {
+          if (!entry.wave) groupOrigins++;
+          else {
+            groupRelays++;
+            if (entry.opaque) opaqueGroupRelays++;
+          }
+          oldestGroup = Math.max(oldestGroup, s - entry.queuedAt);
+        }
         if (entry.p.kind === 'position' || entry.p.kind === 'privateFix') positions++;
         const m = entry.p.message;
         if (!entry.wave && m && m.start == null) waiting.add(m);
@@ -116,6 +138,13 @@ export function queueHealth(scans, points, duration, routeTime = t => t, locatio
         if (!count) continue;
         area.pending += count;
         area.dmRelays += dmRelays;
+        area.groupOrigins += groupOrigins;
+        area.groupRelays += groupRelays;
+        area.opaqueGroupRelays += opaqueGroupRelays;
+        area.opaqueRelays += opaqueRelays;
+        area.opaquePositions += opaquePositions;
+        area.oldestOpaque = Math.max(area.oldestOpaque, oldestOpaque);
+        area.oldestGroup = Math.max(area.oldestGroup, oldestGroup);
         area.positions += positions;
         area.queuedRadios++;
         if (count === queueCapacity) area.full++;

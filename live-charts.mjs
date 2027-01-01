@@ -118,9 +118,11 @@ export function mixReport(series) {
   const mesh = meshMix(series);
   if (!mesh.seconds) return '';
   const dm = dmActivity(series);
+  const answers = series.slice(-mesh.seconds).reduce((sum, row) => sum + (row.humanReplies ?? 0), 0);
+  const replies = answers ? `, including ${answers} human ${answers === 1 ? 'reply' : 'replies'}` : '';
   const age = Math.floor(dm.age / 60) + 'm ' + Math.floor(dm.age % 60) + 's';
   return `<h3>Across the mesh · last ${mesh.seconds} s</h3>
-    <p>${dm.texts} new text requests. ${mesh.total} transmissions started, including ${mesh.relays} relays. ${mesh.opaque} relays lacked the key.</p>
+    <p>${dm.texts} new text requests${replies}. ${mesh.total} transmissions started, including ${mesh.relays} relays. ${mesh.opaque} relays lacked the key.</p>
     <p>${Object.entries(mesh.entries).map(([k, count]) => trafficLegend[k][1] + ' ' + count).join(' · ')}</p>
     ${mesh.entries.dm ? `<p>DM transmissions included ${dm.first} first sends, ${dm.retries} sender retries and ${dm.relays} relays.${dm.relays ? ' The oldest DM was ' + age + ' old when relayed.' : ''}</p>` : ''}`;
 }

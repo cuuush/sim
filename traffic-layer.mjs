@@ -4,6 +4,7 @@ export { trafficLegend, trafficKind };
 // receiver samples stay at the RF positions used when that frame started.
 import { LOW, HIGH, clamp } from './scene.mjs';
 import { figureOpacity, paintPopulation } from './people.mjs';
+import { WalkSpace } from './walk-avoidance.mjs';
 import { dropRings, heatLegend, queueBand, queueGlow, queueSample } from './health-map.mjs';
 import { PulseLayer, pulsePositions, inkFor } from './pulse.mjs';
 import { roundedRect } from './canvas.mjs';
@@ -73,8 +74,9 @@ function crowdBounds(a, b) {
 // Packet fields, queues and radio markers always use the current clock.
 function projectWalkers(ctx, tile, map, blocks, f, detail) {
   const { figures, zoom, w, h, cx, cy } = map;
+  const tolerance = map.mobile && (map.gesturing || map.live?.compactPulses) ? 3 : 1;
   if (!tile || tile.batch !== figures.lastBatch || tile.blocks !== blocks ||
-      Math.abs(f - tile.f) * blocks.travel * zoom >= 1) return false;
+      Math.abs(f - tile.f) * blocks.travel * zoom >= tolerance) return false;
   const k = zoom / tile.z;
   if (k > 1.16) return false;
   const { canvas, opacity } = tile.batch;
@@ -157,8 +159,11 @@ function emitter(ctx, x, y, event, t, dropping) {
 }
 
 export class TrafficLayer extends PulseLayer {
-  constructor({ frames, load, people, heatmap = false, wearerAt }) {
+  constructor(data) {
+    const { frames, load, people, heatmap = false, wearerAt } = data;
     super({ events: load.transmissions }, load.margins);
+    this.data = data;
+    this.slowFrames = 0;
     this.frames = frames;
     this.load = load;
     this.people = people;
@@ -178,22 +183,28 @@ export class TrafficLayer extends PulseLayer {
   }
   dispose() {
     super.dispose();
-    this.walkers = null;
+    this.walkers = this.walkSpace = this.waitingFigures = this.visiblePeople = null;
     if (this.grid) this.grid.canvas.width = 0;
     if (this.glow) this.glow.canvas.width = 0;
+    if (this.markers) this.markers.canvas.width = 0;
+    this.markers = null;
   }
   // The worker selects the walkers. Live appends one minute at a time,
   // including after a stationary start. Compare positions across worker
   // messages since structured cloning can change object identity.
   trackWearers() {
-    if (!this.wearerAt || this.seenFrames === this.frames.length) return;
+    if (!this.wearerAt) return;
+    const latest = this.data.latestNodes ?? this.frames.at(-1);
+    if (latest === this.lastNodes) return;
     const base = this.frames[0];
-    while (this.seenFrames < this.frames.length) {
-      const frame = this.frames[this.seenFrames++];
+    this.lastNodes = latest;
+    const newFrames = this.data.latestNodes ? [latest] : this.frames.slice(this.seenFrames);
+    this.seenFrames = this.frames.length;
+    for (const frame of newFrames) {
       for (let i = 0; i < base.length; i++) {
         const p = base[i];
         if (this.moving[i] || p.beacon || p.moved) continue;
-        if (frame[i].x === p.x && frame[i].y === p.y) continue;
+        if (!frame[i].festivalTour && frame[i].x === p.x && frame[i].y === p.y) continue;
         this.movers.push(i);
         this.moving[i] = 1;
       }
@@ -204,7 +215,7 @@ export class TrafficLayer extends PulseLayer {
     if (!this.wearerAt) return radioPositions(this.frames, time, out);
     this.trackWearers();
     for (const i of this.movers) {
-      const p = this.wearerAt(i, time);
+      const p = this.wearerAt(i, time, this.lastNodes[i]);
       out[i * 2] = p.x;
       out[i * 2 + 1] = p.y;
     }
@@ -222,8 +233,10 @@ export class TrafficLayer extends PulseLayer {
       }
       return this.txXY;
     }
-    const positions = (this.rfPositions ??= []);
-    return (positions[snapshot] ??= pulsePositions(this.frames[snapshot]));
+    const positions = (this.rfPositions ??= new WeakMap());
+    const nodes = this.frames[snapshot];
+    if (!positions.has(nodes)) positions.set(nodes, pulsePositions(nodes));
+    return positions.get(nodes);
   }
   tile(i) {
     const e = this.load.transmissions[i],
@@ -243,6 +256,7 @@ export class TrafficLayer extends PulseLayer {
     const [a, b, f] = interpolate(this.people, this.walk ?? this.time);
     // Fade the three-metre density raster into the same pre-rendered
     // figures used in stationary views, at the same camera scale.
+    if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
     const detail = figureOpacity(z);
     if (detail < 1) {
       ctx.globalAlpha = 0.86 * (1 - detail);
@@ -251,7 +265,6 @@ export class TrafficLayer extends PulseLayer {
     }
     if (detail > 0) {
       const { figures } = map;
-      if (this.blocks?.a !== a || this.blocks.b !== b) this.blocks = crowdBounds(a, b);
       // At stage scale, thousands of people can share the screen while
       // advancing a fraction of a pixel per frame. Limit reuse by actual
       // travel, as for a pinch. Only a gesture needs off-screen padding.
@@ -267,6 +280,30 @@ export class TrafficLayer extends PulseLayer {
       figures.begin(ctx, z, h + 2 * py, map.scene, map.c, a.length / 2, w + 2 * px);
       const marginX = figures.margin + px, marginY = figures.margin + py;
       const { bounds } = this.blocks;
+      // At walking scale, resolve close passes in the visible part of
+      // the interpolated frame. Minute samples already include avoidance.
+      // Keep wearable figures at their actual live marker coordinates.
+      const separate = f > 0 && z >= 6 && map.c?.setMotion === 'festival';
+      let space;
+      if (separate) {
+        space = this.walkSpace ??= new WalkSpace(a.length / 2, this.frames[0]);
+        space.reset(this.visiblePeople ??= new Float32Array(a.length), map.site?.cars);
+        space.moving.fill(0);
+        this.waitingFigures ??= [];
+        this.waitingFigures.length = 0;
+        for (const [index, node] of this.frames[0].entries()) {
+          if (node.beacon || !space.radio[node.person] || space.moving[node.person]) continue;
+          const i = node.person * 2;
+          const ax = this.xy[index * 2], ay = this.xy[index * 2 + 1];
+          const x = sx(ax), y = sy(ay);
+          if (x < -marginX || x > w + marginX || y < -marginY || y > h + marginY) continue;
+          space.people[i] = ax;
+          space.people[i + 1] = ay;
+          space.moving[node.person] = 1;
+          space.insert(node.person);
+          figures.add(node.person, x + px, y + py, ax, ay, b[i] - a[i], b[i + 1] - a[i + 1], f);
+        }
+      }
       const at = (i) => bounds[i] + (bounds[i + 4] - bounds[i]) * f;
       for (let start = 0, j = 0; start < a.length; start += block, j += 8) {
         if (sx(at(j)) > w + marginX || sx(at(j + 1)) < -marginX ||
@@ -276,8 +313,27 @@ export class TrafficLayer extends PulseLayer {
           const dx = b[i] - a[i], ax = a[i] + dx * f, x = sx(ax);
           if (x < -marginX || x > w + marginX) continue;
           const dy = b[i + 1] - a[i + 1], ay = a[i + 1] + dy * f, y = sy(ay);
-          if (y >= -marginY && y <= h + marginY) figures.add(i / 2, x + px, y + py, ax, ay, dx, dy, f);
+          if (y < -marginY || y > h + marginY) continue;
+          if (space) {
+            if (space.radio[i / 2]) continue;
+            space.people[i] = ax;
+            space.people[i + 1] = ay;
+            if (dx || dy) {
+              this.waitingFigures.push(i);
+              continue;
+            }
+            space.insert(i / 2);
+          }
+          figures.add(i / 2, x + px, y + py, ax, ay, dx, dy, f);
         }
+      }
+      if (space) for (const i of this.waitingFigures) {
+        const dx = b[i] - a[i], dy = b[i + 1] - a[i + 1];
+        const other = space.obstacle(space.people[i], space.people[i + 1]);
+        if (other >= 0) space.sidestep(i / 2, other, dx, dy);
+        space.insert(i / 2);
+        const ax = space.people[i], ay = space.people[i + 1];
+        figures.add(i / 2, sx(ax) + px, sy(ay) + py, ax, ay, dx, dy, f);
       }
       if (detail < 1) ctx.globalAlpha = detail;
       figures.finish();
@@ -298,8 +354,16 @@ export class TrafficLayer extends PulseLayer {
       this.im = this.grid.createImageData(size, size);
     }
     const tick = this.people.length > 1 ? Math.floor((this.walk ?? this.time) * 4) : 0;
-    if (tick !== this.tick) {
+    // The density bitmap covers the entire map, including offscreen dots.
+    // Defer its upload until some person could have moved half a CSS pixel.
+    // Zooming in rechecks the same travel bound at the new camera scale.
+    const dragging = map.mobile && map.gesturing;
+    const tolerance = this.compactPulses ? 2 : 0.5;
+    if (!this.rasterBounds || (!dragging && (this.rasterBounds !== this.blocks ||
+        (tick !== this.tick && Math.abs(this.rasterFraction - f) * this.blocks.travel * z >= tolerance)))) {
       this.tick = tick;
+      this.rasterBounds = this.blocks;
+      this.rasterFraction = f;
       paintPopulation(this.grid, a, size, {
         next: b, fraction: f, buffer: this.im, colorAt: map.peopleColor, seed: map.c.crowdSeed,
       });
@@ -325,8 +389,55 @@ export class TrafficLayer extends PulseLayer {
     }
     ctx.drawImage(this.glow.canvas, x, y, extent, extent);
   }
+  // Signal fills animate faster than a walking marker can cross a pixel.
+  // Reuse the dot layer only when every radio stays within 0.4 CSS pixels
+  // of its painted pose. Queue changes, pauses and camera edits are exact.
+  drawRadios(map, ctx, sx, sy, radius, sample, ratio) {
+    const { w, h, cx, cy, zoom: z, layers: { users } } = map;
+    const radios = this.frames[0], xy = this.xy;
+    // Paint off-screen markers too so panning can translate the bitmap
+    // without leaving an empty strip or re-stroking 500 circles.
+    const padX = 88, padY = 48;
+    const width = w + 2 * padX, height = h + 2 * padY;
+    if (!map.mobile || !this.data?.playing || radios.length < 100 ||
+        z > 2 || width * height * ratio * ratio > 917504 || !ctx.drawImage)
+      return paintRadios(ctx, radios, xy, sx, sy, radius, w, h, users, sample);
+    const layer = this.markers ??= { canvas: document.createElement('canvas'), xy: xy.slice() };
+    const resize = layer.w !== w || layer.h !== h || layer.ratio !== ratio;
+    let dx = (layer.cx - cx) * z, dy = (layer.cy - cy) * z;
+    const outside = Math.abs(dx) > padX || Math.abs(dy) > padY;
+    let dirty = resize || layer.z !== z || outside || (!map.gesturing && (dx || dy)) ||
+      layer.users !== users || layer.sample !== sample;
+    if (!dirty) {
+      const max2 = (0.4 / z) ** 2;
+      for (let i = 0; i < xy.length; i += 2)
+        if ((xy[i] - layer.xy[i]) ** 2 + (xy[i + 1] - layer.xy[i + 1]) ** 2 >= max2) {
+          dirty = true;
+          break;
+        }
+    }
+    if (dirty) {
+      if (resize) {
+        layer.canvas.width = Math.ceil(width * ratio);
+        layer.canvas.height = Math.ceil(height * ratio);
+      }
+      const pen = layer.canvas.getContext('2d');
+      if (!pen) {
+        this.markers = null;
+        return paintRadios(ctx, radios, xy, sx, sy, radius, w, h, users, sample);
+      }
+      Object.assign(layer, { w, h, cx, cy, z, users, sample, ratio });
+      layer.xy.set(xy);
+      pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+      pen.clearRect(0, 0, width, height);
+      paintRadios(pen, radios, xy, x => sx(x) + padX, y => sy(y) + padY, radius, width, height, users, sample);
+      dx = dy = 0;
+    }
+    ctx.drawImage(layer.canvas, dx - padX, dy - padY, layer.canvas.width / ratio, layer.canvas.height / ratio);
+  }
   draw(map, force = false) {
-    const { effect: ctx, w, h, zoom: z, cx, cy, ratio, layers } = map;
+    const { effect: ctx, w, h, zoom: z, cx, cy, layers } = map;
+    const ratio = map.effectRatio ?? map.ratio;
     if (this.load.stream && this.trial.events !== this.load.transmissions) {
       this.trial.events = this.load.transmissions;
       this.air = airtimeIndex(this.trial.events);
@@ -338,14 +449,40 @@ export class TrafficLayer extends PulseLayer {
     const idle = this.frames.length === 1 && !active.length;
     const health = this.heatmap && this.load.health;
     const second = health ? (health.stream ? Math.floor(t) : clamp(Math.floor(t), 0, health.duration)) : -1;
-    if (!force && idle && this.idle && this.healthSecond === second) return;
+    const started = performance.now();
+    const canAdapt = map.mobile && this.data?.playing && this.frames.length > 1 && !map.gesturing;
+    const gap = started - this.lastAirDraw;
+    if (canAdapt && active.length && gap > 45 && gap < 240 && ++this.slowFrames >= 2)
+      this.compactUntil = started + 1500;
+    else if (!active.length || gap <= 45 || gap >= 240) this.slowFrames = 0;
+    // Keep the legend stable during the gesture. Switching modes now
+    // would resize the dock and schedule another map layout for no gain.
+    const compact = map.mobile && map.gesturing ? !!this.compactPulses : !!(canAdapt && started < this.compactUntil);
+    if (compact !== !!this.compactPulses) {
+      this.compactPulses = compact;
+      this.data?.onDetail?.(compact);
+      force = true;
+    }
+    const walk = this.walk ?? t;
+    // A walking pace below 1.6 m/s changes a radio marker by less than
+    // half a CSS pixel over this interval. The next frame on air always
+    // paints immediately, even if a previous quiet image could be reused.
+    const quiet = !active.length;
+    const elapsed = walk - this.paintedWalk;
+    const still = idle && this.idle;
+    const subpixel = map.mobile && this.data?.playing && this.wearerAt && this.wasQuiet && quiet &&
+      elapsed >= 0 && elapsed < Math.min(0.25, 0.4 / z);
+    if (!force && this.healthSecond === second && (still || subpixel)) return;
+    this.lastAirDraw = active.length ? started : undefined;
+    this.paintedWalk = walk;
+    this.wasQuiet = quiet;
     this.idle = idle;
     this.healthSecond = second;
     if (health && this.sample?.second !== second) this.sample = queueSample(health, second);
     const sample = health && this.sample;
     const sx = (x) => (x - cx) * z + w / 2,
       sy = (y) => (y - cy) * z + h / 2;
-    const xy = this.xy, walk = this.walk ?? t;
+    const xy = this.xy;
     this.trackWearers();
     if (this.frames.length > 1 && this.renderedWalk !== walk) {
       this.sampleRadios(walk, xy);
@@ -356,45 +493,16 @@ export class TrafficLayer extends PulseLayer {
     ctx.fillStyle = '#050b1a52';
     ctx.fillRect(0, 0, w, h);
     if (this.people?.length > 1 && layers.people) this.crowd(ctx, sx, sy, z, w, h, map);
-    if (sample && z <= 2) this.queueField(ctx, sample, sx(LOW), sy(LOW), (HIGH - LOW) * z);
-    this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z, w, h);
+    // On a phone drag the markers below still show the radios, queue
+    // colors and every current emitter. Resume the expensive decorative
+    // glow and expanding RF fills from the actual clock on release.
+    if (!(map.mobile && map.gesturing) && !compact) {
+      if (sample && z <= 2) this.queueField(ctx, sample, sx(LOW), sy(LOW), (HIGH - LOW) * z);
+      this.paint(ctx, active, t, sx(LOW), sy(LOW), (HIGH - LOW) * z, w, h);
+    }
     const radius = clamp(1.5 + z, 1.8, 6),
       radios = this.frames[0];
-    // Draw the busiest queues last, keeping them visible in dense crowds.
-    for (let b = 0; layers.users && b < (sample ? sample.bands.length : 1); b++) {
-      const ids = sample && sample.bands[b];
-      if (ids && !ids.length) continue;
-      const r = sample && b ? radius + 0.8 : radius;
-      ctx.beginPath();
-      for (let j = 0; j < (ids ? ids.length : radios.length); j++) {
-        const i = ids ? ids[j] : j;
-        if (radios[i].beacon) continue;
-        const x = sx(xy[2 * i]),
-          y = sy(xy[2 * i + 1]);
-        if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, turn);
-      }
-      ctx.fillStyle = sample ? heatLegend[b][0] : '#c8e0ea';
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = '#0c2233ee';
-      ctx.stroke();
-    }
-    for (let i = 0; i < radios.length; i++) {
-      if (!radios[i].beacon) continue;
-      const x = sx(xy[2 * i]),
-        y = sy(xy[2 * i + 1]);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = sample ? heatLegend[queueBand(sample.depth[i])][0] : '#322b25';
-      ctx.strokeStyle = '#ffbf57';
-      ctx.lineWidth = 1.7;
-      ctx.fillRect(-4, -4, 8, 8);
-      ctx.strokeRect(-4, -4, 8, 8);
-      ctx.restore();
-    }
+    this.drawRadios(map, ctx, sx, sy, radius, sample, ratio);
     if (sample) dropRings(ctx, sample.lost, xy, sx, sy, radius, w, h, radios, layers.users);
     for (const i of active) {
       const e = this.load.transmissions[i],
@@ -418,5 +526,44 @@ export class TrafficLayer extends PulseLayer {
         ctx.restore();
       } else emitter(ctx, x, y, e, t, dropping);
     }
+    if (canAdapt && performance.now() - started > 32) this.compactUntil = started + 1500;
+  }
+}
+
+function paintRadios(ctx, radios, xy, sx, sy, radius, w, h, users, sample) {
+  // Draw the busiest queues last, keeping them visible in dense crowds.
+  for (let b = 0; users && b < (sample ? sample.bands.length : 1); b++) {
+    const ids = sample && sample.bands[b];
+    if (ids && !ids.length) continue;
+    const r = sample && b ? radius + 0.8 : radius;
+    ctx.beginPath();
+    for (let j = 0; j < (ids ? ids.length : radios.length); j++) {
+      const i = ids ? ids[j] : j;
+      if (radios[i].beacon) continue;
+      const x = sx(xy[2 * i]),
+        y = sy(xy[2 * i + 1]);
+      if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, turn);
+    }
+    ctx.fillStyle = sample ? heatLegend[b][0] : '#c8e0ea';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#0c2233ee';
+    ctx.stroke();
+  }
+  for (let i = 0; i < radios.length; i++) {
+    if (!radios[i].beacon) continue;
+    const x = sx(xy[2 * i]),
+      y = sy(xy[2 * i + 1]);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = sample ? heatLegend[queueBand(sample.depth[i])][0] : '#322b25';
+    ctx.strokeStyle = '#ffbf57';
+    ctx.lineWidth = 1.7;
+    ctx.fillRect(-4, -4, 8, 8);
+    ctx.strokeRect(-4, -4, 8, 8);
+    ctx.restore();
   }
 }

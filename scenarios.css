@@ -55,8 +55,32 @@
   width: 12px;
 }
 #body .case-picker h3 {
-  margin: 18px 0 2px;
-  font-size: 12px;
+  margin: 20px 0 7px;
+  font-size: 14px;
+}
+#body .case-picker .case-context,
+#body .case-review .case-program {
+  color: var(--muted);
+  margin: 4px 0 10px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#body .case-picker .case-modem {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#body .case-modem select {
+  width: auto;
+  max-width: 100%;
+  min-height: 40px;
+}
+#body .case-review .case-deadline {
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
 }
 #body .case-series {
   min-height: 44px;
@@ -161,6 +185,7 @@
 }
 #body .case-links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   margin: 0 -5px -10px;
 }
@@ -275,4 +300,10 @@
     font-size: 13px;
     letter-spacing: -0.5px;
   }
+}
+
+.replay-local {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lime);
 }

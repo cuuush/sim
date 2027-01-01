@@ -101,7 +101,7 @@ export function listeners(c, scans, threshold, routeTime = t => t, rolling = fal
         const density = densityOf(people);
         // A rolling run never seeks backwards or repeats an earlier
         // geometry. Avoid pinning every minute grid for a long walk.
-        if (!rolling) {
+        if (!rolling && !base.festivalProgram) {
           key.reference = reference;
           key.patch = changes(reference, density, nodes, base);
         }
@@ -133,8 +133,14 @@ export function listeners(c, scans, threshold, routeTime = t => t, rolling = fal
       saved = { motion, base, extra: cache.map(() => ({})) };
       intermediate.set(scans[0], saved);
     }
-    const extra = saved.extra;
-    for (let k = 0; k < cache.length; k++) keys[k] = k % perMinute ? extra[k] : scans[k / perMinute];
+    // The Ranch check-in can change one route mid-run. Don't share
+    // receiver losses or density patches with a different outcome.
+    if (base.festivalProgram === 'friday-meet') {
+      for (let k = 0; k < cache.length; k++) keys[k] = {};
+    } else {
+      const extra = saved.extra;
+      for (let k = 0; k < cache.length; k++) keys[k] = k % perMinute ? extra[k] : scans[k / perMinute];
+    }
   }
   // Reuse geometry on a modem sweep. Threshold, shadow and TX power
   // are applied per run. A new snapshot always invalidates these losses.

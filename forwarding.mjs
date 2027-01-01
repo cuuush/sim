@@ -53,19 +53,31 @@ export function channelKeys(c, n, source, enableProbe, nodes) {
   if (c.users < 2 && !c.chatSize) squads[0] = key([0]);
   else {
     for (const ids of squadRosters(c, nodes)) {
+      // For the community profile a party either provisions its channel
+      // or has no shared squad key. The crew's draw stays fixed across
+      // radio settings, including a change in private GPS consent.
+      if (c.squadKeysByCrew) {
+        const base = nodes?.[ids[0]];
+        const crew = base?.crewId ?? base?.radioId ?? Math.min(...ids);
+        const choice = random(c.seed ^ Math.imul(crew + 1, 0x79a27c13))();
+        if (choice * 100 >= c.squadShare) {
+          for (const id of ids) squads[id] = key([id]);
+          continue;
+        }
+      }
       const shared = key(ids);
       for (const id of ids) squads[id] = shared;
     }
   }
-  // In the live mix the selected friends share the same private channel
-  // for this message, routine squad chat and private position reports.
-  // Leave unrelated squads intact. A camp radio can originate a test
-  // but shouldn't become the automatic DM contact of another squad.
+  // A custom send can use a separate private channel. It does not
+  // change which people already share routine texts, positions and DMs.
   if (probe && c.mixedTraffic && source < c.users) {
-    // Opening an existing squad must keep its DM peer order and key.
     const current = squads[source];
     if (current.ids.length === probe.ids.length && current.ids.every(id => probe.members[id]))
       return { probe: current, squads };
+    if (c.separateProbeGroup || c.squadKeysByCrew) return { probe, squads };
+    // Archived scenarios assigned the selected people to one background
+    // squad and regrouped their former peers before starting the clock.
     const displaced = [];
     const intact = [];
     for (const squad of new Set(squads)) {
@@ -103,6 +115,25 @@ export function claimOpaque(writes, stamps, i, capacity = opaqueHistorySize) {
   if (previous && writes[i] - previous < capacity) return false;
   stamps[i] = ++writes[i];
   return true;
+}
+
+// nRF52840 PacketHistory holds twice the 120-node hot store. Each readable
+// observation refreshes its entry. FloodingRouter also consults the last
+// 50 delivered text IDs, which duplicates don't refresh. Keep only numeric
+// identities so a long live session can release old packets and their routes.
+export function readableHistory() {
+  const packets = new Set(), texts = new Set();
+  function remember(id, text = false) {
+    const duplicate = packets.delete(id) || texts.has(id);
+    if (packets.size === 240) packets.delete(packets.values().next().value);
+    packets.add(id);
+    if (text && !duplicate) {
+      if (texts.size === 50) texts.delete(texts.values().next().value);
+      texts.add(id);
+    }
+    return duplicate;
+  }
+  return { remember };
 }
 
 // Internal queue priorities are reconstructed at each hop, not on the wire.

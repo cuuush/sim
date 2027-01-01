@@ -215,7 +215,10 @@ export function createAreaLabels(map, load, select, inspect) {
       names.add(name.toUpperCase());
       const { x, y, left, top, endX, endY } = pin;
       button.style.transform = `translate(${left}px,${top}px)`;
-      line.style.width = Math.hypot(endX - x, endY - y) + 'px';
+      // Translation should not resize an otherwise unchanged leader by
+      // a fraction of a pixel and invalidate layout for the whole view.
+      const width = Math.round(Math.hypot(endX - x, endY - y)) + 'px';
+      if (line.style.width !== width) line.style.width = width;
       line.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan2(endY - y, endX - x)}rad)`;
     }
   }

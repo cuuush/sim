@@ -303,6 +303,13 @@ function forest(site) {
       ctx.drawImage(image, ix - 0.375 * size, iy - 0.92 * size, size, size);
     }
   }
+  // Trail-scale anchors use a separate random stream. Defer the thousands
+  // of neighbourhood samples until the first zoom that shows them.
+  let detail;
+  return { overview: ctx.canvas, rows, get detail() { return detail ??= trailPines(site, rows, icons); } };
+}
+
+function trailPines(site, rows, icons) {
   // At trail scale distinguish closed stands from park-like edges. Only
   // add anchors on actual canopy cells. A nearby crown can shade an open
   // path, so avoid filling gaps merely because the neighbourhood is dense.
@@ -323,7 +330,7 @@ function forest(site) {
       if (row.length) detail.push({ row, y });
     }
   }
-  return { overview: ctx.canvas, rows, detail };
+  return detail;
 }
 
 // Reuse four pine stamps on visible rows. The zoomed symbols keep the
@@ -788,8 +795,15 @@ function solidGround(ctx, { sx, sy, w, h, z, layers }) {
 
 export class Festival {
   constructor(site) {
-    this.forest = forest(site);
-    this.paper = paper();
+    // Site installation also starts the RF worker. Don't block that
+    // request on artwork for a map which hasn't been drawn yet.
+    this.site = site;
+  }
+  textureFor(ctx) {
+    return this.texture ??= ctx.createPattern(paper(), 'repeat');
+  }
+  pines() {
+    return this.forest ??= forest(this.site);
   }
   draw(ctx, viewport) {
     const { sx, sy, z, w, h, layers } = viewport;
@@ -837,8 +851,7 @@ export class Festival {
     }
     drawLakes(ctx, viewport);
     ctx.restore();
-    this.texture ??= ctx.createPattern(this.paper, 'repeat');
-    const texture = this.texture;
+    const texture = this.textureFor(ctx);
     texture.setTransform(new DOMMatrix().translate(x, y).scale(clamp(z, 0.35, 1.8)));
     ctx.fillStyle = texture;
     ctx.fillRect(0, 0, w, h);
@@ -852,7 +865,7 @@ export class Festival {
         ctx.drawImage(viewport.canopy, LOW, LOW, W * 2, W * 2);
       }
       ctx.globalAlpha = 1;
-      drawPines(ctx, this.forest, viewport);
+      drawPines(ctx, this.pines(), viewport);
       if (viewport.venue2026) drawGivingGround(ctx, viewport);
     }
     if (layers.camps) {

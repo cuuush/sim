@@ -2,7 +2,7 @@
 // Use a version tag and checksums of the actual numerical model inputs so a
 // changed map, moved wearer or different radio budget invalidates the bundle.
 import { structureRevision } from './structure-loss.mjs';
-import { matrix, shadowSlots, txPower } from './rf.mjs';
+import { matrix, pathLoss, shadowNormal, shadowSlots, txPower } from './rf.mjs';
 import { W, LOW, HIGH } from './scene.mjs';
 
 function checksum(grid) {
@@ -127,7 +127,7 @@ const signatures = new WeakMap();
 // Other radios may cross those cells even if neither endpoint has moved.
 // Cover the exact changed cells with a few conservative discs. Each cell
 // spans 2 map units. A centre within 8 units on each axis puts its farthest
-// corner at most 9*sqrt(2) units away. Large edits fall back to a full trace.
+// corner at most 9*sqrt(2) units away. Larger edits use the summed region grid below.
 function affectedCells(before, after) {
   const discs = [];
   for (let i = 0; i < after.length; i++) {
@@ -135,10 +135,41 @@ function affectedCells(before, after) {
     const x = LOW + 2 * (i % W) + 1,
       y = LOW + 2 * Math.floor(i / W) + 1;
     if (discs.some((d) => Math.abs(x - d.x) <= 8 && Math.abs(y - d.y) <= 8)) continue;
-    if (discs.length >= 4) return null;
+    if (discs.length >= 4) return changedRegion(before, after);
     discs.push({ x, y });
   }
-  return discs;
+  return discs.length ? (a, b) => crosses(a, b, discs) : () => false;
+}
+
+// For a moving audience the changed density cells can cover many separate
+// patches. Summed rectangles reject unchanged stretches of each radio ray.
+// Split ambiguous rectangles until they touch only a few grid cells.
+// A false positive costs a fresh trace. Unchanged rays retain exact Float32 loss.
+function changedRegion(before, after) {
+  const stride = W + 1;
+  const prefix = new Uint32Array(stride * stride);
+  for (let y = 0; y < W; y++) {
+    let changed = 0;
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (before[i] !== after[i]) changed++;
+      prefix[(y + 1) * stride + x + 1] = prefix[y * stride + x + 1] + changed;
+    }
+  }
+  function touched(ax, ay, bx, by) {
+    // Expand bounds by a tiny fraction of one cell to include points on
+    // grid edges regardless of the direction used by the original RF trace.
+    const left = Math.max(0, Math.floor(Math.min(ax, bx) - 1e-7));
+    const right = Math.min(W, Math.floor(Math.max(ax, bx) + 1e-7) + 1);
+    const top = Math.max(0, Math.floor(Math.min(ay, by) - 1e-7)) * stride;
+    const bottom = Math.min(W, Math.floor(Math.max(ay, by) + 1e-7) + 1) * stride;
+    if (prefix[bottom + right] - prefix[top + right] === prefix[bottom + left] - prefix[top + left])
+      return false;
+    if (Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= 3) return true;
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    return touched(ax, ay, mx, my) || touched(mx, my, bx, by);
+  }
+  return (a, b) => touched((a.x - LOW) / 2, (a.y - LOW) / 2, (b.x - LOW) / 2, (b.y - LOW) / 2);
 }
 
 function crosses(a, b, discs) {
@@ -164,33 +195,19 @@ function crosses(a, b, discs) {
 function linkLookup(previous, state, nodes) {
   const old = signatures.get(previous);
   if (!old || old.model !== state.model || old.hash !== checksum(old.density)) return;
-  const discs = affectedCells(old.density, state.density);
-  if (!discs || nodes.some((p) => p.x < LOW || p.y < LOW || p.x >= HIGH || p.y >= HIGH)) return;
+  const changed = affectedCells(old.density, state.density);
+  if (nodes.some((p) => p.x < LOW || p.y < LOW || p.x >= HIGH || p.y >= HIGH)) return;
   const ids = new Map(old.poses.map((key, i) => [key, i]));
   const rows = state.poses.map((key) => ids.get(key));
   const width = old.poses.length;
   return (i, j) => {
-    if (rows[i] == null || rows[j] == null || (discs.length && crosses(nodes[i], nodes[j], discs))) return;
+    if (rows[i] == null || rows[j] == null || changed(nodes[i], nodes[j])) return;
     return previous.loss[rows[i] * width + rows[j]];
   };
 }
 
-export function snapshot(terrain, c, nodes, previous, bundle, collect, extension) {
-  const hash = checksum(terrain.density);
-  const tag = geometryTag(terrain, c, nodes, hash);
-  let cached = previous?.tag === tag ? previous : bundle?.tag === tag ? bundle : null;
-  // A fleet increase appends owners. The old square of links still has the
-  // same IDs and shadow draws when its own signature is unchanged. Never
-  // copy the old camp rows, which now belong to new handhelds.
-  if (
-    !cached &&
-    previous?.users < c.users &&
-    previous.tag === geometryTag(terrain, { ...c, users: previous.users }, nodes)
-  ) {
-    cached = previous;
-  }
-  const slots = shadowSlots(nodes);
-  const state = {
+function pathState(terrain, c, nodes, hash, slots) {
+  return {
     hash,
     density: terrain.density,
     model: JSON.stringify([...terrain.tag, ...pathSettings(c)]),
@@ -208,6 +225,46 @@ export function snapshot(terrain, c, nodes, previous, bundle, collect, extension
       ]),
     ),
   };
+}
+
+// Live and long message replays only need loss for radios that transmit.
+// Spare the worker an entire half-minute matrix when one sender keys up.
+// Checked starting geometry can supply unchanged pairs. Changed endpoints
+// and crowd ray intersections use the same trace and Float32 rounding as matrix().
+export function lazyRows(terrain, c, nodes, start) {
+  const n = nodes.length, slots = shadowSlots(nodes);
+  const state = pathState(terrain, c, nodes, checksum(terrain.density), slots);
+  const lookup = linkLookup(start, state, nodes);
+  const rows = [];
+  return from => {
+    if (rows[from]) return rows[from];
+    const row = new Float32Array(n);
+    for (let j = 0; j < n; j++) {
+      if (j === from) { row[j] = Infinity; continue; }
+      const known = rows[j]?.[from] ?? lookup?.(from, j);
+      if (known !== undefined) { row[j] = known; continue; }
+      const first = slots[from] > slots[j] ? from : j, second = first === from ? j : from;
+      row[j] = pathLoss(terrain, c, nodes[first], nodes[second]) + shadowNormal(c.seed, slots[from], slots[j]) * c.shadow;
+    }
+    return rows[from] = row;
+  };
+}
+
+export function snapshot(terrain, c, nodes, previous, bundle, collect, extension) {
+  const hash = checksum(terrain.density);
+  const tag = geometryTag(terrain, c, nodes, hash);
+  let cached = previous?.tag === tag ? previous : bundle?.tag === tag ? bundle : null;
+  // A fleet increase appends owners. The old square of links still has the
+  // same IDs and shadow draws when its own signature is unchanged. Never
+  // copy the old camp rows, which now belong to new handhelds.
+  if (
+    !cached &&
+    previous?.users < c.users &&
+    previous.tag === geometryTag(terrain, { ...c, users: previous.users }, nodes)
+  ) {
+    cached = previous;
+  }
+  const state = pathState(terrain, c, nodes, hash, shadowSlots(nodes));
   // A matched geometry tag covers all handhelds and the entire terrain.
   // Reuse a mast link only when both endpoints also retain their slots.
   const old = cached?.tag === tag ? signatures.get(cached) : null;

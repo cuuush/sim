@@ -14,7 +14,7 @@ export const profiles = {
   all: { label: 'All text at once', move: true, turnover: false, burst: 100, burstWindow: 0 },
 };
 export const movementKeys = ['move', 'turnover', 'setMotion', 'moveShare', 'departShare', 'setStage'];
-export const setPattern = c => c.setMotion === 'during' || c.setMotion === 'change';
+export const setPattern = c => c.setMotion === 'during' || c.setMotion === 'change' || c.setMotion === 'festival';
 export const loadMinutes = c => c.move && !c.departureShare && (!c.burst || setPattern(c)) ? 10 : 4;
 export function profileFor(c) {
   if (c.move && (c.departureShare || setPattern(c))) return 'custom';
@@ -35,7 +35,7 @@ export function describe(c) {
   const exit = c.move && c.departureShare ? 'Ranch exit · ' + c.departureShare + '% text in 1 min' : '';
   if (exit && !count) return exit;
   if (c.move && !exit && setPattern(c)) {
-    const pattern = c.setMotion === 'during' ? 'During sets' : 'One set ends';
+    const pattern = c.setMotion === 'festival' ? 'Shared festival plans' : c.setMotion === 'during' ? 'During sets' : 'One set ends';
     return pattern + (count ? ' + ' + count + ' texts' : '');
   }
   const gradual = c.move && c.turnover && !c.departureShare;
@@ -133,7 +133,13 @@ export function measureLoad(c, r) {
   };
 }
 
-export function mixedAssumptions(c, sizes = squadRosters(c).map(ids => ids.length)) {
+export function mixedAssumptions(c, sizes) {
+  if (c.squadKeysByCrew) {
+    const provisioned = sizes?.filter(n => n > 1);
+    const count = provisioned ? `${provisioned.length} provisioned squads · ${provisioned.reduce((n, size) => n + size, 0)} members. ` : '';
+    return count + `${c.squadShare}% chance per crew to share a private key. ` + sharingSummary(c) + '.';
+  }
+  sizes ??= squadRosters(c).map(ids => ids.length);
   const min = Math.min(...sizes), max = Math.max(...sizes);
   const range = min === max ? String(min) : min + '–' + max;
   return sizes.length + ' squads of ' + range + ' · ' + (c.squadShare ?? 65) + '% active. ' +

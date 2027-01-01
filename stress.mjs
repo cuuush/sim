@@ -153,6 +153,7 @@ export function stress({ c, open, track, apply, download, squadSizes }) {
         <option value="compact" ${c.positionProfile === 'compact' ? 'selected' : ''}>GPS 48 B · Compact</option></select>
         <div class="stress-range set-controls">
           <label for="stress-setMotion">Movement<select id="stress-setMotion" name="setMotion">
+            <option value="festival"${c.venue2026 ? '' : ' disabled'}>Shared festival plans${c.venue2026 ? '' : ' · 2026 map'}</option>
             <option value="during">During sets</option>
             <option value="change">One set ends</option>
             <option value="all">All sets end</option>
@@ -330,10 +331,11 @@ export function updateStress(c) {
     all ? 'Leaving each set in 5 min' : 'Leaving this set in 5 min';
   root.querySelector('#row-moveShare').hidden = all;
   root.querySelector('label[for="stress-moveShare"] span').textContent =
-    change ? 'Leaving other sets in 10 min' : 'Leaving each set in 10 min';
+    c.setMotion === 'festival' ? 'Chance to leave per 10 min' : change ? 'Leaving other sets in 10 min' : 'Leaving each set in 10 min';
   const timing = c.move ? '' : 'Stationary until you tap Walk. ';
   root.querySelector('#stressWalkHelp').textContent = timing + (
     c.departureShare ? 'Only Ranch heads to Sherwood. Other crowds stay put.'
+    : c.setMotion === 'festival' ? `About ${Math.round(100 * (1 - (1 - c.moveShare / 100) ** 24))}% of parties will try a trip in four hours. Routes and space limit departures. Planned meetups and people already in line get priority.`
     : !all ? 'Shares are estimates per audience. Only some walkers trigger GPS updates.'
     : c.turnover ? `About ${minutes === 10 ? 13 : 5}% of stagegoers leave over ${minutes} min. Campers stay put.`
     : c.venue2026 ? 'Departures peak 90 seconds after the sets end. Choose 100% for a mass departure.'

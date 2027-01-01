@@ -90,7 +90,11 @@ async function sheet(name, cell, rows) {
 
 class Wardrobe {
   async load(redraw) {
-    this.small = await sheet('crowd', 20, 6);
+    // The first request may already be a close-up. Start both downloads
+    // on zoom, while still using the small sheet as soon as it's decoded.
+    const small = sheet('crowd', 20, 6);
+    const full = sheet('attendees', 64, 24);
+    this.small = await small;
     if (this.small) {
       try {
         this.raster = new CrowdRaster(this.small);
@@ -99,7 +103,7 @@ class Wardrobe {
       }
       redraw();
     }
-    this.full = await sheet('attendees', 64, 24);
+    this.full = await full;
     if (this.full) redraw();
   }
   paint(ctx, code, x, y, size) {

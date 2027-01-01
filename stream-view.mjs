@@ -109,7 +109,10 @@ export function streamView(load, pull, sender) {
     motionAt(t) {
       const to = pending[0];
       if (to?.walk == null) return walked;
-      return walked + (to.walk - walked) * Math.max(0, Math.min(1, t - shown));
+      let distance = to.walk - walked;
+      if (load.walkCycle && distance < 0) distance += load.walkCycle;
+      const time = walked + distance * Math.max(0, Math.min(1, t - shown));
+      return load.walkCycle ? time % load.walkCycle : time;
     },
     inject() {
       send = true;
@@ -129,7 +132,11 @@ export function streamView(load, pull, sender) {
     },
     step(time, playing, speed) {
       while (pending.length && pending[0].t <= time) append(pending.shift());
-      if (!playing || requested || horizon - time > 0.25 * speed) return;
+      // One sampled second often takes more than 250 ms on a phone.
+      // While walking at ordinary speed, start the next exact worker
+      // interval early enough to absorb that latency without a clock stop.
+      const lead = walked && speed <= 2 ? Math.max(1.25 * speed, 1) : 0.25 * speed;
+      if (!playing || requested || horizon - time > lead) return;
       requested = Math.ceil(speed / 5);
       if (edits) history.push({ at: horizon, patch: structuredClone(edits) });
       pull(requested, send, edits);

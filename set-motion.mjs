@@ -3,6 +3,40 @@ import { avenues, trails } from './footways.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
 import { obstructed, floorPoint, walkable, covered, audienceWeight, clearingPoint, nearbyCorners, audienceTarget } from './venue-crowd.mjs';
+import { festivalCycle, festivalPlan, festivalPose, festivalStats, forgetFestival } from './festival-walk.mjs';
+import { avoidWalkers, festivalRoom } from './walk-avoidance.mjs';
+
+export const isFestivalWalk = c => c.venue2026 && c.setMotion === 'festival';
+
+function continuous(base, c) {
+  return festivalPlan(base, c, () => {
+    graph ??= routes();
+    return { graph, room: festivalRoom(base.people), count: occupancy(base.people, c.flow),
+      floor: (i, rng) => floor(i, rng, base.floorMask, null, 0),
+      stageAccess(p) {
+        const id = gate(p.x, p.y, p.area, 0, 0, () => 0);
+        if (id != null) return { id, bends: [] };
+        const turn = detour(p.x, p.y, p.area);
+        if (!turn) return;
+        const bends = [];
+        for (let q = turn; q?.next; q = q.next) bends.push(q);
+        return { id: turn.id, bends };
+      },
+    };
+  });
+}
+
+// Read-only itineraries for off-device population and travel-time audits.
+export { continuous as festivalItineraries };
+
+export function festivalMeetupArrivals(base, c) {
+  if (!base.festivalMeetup || !isFestivalWalk(c) || !c.move) return [];
+  const { tours } = continuous(base, c);
+  return base.festivalMeetup.people.map(person => {
+    const tour = tours[person];
+    return tour ? tour.starts[0] + tour.legs[0].duration : null;
+  });
+}
 
 export function motionCell(p) {
   return Math.floor(p.x * M / 10) + 1024 * Math.floor(p.y * M / 10);
@@ -10,18 +44,31 @@ export function motionCell(p) {
 
 export function wearerAt(base, c, index, seconds) {
   const p = base.nodes[index];
-  if (!isSetMotion(base, c) || seconds <= 0 || p.beacon || p.moved || p.group >= stages.length) return p;
+  if (!isSetMotion(base, c) || seconds <= 0 || p.beacon || p.moved) return p;
+  if (isFestivalWalk(c)) return festivalPose(continuous(base, c).tours[p.person], seconds) ?? p;
+  if (p.group >= stages.length) return p;
   const walk = prepare(base, c).walks[p.person];
   return walk && seconds > walk.start ? position(walk, seconds) : p;
 }
 
 export function isSetMotion(base, c) {
   if (!c.move) return false;
+  if (isFestivalWalk(c)) return true;
   if (c.venue2026 && (base.departingStage != null || c.setMotion === 'all')) return true;
   return base.departingStage == null && (c.setMotion === 'during' || c.setMotion === 'change');
 }
 
 export function setMovement(base, c, seconds) {
+  if (isFestivalWalk(c)) {
+    const plan = continuous(base, c);
+    const { tours } = plan, people = base.people.slice();
+    avoidWalkers(people, plan, seconds, base.nodes, festivalPose);
+    const nodes = base.nodes.map(p => {
+      const tour = !p.beacon && tours[p.person];
+      return tour ? { ...p, ...festivalPose(tour, seconds), festivalTour: tour } : p;
+    });
+    return { ...base, nodes, people };
+  }
   const { walks, selected } = prepare(base, c);
   const people = base.people.slice();
   // Only owners need a heading and label. Write the rest straight to
@@ -38,7 +85,7 @@ export function setMovement(base, c, seconds) {
       return p;
     }
     const walk = walks[p.person];
-    return walk && seconds > walk.start ? { ...p, ...position(walk, seconds) } : p;
+    return walk && seconds > walk.start ? { ...p, ...position(walk, seconds), floorDraw: walk.floorDraw } : p;
   });
   return { ...base, nodes, people };
 }
@@ -66,11 +113,17 @@ function routes() {
   const n = points.length;
   const distance = points.map(() => new Float64Array(n).fill(Infinity));
   const next = points.map(() => new Int16Array(n).fill(-1));
+  // Give each trail a pair of consecutive directional counters. Zero is
+  // reserved for approaches outside the shared corridor graph.
+  const corridor = points.map(() => new Uint32Array(n));
+  let counterCount = 2;
   for (let i = 0; i < n; i++) distance[i][i] = 0;
   for (const [i, j, length] of edges) {
     distance[i][j] = distance[j][i] = length;
     next[i][j] = j;
     next[j][i] = i;
+    corridor[i][j] = counterCount++;
+    corridor[j][i] = counterCount++;
   }
   for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) {
     if (!Number.isFinite(distance[i][k])) continue;
@@ -93,7 +146,7 @@ function routes() {
     });
     return ids;
   });
-  return { points, access, distance, next, detours: [] };
+  return { points, access, distance, next, corridor, counterCount, detours: [] };
 }
 
 function gate(x, y, stage, dx, dy, rng) {
@@ -150,26 +203,59 @@ function detour(x, y, stage) {
   return start;
 }
 
-function floor(stage, rng, mask) {
-  for (let i = 0; i < 192; i++) {
+// A bucket may contain several standing people, including a manually moved
+// wearer. Reserve the starting crowd and only the endpoints of feasible trips.
+function standingRoom(people) {
+  const spacing = 0.4 / M;
+  const buckets = new Map();
+  const departures = new Float64Array(people.length / 2).fill(Infinity);
+  const key = (x, y) => Math.floor(x / spacing) + 8192 * Math.floor(y / spacing);
+  function reserve(x, y, person = -1) {
+    const cell = key(x, y), occupants = buckets.get(cell);
+    if (occupants) occupants.push(x, y, person);
+    else buckets.set(cell, [x, y, person]);
+  }
+  for (let i = 0; i < people.length; i += 2) reserve(people[i], people[i + 1], i / 2);
+  return {
+    reserve, departures,
+    available(x, y, earliest) {
+      const cell = key(x, y);
+      for (let row = -1; row <= 1; row++) for (let col = -1; col <= 1; col++) {
+        const occupants = buckets.get(cell + row * 8192 + col);
+        if (!occupants) continue;
+        for (let i = 0; i < occupants.length; i += 3) {
+          const person = occupants[i + 2];
+          if (person >= 0 && earliest > departures[person]) continue;
+          if ((x - occupants[i]) ** 2 + (y - occupants[i + 1]) ** 2 < spacing ** 2) return false;
+        }
+      }
+      return true;
+    },
+  };
+}
+
+function floor(stage, rng, mask, available, firstDraw) {
+  for (let i = 0; i < 1024; i++) {
     const p = stage < 3 ? floorPoint(stage, rng) : clearingPoint(stage, rng);
     if (!p) continue;
     p.x = Math.fround(p.x);
     p.y = Math.fround(p.y);
     if (obstructed(p) || covered(mask, stage, p)) continue;
     if (stage < 3 && rng() > audienceWeight(stage, p)) continue;
+    if (i < firstDraw || (available && !available(p, i))) continue;
+    p.draw = i;
     return p;
   }
 }
 
-function route(x, y, from, to, rng, mask) {
+function route(x, y, from, to, rng, mask, available, firstDraw) {
   const a = 2 * Math.PI * rng(), r = laneRadius * Math.sqrt(rng());
   const dx = r * Math.cos(a), dy = r * Math.sin(a);
   let first = gate(x, y, from, dx, dy, rng);
   const out = first == null ? detour(x, y, from) : null;
   first ??= out?.id;
   if (first == null) return;
-  const end = floor(to, rng, mask);
+  const end = floor(to, rng, mask, available, firstDraw);
   if (!end) return;
   let last = gate(end.x, end.y, to, dx, dy, rng);
   const entry = last == null ? detour(end.x, end.y, to) : null;
@@ -197,7 +283,7 @@ function route(x, y, from, to, rng, mask) {
     for (const p of tail.reverse()) add(p.x, p.y);
   }
   add(end.x, end.y);
-  return Float32Array.from(data);
+  return { path: Float32Array.from(data), floorDraw: end.draw };
 }
 
 function destination(stage, weights, draw) {
@@ -226,6 +312,7 @@ function choice(seed, people, stage, person) {
 const plans = new WeakMap();
 export function invalidateMotion(base) {
   plans.delete(base.people);
+  forgetFestival(base);
 }
 
 function sameSplit(a, b) {
@@ -245,7 +332,7 @@ function endingAt(c, stage) {
   return c.setMotion === 'all' ? !c.turnover : c.setMotion === 'change' && stage === (c.setStage ?? 1);
 }
 
-function planWalker(c, base, count, person, stage) {
+function planWalker(c, base, count, person, stage, room, firstDraw = 0) {
   const { people, floorMask, departingStage } = base;
   const x = people[person * 2], y = people[person * 2 + 1];
   const party = choice(c.crowdSeed, people, stage, person);
@@ -255,10 +342,20 @@ function planWalker(c, base, count, person, stage) {
     (c.setMotion === 'all' ? 900 : 600) * party();
   const speed = 1.09 + 0.5 * party();
   const rng = random(c.crowdSeed ^ Math.imul(person + 1, 0x71f59cb9));
-  const path = route(x, y, stage, to, rng, floorMask);
-  if (!path) return;
+  const available = room && ((p, attempt) => {
+    // Prefer empty spots. On a crowded floor, also try accepted walkers'
+    // spots when even a straight, free-speed trip would arrive after they left.
+    const earliest = attempt < 512 ? -Infinity : start + Math.hypot(p.x - x, p.y - y) * M / speed;
+    return room.available(p.x, p.y, earliest);
+  });
+  const trip = route(x, y, stage, to, rng, floorMask, available, firstDraw);
+  if (!trip) return;
+  if (room) {
+    room.reserve(trip.path.at(-3), trip.path.at(-2));
+    room.departures[person] = start;
+  }
   const density = count[(x >> 3) + (y >> 3) * 256];
-  return { to, start, speed, path, slow: slowdown[Math.min(maxCount, density)] };
+  return { to, start, speed, ...trip, slow: slowdown[Math.min(maxCount, density)] };
 }
 
 // Display only. TrafficLayer identifies active walkers from the worker's
@@ -266,14 +363,22 @@ function planWalker(c, base, count, person, stage) {
 // routes, never the full crowd, when a live view opens on the main thread.
 export function mapWearerAt(base, c) {
   const { people, nodes } = base;
+  if (isFestivalWalk(c)) {
+    const tours = [];
+    return (i, seconds, waypoint) => {
+      if (waypoint?.festivalTour) tours[i] = waypoint.festivalTour;
+      return festivalPose(tours[i], seconds) ?? nodes[i];
+    };
+  }
   const walks = [];
   let count;
-  return (index, seconds) => {
+  return (index, seconds, waypoint) => {
     const p = nodes[index];
     if (seconds <= 0 || p.beacon || p.moved || p.group >= stages.length) return p;
+    if (waypoint?.floorDraw == null) return wearerAt(base, c, index, seconds);
     graph ??= routes();
     count ??= occupancy(people, c.flow);
-    const walk = walks[index] ??= planWalker(c, base, count, p.person, p.group);
+    const walk = walks[index] ??= planWalker(c, base, count, p.person, p.group, null, waypoint.floorDraw);
     return walk && seconds > walk.start ? position(walk, seconds) : p;
   };
 }
@@ -293,6 +398,21 @@ function prepare(base, c) {
   const count = occupancy(people, c.flow);
   const groups = distribution(c, false);
   const walks = new Array(people.length / 2), selected = [];
+  const pinned = new Set(base.nodes.filter(p => p.moved && !p.beacon).map(p => p.person));
+  const waiting = [];
+  let room;
+  function assign(person, stage, retry = true) {
+    if (pinned.has(person)) return;
+    room ??= standingRoom(people);
+    const walk = planWalker(c, base, count, person, stage, room);
+    if (!walk) {
+      if (retry) waiting.push([person, stage]);
+      return;
+    }
+    walks[person] = walk;
+    selected.push(person);
+  }
+  const additional = [];
   let end = 0;
   for (let stage = 0; stage < stages.length; stage++) {
     const share = base.departingStage != null ? (stage === base.departingStage ? 100 : 0)
@@ -311,14 +431,19 @@ function prepare(base, c) {
       order[j] = rank * n + j;
     }
     order.sort();
+    // Give the usual trickle first choice. Increasing only the ending
+    // stage's pulse preserves the plans already assigned on other floors.
+    const ordinary = Math.round(n * moveShare / 100);
     for (let j = 0; j < total; j++) {
       const person = offset + (order[j] % n);
-      const walk = planWalker(c, base, count, person, stage);
-      if (!walk) continue;
-      walks[person] = walk;
-      selected.push(person);
+      if (j < ordinary) assign(person, stage);
+      else additional.push([person, stage]);
     }
   }
+  for (const [person, stage] of additional) assign(person, stage);
+  // Later plans may have released old standing spots on dense floors.
+  // Keep anyone who still cannot find a feasible route at their origin.
+  for (const [person, stage] of waiting) assign(person, stage, false);
   const plan = {
     seed: c.crowdSeed, flow: c.flow, mode: c.setMotion, setStage, moveShare, departShare,
     turnover: c.turnover, departingStage: base.departingStage,
@@ -335,6 +460,7 @@ function distanceAt(walk, elapsed) {
 }
 
 export function routeMinutes(base, c) {
+  if (isFestivalWalk(c)) return festivalCycle / 60;
   const { walks, selected } = prepare(base, c);
   let minutes = 10;
   for (const person of selected) {
@@ -345,6 +471,7 @@ export function routeMinutes(base, c) {
 }
 
 export function radioMovement(base, c, seconds) {
+  if (isFestivalWalk(c)) return festivalStats(continuous(base, c), base.nodes, seconds);
   let departed = 0, enRoute = 0;
   if (seconds > 0) {
     const { walks } = prepare(base, c);

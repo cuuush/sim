@@ -11,6 +11,10 @@ export function linkTime(seconds) {
 // Use this clock for the map and the worker's replay positions alike.
 export function trialWalk(trial, elapsed) {
   const state = trial.live;
+  if (trial.walkCycle) {
+    const seconds = state ? state.walk + (state.walking ? Math.max(0, elapsed) : 0) : trial.at + elapsed;
+    return Math.max(0, seconds) % trial.walkCycle;
+  }
   return state ? Math.min(state.routeEnd, state.walk + (state.walking ? Math.max(0, elapsed) : 0))
     : trial.at + elapsed;
 }
@@ -60,11 +64,15 @@ export function movingLinks(c, base) {
   return (sender, seconds, scan) => {
     const time = linkTime(seconds);
     const start = sender * n;
-    if (!time || !scan.terrain) return { loss: scan.loss.subarray(start, start + n), dynamic: false };
+    const original = () => scan.row?.(sender) ?? scan.loss.subarray(start, start + n);
+    // A deferred route has no full display matrix. Send this on-air row
+    // with the event even when every radio is still at its minute position.
+    if (!time || !scan.terrain) return { loss: original(), dynamic: !!scan.row };
     if (tick !== time || current !== scan) update(time, scan);
     if (rows[sender]) return rows[sender];
-    if (!count) return { loss: scan.loss.subarray(start, start + n), dynamic: false };
-    const loss = scan.loss.slice(start, start + n);
+    if (!count) return { loss: original(), dynamic: !!scan.row };
+    const loss = changed[sender] ? new Float32Array(n) : original().slice();
+    loss[sender] = Infinity;
     if (changed[sender]) {
       for (let j = 0; j < n; j++) if (j !== sender) loss[j] = link(sender, j);
     } else {

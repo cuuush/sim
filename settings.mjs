@@ -34,6 +34,7 @@ export const ranges = {
   packetSize: [24, 240],
   traffic: [0, 30, 0.25],
   squadShare: [0, 100],
+  conversationReplyShare: [0, 100],
   privatePositionShare: [0, 100],
   positionSeconds: [60, 86400],
   telemetrySeconds: [1800, 86400],
@@ -77,6 +78,7 @@ const switches = [
   'positionGate',
   'mixedTraffic',
   'variedSquads',
+  'squadKeysByCrew',
   'shortTexts',
   'broadcastAck',
   'forestPositions',
@@ -95,14 +97,14 @@ const carryKeys = Object.keys(defaults.carryMix);
 function settingsFrom(c) {
   if (!c || typeof c !== 'object') return null;
   // Upgrade older presets without changing placement, rates or groups.
-  c = { squadShare: 65, variedSquads: false, privatePositionShare: 100, forestPositions: true, forestFirst: false,
+  c = { conversationReplyShare: 0, squadShare: 65, squadKeysByCrew: false, variedSquads: false, privatePositionShare: 100, forestPositions: true, forestFirst: false,
     messagesPerHour: null, textMix: null, shortTexts: false, turnover: false, ...c };
   if (c.structures !== undefined && typeof c.structures !== 'boolean') return null;
   const settings = { structures: c.structures ?? true };
   // Preserve explicit movement choices. Older snapshots lack this field
   // and are migrated separately for autosave and named tests.
   if (c.setMotion !== undefined) {
-    if (!['during', 'change', 'all'].includes(c.setMotion)) return null;
+    if (!['during', 'change', 'all', 'festival'].includes(c.setMotion)) return null;
     settings.setMotion = c.setMotion;
   }
   if (c.nearbySquads !== undefined) {
@@ -213,6 +215,10 @@ const scenarioGroups = [
   ['move', 'turnover', 'setMotion', 'moveShare', 'departShare', 'setStage'],
   ['mixedTraffic', 'chatSize', 'textMix', 'shortTexts'],
   ['traffic', 'messagesPerHour'],
+  ['conversationReplyShare'], ['squadShare', 'squadKeysByCrew'], ['preset'], ['hops'], ['relay'],
+  ['firmware', 'otherFirmware', 'efExperiment', 'eventMode', 'positionSeconds', 'telemetrySeconds',
+    'gpsSeconds', 'smartEnabled', 'smartTime', 'smartDistance', 'forestFirst', 'forestPositions',
+    'keepalive', 'privatePositionShare', 'positionProfile'],
 ];
 
 export function settingsStore(params, storage = () => localStorage) {

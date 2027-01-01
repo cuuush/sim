@@ -318,6 +318,7 @@
 .area-readings {
   position: absolute;
   inset: 0;
+  contain: layout paint;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -537,3 +538,15 @@
   .live-switch button { height: 22px; }
   .live-relays { margin-top: 4px; }
 }
+
+.live-person-waits {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.live-person-waits:empty { display: none; }
+
+.live-festival-time { display: block; white-space: nowrap; font-size: 10px; }

@@ -11,20 +11,34 @@ import { meanQueue, queueValue, recentDrops, queueReport, airtimeReport } from '
 
 export { profileFor } from './load-controls.mjs';
 
+// Live cannot seek backwards. A pull looks ahead by at most five seconds.
+// Keep the start and the three most recent minute slots for interpolation
+// and packets straddling a boundary, including the end of a repeat cycle.
+export function rememberMinute(recent, index, arrays, values) {
+  arrays.forEach((array, i) => { array[index] = values[i]; });
+  if (index === 0 || recent.includes(index)) return;
+  recent.push(index);
+  if (recent.length > 3) {
+    const expired = recent.shift();
+    for (const array of arrays) delete array[expired];
+  }
+}
+
 const $ = id => document.getElementById(id);
 const key = ([hex, label]) =>
   '<span><em class="dot" style="background:' + hex + ';box-shadow:none"></em>' + label + '</span>';
 const heat = view => view === 'queues' || view === 'loss';
 
-export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull, sender, squadSizes, download }) {
+export function trafficMode({ festivalTime, map, c, base, track, open, exit, apply, tune, pull, sender, squadSizes, download }) {
   let player, stream, data;
   let selected = 0, speed = 1, view = 'airtime', resume = true, closed = false, visible = true;
   const compact = matchMedia('(max-width: 760px), (max-height: 520px)');
   function controls() {
     if (!visible) return;
-    $('legend').innerHTML = heat(view)
+    const markers = heat(view)
       ? heatLegend.map(key).join('')
       : Object.values(trafficLegend).map(key).join('') + '<span><b aria-hidden="true">»</b> Relay</span>';
+    $('legend').innerHTML = markers + (data?.compactPulses ? '<span>Compact pulses · pause for signal fills</span>' : '');
   }
   function show() {
     if (closed) return;
@@ -97,11 +111,13 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     const { load } = data;
     const total = key => load.series.reduce((sum, r) => sum + r[key], 0);
     const row = load.series.at(-1) ?? load.initialSample.row;
-    const mobility = row.movement ? `<p>Of ${c.users} handhelds, ${row.movement.departed} have left a stage since the walk began. ${row.movement.enRoute} are on a path${!row.walking && row.movement.enRoute ? ' with movement on hold' : ''}.</p>` : '';
+    const mobility = row.movement ? `<p>Of ${c.users} handhelds, ${row.movement.departed} have started a trip since the walk began. ${row.movement.enRoute} are in transit${!row.walking && row.movement.enRoute ? ' with movement on hold' : ''}.</p>` : '';
     const gps = key => load.series.reduce((sum, r) => sum + (r.positionRequests?.[key] ?? 0), 0);
     open(load.monitors[index].name + ' · Network load',
       airtimeReport(load, index, second, view === 'mix') + mixReport(load.series) +
       queueReport(load.health, index, second, view === 'loss' ? 'drops' : heat(view)) +
+      (row.movement?.gate != null ? `<p><b>People in line across the site</b> · ${row.movement.gate} waiting for screening and ${row.movement.vendor} to place an order. Anyone already being served is excluded. ${row.movement.changes ? 'A friend missed the Ranch check-in and changed course.' : ''}</p>` : '') +
+      (row.phoneLimited ? `<p>Since the start, radios refused ${row.phoneLimited} texts submitted within two seconds of a previous text on the same phone. These never entered the transmit queue.</p>` : '') +
       observerReport(sender().split(' → ')[0], load.series) +
       `<details><summary>GPS activity · ${total('posTx')} original sends</summary>
         ${mobility}<p>Across the mesh in the last ${second} s, radios sharing positions sampled ${total('fixes')} fixes.
@@ -130,6 +146,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     const snaps = [base, ...motion];
     const walkConfig = { ...c, move: true };
     data = { frames: snaps.map(s => s.nodes), people: snaps.map(s => s.people), load,
+      recentFrames: [], recentMargins: [],
+      onDetail(compact) { data.compactPulses = compact; controls(); },
       wearerAt: isSetMotion(base, walkConfig) ? mapWearerAt(base, walkConfig) : null,
       heatmap: heat(view), motionAt: stream.motionAt, select: i => player.select(i),
       inspect: i => inspect(i, load.series.length) };
@@ -169,6 +187,7 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
     }
     compact.onchange = updateStations;
     player = createLive($('live'), {
+      festivalTime,
       load, c, track, stream, selected, speed, view, visible, playing: resume && (!visible || !$('dialog').open),
       onMode(mode) {
         view = mode;
@@ -190,7 +209,8 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
       onInspect: inspect,
       onSettings: settings,
       onClose: exit,
-      onSeek(t, id) {
+      onSeek(t, id, playing) {
+        data.playing = playing;
         map.traffic(data, t, id);
         if (previousTime === Math.floor(t) && last === id) return;
         previousTime = Math.floor(t);
@@ -213,11 +233,14 @@ export function trafficMode({ map, c, base, track, open, exit, apply, tune, pull
       if (!stream) return;
       for (const sample of samples) {
         if (sample.waypoint) {
-          data.frames.push(sample.waypoint.nodes);
-          data.people.push(sample.waypoint.people);
-          if (visible && data.frames.length === 2) map.redraw();
+          const { index, nodes, people } = sample.waypoint;
+          const first = data.frames.length === 1;
+          rememberMinute(data.recentFrames, index, [data.frames, data.people], [nodes, people]);
+          data.latestNodes = nodes;
+          if (visible && first) map.redraw();
         }
-        if (sample.margins) data.load.margins.push(sample.margins);
+        if (sample.margins) rememberMinute(data.recentMargins, sample.marginIndex ?? Math.round(sample.walk / 60),
+          [data.load.margins], [sample.margins]);
       }
       stream.accept(samples);
     },

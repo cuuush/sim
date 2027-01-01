@@ -15,7 +15,7 @@
     <ul><li><a href="field.html">Field profiles</a></li><li><a href="radio-audit.html">Path loss and site surveys</a></li><li><a href="performance.html">Phone performance</a></li><li><a href="review.html">Python simulator review</a></li><li><a href="report.html">Original EF Mesh report</a></li></ul></details></details>
       <details class="toc"><summary>On this page</summary><a href="#reading-the-gate-replay">Reading the gate replay</a><a href="#what-the-relay-does">What the relay does</a><a href="#why-the-last-relay-can-be-hours-late">Why the last relay can be hours late</a><a href="#what-the-simulator-assumes">What the simulator assumes</a><a href="#reproduce-the-source-checks">Reproduce the source checks</a></details></aside>
       <article><div class="meta"><a href="./">Network load and delivery</a><a href="source/ENCRYPTED-QUEUE-AUDIT.md.txt">Markdown →</a></div>
-<p class="notice">This report covers the development build. The public simulator still runs the previous release.</p>
+
 
       <h1 id="why-can-a-private-text-keep-relaying">Why can a private text keep relaying?</h1>
 <p>One group send creates <strong>one channel broadcast</strong> for the whole group. A nearby radio can receive an intact frame without having the key to read it. That radio can queue a relay and keep it even after hearing a neighbor forward the same text. A friend’s first decode, the sender hearing an echo and the last copy leaving a queue are three different events.</p>

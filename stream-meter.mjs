@@ -196,9 +196,10 @@ export function streamMeter(stations, radio, captureDb, rxInterrupts = false, se
     position(reason) {
       row.positionRequests[reason]++;
     },
-    offered(t, kind, air, audience) {
+    offered(t, kind, air, audience, humanReply) {
       row.demand++;
       if (audience) row.requests[audience]++;
+      if (humanReply) row.humanReplies = (row.humanReplies ?? 0) + 1;
     },
     kept() {
       row.kept++;

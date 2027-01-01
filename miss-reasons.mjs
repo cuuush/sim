@@ -7,6 +7,7 @@ const labels = {
   collision: 'overlap',
   halfDuplex: 'transmitting',
   unsent: 'never sent',
+  phoneLimited: 'phone rate limit',
   other: 'unknown',
 };
 

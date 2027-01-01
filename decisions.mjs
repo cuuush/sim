@@ -36,6 +36,7 @@ export function relayAction(trial, id, radioName, sent = messageRelays(trial, id
       destination: 'This radio was the destination',
       relayOff: 'Forwarding disabled',
       rejected: 'Transmit queue full',
+      phoneLimited: 'Phone limit · one text per 2 s',
       evicted: 'Replaced by a higher priority packet',
       queued: 'Still queued at cutoff',
       cutoff: 'Transmission incomplete at cutoff',
