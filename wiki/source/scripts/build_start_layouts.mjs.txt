@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { exampleParty, partyStart } from '../web/group-view.mjs';
+import { partyViews, partyStart } from '../web/group-view.mjs';
 import { packCrowd } from '../web/crowd-stream.mjs';
 import { setMovement, festivalItineraries } from '../web/set-motion.mjs';
 import { siteData } from './radio_audit.mjs';
@@ -58,14 +58,14 @@ export async function buildStartLayouts(outdir, withCrowd = false) {
       const c = { ...defaults, move: true, setMotion: 'festival' };
       const { base } = scene;
       const plan = festivalItineraries(base, c);
-      const party = exampleParty(plan);
-      for (const place of ['', ...(party ? ['friends', 'rejoin'] : [])]) {
-        const start = place ? partyStart(place, party) : 0;
+      const views = partyViews(plan, base.nodes);
+      for (const place of ['', ...Object.keys(views)]) {
+        const start = place ? partyStart(place, views[place]) : 0;
         const people = [];
         for (let t = start; t <= start + 30; t += 5)
           people.push(t ? setMovement(base, c, t).people : base.people);
         const opening = encodeReference({
-          travelers: plan.selected.length, ...(place && { party }),
+          travelers: plan.selected.length, ...(place && { views }),
           segment: packCrowd({ start, step: 5, people }, base.people),
         });
         assert.ok(opening.length <= 4 * 1024 * 1024);

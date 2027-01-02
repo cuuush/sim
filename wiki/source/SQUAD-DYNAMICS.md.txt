@@ -2,6 +2,8 @@
 
 **Putting some friends together had a small effect on the simulated Sherwood Court meter.** Across six paired four-minute windows it moved from 38.02% to 38.24% on average. That change cannot account for a field reading near 20%. The six comparisons also gave different answers about delivery. Use a range of placements when evaluating a change.
 
+**The 2026 festival layout now places most crews together.** See [the current camp and walking study](WALKWAY-FLOW.md) for departures, screening and stage choices. The paired comparison below uses the earlier placement rule.
+
 ## What needed fixing?
 
 The earlier simulator already assigned private groups before sending traffic. It started with groups of five and later introduced [a mix of squad sizes](SQUADS.md). The assignments were independent of location. Resizing the fleet also shuffled friends, even for people who kept their radios.
@@ -28,7 +30,7 @@ At Roskilde Festival, researchers found repeated proximity links involving 574 o
 
 Mysteryland data also describe both roaming visitors and visitors who spent long periods at a preferred stage. Groups often moved together. These observations support a mixture of behaviors. The percentages leaving a specific Electric Forest set remain uncertain. [Mysteryland GPS and survey study](https://repository.tudelft.nl/record/uuid:17ba7101-30fa-4dee-be68-53f54f134e6c) · [2017 festival case study, section 4.1](https://pmc.ncbi.nlm.nih.gov/articles/PMC6358800/)
 
-The simulator gives each newly generated squad a **50% chance to seek one nearby partner**. This is a hypothesis. It tries to pair two existing wearers from the same audience or area within 10 m, preferring a shared movement cell. If no candidate is available the group keeps its shuffled membership. The remaining friends can be spread across the festival. This preserves every attendee's coordinates, the exact squad-size distribution and the RF geometry.
+The placement experiment below gave each newly generated squad a **50% chance to seek one nearby partner**. This is a hypothesis. It tries to pair two existing wearers from the same audience or area within 10 m, preferring a shared movement cell. If no candidate is available the group keeps its shuffled membership. The remaining friends can be spread across the festival. This preserves every attendee's coordinates, the exact squad-size distribution and the RF geometry.
 
 Nearby attendees can share movement choices regardless of radio ownership. The simulator allows friends to split up. It does not force a private radio channel to walk together. Dance steps and GPS displacement are distinct. A Glastonbury study saw substantial physical activity at stages, including dancing. Using step counts as distance from the last transmitted position would overstate movement. [Glastonbury field study](https://pmc.ncbi.nlm.nih.gov/articles/PMC6616469/)
 

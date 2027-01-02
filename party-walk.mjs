@@ -72,10 +72,11 @@ export function paceParty(party) {
   if (party.named || party.members.length < 2) return;
   for (let k = 0; k < 3; k++) {
     const rows = [];
-    for (const { legs } of party.members) {
+    for (const { legs, lag = 0 } of party.members) {
       const member = route(legs[k]);
       if (!member) continue;
-      const row = rows.find(r => r.length < 5 && together(r[0], member));
+      member.lag = k === 0 ? lag : 0;
+      const row = rows.find(r => r.length < 5 && r[0].lag === member.lag && together(r[0], member));
       if (row) row.push(member);
       else rows.push([member]);
     }

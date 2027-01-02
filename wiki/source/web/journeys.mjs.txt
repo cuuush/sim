@@ -1,4 +1,6 @@
 import { invalidateMotion } from './set-motion.mjs';
+import { gatePosition } from './entrance.mjs';
+import { waitingGate } from './walk-queues.mjs';
 import { onWalkway } from './walkway-membership.mjs';
 import { campAt } from './camping.mjs';
 import { fridayPrograms, programCrowd } from './festival-program.mjs';
@@ -136,12 +138,12 @@ function casting(base, c, site, eligible) {
   const counts = distribution(c, false);
   const taken = new Set();
   const owners = new Set(base.nodes.slice(0, c.users).map((p) => p.person));
-  return (group, point = stages[group], name = point.name, wooded = false, offPath = false) => {
+  return (group, point = stages[group], name = point.name, wooded = false, prefer) => {
     const stage = stages[group];
     const score = (p) => {
       const underTrees = site?.canopy?.[(Math.floor(p.y) - LOW) * 2 * W + Math.floor(p.x) - LOW];
       const wrongCamp = group === 7 && campAt(p.x, p.y) !== name;
-      return distance(p, point) + (offPath && onWalkway(p.x, p.y) ? 20000 : 0) + (wrongCamp || (wooded && site?.canopy && !underTrees) ? 10000 : 0);
+      return distance(p, point) + (prefer && !prefer(p) ? 20000 : 0) + (wrongCamp || (wooded && site?.canopy && !underTrees) ? 10000 : 0);
     };
     let best = Infinity,
       chosen = -1;
@@ -249,6 +251,7 @@ export function setup(c, id, site) {
     dm = false;
   let group = [];
   const pick = casting(base, config, site);
+  const offPath = p => !onWalkway(p.x, p.y);
   const campFriend = (y = 1146) => pick(7, { x: 765, y }, 'Kilowatt');
   switch (id) {
     case 'friday-meet':
@@ -257,17 +260,18 @@ export function setup(c, id, site) {
       dm = true;
       break;
     case 'friday-arrival':
-      source = pick(8, { x: 904, y: 968 }, 'Main entrance');
+      // The nearest radio to the checkpoint can already be inside.
+      source = pick(8, gatePosition(-14, 0), 'Main entrance', false, p => waitingGate(p.x, p.y) === 0);
       // Choose an audience spot before computing any link. The friend
       // waits through screening, rather than leaving with a passing crew.
-      friend = pick(2, stages[2], stages[2].name, false, true);
+      friend = pick(2, stages[2], stages[2].name, false, offPath);
       base.nodes[friend].stayUntil = 30 * 60;
       base.festivalMeetup = { people: [base.nodes[source].person], stage: 2 };
       dm = true;
       break;
     case 'friday-break':
-      source = pick(7, { x: 765, y: 1146 }, 'Kilowatt', false, true);
-      friend = pick(0, stages[0], stages[0].name, false, true);
+      source = pick(7, { x: 765, y: 1146 }, 'Kilowatt', false, offPath);
+      friend = pick(0, stages[0], stages[0].name, false, offPath);
       base.nodes[source].stayUntil = 4 * 3600;
       base.nodes[friend].stayUntil = 30 * 60;
       dm = true;

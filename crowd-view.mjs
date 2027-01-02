@@ -1,4 +1,4 @@
-import { partyLabel, partyStart } from './group-view.mjs';
+import { partyLabel, partyStart, isPartyView } from './group-view.mjs';
 import { festivalCycle } from './festival-walk.mjs';
 import { decodeReference } from './reference-run.mjs';
 import { unpackCrowd } from './crowd-stream.mjs';
@@ -24,10 +24,10 @@ export function watchCrowd(map, base, c, location, opening, close) {
   const people = map.layers.people;
   const controller = new AbortController(), options = { signal: controller.signal };
   let playing = true, seconds = 0, last, frame, current, next, pending, failed = false;
-  let travelers, party, oldSecond = -1, rate = 1;
-  const pair = value => value === 'friends' || value === 'rejoin';
-  for (const option of place.options) if (pair(option.value)) option.disabled = true;
-  let follow = pair(location);
+  let travelers, oldSecond = -1, rate = 1;
+  const views = Object.create(null);
+  for (const option of place.options) if (isPartyView(option.value)) option.disabled = true;
+  let follow = isPartyView(location);
   document.body.classList.add('watching');
   box.hidden = false;
   map.layers.people = true;
@@ -35,7 +35,8 @@ export function watchCrowd(map, base, c, location, opening, close) {
   map.view = 'crowd';
   place.value = Object.hasOwn(places, location) ? location : 'path';
   function focus() {
-    if (party && pair(place.value)) {
+    const party = views[place.value];
+    if (party) {
       map.cx = party.x;
       map.cy = party.y;
       map.zoom = Math.min(32, (map.w - 45) / party.span, Math.max(160, map.h - 205) / party.span);
@@ -50,7 +51,7 @@ export function watchCrowd(map, base, c, location, opening, close) {
     worker.postMessage({ start });
   }
   function paint() {
-    const spotlight = pair(place.value) ? party : null;
+    const spotlight = views[place.value] ?? null;
     if (current) {
       map.showCrowdMotion(current, seconds);
       map.crowdMotion.party = spotlight;
@@ -108,10 +109,10 @@ export function watchCrowd(map, base, c, location, opening, close) {
     paint();
     schedule();
   }
-  function offerParty(group) {
-    party = group;
-    for (const option of place.options) if (pair(option.value)) option.disabled = false;
-    if (!follow) return false;
+  function offerViews(available) {
+    Object.assign(views, available);
+    for (const option of place.options) if (views[option.value]) option.disabled = false;
+    if (!follow || !views[location]) return false;
     follow = false;
     place.value = location;
     focus();
@@ -122,7 +123,7 @@ export function watchCrowd(map, base, c, location, opening, close) {
     if (data.error) return fail();
     pending = null;
     travelers = data.travelers;
-    if (data.party && offerParty(data.party)) return;
+    if (data.views && offerViews(data.views)) return;
     if (!current) {
       if (data.start !== Math.floor(seconds / 4) * 4) return request(Math.floor(seconds / 4) * 4);
       ready(data);
@@ -150,7 +151,7 @@ export function watchCrowd(map, base, c, location, opening, close) {
     follow = false;
     if (rate > 1) realTime();
     oldSecond = -1;
-    if (!pair(place.value)) paint();
+    if (!isPartyView(place.value)) paint();
     focus();
   }, options);
   function realTime() {
@@ -193,8 +194,9 @@ export function watchCrowd(map, base, c, location, opening, close) {
   worker.postMessage({ base, c, start: 0 });
   if (opening) opening.then(buffer => {
     if (!buffer || controller.signal.aborted || current || seconds || failed) return;
-    const { segment, travelers: count, party: group } = decodeReference(buffer);
-    if (group && (!follow || segment.start !== partyStart(location, group) || !offerParty(group))) return;
+    const { segment, travelers: count, views: saved } = decodeReference(buffer);
+    const group = saved?.[location];
+    if (group && (!follow || segment.start !== partyStart(location, group) || !offerViews(saved))) return;
     travelers = count;
     ready(unpackCrowd(segment, base.people));
     if (pending == null && playing) request(endOf(current) % festivalCycle);

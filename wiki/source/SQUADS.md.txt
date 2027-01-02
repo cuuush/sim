@@ -4,6 +4,8 @@
 
 [Afternoon at Sherwood](https://cuuush.github.io/sim/?scene=day&source=71) · [Peak night](https://cuuush.github.io/sim/?source=234) · [Broadcast results](out/squad-broadcasts.csv) · [Direct links](out/carry-links.csv)
 
+**Where do friends start?** The 2026 festival layout now assigns most crews to neighbors in the same activity. Some friends start in different areas. See the [radio crew measurements](WALKWAY-FLOW.md) for camp departures, screening and later splits. The broadcast and link measurements below use an earlier placement model.
+
 ## What the evidence tells us
 
 [EF Mesh’s setup guide](https://efmesh.com/docs/how-to-connect.html) describes sharing a private key with a crew. [Electric Forest’s prep guide](https://www.electricforest.com/forest-prep-guide/) covers camping together in groups of 20 or more. Neither gives a distribution of people using one private channel. Someone might camp with twenty friends and share a radio channel with three.

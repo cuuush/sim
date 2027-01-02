@@ -4,6 +4,7 @@ export { stages, distribution };
 import { publicSpaces, nearbyWalkers, treeStop } from './public-spaces.mjs';
 import { M } from './map-scale.mjs';
 import { random } from './random.mjs';
+import { crewCast, chooseWearers } from './crew-cast.mjs';
 import { assignCrews } from './squads.mjs';
 export { random };
 import { obstructed, floorPoint, audienceWeight, floorCanopy, canopyBlocksFloor, clearingPoint, audienceTarget } from './venue-crowd.mjs';
@@ -420,6 +421,8 @@ export function generate(c, site) {
     nodes = [];
   const counts = distribution(c),
     pop = distribution(c, false);
+  // Keep the same wearer sample for a shuffled-key comparison.
+  const cast = c.festivalLayout && c.venue2026 && c.scene !== 'solo' && c.users ? crewCast(c, counts) : null;
   const occupied = c.festivalLayout ? new Map() : null;
   const spaces = c.venue2026 && occupied && publicSpaces(site, LOW, 2 * W, c.scene === 'day');
   const yaw = random(c.seed + 205);
@@ -488,9 +491,11 @@ export function generate(c, site) {
         }
       }
     }
+    const choose = cast && counts[i] > 1 && chooseWearers(group, start, i, cast, nodes.length, site?.cars);
     for (let k = 0; k < counts[i]; k++) {
       const solo = c.scene === 'solo' && i === 7;
-      const r = solo ? 0 : k + Math.floor(placements() * (group.length - k));
+      const draw = solo ? 0 : k + Math.floor(placements() * (group.length - k));
+      const r = choose ? choose(k, draw) : draw;
       [group[k], group[r]] = [group[r], group[k]];
       const f = c.venue2026 ? audienceTarget(i, stages[i]?.front) : stages[i]?.front,
         p = group[k];
@@ -513,7 +518,9 @@ export function generate(c, site) {
     nodes.push({ ...p, radioId: i, group: 7, beacon: true });
   }
   if (c.stableDevices) assignHardware(nodes, c.users, c.seed);
-  if (c.nearbySquads) assignCrews(nodes, c.seed);
+  if (c.nearbySquads && cast) {
+    for (const [i, { crewId, crewOrder }] of cast.entries()) Object.assign(nodes[i], { crewId, crewOrder });
+  } else if (c.nearbySquads) assignCrews(nodes, c.seed);
   const base = { people, nodes };
   if (c.venue2026 && site?.canopy) base.floorMask = floorCanopy(site.canopy, LOW, 2 * W);
   return base;

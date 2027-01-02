@@ -1,3 +1,4 @@
+import { isPartyView } from './group-view.mjs';
 import { watchCrowd } from './crowd-view.mjs';
 import { layoutAvailable, startLayout } from './start-layout.mjs';
 import { matchesRequest, standardId } from './standard-replays.mjs';
@@ -244,7 +245,7 @@ function placeName(p) {
 let viewer;
 const verifiedHomeWalks = new WeakMap();
 function crowdOpening(place) {
-  const id = place === 'friends' || place === 'rejoin' ? 'crowd-' + place : 'crowd';
+  const id = isPartyView(place) ? 'crowd-' + place : 'crowd';
   return layoutAvailable(id) && optionalPath('2026/' + id + '-layout');
 }
 async function homeWalk(input, cast) {

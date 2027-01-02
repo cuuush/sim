@@ -18,7 +18,7 @@
 
 
       <h1 id="who-moves-when-a-set-ends">Who moves when a set ends?</h1>
-<p><strong>In the current Friday Ranch example, 31,052 of 50,000 people take a trip over four hours.</strong> The <a href="walkway-flow.html">walkway study</a> follows the people already on paths, groups traveling together and visits to attractions. The tables marked historical below preserve earlier results for comparison.</p>
+<p><strong>In the current Friday Ranch example, 31,082 of 50,000 people take a trip over four hours.</strong> The <a href="walkway-flow.html">walkway study</a> follows the people already on paths, groups traveling together and visits to attractions. The tables marked historical below preserve earlier results for comparison.</p>
 <p>At Electric Forest, the stages rarely empty together. On Friday, June 26, 2026, the 9 pm Sherwood Court set ended at 10:15 pm. Tripolee ran to 10:45 pm and Ranch ran to 11 pm. See the <a href="https://electricforest.com/set-times/">official timetable</a> and <a href="https://plursky.com/past/electric-forest-2026/">text schedule</a>.</p>
 <h2 id="choose-a-question">Choose a question</h2>
 <ul>
@@ -29,14 +29,14 @@
 </ul>
 <p>The 5% and 40% defaults are <strong>test assumptions</strong>. No Electric Forest counts establish either rate. For a single set change, the percentages apply to the audience left after identifying people already walking through on a mapped path. Both groups include people without radios. A small sample of handhelds can move at a very different rate. Change one slider at a time while keeping the fleet and text demand fixed.</p>
 <h2 id="festival-circulation">Festival circulation</h2>
-<p>By the Friday 4 pm check-in, two members of the same radio squad are walking from Sherwood Court and Honeycomb toward Ranch. The simulation starts at 3:57:50 pm. In the recorded run the friend reaches their reserved place at 4:05:11 and the sender at 4:08:06. They have separate positions and a shared next departure. Receiving a radio message, reaching the audience and finding another person are different events.</p>
-<p>The planner groups nearby visitors without assigned radio crews by starting area, activity and 12 m square. Local parties have room for one to five people. A person in a gate line, a passing walker and a spectator can stand close together and still travel separately. Radio crews retain their identities across the site. A member already in transit can trigger an immediate departure for the whole crew, even for someone across the venue. The model lacks observations of which people without radios belong to a particular crew.</p>
-<p>On a shared route, companions take adjacent tracks. Faster walkers can take up to 30% longer on a segment to help companions catch up. The adjustment requires compatible routes and nearby endpoints. It happens before service delays, so a line can still separate friends. The planner looks for standing spots around the first member’s destination. If a clearing fills, fallback choices can leave friends far apart. In the default afternoon example, 3 of 25,340 companion pairs had different named first destinations and 10 had different second destinations. Another 272 and 188 pairs respectively ended up over 20 m apart in the same named area. <a href="party-walk.json">Group measurements</a> · <a href="source/web/party-walk.mjs.txt">Shared walking pace</a></p>
-<p>Each itinerary has three legs. The first goes to a set or attraction, the second to a set or Main Street services and the third back to the starting point. The first two departure times are shared. The second allows for the slowest arrival and a stay at the first stop. The schedule does not check whether people have seen each other. To meet the loop boundary, through walkers without service on the final leg can leave the last stop at different times. Parties using service lines plan one circuit in four hours. Other circuits can repeat, with attraction visits limited to twice in four hours.</p>
+<p>By the Friday 4 pm check-in, two members of the same radio squad are walking from Sherwood Court and Honeycomb toward Ranch. The simulation starts at 3:57:50 pm. In the recorded run the friend reaches their reserved place at 4:04:43 and the sender at 4:08:36. They have separate positions and a shared next departure. Receiving a radio message, reaching the audience and finding another person are different events.</p>
+<p>The planner groups nearby visitors without assigned radio crews by starting area, activity and 12 m square. Local parties have room for one to five people. A person in a gate line, a passing walker and a spectator can stand close together and still travel separately. Radio crews retain their identities across the site. A radio wearer in transit can keep walking while friends remain at their tents. Camp parties can leave in two waves and take separate places in the screening lanes. Friends in one wave can slow down after screening for up to 45 seconds. <a href="walkway-flow.html">Follow both departures and the reunion</a> The model lacks observations of which people without radios belong to a particular crew.</p>
+<p>On a shared route, companions take adjacent tracks. Faster walkers can take up to 30% longer on a segment to help companions catch up. The adjustment requires compatible routes and nearby endpoints. It happens before service delays, so a line can still separate friends. The planner looks for standing spots around the first member’s destination. If a clearing fills, fallback choices can leave friends far apart. In the default afternoon example, 6 of 25,132 companion pairs had different named first destinations and 12 had different second destinations. Another 241 and 157 pairs respectively ended up over 20 m apart in the same named area. <a href="party-walk.json">Group measurements</a> · <a href="source/web/party-walk.mjs.txt">Shared walking pace</a></p>
+<p>Each itinerary has three legs. The first goes to a set or attraction, the second to a set or Main Street services and the third back to the starting point. Each wave shares its first departure. The next departure allows for the slowest arrival across both waves and a stay at the first stop. A minority of larger radio parties head to two different shows from there. The schedule does not check whether people have seen each other. To meet the loop boundary, through walkers without service on the final leg can leave the last stop at different times. Parties using service lines plan one circuit in four hours. Other circuits can repeat, with attraction visits limited to twice in four hours.</p>
 <p>The planner samples density along each route. It estimates entries to shared paths in two-minute intervals and adds a bounded delay for other walkers traveling in both directions. Turning off crowd flow removes those density and directional delays. A paused walking clock holds both the crowd and its radios at their current positions.</p>
 <h3 id="what-happens-when-friends-split-up">What happens when friends split up?</h3>
-<p>In the afternoon case, 821 of 9,837 multi-person parties have a planned break during a show. A seeded 20% draw applies to eligible parties with at least three members. One person steps away, or two can leave a party of five or more. They need a clear route, space to stop and time to return at least 90 seconds before departure. The planner keeps scripted meetups separate.</p>
-<p>The 868 people who stepped away spent a median 5½ minutes on the side trip. At the midpoint of the visit, the median distance to the nearest companion who stayed was 26 m. One second after returning, it was 0.91 m. All 868 returned within five metres of at least one companion. These walks lead back to reserved positions. This check cannot estimate the chance of finding a moving group, giving up or following a stale pin. <a href="https://cuuush.github.io/sim/?crowd=friends">Watch a split</a> · <a href="source/web/breakaways.mjs.txt">Side-trip rules</a> · <a href="source/scripts/audit_party_walk.mjs.txt">Audit method</a></p>
+<p>In the afternoon case, 831 of 9,860 multi-person parties have a planned break during a show. A seeded 20% draw applies to eligible parties with at least three members. One person steps away, or two can leave a party of five or more. They need a clear route, space to stop and time to return at least 90 seconds before departure. The planner keeps scripted meetups separate.</p>
+<p>The 879 people who stepped away spent a median 5½ minutes on the side trip. At the midpoint of the visit, the median distance to the nearest companion who stayed was 26 m. One second after returning, it was 0.91 m. All 879 returned within five metres of at least one companion. These walks lead back to reserved positions. This check cannot estimate the chance of finding a moving group, giving up or following a stale pin. <a href="https://cuuush.github.io/sim/?crowd=friends">Watch a split</a> · <a href="source/web/breakaways.mjs.txt">Side-trip rules</a> · <a href="source/scripts/audit_party_walk.mjs.txt">Audit method</a></p>
 <p><strong>Evidence and transfer.</strong> At Mysteryland, 109 visitors carried GPS trackers and completed a survey of their activities and routes. At Roskilde, 33 fixed Bluetooth scanners observed repeated social and concert-going patterns over eight days. These studies motivate persistent parties and multiple stops. Neither study supplies Electric Forest&#39;s origin-to-destination counts. <a href="https://resolver.tudelft.nl/uuid:17ba7101-30fa-4dee-be68-53f54f134e6c">Mysteryland field study</a> · <a href="https://arxiv.org/abs/1306.3133">Roskilde field study</a></p>
 <p>Moussaïd and colleagues tracked 4,559 pedestrians across two public settings in Toulouse and found that social group size affected walking speed. Zhang and colleagues found that bidirectional laboratory streams carried less maximum flow than unidirectional streams. Straight corridors in a laboratory and urban shopping streets give limited evidence about a muddy festival approach. <a href="https://doi.org/10.1371/journal.pone.0010047">Social-group observations</a> · <a href="https://doi.org/10.1088/1742-5468/2012/02/P02002">Counterflow experiments</a></p>
 <h3 id="why-did-just-7476-people-travel">Why did just 7,476 people travel?</h3>
@@ -56,33 +56,33 @@
 <tbody><tr>
 <td>Stages</td>
 <td align="right">14,000</td>
-<td align="right">10,052</td>
-<td align="right">10,052</td>
-<td align="right">9,615</td>
+<td align="right">10,049</td>
+<td align="right">10,049</td>
+<td align="right">9,689</td>
 </tr>
 <tr>
 <td>Camp</td>
 <td align="right">20,500</td>
-<td align="right">14,523</td>
-<td align="right">13,840</td>
-<td align="right">9,815</td>
+<td align="right">14,463</td>
+<td align="right">13,777</td>
+<td align="right">9,766</td>
 </tr>
 <tr>
 <td>Paths and gates</td>
 <td align="right">15,500</td>
-<td align="right">13,408</td>
-<td align="right">13,191</td>
-<td align="right">11,622</td>
+<td align="right">13,417</td>
+<td align="right">13,195</td>
+<td align="right">11,627</td>
 </tr>
 <tr>
 <td>Total</td>
 <td align="right">50,000</td>
-<td align="right">37,983</td>
-<td align="right">37,083</td>
-<td align="right">31,052</td>
+<td align="right">37,929</td>
+<td align="right">37,021</td>
+<td align="right">31,082</td>
 </tr>
 </tbody></table>
-</div><p>Campers follow open cells between parked cars to the edge of their field. Inferred connectors join the public network. Access at Back 40 and Lucky Lake remains uncertain. Of 50,000 people, 12,017 were never selected. The planner counted 900 fewer connections to an approach than selections, and 6,031 fewer completed itineraries than connections. Both destinations need standing room and all three legs must fit the map and the available time. <a href="walkway-flow.json">Current counts</a> · <a href="source/web/camp-walk.mjs.txt">Camp routes</a> · <a href="source/web/festival-walk.mjs.txt">Itinerary planner</a></p>
+</div><p>Campers follow open cells between parked cars to the edge of their field. Inferred connectors join the public network. Access at Back 40 and Lucky Lake remains uncertain. Of 50,000 people, 12,071 were never selected. The planner counted 908 fewer connections to an approach than selections, and 5,939 fewer completed itineraries than connections. Both destinations need standing room and all three legs must fit the map and the available time. <a href="walkway-flow.json">Current counts</a> · <a href="source/web/camp-walk.mjs.txt">Camp routes</a> · <a href="source/web/festival-walk.mjs.txt">Itinerary planner</a></p>
 <p>Walking speeds start at 1.1–1.5 m/s, with a 3.5% reduction per companion up to three. The initial allowances are 10–30 minutes at a stage and 4–12 minutes at a Main Street stop. Waiting for companions, service times and extra time before a repeated circuit can extend them. A 30% draw sends eligible parties to Main Street. Through parties stay inside once they enter. Directional traffic can add up to 30% to a segment’s estimated walking time. Those parameters still need festival measurements.</p>
 <h3 id="historical-trip-lengths-and-times">Historical trip lengths and times</h3>
 <p>The following table records <a href="https://github.com/cuuush/sim/tree/3a2dd67">revision 3a2dd67</a>, before the changes to walkway departures, groups and attraction stops.</p>
@@ -128,7 +128,7 @@
 </tbody></table>
 </div><p>In that historical Ranch run, 321 of 500 handhelds traveled. After one hour, 9,351 people were in transit, including time in lines and service. The median stop lasted 18.8 minutes. These counts use the original plans before the check-in could change the walk. <a href="festival-walk.csv">Historical counts</a> · <a href="source/scripts/festival_walk.mjs.txt">Measurement script</a></p>
 <h3 id="what-if-a-friend-misses-the-dm">What if a friend misses the DM?</h3>
-<p>The Ranch friends expect an update by 4:01 pm. The friend keeps walking if the DM arrived and they checked their phone. Without a timely decode, or with the phone put away in <strong>Review → Details</strong>, the friend retraces up to 30 seconds, waits 90 seconds and returns to the route. In both recorded phone conditions, the friend’s radio decodes at +6.79 seconds and the sender gets an ACK at +9.03 seconds. With the phone away, the friend reaches Ranch 150 seconds later, at 4:07:41 pm. The sender’s arrival and their next shared departure stay unchanged. A later decode does not undo the detour. The fallback requires an active approach without service stops and enough spare time before the next leg.</p>
+<p>The Ranch friends expect an update by 4:01 pm. The friend keeps walking if the DM arrived and they checked their phone. Without a timely decode, or with the phone put away in <strong>Review → Details</strong>, the friend retraces up to 30 seconds, waits 90 seconds and returns to the route. In both recorded phone conditions, the friend’s radio decodes at +3.82 seconds and the sender gets an ACK at +7.83 seconds. With the phone away, the friend reaches Ranch 150 seconds later, at 4:07:13 pm. The sender’s arrival and their next shared departure stay unchanged. A later decode does not undo the detour. The fallback requires an active approach without service stops and enough spare time before the next leg.</p>
 <p>The one-minute deadline and fallback are examples of an agreed plan for this pair. Other visitors have no notification-driven decisions. No probability of reading a DM can be inferred from receipt. <a href="source/web/meetup-plan.mjs.txt">Decision logic</a> · <a href="source/simtests/meetup-plan.test.mjs.txt">Delivery and Live tests</a></p>
 <h3 id="how-close-do-people-get">How close do people get?</h3>
 <p>Walkers favor the right side of public paths. At a sampled position, a walker can step sideways or fall behind after checking nearby people, obstacles and parked vehicles. Radio wearers keep their route for propagation and GPS. Other walkers give way to them first. The 40 cm center spacing is a modeling threshold. It cannot guarantee continuous clearance between samples or establish safe crowd density.</p>
@@ -271,7 +271,7 @@
 <p>Overhead canopy coverage alone does not identify walkable ground. Estimated path widths, entry points and floor geometry need field checks. To calibrate the largest uncertainties, count people leaving a stage through each exit in 30-second bins before and after a set. Compare with aggregate radio fix and transmission counts over the same window.</p>
 <p>Check set departures and through traffic with <code>node --test --test-isolation=none simtests/set-motion.test.mjs simtests/set-walkways.test.mjs</code>. Run <code>node scripts/audit_party_walk.mjs</code> for the afternoon party measurements or add <code>friday-meet</code> for the Ranch example. Run <code>node scripts/set_dynamics.mjs day 0</code> or <code>node scripts/set_dynamics.mjs night 0</code> to compare matched network runs.</p>
 <h2 id="how-long-do-people-wait-at-gates-and-vendors">How long do people wait at gates and vendors?</h2>
-<p>In the current Friday Ranch walk, <strong>6,223 of 17,137 screening visits</strong> involve a wait before service. At the two-minute snapshot, 920 people are waiting for screening. The longest simulated wait across four hours is about 20 minutes 41 seconds. Main Street has 7,304 orders and a maximum wait of about 2 minutes 21 seconds. Each visit counts separately. A person who leaves for food and returns can pass through screening again.</p>
+<p>In the current Friday Ranch walk, <strong>6,240 of 17,080 screening visits</strong> involve a wait before service. At the two-minute snapshot, 924 people are waiting for screening. The longest simulated wait across four hours is about 19 minutes 52 seconds. Main Street has 7,271 orders and a maximum wait of about 2 minutes 32 seconds. Each visit counts separately. A person who leaves for food and returns can pass through screening again.</p>
 <div class="table" tabindex="0"><table>
 <thead>
 <tr>
@@ -286,53 +286,53 @@
 <tbody><tr>
 <td>Afternoon</td>
 <td>Screening</td>
-<td align="right">15,403</td>
-<td align="right">3,809</td>
-<td align="right">191 s</td>
-<td align="right">963 s</td>
+<td align="right">15,437</td>
+<td align="right">4,002</td>
+<td align="right">178 s</td>
+<td align="right">964 s</td>
 </tr>
 <tr>
 <td>Afternoon</td>
 <td>Vendors</td>
-<td align="right">7,703</td>
+<td align="right">7,735</td>
 <td align="right">3,343</td>
-<td align="right">39 s</td>
-<td align="right">124 s</td>
+<td align="right">40 s</td>
+<td align="right">143 s</td>
 </tr>
 <tr>
 <td>Friday Ranch</td>
 <td>Screening</td>
-<td align="right">17,137</td>
-<td align="right">6,223</td>
-<td align="right">274 s</td>
-<td align="right">1,241 s</td>
+<td align="right">17,080</td>
+<td align="right">6,240</td>
+<td align="right">266 s</td>
+<td align="right">1,192 s</td>
 </tr>
 <tr>
 <td>Friday Ranch</td>
 <td>Vendors</td>
-<td align="right">7,304</td>
-<td align="right">2,794</td>
-<td align="right">36 s</td>
-<td align="right">141 s</td>
+<td align="right">7,271</td>
+<td align="right">2,643</td>
+<td align="right">33 s</td>
+<td align="right">152 s</td>
 </tr>
 <tr>
 <td>After midnight</td>
 <td>Screening</td>
-<td align="right">11,466</td>
-<td align="right">835</td>
+<td align="right">11,500</td>
+<td align="right">887</td>
 <td align="right">0 s</td>
-<td align="right">339 s</td>
+<td align="right">336 s</td>
 </tr>
 <tr>
 <td>After midnight</td>
 <td>Vendors</td>
-<td align="right">8,020</td>
-<td align="right">3,459</td>
-<td align="right">36 s</td>
-<td align="right">104 s</td>
+<td align="right">8,079</td>
+<td align="right">3,494</td>
+<td align="right">39 s</td>
+<td align="right">107 s</td>
 </tr>
 </tbody></table>
-</div><p>Each row covers 50,000 attendees with crowd seed 2025 and radio seed 42. Wait runs from joining a line until service starts. The percentiles include zero waits. After midnight only 835 of 11,466 screening visits encounter a delay, so the 90th percentile is zero even though a few people wait over five minutes. Run <code>node scripts/audit_walkways.mjs</code> for the <a href="walkway-flow.json">current measurements</a>.</p>
+</div><p>Each row covers 50,000 attendees with crowd seed 2025 and radio seed 42. Wait runs from joining a line until service starts. The percentiles include zero waits. After midnight only 887 of 11,500 screening visits encounter a delay, so the 90th percentile is zero even though a few people wait over five minutes. Run <code>node scripts/audit_walkways.mjs</code> for the <a href="walkway-flow.json">current measurements</a>.</p>
 <h3 id="historical-queue-measurements">Historical queue measurements</h3>
 <p>The next table preserves the earlier Friday comparison from revision <code>3a2dd67</code>. In that Ranch run, 18,959 people made 19,981 screening visits. They included 12,192 people starting at camp, 3,905 on paths or near gates and 2,862 on stage floors. Of those travelers, 207 carried handhelds.</p>
 <div class="table" tabindex="0"><table>

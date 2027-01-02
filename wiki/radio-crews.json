@@ -1,0 +1,426 @@
+{
+  "sample": "48 staggered times in four hours. Span is maximum pair distance in metres. All pairs include stationary members, queues and splits. Camp figures count routed parties. Wave clocks are seconds since start.",
+  "results": [
+    {
+      "label": "day",
+      "users": 500,
+      "attendees": 50000,
+      "seed": 42,
+      "crowdSeed": 2025,
+      "crews": 154,
+      "initialSpan": {
+        "n": 154,
+        "medianM": 2.071,
+        "within5Pct": 77.922,
+        "within20Pct": 88.312
+      },
+      "wholeCrewWithin20": 136,
+      "fullCycleSpan": {
+        "n": 7392,
+        "medianM": 1.825,
+        "within5Pct": 79.505,
+        "within20Pct": 88.176
+      },
+      "allPairs": {
+        "n": 46608,
+        "medianM": 2.823,
+        "within5Pct": 62.68,
+        "within20Pct": 83.411
+      },
+      "sameDepartureWalking": {
+        "n": 1650,
+        "medianM": 1.156,
+        "within5Pct": 85.758,
+        "within20Pct": 94.545
+      },
+      "betweenShowsWalking": {
+        "n": 2319,
+        "medianM": 1.125,
+        "within5Pct": 94.955,
+        "within20Pct": 98.965
+      },
+      "travelingParties": 95,
+      "alternativeShows": 1,
+      "shortSideTrips": 5,
+      "campParties3Plus": 8,
+      "campParties4Plus": 6,
+      "twoWaves": 4,
+      "meetingSpan": {
+        "n": 4,
+        "medianM": 2.401,
+        "within5Pct": 100,
+        "within20Pct": 100
+      },
+      "waves": [
+        {
+          "people": [
+            24252,
+            25290,
+            25222,
+            22999,
+            32527,
+            27920,
+            35071,
+            30470,
+            23269,
+            27807,
+            33748,
+            35101,
+            32875
+          ],
+          "first": 7,
+          "second": 6,
+          "departures": [
+            6660.144,
+            7227.144
+          ],
+          "ready": 8365.484,
+          "nextDeparture": 9298.276,
+          "meeting": "Tripolee",
+          "span": 2.782,
+          "screened": 13,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            32611,
+            24384,
+            32890,
+            35263
+          ],
+          "first": 2,
+          "second": 2,
+          "departures": [
+            668.887,
+            1643.887
+          ],
+          "ready": 3898.009,
+          "nextDeparture": 5260.397,
+          "meeting": "Sherwood Court",
+          "span": 2.401,
+          "screened": 4,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            34152,
+            21769,
+            35388,
+            22631,
+            34393,
+            21156,
+            22953,
+            27918
+          ],
+          "first": 4,
+          "second": 4,
+          "departures": [
+            5180.642,
+            6232.642
+          ],
+          "ready": 7441.011,
+          "nextDeparture": 8531.88,
+          "meeting": "Tripolee",
+          "span": 2.604,
+          "screened": 8,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            21681,
+            32566,
+            21437,
+            26478,
+            27221,
+            34862,
+            35413
+          ],
+          "first": 3,
+          "second": 4,
+          "departures": [
+            3742.753,
+            4264.753
+          ],
+          "ready": 4959.49,
+          "nextDeparture": 5709.065,
+          "meeting": "Tripolee",
+          "span": 2.006,
+          "screened": 7,
+          "otherShow": 0
+        }
+      ]
+    },
+    {
+      "label": "night",
+      "users": 500,
+      "attendees": 50000,
+      "seed": 42,
+      "crowdSeed": 2025,
+      "crews": 154,
+      "initialSpan": {
+        "n": 154,
+        "medianM": 1.458,
+        "within5Pct": 70.779,
+        "within20Pct": 75.325
+      },
+      "wholeCrewWithin20": 116,
+      "fullCycleSpan": {
+        "n": 7392,
+        "medianM": 1.525,
+        "within5Pct": 70.17,
+        "within20Pct": 74.865
+      },
+      "allPairs": {
+        "n": 46608,
+        "medianM": 1.58,
+        "within5Pct": 75.648,
+        "within20Pct": 81.398
+      },
+      "sameDepartureWalking": {
+        "n": 5080,
+        "medianM": 1.937,
+        "within5Pct": 81.22,
+        "within20Pct": 87.677
+      },
+      "betweenShowsWalking": {
+        "n": 5298,
+        "medianM": 1.821,
+        "within5Pct": 84.598,
+        "within20Pct": 93.488
+      },
+      "travelingParties": 111,
+      "alternativeShows": 13,
+      "shortSideTrips": 7,
+      "campParties3Plus": 3,
+      "campParties4Plus": 1,
+      "twoWaves": 1,
+      "meetingSpan": {
+        "n": 1,
+        "medianM": 1.002,
+        "within5Pct": 100,
+        "within20Pct": 100
+      },
+      "waves": [
+        {
+          "people": [
+            45761,
+            45954,
+            45144
+          ],
+          "first": 1,
+          "second": 2,
+          "departures": [
+            2110.107,
+            2655.107
+          ],
+          "ready": 4740.439,
+          "nextDeparture": 5708.73,
+          "meeting": "Sherwood Court",
+          "span": 1.002,
+          "screened": 3,
+          "otherShow": 0
+        }
+      ]
+    },
+    {
+      "label": "friday-meet",
+      "users": 500,
+      "attendees": 50000,
+      "seed": 42,
+      "crowdSeed": 2025,
+      "crews": 154,
+      "initialSpan": {
+        "n": 154,
+        "medianM": 2.39,
+        "within5Pct": 72.078,
+        "within20Pct": 89.61
+      },
+      "wholeCrewWithin20": 138,
+      "fullCycleSpan": {
+        "n": 7392,
+        "medianM": 2.003,
+        "within5Pct": 74.919,
+        "within20Pct": 88.001
+      },
+      "allPairs": {
+        "n": 46608,
+        "medianM": 3.844,
+        "within5Pct": 56.269,
+        "within20Pct": 81.527
+      },
+      "sameDepartureWalking": {
+        "n": 2163,
+        "medianM": 1.252,
+        "within5Pct": 89.505,
+        "within20Pct": 97.226
+      },
+      "betweenShowsWalking": {
+        "n": 2182,
+        "medianM": 1.125,
+        "within5Pct": 90.101,
+        "within20Pct": 98.396
+      },
+      "travelingParties": 99,
+      "alternativeShows": 4,
+      "shortSideTrips": 9,
+      "campParties3Plus": 10,
+      "campParties4Plus": 7,
+      "twoWaves": 7,
+      "meetingSpan": {
+        "n": 7,
+        "medianM": 2.095,
+        "within5Pct": 85.714,
+        "within20Pct": 85.714
+      },
+      "waves": [
+        {
+          "people": [
+            26527,
+            21496,
+            15589
+          ],
+          "first": 1,
+          "second": 2,
+          "departures": [
+            1088.425,
+            1713.425
+          ],
+          "ready": 4403.466,
+          "nextDeparture": 5811.413,
+          "meeting": "Center Stage",
+          "span": 0.999,
+          "screened": 3,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            29257,
+            17852,
+            18231,
+            17122
+          ],
+          "first": 2,
+          "second": 2,
+          "departures": [
+            3493.956,
+            4380.956
+          ],
+          "ready": 6328.593,
+          "nextDeparture": 7774.52,
+          "meeting": "Tripolee",
+          "span": 1.27,
+          "screened": 4,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            32014,
+            33953,
+            21910,
+            31193,
+            31269
+          ],
+          "first": 2,
+          "second": 3,
+          "departures": [
+            1226.518,
+            2119.518
+          ],
+          "ready": 3012.348,
+          "nextDeparture": 4774.475,
+          "meeting": "Tripolee",
+          "span": 1.9,
+          "screened": 5,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            17114,
+            26352,
+            26969,
+            32111,
+            18184,
+            21118,
+            19245,
+            28195
+          ],
+          "first": 4,
+          "second": 4,
+          "departures": [
+            4115.298,
+            4922.298
+          ],
+          "ready": 7411.567,
+          "nextDeparture": 8396.968,
+          "meeting": "Center Stage",
+          "span": 2.825,
+          "screened": 8,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            24208,
+            14449,
+            31200,
+            33454,
+            28008,
+            29504
+          ],
+          "first": 3,
+          "second": 3,
+          "departures": [
+            737.837,
+            1588.837
+          ],
+          "ready": 3241.791,
+          "nextDeparture": 4724.621,
+          "meeting": "Honeycomb",
+          "span": 35.593,
+          "screened": 6,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            22035,
+            28193,
+            29928,
+            34108
+          ],
+          "first": 2,
+          "second": 2,
+          "departures": [
+            2380.997,
+            3170.997
+          ],
+          "ready": 4783.505,
+          "nextDeparture": 5886.735,
+          "meeting": "Sherwood Court",
+          "span": 2.095,
+          "screened": 4,
+          "otherShow": 0
+        },
+        {
+          "people": [
+            27907,
+            30424,
+            34212,
+            15572,
+            31796
+          ],
+          "first": 2,
+          "second": 3,
+          "departures": [
+            4495.067,
+            5002.067
+          ],
+          "ready": 7809.888,
+          "nextDeparture": 9107.678,
+          "meeting": "Sherwood Court",
+          "span": 2.53,
+          "screened": 5,
+          "otherShow": 0
+        }
+      ]
+    }
+  ]
+}

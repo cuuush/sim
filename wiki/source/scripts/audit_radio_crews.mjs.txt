@@ -1,0 +1,122 @@
+// Run from the project root. Count physical radio crews, including those
+// who never travel and those already apart. No RF delivery selection.
+import { siteData } from './radio_audit.mjs';
+import { generate, webDefaults, festivalScenarios, M, movement } from '../web/scene.mjs';
+import { festivalItineraries } from '../web/set-motion.mjs';
+import { festivalCycle } from '../web/festival-walk.mjs';
+import { squadRosters } from '../web/squads.mjs';
+import { setup } from '../web/journeys.mjs';
+import { fridayFleet } from '../web/festival-program.mjs';
+
+const site = siteData();
+function stats(samples) {
+  if (!samples.length) return { n: 0 };
+  samples.sort((a, b) => a - b);
+  const medianM = samples[Math.floor((samples.length - 1) / 2)];
+  const within = x => samples.filter(d => d <= x).length / samples.length * 100;
+  return { n: samples.length, medianM, within5Pct: within(5), within20Pct: within(20) };
+}
+function separation(ids, pos) {
+  let span = 0;
+  for (let i = 0; i < ids.length; i++) for (let j = 0; j < i; j++) {
+    const [a, b] = [ids[i] * 2, ids[j] * 2];
+    span = Math.max(span, M * Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1]));
+  }
+  return span;
+}
+function audit(label) {
+  const day = { ...webDefaults, scene: 'day', ...festivalScenarios.day, move: true, setMotion: 'festival' };
+  const config0 = { ...day, scene: label, ...festivalScenarios[label] };
+  const { base, config } = label.startsWith('friday-') ? setup(fridayFleet(day), label, site) :
+    { base: generate(config0, site), config: config0 };
+  const { nodes, people } = base;
+  const crews = squadRosters(config, nodes);
+  const { tours, queues } = festivalItineraries(base, config);
+  const groups = crews.map(roster => roster.map(i => nodes[i].person));
+  const trips = new Map();
+  for (const ids of groups) for (const person of ids) {
+    const tour = tours[person];
+    if (!tour) continue;
+    if (!trips.has(tour.partyId)) trips.set(tour.partyId, []);
+    trips.get(tour.partyId).push(person);
+  }
+  const campers = new Set(nodes.filter(n => n.group === 7 && !n.beacon).map(n => n.person));
+  const waves = [], common = [], distinct = [], firstGaps = [];
+  const pairs = [], opening = [], together = [], withinWave = [], afterFirst = [];
+  let eligible = 0, eligibleLarge = 0, traveledTogether = 0;
+  for (const ids of trips.values()) {
+    if (ids.length < 2) continue;
+    traveledTogether++;
+    const plans = ids.map(id => tours[id]);
+    if (plans.some(t => t.otherShow)) distinct.push(ids.length);
+    if (plans.some(t => t.breakaway)) common.push(ids.length);
+    if (ids.length < 3 || !ids.every(id => campers.has(id))) continue;
+    eligible++;
+    if (ids.length >= 4) eligibleLarge++;
+    const clock = [...new Set(plans.map(t => t.starts[0]))].sort((a, b) => a - b);
+    if (clock.length !== 2) continue;
+    const ready = Math.max(...plans.map(t => t.starts[0] + t.legs[0].duration));
+    const positions = plans.map(t => t.legs[0].path);
+    const span = separation(ids.map((_, i) => i), positions.flatMap(p => [p.at(-3), p.at(-2)]));
+    const first = ids.filter(id => tours[id].starts[0] === clock[0]);
+    const second = ids.filter(id => tours[id].starts[0] === clock[1]);
+    firstGaps.push(span);
+    waves.push({ people: ids, first: first.length, second: second.length, departures: clock, ready,
+      nextDeparture: plans[0].starts[1], meeting: plans[0].legs[0].name, span,
+      screened: queues.filter(q => q.kind === 'gate' && ids.includes(q.person) && q.arrival < ready).length,
+      otherShow: plans.filter(t => t.otherShow).length });
+  }
+  function measure(xy, t) {
+    for (const ids of groups) {
+      const span = separation(ids, xy);
+      if (t == null) { opening.push(span); continue; }
+      together.push(span);
+      for (let i = 0; i < ids.length; i++) for (let j = 0; j < i; j++) {
+        const d = separation([ids[i], ids[j]], xy);
+        pairs.push(d);
+        const a = tours[ids[i]], b = tours[ids[j]];
+        if (!a || a.partyId !== b?.partyId) continue;
+        const clock = t % a.period;
+        if (a.starts[0] === b.starts[0] && clock >= a.starts[0] &&
+          clock < a.starts[0] + Math.min(a.legs[0].duration, b.legs[0].duration)) withinWave.push(d);
+        if (clock >= a.starts[1] && clock < a.starts[1] + Math.min(a.legs[1].duration, b.legs[1].duration))
+          afterFirst.push(d);
+      }
+    }
+  }
+  measure(people);
+  for (let i = 0; i < 48; i++) {
+    const t = (i + (i + 1) * 0.61803398875 % 1) * festivalCycle / 48;
+    measure(movement(base, config, t).people, t);
+  }
+  return { label, users: config.users, attendees: config.attendees, seed: config.seed, crowdSeed: config.crowdSeed,
+    crews: crews.length, initialSpan: stats(opening), wholeCrewWithin20: opening.filter(d => d <= 20).length,
+    fullCycleSpan: stats(together), allPairs: stats(pairs), sameDepartureWalking: stats(withinWave),
+    betweenShowsWalking: stats(afterFirst), travelingParties: traveledTogether, alternativeShows: distinct.length,
+    shortSideTrips: common.length, campParties3Plus: eligible, campParties4Plus: eligibleLarge,
+    twoWaves: waves.length, meetingSpan: stats(firstGaps), waves };
+}
+// Vary radio adoptions while preserving the people on the map. This
+// check includes all of the small night-time visitor pool, even if a
+// particular subarea has no radio at the beginning of a run.
+function placement(scene, seed) {
+  const config = { ...webDefaults, ...festivalScenarios[scene], scene, seed };
+  const { nodes, people } = generate(config, site);
+  const groups = squadRosters(config, nodes);
+  const spans = groups.map(ids => separation(ids.map(i => nodes[i].person), people));
+  const visitors = nodes.filter(p => p.group === 8 && !p.beacon);
+  return { scene, seed, crowdSeed: config.crowdSeed, attendees: config.attendees, radios: config.users,
+    crews: groups.length, wholeCrewWithin20: spans.filter(d => d <= 20).length,
+    visitorRadios: visitors.length, mainStreet: visitors.filter(p => p.name === 'Main Street').length,
+    forest: visitors.filter(p => p.name === 'Sherwood Forest').length };
+}
+
+const labels = process.argv.slice(2);
+if (labels[0] === '--placement') {
+  const casts = ['day', 'night'].flatMap(scene => Array.from({ length: 8 }, (_, i) => placement(scene, 41 + i)));
+  console.log(JSON.stringify({ sample: 'Opening positions before walking, with eight radio seeds per crowd.', casts }, null, 2));
+} else {
+  const results = (labels.length ? labels : ['day', 'night', 'friday-meet']).map(audit);
+  console.log(JSON.stringify({ sample: '48 staggered times in four hours. Span is maximum pair distance in metres. All pairs include stationary members, queues and splits. Camp figures count routed parties. Wave clocks are seconds since start.', results },
+    (_, value) => typeof value === 'number' ? +value.toFixed(3) : value, 2));
+}

@@ -64,8 +64,8 @@
 <td>Physical iOS and Android tests under thermal load and poor connectivity are still needed. <a href="performance.html">Performance measurements</a></td>
 </tr>
 </tbody></table>
-</div><p><strong>Where is each friend when the message goes out?</strong> In the default gate run, the sender is still waiting for GA screening. The message says “At the main gate. Are you still at Tripolee?” The recipient waits off the walkway at Tripolee. The sender’s scheduled arrival at the stage is 4:05:37 pm. By then, more than five minutes have passed since the recipient’s radio decoded the text. In the late run, the camper stays at Kilowatt and the other friend watches Ranch. Both waiting spectators have a minimum 30-minute stay from the start of the simulation, which includes 130 seconds of warm-up. The camper stays for the whole cycle. These commitments apply to the selected people. Other crew members can still move.</p>
-<p>The 4 pm Ranch message contains 48 UTF-8 bytes, occupies an 82-byte modeled frame and takes 252 ms per original transmission on Medium Fast. The 12:30 am DM contains 63 text bytes, occupies 97 bytes over the air and takes 283 ms. In the recorded Ranch run the sender’s radio meter reads 40.33% while detectable airtime over the previous minute is 67.16%. These describe one run with assumed demand. <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">Radio frames</a> · <a href="channel-use.html">Load and meter methodology</a></p>
+</div><p><strong>Where is each friend when the message goes out?</strong> In the default gate run, the sender is still waiting for GA screening. The message says “At the main gate. Are you still at Tripolee?” The recipient waits off the walkway at Tripolee. The sender’s scheduled arrival at the stage is 4:04:55 pm, almost five minutes after the recipient’s radio decoded the text. In the late run, the camper stays at Kilowatt and the other friend watches Ranch. Both waiting spectators have a minimum 30-minute stay from the start of the simulation, which includes 130 seconds of warm-up. The camper stays for the whole cycle. These commitments apply to the selected people. Other crew members can still move.</p>
+<p>The 4 pm Ranch message contains 48 UTF-8 bytes, occupies an 82-byte modeled frame and takes 252 ms per original transmission on Medium Fast. The 12:30 am DM contains 63 text bytes, occupies 97 bytes over the air and takes 283 ms. In the recorded Ranch run the sender’s radio meter reads 40.19% while detectable airtime over the previous minute is 60.20%. These describe one run with assumed demand. <a href="https://github.com/cuuush/sim/blob/main/web/frames.mjs">Radio frames</a> · <a href="channel-use.html">Load and meter methodology</a></p>
 <div class="table" tabindex="0"><table>
 <thead>
 <tr>
@@ -79,43 +79,44 @@
 </thead>
 <tbody><tr>
 <td>Entrance to Tripolee</td>
-<td align="right">2.70 s</td>
-<td align="right">2.96 s</td>
-<td align="right">59</td>
-<td align="right">162.73 s</td>
-<td align="right">3</td>
+<td align="right">0.46 s</td>
+<td align="right">1.44 s</td>
+<td align="right">215</td>
+<td align="right">164.53 s</td>
+<td align="right">18</td>
 </tr>
 <tr>
 <td>Meeting at Ranch</td>
-<td align="right">6.79 s</td>
-<td align="right">9.03 s</td>
-<td align="right">39</td>
-<td align="right">35.02 s</td>
-<td align="right">0</td>
+<td align="right">3.82 s</td>
+<td align="right">7.83 s</td>
+<td align="right">139</td>
+<td align="right">139.93 s</td>
+<td align="right">9</td>
 </tr>
 <tr>
 <td>Kilowatt to Ranch</td>
-<td align="right">21.53 s</td>
-<td align="right">34.78 s</td>
-<td align="right">129</td>
-<td align="right">144.18 s</td>
-<td align="right">0</td>
+<td align="right">Unobserved</td>
+<td align="right">Unobserved</td>
+<td align="right">270</td>
+<td align="right">170.01 s</td>
+<td align="right">90</td>
 </tr>
 <tr>
 <td>Ranch with phone away</td>
-<td align="right">6.79 s</td>
-<td align="right">9.03 s</td>
-<td align="right">39</td>
-<td align="right">35.02 s</td>
-<td align="right">0</td>
+<td align="right">3.82 s</td>
+<td align="right">7.83 s</td>
+<td align="right">112</td>
+<td align="right">169.50 s</td>
+<td align="right">3</td>
 </tr>
 </tbody></table>
-</div><p>The <a href="source/scripts/audit_friday_results.mjs.txt">recording check</a> reads these times relative to the request from each shipped trial. These recorded runs use 500 handhelds, ten camp clients, 50,000 attendees and the <a href="source/web/festival-program.mjs.txt">Friday settings</a>. The five-minute review starts 130 seconds before the request and observes the following 170 seconds. At the cutoff, three entrance copies were still queued even though the sender had received an ACK. <strong>Details → Follow all relays</strong> reruns the same seed with background traffic until related work finishes. This can take minutes on the device. The review length sets no packet lifetime.</p>
-<p><strong>An ACK can arrive while the phone is put away.</strong> The Ranch replay gives the same radio results in both phone conditions. The friend’s scheduled arrival changes from 4:05:11 to 4:07:41 pm after a missed check-in. The sender reaches Ranch at 4:08:06 pm in either case. Both have a place at the stage before their 4:25 deadline. The replay cannot tell whether they spotted each other.</p>
+</div><p>The <a href="source/scripts/audit_friday_results.mjs.txt">recording check</a> reads these times relative to the request from each shipped trial. These recorded runs use 500 handhelds, ten camp clients, 50,000 attendees and the <a href="source/web/festival-program.mjs.txt">Friday settings</a>. The five-minute review starts 130 seconds before the request and observes the following 170 seconds. At the cutoff, 18 entrance copies were still queued even though the sender had an ACK. At midnight there was no observed delivery to the friend at Ranch and 90 copies remained queued. A frame in progress can finish just beyond the cutoff. The run cannot establish whether the DM eventually arrived. <strong>Details → Follow all relays</strong> reruns the same seed with background traffic until related work finishes. This can take minutes on the device. The review length sets no packet lifetime.</p>
+<p><strong>An ACK can arrive while the phone is put away.</strong> The first decode and ACK times at Ranch match in both phone conditions. Later traffic differs as the friend changes course. The friend’s scheduled arrival changes from 4:04:43 to 4:07:13 pm after a missed check-in. The sender reaches Ranch at 4:08:36 pm in either case. Both have a place at the stage before their 4:25 deadline. The replay cannot tell whether they spotted each other.</p>
 <p>The <a href="friday-arrival-checkpoints.jsonl">historical entrance checkpoints</a> and <a href="gate-delay.html">103-minute example</a> use the prior movement and packet model at <code>135292f</code>. They explain why delivery, confirmation, and the last relay finish at different times.</p>
 <h2 id="who-travels-through-the-festival">Who travels through the festival?</h2>
-<p>In the <strong>Friday Ranch scenario, 31,052 of 50,000 people</strong> have complete walking plans. Of these, 9,615 start at stages, 9,815 at camp and 11,622 in the paths and gates population. The earlier count of 7,476 reflected a single participation draw and very limited access from camp. In the current four-hour run 2,462 people visit an attraction. At minute two all 7,583 people on walkways outside gate holding areas and active service lines moved more than half a metre over five seconds.</p>
-<p>The same run has 17,137 screening visits and 7,304 Main Street orders. In 48 snapshots, 80.4% of companion pairs walking between their two stops were within two metres. This excludes service, deliberate separations and people on different legs. In 928 parties, one or two members stepped away from a show and returned to their reserved places. Their return is part of the plan. The model cannot estimate how often people find a group that has moved. <a href="party-walk-ranch.json">Ranch group observations</a> · <a href="walkway-flow.html">Walkway and queue study</a> · <a href="https://cuuush.github.io/sim/?crowd=path">Watch the crowd</a></p>
+<p>In the <a href="https://cuuush.github.io/sim/?crowd=crew">camp example</a> four radio wearers start in one aisle. Two head in, two follow 16 minutes 15 seconds later and all four reach the same patch of audience. In the separate Friday Ranch run, seven camp parties enter in two waves. Six end up within three metres of one another. The other party spans 36 metres, even though everyone planned to meet at Honeycomb. <a href="walkway-flow.html">Camp and stage measurements</a></p>
+<p>In the <strong>Friday Ranch scenario, 31,082 of 50,000 people</strong> have complete walking plans. Of these, 9,689 start at stages, 9,766 at camp and 11,627 in the paths and gates population. The earlier count of 7,476 reflected a single participation draw and very limited access from camp. In the current four-hour run 2,490 people visit an attraction. At minute two all 7,503 people on walkways outside gate holding areas and active service lines moved more than half a metre over five seconds.</p>
+<p>The same run has 17,080 screening visits and 7,271 Main Street orders. In 48 snapshots, 80.5% of companion pairs walking between their two stops were within two metres. This excludes service, deliberate separations and people on different legs. In 932 parties, one or two members stepped away from a show and returned to their reserved places. Their return is part of the plan. The model cannot estimate how often people find a group that has moved. <a href="party-walk-ranch.json">Ranch group observations</a> · <a href="walkway-flow.html">Walkway and queue study</a> · <a href="https://cuuush.github.io/sim/?crowd=path">Watch the crowd</a></p>
 <h2 id="how-does-a-group-text-differ-from-a-dm">How does a group text differ from a DM?</h2>
 <p>A private channel text is one broadcast. Nearby radios can relay it without being able to read it. A sender may hear a repeat while a friend misses the text. In the five-camp upstream comparison, 733 transmissions began after all four friends received the group text. Both firmware versions also refuse a second text from the same phone within two seconds, before the 16-slot transmit queue. Open <strong>Review → Relays without the key</strong> to see how many copies went on air and which ones waited. <a href="encrypted-queue-audit.html">Encrypted queue investigation</a> · <a href="firmware.html">Firmware evidence</a></p>
 <p>The attendance and artist draw at any instant, exact pedestrian queues at vendors and gates, full camp access, unplanned shutdown and reopening, accessible route choice, staff operations, battery-dependent radio availability and the fraction of usable phone notifications remain the largest gaps. A scheduled stage start establishes when an attendee <em>could</em> go there. It supplies neither a crowd count nor a delivery probability. The four-hour repeating walking model supports long radio queues. Extending it through an entire weekend would require a changing program, arrivals, departures and new decisions. <a href="https://www.electricforest.com/set-times/">Friday timetable</a> · <a href="https://www.electricforest.com/welcome/">Festival maps and arrival guidance</a></p>
@@ -232,8 +233,8 @@
 </tr>
 <tr>
 <td>High</td>
-<td><strong>A radio crew can start far apart.</strong> The layout sometimes seeks one nearby partner. In the current afternoon run, 98.2% of 773 pairs of radio users with trips in the same party start more than 20 m apart. A single member on a path can trigger an immediate departure for that entire crew.</td>
-<td>Measure how often friends start together and where they plan to meet. Radio crews and nearby parties use different grouping rules. The model has no shared home camp for a crew. <a href="party-walk.json">Party observations</a> · <a href="https://github.com/cuuush/sim/blob/main/web/squads.mjs">Squad algorithm</a> · <a href="squads.html">Survey provenance</a></td>
+<td><strong>Group behavior needs field checks.</strong> In the afternoon run 136 of 154 complete radio crews start within 20 m. In the separate night layout 116 do. Crews may enter in waves and some members choose another show. Everyone shares a scheduled plan even when they lose sight of one another.</td>
+<td>Record who leaves each campsite together, how long others stay behind, where they wait after screening and who finds the group. <a href="radio-crews.json">Crew measurements</a> · <a href="source/web/crew-plans.mjs.txt">Departure rules</a> · <a href="squads.html">Survey provenance</a></td>
 </tr>
 <tr>
 <td>High</td>

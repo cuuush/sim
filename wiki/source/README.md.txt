@@ -8,7 +8,9 @@
 
 **[Why can encrypted texts keep relaying?](ENCRYPTED-QUEUE-AUDIT.md)** Follow a single group broadcast through 16-slot radio queues. Compare its useful deliveries, later relays and evictions with a send that every radio can read.
 
-**[Watch the festival crowd](https://cuuush.github.io/sim/?crowd=path)** · [Dancing at Ranch](https://cuuush.github.io/sim/?crowd=stage) · [Explore the forest](https://cuuush.github.io/sim/?crowd=forest) · [Friends step away](https://cuuush.github.io/sim/?crowd=friends) · [Watch them return](https://cuuush.github.io/sim/?crowd=rejoin). The Friday Ranch simulation now routes 31,052 people, including 9,815 campers. [See the walkway counts, queues and backpack shadowing](WALKWAY-FLOW.md).
+**Follow a radio crew** · [First two leave camp](https://cuuush.github.io/sim/?crowd=crew) · [Second two leave](https://cuuush.github.io/sim/?crowd=second) · [First pair at screening](https://cuuush.github.io/sim/?crowd=screening) · [Meet at Sherwood Court](https://cuuush.github.io/sim/?crowd=regroup) · [Another crew splits between shows](https://cuuush.github.io/sim/?crowd=shows). Each link starts eight seconds before the event at 1×.
+
+**[Watch the festival crowd](https://cuuush.github.io/sim/?crowd=path)** · [Dancing at Ranch](https://cuuush.github.io/sim/?crowd=stage) · [Explore the forest](https://cuuush.github.io/sim/?crowd=forest) · [Friends step away](https://cuuush.github.io/sim/?crowd=friends) · [Watch them return](https://cuuush.github.io/sim/?crowd=rejoin). The Friday Ranch simulation now routes 31,082 people, including 9,766 campers. [See the walkway counts, queues and backpack shadowing](WALKWAY-FLOW.md).
 
 **[Mobile performance and model checks](PERFORMANCE.md)** Compare end-to-end touch timings with the cost of planning trips, sampling the crowd and calculating radio paths.
 

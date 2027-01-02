@@ -1,5 +1,6 @@
 // Shared service lines on the mapped approaches. The lane counts and
 // processing times are scenario assumptions, not observed festival rates.
+import { afterScreening } from './crew-plans.mjs';
 import { ga, gatePosition } from './entrance.mjs';
 import { entries } from './footways.mjs';
 import { M } from './map-scale.mjs';
@@ -121,9 +122,11 @@ export function serveQueues(parties, seed, cycle) {
     const { starts } = party.timing;
     let left = party.members.length, complete = 0;
     for (const member of party.members) {
-      serve(member, member.legs[j], starts[j], 0, 0, duration => {
-        complete = Math.max(complete, starts[j] + duration);
+      const departure = starts[j] + (j === 0 ? member.lag ?? 0 : 0);
+      serve(member, member.legs[j], departure, 0, 0, duration => {
+        complete = Math.max(complete, departure + duration);
         if (--left) return;
+        if (!j && party.radio) complete = afterScreening(party.members, starts[0], complete);
         if (j === 2) {
           if (complete >= cycle - 1) late.add(party);
         } else {
@@ -141,8 +144,8 @@ export function serveQueues(parties, seed, cycle) {
     return serveQueues(parties, seed, cycle);
   }
   for (const party of parties) if (party.service && party.timing) {
-    for (const { legs } of party.members) for (const [j, leg] of legs.entries())
-      if (leg.visits) insertStops(leg, party.timing.starts[j]);
+    for (const { legs, lag = 0 } of party.members) for (const [j, leg] of legs.entries())
+      if (leg.visits) insertStops(leg, party.timing.starts[j] + (j === 0 ? lag : 0));
   }
   return visits;
 }
@@ -170,7 +173,7 @@ function insertStops(leg, departure) {
   const points = [];
   const stops = [];
   let first = 0, delta = 0;
-  for (const { station, index, result, line, added, delay } of visits) {
+  for (const { station, index, result, line, added, delay, regroup } of visits) {
     const gate = station.kind === 'gate';
     const { lane, arrival, start, end } = result;
     const anchor = { x: path[index], y: path[index + 1] };
@@ -208,6 +211,9 @@ function insertStops(leg, departure) {
     push(head, end);
     delta = added + delay;
     push(anchor, departure + path[index + 2] + delta);
+    // The added time slows the first segment beyond the exit. Service
+    // ends at the originally booked time and frees its lane immediately.
+    if (regroup) delta += regroup;
     first = index + 3;
     stops.push({ name: station.name, fx: station.dx, fy: station.dy,
       arrival: arrival - departure, start: start - departure, end: end - departure });

@@ -21,88 +21,88 @@
         {
           "zone": "stage",
           "population": 21000,
-          "sampled": 15020,
-          "connected": 15020,
-          "travelers": 12902,
+          "sampled": 15039,
+          "connected": 15039,
+          "travelers": 12923,
           "onLane": 340
         },
         {
           "zone": "camp",
           "population": 16500,
-          "sampled": 11593,
-          "connected": 11016,
-          "travelers": 7704,
+          "sampled": 11600,
+          "connected": 11029,
+          "travelers": 7719,
           "onLane": 10
         },
         {
           "zone": "pathsAndGates",
           "population": 12500,
-          "sampled": 10773,
-          "connected": 10598,
-          "travelers": 9284,
+          "sampled": 10774,
+          "connected": 10593,
+          "travelers": 9264,
           "onLane": 6013
         }
       ],
-      "travelers": 29890,
+      "travelers": 29906,
       "gate": {
-        "visits": 15403,
-        "delayed": 3809,
-        "p90": 190.7743,
-        "max": 962.5844
+        "visits": 15437,
+        "delayed": 4002,
+        "p90": 178.1131,
+        "max": 963.7663
       },
       "vendor": {
-        "visits": 7703,
+        "visits": 7735,
         "delayed": 3343,
-        "p90": 39.4492,
-        "max": 123.9831
+        "p90": 39.822,
+        "max": 143.2359
       },
       "attractions": {
         "Silent Disco": {
-          "visitors": 432,
-          "visits": 823,
-          "under250m": 193,
+          "visitors": 435,
+          "visits": 829,
+          "under250m": 186,
           "dwell": {
-            "mean": 848.8739,
-            "p10": 531.6782,
-            "median": 828.3222,
-            "p90": 1220.8589,
-            "max": 1454.7103
+            "mean": 864.7165,
+            "p10": 543.3132,
+            "median": 855.4327,
+            "p90": 1216.2338,
+            "max": 1293.4734
           }
         },
         "Giving Tree": {
-          "visitors": 339,
-          "visits": 620,
-          "under250m": 29,
+          "visitors": 334,
+          "visits": 612,
+          "under250m": 26,
           "dwell": {
-            "mean": 256.7682,
-            "p10": 162.235,
-            "median": 262.6961,
+            "mean": 253.0995,
+            "p10": 161.9478,
+            "median": 254.5649,
             "p90": 342.3579,
-            "max": 622.7938
+            "max": 422.1506
           }
         },
         "The Chapel": {
-          "visitors": 1093,
-          "visits": 2039,
-          "under250m": 467,
+          "visitors": 1119,
+          "visits": 2078,
+          "under250m": 477,
           "dwell": {
-            "mean": 381.159,
-            "p10": 218.2626,
-            "median": 379.64,
-            "p90": 544.2049,
-            "max": 788.1457
+            "mean": 383.6584,
+            "p10": 223.8649,
+            "median": 372.5437,
+            "p90": 552.3368,
+            "max": 889.8675
           }
         },
         "Sherwood Forest · Memorial Trees": {
-          "visitors": 578,
-          "visits": 1101,
+          "visitors": 565,
+          "visits": 1081,
           "under250m": 251,
           "dwell": {
-            "mean": 317.8374,
-            "p10": 176.193,
-            "median": 311.7421,
-            "p90": 448.9715,
-            "max": 756.4214
+            "mean": 312.8745,
+            "p10": 170.9105,
+            "median": 304.422,
+            "p90": 438.7616,
+            "max": 772.4968
           }
         }
       },
@@ -128,13 +128,13 @@
             "freeOver2": 0
           },
           "speed": {
-            "mean": 1.0957,
-            "p10": 0.8529,
-            "median": 1.1139,
-            "p90": 1.34,
-            "max": 1.4981
+            "mean": 1.0954,
+            "p10": 0.8552,
+            "median": 1.1125,
+            "p90": 1.3396,
+            "max": 1.4999
           },
-          "medianStepM": 5.5697,
+          "medianStepM": 5.5625,
           "density": {
             "mean": 0.1295,
             "p10": 0.0486,
@@ -143,42 +143,42 @@
             "max": 1.2361
           },
           "allOver2": 0,
-          "maxSpeed": 1.4981
+          "maxSpeed": 1.4999
         },
         {
           "t": 120,
           "waiting": {
-            "gate": 739,
+            "gate": 736,
             "vendor": 0
           },
           "serving": {
-            "gate": 23,
+            "gate": 24,
             "vendor": 0
           },
-          "gateFootprint": 729,
+          "gateFootprint": 725,
           "lane": {
-            "occupants": 6562,
+            "occupants": 6488,
             "withoutTour": 0,
-            "moved": 6538,
+            "moved": 6456,
             "busy": 53,
-            "free": 6509,
-            "freeMoved": 6509,
+            "free": 6435,
+            "freeMoved": 6435,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 0.922,
-            "p10": 0.8052,
-            "median": 0.926,
-            "p90": 1.0571,
+            "mean": 0.9212,
+            "p10": 0.8046,
+            "median": 0.9255,
+            "p90": 1.0566,
             "max": 1.4324
           },
-          "medianStepM": 4.63,
+          "medianStepM": 4.6274,
           "density": {
             "mean": 0.1841,
             "p10": 0.0556,
             "median": 0.1667,
-            "p90": 0.3264,
-            "max": 0.9236
+            "p90": 0.3056,
+            "max": 1.0347
           },
           "allOver2": 0,
           "maxSpeed": 1.489
@@ -187,39 +187,39 @@
           "t": 7200,
           "waiting": {
             "gate": 0,
-            "vendor": 15
+            "vendor": 9
           },
           "serving": {
-            "gate": 9,
-            "vendor": 32
+            "gate": 15,
+            "vendor": 34
           },
-          "gateFootprint": 96,
+          "gateFootprint": 80,
           "lane": {
-            "occupants": 10101,
+            "occupants": 10166,
             "withoutTour": 0,
-            "moved": 10096,
-            "busy": 9,
-            "free": 10092,
-            "freeMoved": 10092,
+            "moved": 10158,
+            "busy": 12,
+            "free": 10154,
+            "freeMoved": 10153,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 0.9834,
-            "p10": 0.8183,
-            "median": 0.9652,
-            "p90": 1.1938,
+            "mean": 0.9839,
+            "p10": 0.8189,
+            "median": 0.9664,
+            "p90": 1.1926,
             "max": 1.4981
           },
-          "medianStepM": 4.8261,
+          "medianStepM": 4.8318,
           "density": {
-            "mean": 0.2353,
+            "mean": 0.2329,
             "p10": 0.0833,
-            "median": 0.2083,
-            "p90": 0.4167,
-            "max": 1.2639
+            "median": 0.2153,
+            "p90": 0.4028,
+            "max": 1.2847
           },
           "allOver2": 0,
-          "maxSpeed": 1.4981
+          "maxSpeed": 1.4985
         },
         {
           "t": 14390,
@@ -231,33 +231,33 @@
             "gate": 0,
             "vendor": 0
           },
-          "gateFootprint": 429,
+          "gateFootprint": 425,
           "lane": {
-            "occupants": 6546,
+            "occupants": 6548,
             "withoutTour": 0,
-            "moved": 6546,
+            "moved": 6548,
             "busy": 0,
-            "free": 6546,
-            "freeMoved": 6546,
+            "free": 6548,
+            "freeMoved": 6548,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 1.0874,
-            "p10": 0.86,
-            "median": 1.0875,
-            "p90": 1.3241,
-            "max": 1.4987
+            "mean": 1.0867,
+            "p10": 0.8592,
+            "median": 1.0863,
+            "p90": 1.3231,
+            "max": 1.4999
           },
-          "medianStepM": 5.4375,
+          "medianStepM": 5.4315,
           "density": {
-            "mean": 0.1756,
+            "mean": 0.1764,
             "p10": 0.0625,
             "median": 0.1319,
-            "p90": 0.3542,
-            "max": 1.8125
+            "p90": 0.3403,
+            "max": 1.8056
           },
           "allOver2": 0,
-          "maxSpeed": 1.4987
+          "maxSpeed": 1.4999
         }
       ]
     },
@@ -272,88 +272,88 @@
         {
           "zone": "stage",
           "population": 14000,
-          "sampled": 10052,
-          "connected": 10052,
-          "travelers": 9615,
+          "sampled": 10049,
+          "connected": 10049,
+          "travelers": 9689,
           "onLane": 262
         },
         {
           "zone": "camp",
           "population": 20500,
-          "sampled": 14523,
-          "connected": 13840,
-          "travelers": 9815,
+          "sampled": 14463,
+          "connected": 13777,
+          "travelers": 9766,
           "onLane": 10
         },
         {
           "zone": "pathsAndGates",
           "population": 15500,
-          "sampled": 13408,
-          "connected": 13191,
-          "travelers": 11622,
+          "sampled": 13417,
+          "connected": 13195,
+          "travelers": 11627,
           "onLane": 7521
         }
       ],
-      "travelers": 31052,
+      "travelers": 31082,
       "gate": {
-        "visits": 17137,
-        "delayed": 6223,
-        "p90": 273.628,
-        "max": 1240.9596
+        "visits": 17080,
+        "delayed": 6240,
+        "p90": 265.9715,
+        "max": 1191.8359
       },
       "vendor": {
-        "visits": 7304,
-        "delayed": 2794,
-        "p90": 35.5656,
-        "max": 140.8716
+        "visits": 7271,
+        "delayed": 2643,
+        "p90": 33.2944,
+        "max": 152.4643
       },
       "attractions": {
-        "Silent Disco": {
-          "visitors": 440,
-          "visits": 845,
-          "under250m": 219,
-          "dwell": {
-            "mean": 869.2165,
-            "p10": 559.4124,
-            "median": 851.1942,
-            "p90": 1232.1125,
-            "max": 1357.0212
-          }
-        },
         "Giving Tree": {
-          "visitors": 287,
-          "visits": 537,
-          "under250m": 55,
+          "visitors": 269,
+          "visits": 501,
+          "under250m": 51,
           "dwell": {
-            "mean": 240.8898,
-            "p10": 139.3282,
-            "median": 232.1334,
-            "p90": 341.8681,
-            "max": 358.4214
+            "mean": 250.8433,
+            "p10": 156.9138,
+            "median": 245.6105,
+            "p90": 341.9931,
+            "max": 415.9237
           }
         },
         "The Chapel": {
-          "visitors": 1134,
-          "visits": 2149,
-          "under250m": 503,
+          "visitors": 1161,
+          "visits": 2196,
+          "under250m": 523,
           "dwell": {
-            "mean": 387.5024,
-            "p10": 225.2235,
-            "median": 388.8306,
-            "p90": 557.8534,
-            "max": 737.3121
+            "mean": 381.6477,
+            "p10": 219.4776,
+            "median": 381.4396,
+            "p90": 549.9919,
+            "max": 706.4921
           }
         },
         "Sherwood Forest · Memorial Trees": {
-          "visitors": 601,
-          "visits": 1149,
-          "under250m": 217,
+          "visitors": 616,
+          "visits": 1172,
+          "under250m": 225,
           "dwell": {
-            "mean": 302.196,
-            "p10": 151.1865,
-            "median": 303.9784,
-            "p90": 440.0548,
-            "max": 835.3344
+            "mean": 301.1157,
+            "p10": 154.0347,
+            "median": 303.5574,
+            "p90": 454.3834,
+            "max": 527.6148
+          }
+        },
+        "Silent Disco": {
+          "visitors": 444,
+          "visits": 851,
+          "under250m": 214,
+          "dwell": {
+            "mean": 852.7266,
+            "p10": 559.4741,
+            "median": 812.2854,
+            "p90": 1207.8548,
+            "max": 1318.9327
           }
         }
       },
@@ -379,13 +379,13 @@
             "freeOver2": 0
           },
           "speed": {
-            "mean": 1.0981,
+            "mean": 1.0975,
             "p10": 0.8602,
-            "median": 1.1161,
-            "p90": 1.3388,
+            "median": 1.1151,
+            "p90": 1.338,
             "max": 1.4991
           },
-          "medianStepM": 5.5805,
+          "medianStepM": 5.5757,
           "density": {
             "mean": 0.1478,
             "p10": 0.0625,
@@ -399,78 +399,78 @@
         {
           "t": 120,
           "waiting": {
-            "gate": 920,
+            "gate": 924,
             "vendor": 0
           },
           "serving": {
-            "gate": 25,
+            "gate": 21,
             "vendor": 0
           },
-          "gateFootprint": 891,
+          "gateFootprint": 886,
           "lane": {
-            "occupants": 7636,
+            "occupants": 7554,
             "withoutTour": 0,
-            "moved": 7608,
-            "busy": 53,
-            "free": 7583,
-            "freeMoved": 7583,
+            "moved": 7526,
+            "busy": 51,
+            "free": 7503,
+            "freeMoved": 7503,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 0.9177,
-            "p10": 0.8022,
-            "median": 0.927,
-            "p90": 1.0538,
+            "mean": 0.9164,
+            "p10": 0.8008,
+            "median": 0.9258,
+            "p90": 1.0549,
             "max": 1.4746
           },
-          "medianStepM": 4.635,
+          "medianStepM": 4.6289,
           "density": {
-            "mean": 0.2218,
-            "p10": 0.0694,
-            "median": 0.2083,
-            "p90": 0.375,
-            "max": 1.0625
+            "mean": 0.2226,
+            "p10": 0.0764,
+            "median": 0.2014,
+            "p90": 0.3681,
+            "max": 0.7361
           },
           "allOver2": 0,
-          "maxSpeed": 1.4968
+          "maxSpeed": 1.4978
         },
         {
           "t": 7200,
           "waiting": {
             "gate": 0,
-            "vendor": 9
+            "vendor": 1
           },
           "serving": {
-            "gate": 18,
-            "vendor": 48
+            "gate": 15,
+            "vendor": 45
           },
-          "gateFootprint": 114,
+          "gateFootprint": 131,
           "lane": {
-            "occupants": 11253,
+            "occupants": 11196,
             "withoutTour": 0,
-            "moved": 11220,
-            "busy": 36,
-            "free": 11217,
-            "freeMoved": 11216,
+            "moved": 11171,
+            "busy": 31,
+            "free": 11165,
+            "freeMoved": 11163,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 0.9924,
-            "p10": 0.8233,
-            "median": 0.9738,
-            "p90": 1.2095,
-            "max": 1.5702
+            "mean": 0.9925,
+            "p10": 0.8231,
+            "median": 0.9734,
+            "p90": 1.209,
+            "max": 1.4965
           },
-          "medianStepM": 4.869,
+          "medianStepM": 4.8671,
           "density": {
-            "mean": 0.2555,
+            "mean": 0.258,
             "p10": 0.0903,
-            "median": 0.2431,
-            "p90": 0.4583,
-            "max": 0.5972
+            "median": 0.2292,
+            "p90": 0.4931,
+            "max": 0.7083
           },
           "allOver2": 0,
-          "maxSpeed": 1.5702
+          "maxSpeed": 1.5014
         },
         {
           "t": 14390,
@@ -482,30 +482,30 @@
             "gate": 0,
             "vendor": 0
           },
-          "gateFootprint": 460,
+          "gateFootprint": 458,
           "lane": {
-            "occupants": 8047,
+            "occupants": 8049,
             "withoutTour": 0,
-            "moved": 8047,
+            "moved": 8049,
             "busy": 0,
-            "free": 8047,
-            "freeMoved": 8047,
+            "free": 8049,
+            "freeMoved": 8049,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 1.0872,
-            "p10": 0.8567,
-            "median": 1.0866,
-            "p90": 1.3222,
+            "mean": 1.0864,
+            "p10": 0.8564,
+            "median": 1.0845,
+            "p90": 1.321,
             "max": 1.51
           },
-          "medianStepM": 5.433,
+          "medianStepM": 5.4223,
           "density": {
-            "mean": 0.2018,
+            "mean": 0.2017,
             "p10": 0.0694,
             "median": 0.1597,
-            "p90": 0.4306,
-            "max": 1.8819
+            "p90": 0.4236,
+            "max": 1.8194
           },
           "allOver2": 0,
           "maxSpeed": 1.51
@@ -523,88 +523,88 @@
         {
           "zone": "stage",
           "population": 33500,
-          "sampled": 23889,
-          "connected": 23889,
-          "travelers": 20796,
+          "sampled": 23872,
+          "connected": 23872,
+          "travelers": 20871,
           "onLane": 788
         },
         {
           "zone": "camp",
           "population": 10000,
-          "sampled": 7050,
-          "connected": 6738,
-          "travelers": 3659,
+          "sampled": 7027,
+          "connected": 6719,
+          "travelers": 3613,
           "onLane": 2
         },
         {
           "zone": "pathsAndGates",
           "population": 6500,
-          "sampled": 5830,
-          "connected": 5753,
-          "travelers": 4831,
+          "sampled": 5821,
+          "connected": 5744,
+          "travelers": 4836,
           "onLane": 3860
         }
       ],
-      "travelers": 29286,
+      "travelers": 29320,
       "gate": {
-        "visits": 11494,
-        "delayed": 794,
+        "visits": 11500,
+        "delayed": 887,
         "p90": 0,
-        "max": 338.7986
+        "max": 335.649
       },
       "vendor": {
-        "visits": 8027,
-        "delayed": 3447,
-        "p90": 35.7523,
-        "max": 105.6451
+        "visits": 8079,
+        "delayed": 3494,
+        "p90": 39.2515,
+        "max": 106.7779
       },
       "attractions": {
         "Silent Disco": {
-          "visitors": 508,
-          "visits": 968,
-          "under250m": 136,
+          "visitors": 513,
+          "visits": 976,
+          "under250m": 140,
           "dwell": {
-            "mean": 895.5889,
-            "p10": 566.8328,
-            "median": 900.1982,
-            "p90": 1257.0151,
-            "max": 1317.0106
+            "mean": 891.6034,
+            "p10": 557.1916,
+            "median": 867.1973,
+            "p90": 1257.4599,
+            "max": 1417.5411
+          }
+        },
+        "The Chapel": {
+          "visitors": 1008,
+          "visits": 1872,
+          "under250m": 263,
+          "dwell": {
+            "mean": 396.7137,
+            "p10": 221.1895,
+            "median": 399.6809,
+            "p90": 561.1836,
+            "max": 831.5813
+          }
+        },
+        "Sherwood Forest · Memorial Trees": {
+          "visitors": 600,
+          "visits": 1143,
+          "under250m": 212,
+          "dwell": {
+            "mean": 302.9036,
+            "p10": 157.6636,
+            "median": 295.9473,
+            "p90": 446.7136,
+            "max": 830.9134
           }
         },
         "Giving Tree": {
           "visitors": 410,
           "visits": 740,
-          "under250m": 71,
+          "under250m": 72,
           "dwell": {
-            "mean": 229.7751,
-            "p10": 148.6804,
-            "median": 221.8743,
+            "mean": 238.7937,
+            "p10": 145.1597,
+            "median": 237.3718,
             "p90": 338.2747,
-            "max": 374.5347
-          }
-        },
-        "The Chapel": {
-          "visitors": 1042,
-          "visits": 1933,
-          "under250m": 264,
-          "dwell": {
-            "mean": 394.4559,
-            "p10": 224.6829,
-            "median": 401.2148,
-            "p90": 552.757,
-            "max": 1020.274
-          }
-        },
-        "Sherwood Forest · Memorial Trees": {
-          "visitors": 586,
-          "visits": 1120,
-          "under250m": 208,
-          "dwell": {
-            "mean": 311.4415,
-            "p10": 165.2492,
-            "median": 312.7844,
-            "p90": 446.7136,
-            "max": 961.4549
+            "max": 378.1556
           }
         }
       },
@@ -623,17 +623,17 @@
           "lane": {
             "occupants": 4650,
             "withoutTour": 0,
-            "moved": 4649,
+            "moved": 4648,
             "busy": 0,
             "free": 4650,
-            "freeMoved": 4649,
+            "freeMoved": 4648,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 1.1036,
-            "p10": 0.8501,
+            "mean": 1.1039,
+            "p10": 0.8527,
             "median": 1.1162,
-            "p90": 1.3416,
+            "p90": 1.342,
             "max": 1.4994
           },
           "medianStepM": 5.581,
@@ -654,33 +654,33 @@
             "vendor": 0
           },
           "serving": {
-            "gate": 19,
+            "gate": 18,
             "vendor": 0
           },
           "gateFootprint": 156,
           "lane": {
-            "occupants": 5117,
+            "occupants": 5100,
             "withoutTour": 0,
-            "moved": 5100,
+            "moved": 5082,
             "busy": 29,
-            "free": 5088,
-            "freeMoved": 5087,
+            "free": 5071,
+            "freeMoved": 5070,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 0.9258,
-            "p10": 0.7954,
-            "median": 0.9297,
-            "p90": 1.0601,
-            "max": 1.3884
+            "mean": 0.9253,
+            "p10": 0.7938,
+            "median": 0.9277,
+            "p90": 1.0615,
+            "max": 1.3914
           },
-          "medianStepM": 4.6483,
+          "medianStepM": 4.6385,
           "density": {
-            "mean": 0.218,
+            "mean": 0.2189,
             "p10": 0.0486,
             "median": 0.1389,
-            "p90": 0.4722,
-            "max": 1.2569
+            "p90": 0.4653,
+            "max": 1.2431
           },
           "allOver2": 0,
           "maxSpeed": 1.4803
@@ -689,36 +689,36 @@
           "t": 7200,
           "waiting": {
             "gate": 0,
-            "vendor": 12
+            "vendor": 8
           },
           "serving": {
-            "gate": 16,
-            "vendor": 42
+            "gate": 20,
+            "vendor": 44
           },
-          "gateFootprint": 88,
+          "gateFootprint": 73,
           "lane": {
-            "occupants": 8003,
+            "occupants": 8078,
             "withoutTour": 0,
-            "moved": 7973,
-            "busy": 41,
-            "free": 7962,
-            "freeMoved": 7962,
+            "moved": 8054,
+            "busy": 37,
+            "free": 8041,
+            "freeMoved": 8041,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 0.9774,
-            "p10": 0.8166,
-            "median": 0.9587,
-            "p90": 1.1908,
+            "mean": 0.9763,
+            "p10": 0.8147,
+            "median": 0.9591,
+            "p90": 1.1882,
             "max": 1.5599
           },
-          "medianStepM": 4.7936,
+          "medianStepM": 4.7957,
           "density": {
-            "mean": 0.2827,
+            "mean": 0.2851,
             "p10": 0.0556,
             "median": 0.2222,
-            "p90": 0.5278,
-            "max": 1.2986
+            "p90": 0.4931,
+            "max": 1.3333
           },
           "allOver2": 0,
           "maxSpeed": 1.5599
@@ -733,33 +733,33 @@
             "gate": 0,
             "vendor": 0
           },
-          "gateFootprint": 45,
+          "gateFootprint": 44,
           "lane": {
-            "occupants": 4640,
+            "occupants": 4638,
             "withoutTour": 0,
-            "moved": 4640,
+            "moved": 4638,
             "busy": 0,
-            "free": 4640,
-            "freeMoved": 4640,
+            "free": 4638,
+            "freeMoved": 4638,
             "freeOver2": 0
           },
           "speed": {
-            "mean": 1.0879,
-            "p10": 0.8571,
-            "median": 1.093,
+            "mean": 1.0878,
+            "p10": 0.8592,
+            "median": 1.0914,
             "p90": 1.3227,
-            "max": 1.4991
+            "max": 1.4992
           },
-          "medianStepM": 5.4648,
+          "medianStepM": 5.4571,
           "density": {
-            "mean": 0.1848,
+            "mean": 0.1828,
             "p10": 0.0417,
             "median": 0.0903,
-            "p90": 0.5347,
+            "p90": 0.4861,
             "max": 1.4931
           },
           "allOver2": 0,
-          "maxSpeed": 1.4991
+          "maxSpeed": 1.4992
         }
       ]
     }

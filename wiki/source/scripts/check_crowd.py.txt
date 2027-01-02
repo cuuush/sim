@@ -73,6 +73,23 @@ def run(root, slowdown=1, broken=False):
         page.wait_for_function("document.querySelector('#walkInfo').innerText.includes('returning')")
         page.wait_for_function("document.querySelector('#walkInfo').innerText.endsWith('together')")
         page.locator('#walkToggle').tap()
+        # The first four jump to different points in the same camp trip.
+        # Seek over each transition while paused. Playback stays at 1×.
+        for place, before, after in (
+            ('crew', 'at camp', 'left ·'),
+            ('second', 'left ·', 'Both waves left'),
+            ('screening', 'Approaching gate', 'At screening'),
+            ('regroup', 'Both waves left', 'at the show'),
+            ('shows', 'One crew', 'to another show'),
+        ):
+            page.locator('#walkPlace').select_option(place)
+            page.wait_for_function("s => document.querySelector('#walkInfo').innerText.includes(s)", arg=before)
+            page.locator('#walkSeek').evaluate("""el => {
+              el.value = Number(el.value) + 10;
+              el.dispatchEvent(new Event('input',{bubbles:true}));
+            }""")
+            page.wait_for_function("s => document.querySelector('#walkInfo').innerText.includes(s)", arg=after)
+            assert page.locator('#walkRate').input_value() == '1'
         for seconds in (7200, 128, 14398):
             page.locator('#walkSeek').evaluate("""(el,t) => {
               el.value=t; el.dispatchEvent(new Event('input',{bubbles:true}));
